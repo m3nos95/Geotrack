@@ -150,7 +150,7 @@ assert.ok(/hsPhotograph\('concrete'\)/.test(html));
 assert.ok(/id="hsReview"/.test(html));
 assert.ok(/hsConfirmRead\(\)/.test(html));
 assert.ok(/js\/next-sample\.js\?v=20261123b/.test(html));
-assert.ok(/js\/labtrak-glossary\.js\?v=20261204a/.test(html));
+assert.ok(/js\/labtrak-glossary\.js\?v=20261204b/.test(html));
 assert.ok(/js\/hand-sheet\.js\?v=20261204a/.test(html));
 assert.ok(/js\/hand-sheet-page\.js\?v=20261204a/.test(html));
 assert.ok(/qrImage\(Next\.payloadUrl\(pageUrl\(\), section, reportId, kind\), 456\)/.test(page));

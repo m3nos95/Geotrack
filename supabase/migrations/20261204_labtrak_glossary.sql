@@ -141,6 +141,7 @@ AS $$
 DECLARE
   n INTEGER := 0;
   r RECORD;
+  t TEXT;
   v_role TEXT;
 BEGIN
   IF auth.uid() IS NOT NULL THEN
@@ -190,7 +191,8 @@ BEGIN
   IF to_regclass('public.samples') IS NOT NULL THEN
     FOR r IN
       SELECT contract, fa_project, contractor, road, location, source, material_type,
-             sampled_by, supplied_by, reported_by, sample_type
+             sampled_by, supplied_by, reported_by, reviewed_by, qa_supervisor,
+             ia_supervisor, geo_engineer, sample_type, lab_data, nuclear_data, density_data
       FROM public.samples
       WHERE deleted_at IS NULL
       LIMIT 8000
@@ -204,14 +206,37 @@ BEGIN
       PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('technician', r.reported_by, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.reviewed_by, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.qa_supervisor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.ia_supervisor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.geo_engineer, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('supplier', r.supplied_by, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('sample_type', r.sample_type, 'seeded', p_updated_by);
+      IF r.lab_data IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('material', r.lab_data->>'agg_type', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('technician', r.lab_data->>'reported_by', 'seeded', p_updated_by);
+        FOR t IN
+          SELECT jsonb_array_elements_text(e.value)
+          FROM jsonb_each(COALESCE(r.lab_data->'section_techs', '{}'::jsonb)) AS e
+          WHERE jsonb_typeof(e.value) = 'array'
+        LOOP
+          PERFORM public.labtrak_glossary_put('technician', t, 'seeded', p_updated_by);
+        END LOOP;
+      END IF;
+      IF r.nuclear_data IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('technician', r.nuclear_data->>'operator', 'seeded', p_updated_by);
+      END IF;
+      IF r.density_data IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('technician', r.density_data->>'tested_by', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('technician', r.density_data->>'reviewed_by', 'seeded', p_updated_by);
+      END IF;
     END LOOP;
   END IF;
 
   IF to_regclass('public.field_tests') IS NOT NULL THEN
     FOR r IN
-      SELECT contract, fa_project, contractor, road, location, material_type, sampled_by
+      SELECT contract, fa_project, contractor, road, location, material_type, sampled_by,
+             nuclear_data, density_data
       FROM public.field_tests
       LIMIT 4000
     LOOP
@@ -221,6 +246,28 @@ BEGIN
       PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('location', r.location, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
+      IF r.nuclear_data IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('technician', r.nuclear_data->>'operator', 'seeded', p_updated_by);
+      END IF;
+      IF r.density_data IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('technician', r.density_data->>'tested_by', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('technician', r.density_data->>'reviewed_by', 'seeded', p_updated_by);
+      END IF;
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.core_drills') IS NOT NULL THEN
+    FOR r IN
+      SELECT contract, road, location, station, layer_type, sampled_by
+      FROM public.core_drills
+      LIMIT 4000
+    LOOP
+      PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('location', r.location, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('location', r.station, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('material', r.layer_type, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
     END LOOP;
   END IF;
@@ -247,7 +294,7 @@ BEGIN
   IF to_regclass('public.concrete_sets') IS NOT NULL THEN
     FOR r IN
       SELECT contract, fa_project, contractor, subcontractor, supplier, mix_design,
-             pour_location, sampled_by, concrete_class, county, plant
+             pour_location, sampled_by, concrete_class, county, plant, materials
       FROM public.concrete_sets
       LIMIT 4000
     LOOP
@@ -262,6 +309,22 @@ BEGIN
       PERFORM public.labtrak_glossary_put('class', r.concrete_class, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('county', r.county, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('supplier', r.plant, 'seeded', p_updated_by);
+      IF r.materials IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('material', r.materials->>'cement1', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', r.materials->>'cement2', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', r.materials->>'cement3', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', r.materials->>'admix1', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', r.materials->>'aea', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', COALESCE(r.materials->>'fineAgg', r.materials->>'fine_agg'), 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', COALESCE(r.materials->>'coarseAgg', r.materials->>'coarse_agg'), 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('source', r.materials->>'water', 'seeded', p_updated_by);
+      END IF;
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.concrete_cylinders') IS NOT NULL THEN
+    FOR r IN SELECT tech_break FROM public.concrete_cylinders LIMIT 8000 LOOP
+      PERFORM public.labtrak_glossary_put('technician', r.tech_break, 'seeded', p_updated_by);
     END LOOP;
   END IF;
 

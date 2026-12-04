@@ -265,6 +265,111 @@
     rows.push(row);
   }
 
+  function firstValue(rec, names) {
+    if (!rec) return '';
+    for (let i = 0; i < names.length; i++) {
+      const value = rec[names[i]];
+      if (value != null && String(value).trim()) return value;
+    }
+    return '';
+  }
+
+  function harvestTechs(rows, rec) {
+    [
+      'sampled_by', 'sampledBy', 'reported_by', 'reviewed_by', 'qa_supervisor',
+      'ia_supervisor', 'geo_engineer', 'tested_by', 'operator', 'techBreak',
+      'tech_break'
+    ].forEach(function (key) { addSeed(rows, 'technician', rec && rec[key]); });
+  }
+
+  function harvestLabData(rows, lab) {
+    if (!lab || typeof lab !== 'object') return;
+    addSeed(rows, 'material', lab.agg_type);
+    addSeed(rows, 'technician', lab.reported_by);
+    addSeed(rows, 'technician', lab.reviewed_by);
+    const techs = lab.section_techs;
+    if (!techs || typeof techs !== 'object') return;
+    Object.keys(techs).forEach(function (sec) {
+      const list = techs[sec];
+      if (Array.isArray(list)) list.forEach(function (name) { addSeed(rows, 'technician', name); });
+      else addSeed(rows, 'technician', list);
+    });
+  }
+
+  function harvestNested(rows, blob) {
+    if (!blob || typeof blob !== 'object') return;
+    harvestTechs(rows, blob);
+    addSeed(rows, 'source', blob.source);
+    addSeed(rows, 'material', blob.material_type || blob.agg_type);
+  }
+
+  function harvestSample(rows, s) {
+    if (!s || s.deleted_at) return;
+    addSeed(rows, 'contract', s.contract);
+    addSeed(rows, 'project', s.fa_project);
+    addSeed(rows, 'contractor', s.contractor);
+    addSeed(rows, 'road', s.road);
+    addSeed(rows, 'location', s.location);
+    addSeed(rows, 'source', s.source);
+    addSeed(rows, 'material', s.material_type);
+    addSeed(rows, 'supplier', s.supplied_by);
+    addSeed(rows, 'sample_type', s.sample_type);
+    harvestTechs(rows, s);
+    harvestLabData(rows, s.lab_data);
+    harvestNested(rows, s.nuclear_data);
+    harvestNested(rows, s.density_data);
+  }
+
+  function harvestFieldTest(rows, t) {
+    if (!t) return;
+    addSeed(rows, 'contract', t.contract);
+    addSeed(rows, 'project', t.fa_project);
+    addSeed(rows, 'contractor', t.contractor);
+    addSeed(rows, 'road', t.road);
+    addSeed(rows, 'location', t.location);
+    addSeed(rows, 'material', t.material_type || t.field_workflow || t.layer_type);
+    harvestTechs(rows, t);
+    harvestNested(rows, t.nuclear_data);
+    harvestNested(rows, t.density_data);
+  }
+
+  function harvestCore(rows, c) {
+    if (!c) return;
+    addSeed(rows, 'contract', c.contract);
+    addSeed(rows, 'road', c.road);
+    addSeed(rows, 'location', c.location || c.station);
+    addSeed(rows, 'material', c.layer_type);
+    harvestTechs(rows, c);
+  }
+
+  function harvestConcrete(rows, c) {
+    if (!c) return;
+    addSeed(rows, 'contract', c.contract);
+    addSeed(rows, 'project', firstValue(c, ['fa_project', 'faProject']));
+    addSeed(rows, 'contractor', c.contractor);
+    addSeed(rows, 'contractor', c.subcontractor);
+    addSeed(rows, 'supplier', c.supplier);
+    addSeed(rows, 'mix', firstValue(c, ['mix_design', 'mixDesign']));
+    addSeed(rows, 'location', firstValue(c, ['pour_location', 'pourLocation', 'location']));
+    addSeed(rows, 'class', firstValue(c, ['concrete_class', 'concreteClass']));
+    addSeed(rows, 'county', c.county);
+    addSeed(rows, 'supplier', c.plant);
+    harvestTechs(rows, c);
+    addSeed(rows, 'technician', firstValue(c, ['sampled_by', 'sampledBy']));
+    const mats = c.materials;
+    if (mats && typeof mats === 'object') {
+      ['cement1', 'cement2', 'cement3', 'admix1', 'admix2', 'admix3', 'admix4', 'aea'].forEach(function (key) {
+        addSeed(rows, 'material', mats[key]);
+      });
+      addSeed(rows, 'material', mats.fineAgg || mats.fine_agg);
+      addSeed(rows, 'material', mats.coarseAgg || mats.coarse_agg);
+      addSeed(rows, 'source', mats.water);
+    }
+    (c.cylinders || []).forEach(function (cyl) {
+      if (cyl) addSeed(rows, 'technician', cyl.techBreak || cyl.tech_break);
+    });
+  }
+
   function collectFromLabTrak(stores) {
     const rows = [];
     rows._seen = {};
@@ -286,35 +391,11 @@
       addSeed(rows, 'contractor', p.contractor);
       addSeed(rows, 'road', p.road);
       addSeed(rows, 'material', p.material_type);
-      addSeed(rows, 'technician', p.reported_by);
-      addSeed(rows, 'technician', p.reviewed_by);
-      addSeed(rows, 'technician', p.qa_supervisor);
-      addSeed(rows, 'technician', p.geo_engineer);
+      harvestTechs(rows, p);
     });
-    (src.samples || []).forEach(function (s) {
-      if (!s || s.deleted_at) return;
-      addSeed(rows, 'contract', s.contract);
-      addSeed(rows, 'project', s.fa_project);
-      addSeed(rows, 'contractor', s.contractor);
-      addSeed(rows, 'road', s.road);
-      addSeed(rows, 'location', s.location);
-      addSeed(rows, 'source', s.source);
-      addSeed(rows, 'material', s.material_type);
-      addSeed(rows, 'technician', s.sampled_by);
-      addSeed(rows, 'technician', s.reported_by);
-      addSeed(rows, 'supplier', s.supplied_by);
-      addSeed(rows, 'sample_type', s.sample_type);
-    });
-    (src.fieldTests || []).forEach(function (t) {
-      if (!t) return;
-      addSeed(rows, 'contract', t.contract);
-      addSeed(rows, 'project', t.fa_project);
-      addSeed(rows, 'contractor', t.contractor);
-      addSeed(rows, 'road', t.road);
-      addSeed(rows, 'location', t.location);
-      addSeed(rows, 'material', t.material_type);
-      addSeed(rows, 'technician', t.sampled_by);
-    });
+    (src.samples || []).forEach(function (s) { harvestSample(rows, s); });
+    (src.fieldTests || []).forEach(function (t) { harvestFieldTest(rows, t); });
+    (src.cores || src.coreDrills || []).forEach(function (c) { harvestCore(rows, c); });
     (src.sources || []).forEach(function (srcRow) {
       if (!srcRow) return;
       addSeed(rows, 'source', srcRow.stockpile_location || srcRow.source);
@@ -326,26 +407,14 @@
     (src.users || []).forEach(function (u) {
       addSeed(rows, 'technician', (u && (u.name || u.display_name)) || u);
     });
-    (src.concreteSets || []).forEach(function (c) {
-      if (!c) return;
-      addSeed(rows, 'contract', c.contract);
-      addSeed(rows, 'project', c.fa_project);
-      addSeed(rows, 'contractor', c.contractor);
-      addSeed(rows, 'contractor', c.subcontractor);
-      addSeed(rows, 'supplier', c.supplier);
-      addSeed(rows, 'mix', c.mix_design);
-      addSeed(rows, 'location', c.pour_location || c.pourLocation);
-      addSeed(rows, 'technician', c.sampled_by || c.sampledBy);
-      addSeed(rows, 'class', c.concrete_class || c.concreteClass);
-      addSeed(rows, 'county', c.county);
-      addSeed(rows, 'supplier', c.plant);
-    });
+    (src.concreteSets || []).forEach(function (c) { harvestConcrete(rows, c); });
     (src.mixes || []).forEach(function (m) {
       if (!m) return;
       addSeed(rows, 'mix', m.name);
       addSeed(rows, 'supplier', m.supplier);
-      addSeed(rows, 'class', m.concrete_class);
+      addSeed(rows, 'class', m.concrete_class || m.concreteClass);
       addSeed(rows, 'supplier', m.plant);
+      harvestConcrete(rows, m);
     });
     delete rows._seen;
     return rows;

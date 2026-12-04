@@ -97,6 +97,65 @@ assert.ok(kinds.mix.indexOf('B-4500') >= 0);
 assert.ok(kinds.sample_type.indexOf('Field Control') >= 0);
 assert.ok(kinds.county.indexOf('Sussex') >= 0);
 
+function termsOf(kind, collected) {
+  return collected.filter(function (row) { return row.kind === kind; }).map(function (row) { return row.term; });
+}
+const fromSoil = glossary.collectFromLabTrak({
+  projects: [],
+  samples: [{
+    contract: 'T201900111',
+    contractor: 'Diamond Materials',
+    source: 'York - Principio',
+    sampled_by: 'Mills',
+    reported_by: 'Lorang',
+    reviewed_by: 'Wieczorek',
+    test_category: 'soil',
+    lab_data: { agg_type: 'GABC', section_techs: { moisture: ['Patel'] } }
+  }]
+});
+assert.ok(termsOf('contract', fromSoil).indexOf('T201900111') >= 0);
+assert.ok(termsOf('contractor', fromSoil).indexOf('Diamond Materials') >= 0);
+assert.ok(termsOf('source', fromSoil).indexOf('York - Principio') >= 0);
+assert.ok(termsOf('technician', fromSoil).indexOf('Mills') >= 0);
+assert.ok(termsOf('technician', fromSoil).indexOf('Lorang') >= 0);
+assert.ok(termsOf('technician', fromSoil).indexOf('Wieczorek') >= 0);
+assert.ok(termsOf('technician', fromSoil).indexOf('Patel') >= 0);
+
+const fromField = glossary.collectFromLabTrak({
+  projects: [],
+  fieldTests: [{
+    contract: 'NCC-24-09',
+    contractor: 'Allan Myers',
+    sampled_by: 'Garcia',
+    material_type: '209C',
+    density_data: { tested_by: 'Jones' }
+  }]
+});
+assert.ok(termsOf('contract', fromField).indexOf('NCC-24-09') >= 0);
+assert.ok(termsOf('contractor', fromField).indexOf('Allan Myers') >= 0);
+assert.ok(termsOf('technician', fromField).indexOf('Garcia') >= 0);
+assert.ok(termsOf('technician', fromField).indexOf('Jones') >= 0);
+
+const fromConcrete = glossary.collectFromLabTrak({
+  projects: [],
+  concreteSets: [{
+    contract: 'T202270302',
+    faProject: 'NH-NCC-1',
+    contractor: 'Allan Myers',
+    sampledBy: 'Wieczorek',
+    supplier: 'Heritage Concrete',
+    mixDesign: 'B-4500',
+    materials: { cement1: 'Riverside', fineAgg: 'ESSG York Sand' },
+    cylinders: [{ techBreak: 'Chen' }]
+  }]
+});
+assert.ok(termsOf('contract', fromConcrete).indexOf('T202270302') >= 0);
+assert.ok(termsOf('project', fromConcrete).indexOf('NH-NCC-1') >= 0);
+assert.ok(termsOf('technician', fromConcrete).indexOf('Wieczorek') >= 0);
+assert.ok(termsOf('technician', fromConcrete).indexOf('Chen') >= 0);
+assert.ok(termsOf('material', fromConcrete).indexOf('Riverside') >= 0);
+assert.ok(termsOf('material', fromConcrete).indexOf('ESSG York Sand') >= 0);
+
 const preSql = html.split('<pre id="glossarySql"')[1].split('</pre>')[0].replace(/^[^>]*>/, '');
 assert.ok(preSql.indexOf('CREATE TABLE IF NOT EXISTS public.labtrak_glossary') >= 0);
 assert.ok(preSql.indexOf('labtrak_glossary_refresh') >= 0);
@@ -110,6 +169,11 @@ assert.ok(/FROM public\.samples/.test(sql));
 assert.ok(/FROM public\.approved_sources/.test(sql));
 assert.ok(/FROM public\.st_users/.test(sql));
 assert.ok(/FROM public\.concrete_sets/.test(sql));
+assert.ok(/FROM public\.field_tests/.test(sql));
+assert.ok(/FROM public\.core_drills/.test(sql));
+assert.ok(/FROM public\.concrete_cylinders/.test(sql));
+assert.ok(/lab_data->>'agg_type'/.test(sql));
+assert.ok(/section_techs/.test(sql));
 assert.ok(!/borelog_/i.test(sql));
 assert.ok(!/geotrak_/i.test(sql));
 assert.ok(!/sos_letters/.test(sql));
@@ -124,7 +188,12 @@ assert.ok(/id="gl_term"/.test(html));
 assert.ok(/id="gl_kind"/.test(html));
 assert.ok(/glossaryAddTerm\(\)/.test(html));
 assert.ok(/glossaryRefreshFromLabTrak\(\)/.test(html));
-assert.ok(/js\/labtrak-glossary\.js\?v=20261204a/.test(html));
+assert.ok(/js\/labtrak-glossary\.js\?v=20261204b/.test(html));
+assert.ok(/glossaryFetchReportStores/.test(html));
+assert.ok(/glossarySelectPages\('samples'/.test(html));
+assert.ok(/glossarySelectPages\('field_tests'/.test(html));
+assert.ok(/glossarySelectPages\('concrete_sets'/.test(html));
+assert.ok(/saved soil, field, and concrete reports/.test(html));
 assert.ok(/js\/hand-sheet-page\.js\?v=20261204a/.test(html));
 assert.ok(/js\/hand-sheet\.js\?v=20261204a/.test(html));
 assert.ok(/glossarySqlSection/.test(html));
