@@ -1,0 +1,146 @@
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+
+const glossary = require('./labtrak-glossary.js');
+const sheets = require('./hand-sheet.js');
+const root = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const page = fs.readFileSync(path.join(__dirname, 'hand-sheet-page.js'), 'utf8');
+const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261204_labtrak_glossary.sql'), 'utf8');
+
+assert.strictEqual(glossary.kindForField('contract'), 'contract');
+assert.strictEqual(glossary.kindForField('technician'), 'technician');
+assert.strictEqual(glossary.kindForField('agg_sampled_by'), 'technician');
+assert.strictEqual(glossary.kindForField({ id: 'contractor' }), 'contractor');
+assert.strictEqual(glossary.kindForField({ id: 'slump' }), '');
+assert.strictEqual(glossary.kindForField({ id: 'x', glossary: 'source' }), 'source');
+
+const contracts = ['T202270302', 'T201512101', 'NCC-2024-01'];
+const techs = ['John Smith', 'Maria Garcia', 'Bill Jones'];
+const contractors = ['Allan Myers', 'Diamond Materials', 'York Building Products'];
+
+const sloppyContract = glossary.matchField('T2O227O3O2', contracts);
+assert.strictEqual(sloppyContract.term, 'T202270302');
+assert.ok(sloppyContract.used, 'OCR O/0 contract should be used');
+assert.strictEqual(sloppyContract.status, 'close');
+assert.ok(sloppyContract.score >= glossary.CLOSE);
+
+const sloppyTech = glossary.matchField('Jon Smth', techs);
+assert.strictEqual(sloppyTech.term, 'John Smith');
+assert.ok(sloppyTech.used);
+assert.ok(sloppyTech.score >= glossary.CLOSE);
+
+const sloppyCo = glossary.matchField('Allan Myres', contractors);
+assert.strictEqual(sloppyCo.term, 'Allan Myers');
+assert.ok(sloppyCo.used);
+
+const exact = glossary.matchField('T202270302', contracts);
+assert.strictEqual(exact.status, 'exact');
+assert.strictEqual(exact.used, false);
+
+const casing = glossary.matchField('allan myers', contractors);
+assert.strictEqual(casing.term, 'Allan Myers');
+assert.ok(casing.used);
+
+const noMatch = glossary.matchField('zzzzzz', contracts);
+assert.strictEqual(noMatch.status, 'none');
+assert.strictEqual(noMatch.used, false);
+
+const billVsJill = glossary.matchField('Bill Smith', ['Jill Smith']);
+assert.notStrictEqual(billVsJill.status, 'close');
+assert.strictEqual(billVsJill.used, false);
+
+const soil = sheets.sheetById('soil');
+const applied = glossary.applyToValues(sheets.fieldsOf(soil), {
+  contract: 'T2O227O3O2',
+  technician: 'Jon Smth',
+  contractor: 'Allan Myres',
+  source: 'Cedar Hilll',
+  slump: '3.5',
+  depth: '2.0'
+}, [
+  { kind: 'contract', term: 'T202270302', active: true },
+  { kind: 'technician', term: 'John Smith', active: true },
+  { kind: 'contractor', term: 'Allan Myers', active: true },
+  { kind: 'source', term: 'Allan Myers - Cedar Hill', active: true }
+]);
+assert.strictEqual(applied.values.contract, 'T202270302');
+assert.strictEqual(applied.values.technician, 'John Smith');
+assert.strictEqual(applied.values.contractor, 'Allan Myers');
+assert.ok(applied.matches.contract.used);
+assert.ok(glossary.noteForMatch(applied.matches.contract).includes('T2O227O3O2'));
+assert.ok(glossary.noteForMatch(applied.matches.contract).includes('T202270302'));
+assert.strictEqual(applied.values.depth, '2.0');
+
+const seeds = glossary.collectFromLabTrak({
+  projects: [{ contract: 'T202270302', contractor: 'Allan Myers', fa_project: 'NH-2024-1', road: 'SR 1', deleted_at: null }],
+  samples: [{ source: 'York - Principio', sampled_by: 'John Smith', material_type: 'GABC' }],
+  users: [{ name: 'Maria Garcia' }],
+  sources: [{ stockpile_location: 'Allan Myers - Cedar Hill', material_type: '#57' }],
+  concreteSets: [{ mix_design: 'B-4500', supplier: 'Heritage Concrete', county: 'Kent' }]
+});
+const kinds = {};
+seeds.forEach(function (row) {
+  kinds[row.kind] = kinds[row.kind] || [];
+  kinds[row.kind].push(row.term);
+});
+assert.ok(kinds.contract.indexOf('T202270302') >= 0);
+assert.ok(kinds.contractor.indexOf('Allan Myers') >= 0);
+assert.ok(kinds.project.indexOf('NH-2024-1') >= 0);
+assert.ok(kinds.technician.indexOf('John Smith') >= 0);
+assert.ok(kinds.technician.indexOf('Maria Garcia') >= 0);
+assert.ok(kinds.source.indexOf('York - Principio') >= 0);
+assert.ok(kinds.source.indexOf('Allan Myers - Cedar Hill') >= 0);
+assert.ok(kinds.mix.indexOf('B-4500') >= 0);
+assert.ok(kinds.sample_type.indexOf('Field Control') >= 0);
+assert.ok(kinds.county.indexOf('Sussex') >= 0);
+
+const preSql = html.split('<pre id="glossarySql"')[1].split('</pre>')[0].replace(/^[^>]*>/, '');
+assert.ok(preSql.indexOf('CREATE TABLE IF NOT EXISTS public.labtrak_glossary') >= 0);
+assert.ok(preSql.indexOf('labtrak_glossary_refresh') >= 0);
+assert.strictEqual(preSql.replace(/\s+/g, ' ').trim(), sql.replace(/\s+/g, ' ').trim());
+
+assert.ok(/CREATE TABLE IF NOT EXISTS public\.labtrak_glossary/.test(sql));
+assert.ok(/st_current_role\(\)/.test(sql));
+assert.ok(/labtrak_glossary_refresh/.test(sql));
+assert.ok(/FROM public\.projects/.test(sql));
+assert.ok(/FROM public\.samples/.test(sql));
+assert.ok(/FROM public\.approved_sources/.test(sql));
+assert.ok(/FROM public\.st_users/.test(sql));
+assert.ok(/FROM public\.concrete_sets/.test(sql));
+assert.ok(!/borelog_/i.test(sql));
+assert.ok(!/geotrak_/i.test(sql));
+assert.ok(!/sos_letters/.test(sql));
+
+assert.ok(/id="glossarySqlSection"/.test(html));
+assert.ok(/Copy Glossary SQL/.test(html));
+assert.ok(/copyGlossarySql\(\)/.test(html));
+assert.ok(/20261204_labtrak_glossary\.sql/.test(html));
+assert.ok(/id="glossarySql"/.test(html));
+assert.ok(/id="glossaryTermList"/.test(html));
+assert.ok(/id="gl_term"/.test(html));
+assert.ok(/id="gl_kind"/.test(html));
+assert.ok(/glossaryAddTerm\(\)/.test(html));
+assert.ok(/glossaryRefreshFromLabTrak\(\)/.test(html));
+assert.ok(/js\/labtrak-glossary\.js\?v=20261204a/.test(html));
+assert.ok(/js\/hand-sheet-page\.js\?v=20261204a/.test(html));
+assert.ok(/js\/hand-sheet\.js\?v=20261204a/.test(html));
+assert.ok(/glossarySqlSection/.test(html));
+assert.ok(/showGlossarySection/.test(html));
+
+assert.ok(/LabTrakGlossary/.test(page));
+assert.ok(/applyToValues/.test(page));
+assert.ok(/hs-field-note/.test(page));
+assert.ok(/data-hs-keep/.test(page));
+assert.ok(/Nothing is saved until you confirm/.test(page));
+assert.ok(/hsConfirmRead/.test(page));
+assert.ok(!/auto-save|autosave/i.test(page));
+
+const soilField = sheets.fieldsOf(soil).find(function (f) { return f.id === 'contract'; });
+assert.strictEqual(soilField.glossary, 'contract');
+assert.strictEqual(sheets.fieldsOf(soil).find(function (f) { return f.id === 'technician'; }).glossary, 'technician');
+assert.ok(!sheets.fieldsOf(soil).find(function (f) { return f.id === 'depth'; }).glossary);
+
+console.log('labtrak-glossary tests passed');
