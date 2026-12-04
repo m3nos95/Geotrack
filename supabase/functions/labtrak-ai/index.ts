@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
     content.push({ type: "text", text: prompt });
 
     const maxTokens = Math.min(Math.max(Number(payload.max_tokens || 1000), 1), 4096);
-    const model = payload.model || "claude-sonnet-4-20250514";
+    const model = payload.model || "claude-sonnet-5-5";
 
     const anthropicResp = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
