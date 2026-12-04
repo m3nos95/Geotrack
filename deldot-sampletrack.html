@@ -39041,6 +39041,15 @@ function openBoreLog(opts) {
 
 function openSourceOfSupply() {
   if (currentUser?.role === 'ccrl') return;
+  try {
+    const filter = currentProjectFilter || '';
+    const proj = (allProjects || []).find(p => p.contract && filter && p.contract.toLowerCase() === filter.toLowerCase());
+    sessionStorage.setItem('labtrak_sos_ctx', JSON.stringify({
+      contract: filter,
+      road: (proj && (proj.road || proj.description)) || currentProjectName || '',
+      contractor: (proj && proj.contractor) || '',
+    }));
+  } catch (e) {}
   const url = 'deldot-sos.html';
   const existing = window._sosWindow;
   if (existing && !existing.closed) {

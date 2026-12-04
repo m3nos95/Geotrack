@@ -36,6 +36,7 @@
         <input class="ph-input mono contract" id="ph-contract" autocomplete="off" placeholder="type the application or contract #">
         <div class="ph-ac-dd" id="ph-ac-contract"></div>
       </div>
+      <div id="ph-labtrak-hint" hidden style="font-family:var(--mono);font-size:10px;color:var(--amber);margin-top:4px;max-width:220px;line-height:1.3;"></div>
     </div>
     <div class="ph-block">
       <div class="ph-label">Spec Year</div>
@@ -585,6 +586,59 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="labtrak-project-modal">
+  <div class="modal" style="width:640px;">
+    <div class="modal-header">
+      <div class="modal-title">Create LabTrak project</div>
+      <button class="btn btn-ghost btn-sm btn-icon" onclick="cancelSosLabtrakProject()" title="Cancel">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="sos-proj-copy" style="margin:0 0 12px;color:var(--text-mid);">This contract is not in LabTrak projects yet. Create it before you continue.</p>
+      <p style="margin:0 0 16px;color:var(--text-dim);font-size:12px;">Project info auto-fills all samples and reports for this contract. Enter it once — never retype it.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="form-group" style="grid-column:span 2;">
+          <div class="form-label">Contract No. *</div>
+          <input class="form-input" id="sos-proj-contract" placeholder="T201709502" style="font-size:16px;font-weight:600;">
+        </div>
+        <div class="form-group" style="grid-column:span 2;">
+          <div class="form-label">Contract Name / Road</div>
+          <input class="form-input" id="sos-proj-road" placeholder="Proposed Willow Grove Road">
+        </div>
+        <div class="form-group">
+          <div class="form-label">Contractor</div>
+          <input class="form-input" id="sos-proj-contractor" placeholder="Allan Myers">
+        </div>
+        <div class="form-group">
+          <div class="form-label">F.A. Project</div>
+          <input class="form-input" id="sos-proj-fa" placeholder="ESTP-K029(07)">
+        </div>
+        <div class="form-group" style="grid-column:span 2;">
+          <div class="form-label">Project Manager</div>
+          <select class="form-select" id="sos-proj-manager">
+            <option value="">No project manager</option>
+          </select>
+          <div style="font-size:10px;color:var(--text-dim);margin-top:4px;line-height:1.4;">People invited under Invite a project manager. Saving stores their LabTrak id, and that login only sees this project.</div>
+        </div>
+        <div class="form-group" style="grid-column:span 2;">
+          <div class="form-label">Email Distribution <span style="font-weight:400;text-transform:none;letter-spacing:0;">(comma-separated — auto-emailed when reports complete)</span></div>
+          <input class="form-input" id="sos-proj-email" placeholder="jsmith@deldot.gov, contractor@example.com, inspector@dot.gov">
+        </div>
+        <div class="form-group" style="grid-column:span 2;">
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+            <input type="checkbox" id="sos-proj-track" style="width:16px;height:16px;cursor:pointer;">
+            <span>Track Approved Sources <span style="font-size:10px;color:var(--text-dim);font-weight:400;">— approved samples from this project auto-update the Aggregate &amp; Borrow chart</span></span>
+          </label>
+        </div>
+      </div>
+      <div id="sos-proj-status" style="margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--red);min-height:16px;"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="cancelSosLabtrakProject()">CANCEL</button>
+      <button class="btn btn-primary" onclick="saveSosLabtrakProject()">SAVE PROJECT</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="source-modal">
   <div class="modal" style="width:560px;">
     <div class="modal-header">
@@ -624,6 +678,6 @@
 <script src="sos/sos-engine.js?v=20260909a"></script>
 <script src="sos/sos-formpdf.js?v=20260928a"></script>
 <script src="sos/letter-export.js?v=20260908a"></script>
-<script src="sos/sos-app.js?v=20261107b"></script>
+<script src="sos/sos-app.js?v=20261204a"></script>
 </body>
 </html>
