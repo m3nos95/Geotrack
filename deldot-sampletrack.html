@@ -4649,7 +4649,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         One-time: copy the glossary SQL and run it in the Supabase SQL editor. The file is
         <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supabase/migrations/20261204_labtrak_glossary.sql</code>.
         <strong style="color:var(--text);">Refresh from LabTrak data</strong> reads saved soil, aggregate, field, and concrete reports — not only the projects list.
-        Photo-to-text then scores sloppy handwriting against this list on the confirm-before-save review. Nothing is saved until Confirm.
+        Photo-to-text scores every field against this list on the confirm-before-save review. When the technician is known, terms from their recent soil, field, and concrete samples score first. Nothing is saved until Confirm.
       </p>
       <button type="button" onclick="copyGlossarySql()"
         style="margin-top:8px;width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);
@@ -22305,6 +22305,7 @@ window.glossaryRememberReport = async function (values) {
   await pullLabTrakGlossary();
 };
 
+window.glossaryStoresFromPage = glossaryStoresFromPage;
 window.pullLabTrakGlossary = pullLabTrakGlossary;
 window.copyGlossarySql = copyGlossarySql;
 window.glossaryAddTerm = glossaryAddTerm;
@@ -55176,10 +55177,10 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
     </div>
   </div>
 </div>
-<script src="js/labtrak-glossary.js?v=20261204b"></script>
+<script src="js/labtrak-glossary.js?v=20261204c"></script>
 <script src="js/next-sample.js?v=20261123b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
-<script src="js/hand-sheet-page.js?v=20261204a"></script>
+<script src="js/hand-sheet-page.js?v=20261204b"></script>
 <script>
 (function () {
   function paintLabTrakLockup() {

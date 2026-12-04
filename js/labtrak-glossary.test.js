@@ -188,19 +188,23 @@ assert.ok(/id="gl_term"/.test(html));
 assert.ok(/id="gl_kind"/.test(html));
 assert.ok(/glossaryAddTerm\(\)/.test(html));
 assert.ok(/glossaryRefreshFromLabTrak\(\)/.test(html));
-assert.ok(/js\/labtrak-glossary\.js\?v=20261204b/.test(html));
+assert.ok(/js\/labtrak-glossary\.js\?v=20261204c/.test(html));
 assert.ok(/glossaryFetchReportStores/.test(html));
 assert.ok(/glossarySelectPages\('samples'/.test(html));
 assert.ok(/glossarySelectPages\('field_tests'/.test(html));
 assert.ok(/glossarySelectPages\('concrete_sets'/.test(html));
 assert.ok(/saved soil, field, and concrete reports/.test(html));
-assert.ok(/js\/hand-sheet-page\.js\?v=20261204a/.test(html));
+assert.ok(/js\/hand-sheet-page\.js\?v=20261204b/.test(html));
 assert.ok(/js\/hand-sheet\.js\?v=20261204a/.test(html));
 assert.ok(/glossarySqlSection/.test(html));
 assert.ok(/showGlossarySection/.test(html));
 
 assert.ok(/LabTrakGlossary/.test(page));
 assert.ok(/applyToValues/.test(page));
+assert.ok(/scoreAgainstGlossary/.test(page));
+assert.ok(/collectRecentForTech/.test(page));
+assert.ok(/techNamesFrom/.test(page));
+assert.ok(/currentUser/.test(page));
 assert.ok(/hs-field-note/.test(page));
 assert.ok(/data-hs-keep/.test(page));
 assert.ok(/Nothing is saved until you confirm/.test(page));
@@ -211,5 +215,87 @@ const soilField = sheets.fieldsOf(soil).find(function (f) { return f.id === 'con
 assert.strictEqual(soilField.glossary, 'contract');
 assert.strictEqual(sheets.fieldsOf(soil).find(function (f) { return f.id === 'technician'; }).glossary, 'technician');
 assert.ok(!sheets.fieldsOf(soil).find(function (f) { return f.id === 'depth'; }).glossary);
+
+assert.ok(glossary.nameMatches('Mills', 'J. Mills'));
+assert.ok(glossary.nameMatches('John Smith', 'Smith'));
+assert.ok(!glossary.nameMatches('Mills', 'Millstone'));
+assert.deepStrictEqual(glossary.techNamesFrom({ technician: 'Jon Smth' }, 'Garcia'), ['Jon Smth']);
+assert.deepStrictEqual(glossary.techNamesFrom({}, 'Garcia'), ['Garcia']);
+assert.deepStrictEqual(glossary.techNamesFrom({}, ''), []);
+
+const millRecent = glossary.collectRecentForTech({
+  samples: [
+    { contract: 'T202270302', contractor: 'Diamond Materials', source: 'York - Principio', sampled_by: 'Mills', created_at: '2026-12-01' },
+    { contract: 'T201512101', contractor: 'Diamond Materials', source: 'York - Principio', sampled_by: 'J. Mills', created_at: '2026-11-28' },
+    { contract: 'T202270301', contractor: 'Allan Myers', source: 'Cedar Hill', sampled_by: 'Garcia', created_at: '2026-12-02' }
+  ],
+  fieldTests: [
+    { contract: 'NCC-24-09', contractor: 'Allan Myers', sampled_by: 'Mills', created_at: '2026-11-20' }
+  ],
+  concreteSets: [
+    { contract: 'T201512101', mix_design: 'B-4500', sampled_by: 'Mills', supplier: 'Heritage Concrete Co', created_at: '2026-11-18' }
+  ]
+}, ['Mills']);
+assert.ok(termsOf('contract', millRecent).indexOf('T202270302') >= 0);
+assert.ok(termsOf('contract', millRecent).indexOf('T201512101') >= 0);
+assert.ok(termsOf('contract', millRecent).indexOf('NCC-24-09') >= 0);
+assert.ok(termsOf('contract', millRecent).indexOf('T202270301') < 0);
+assert.ok(termsOf('contractor', millRecent).indexOf('Diamond Materials') >= 0);
+assert.ok(termsOf('source', millRecent).indexOf('York - Principio') >= 0);
+assert.ok(termsOf('mix', millRecent).indexOf('B-4500') >= 0);
+
+const withoutRecent = glossary.matchField('T20227030', ['T202270301', 'T202270302']);
+assert.strictEqual(withoutRecent.term, 'T202270301');
+const recentWins = glossary.matchField('T20227030', ['T202270301', 'T202270302'], ['T202270302']);
+assert.strictEqual(recentWins.term, 'T202270302');
+assert.strictEqual(recentWins.recent, true);
+assert.ok(recentWins.used);
+assert.ok(glossary.noteForMatch(recentWins).indexOf('recent samples') >= 0);
+
+const heritageGlobal = glossary.matchField('Heritage Conrete', ['Heritage Concrete', 'Heritage Concrete Co']);
+assert.strictEqual(heritageGlobal.term, 'Heritage Concrete');
+const heritageRecent = glossary.matchField('Heritage Conrete', ['Heritage Concrete', 'Heritage Concrete Co'], ['Heritage Concrete Co']);
+assert.strictEqual(heritageRecent.term, 'Heritage Concrete Co');
+assert.ok(heritageRecent.recent);
+
+const globalCloser = glossary.matchField('Diamond Materials', ['Diamond Materials', 'Allan Myers'], ['Allan Myers']);
+assert.strictEqual(globalCloser.term, 'Diamond Materials');
+assert.ok(!globalCloser.recent);
+
+const recentSoil = glossary.applyToValues(sheets.fieldsOf(soil), {
+  contract: 'T20227030',
+  technician: 'Mills',
+  contractor: 'Diamnd Matrials',
+  source: 'York Principio'
+}, [
+  { kind: 'contract', term: 'T202270301', active: true },
+  { kind: 'contract', term: 'T202270302', active: true },
+  { kind: 'contractor', term: 'Allan Myers', active: true },
+  { kind: 'contractor', term: 'Diamond Materials', active: true },
+  { kind: 'source', term: 'Allan Myers - Cedar Hill', active: true },
+  { kind: 'source', term: 'York - Principio', active: true },
+  { kind: 'technician', term: 'Mills', active: true },
+  { kind: 'technician', term: 'Garcia', active: true }
+], {
+  recentRows: millRecent
+});
+assert.strictEqual(recentSoil.values.contract, 'T202270302');
+assert.ok(recentSoil.matches.contract.recent);
+assert.strictEqual(recentSoil.values.contractor, 'Diamond Materials');
+assert.ok(recentSoil.matches.contractor.recent);
+assert.strictEqual(recentSoil.values.source, 'York - Principio');
+assert.ok(recentSoil.matches.source.recent);
+assert.ok(glossary.noteForMatch(recentSoil.matches.contract).indexOf('T20227030') >= 0);
+assert.ok(glossary.noteForMatch(recentSoil.matches.contract).indexOf('recent samples') >= 0);
+
+const emptyGlossaryStillScores = glossary.applyToValues(sheets.fieldsOf(soil), {
+  contract: 'T2015121O1',
+  technician: 'Mills'
+}, [], { recentRows: millRecent });
+assert.strictEqual(emptyGlossaryStillScores.values.contract, 'T201512101');
+assert.ok(emptyGlossaryStillScores.matches.contract.recent);
+
+assert.ok(/Every field is scored against the shared glossary/.test(page));
+assert.ok(/window\.glossaryStoresFromPage/.test(html));
 
 console.log('labtrak-glossary tests passed');

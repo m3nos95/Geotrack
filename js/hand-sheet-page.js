@@ -310,11 +310,129 @@
     }
   }
 
-  function scoreRead(sheet, values, rows) {
+  function loginTechName() {
+    try {
+      if (typeof currentUser !== 'undefined' && currentUser && currentUser.name) {
+        return String(currentUser.name).trim();
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function localReportStores() {
+    if (typeof window.glossaryStoresFromPage === 'function') {
+      try { return window.glossaryStoresFromPage() || {}; } catch (e) {}
+    }
+    const sets = (typeof loadConcreteSets === 'function') ? (loadConcreteSets() || []) : [];
+    return {
+      samples: (typeof allSamples !== 'undefined' && allSamples) ? allSamples : [],
+      fieldTests: (typeof window !== 'undefined' && window.allFieldTests) ? window.allFieldTests : [],
+      cores: (typeof window !== 'undefined' && window.allCoreDrills) ? window.allCoreDrills : [],
+      concreteSets: sets
+    };
+  }
+
+  function ilikeNeedle(name) {
+    const parts = String(name || '').replace(/[%_,()"]/g, ' ').trim().split(/\s+/).filter(Boolean);
+    const last = parts[parts.length - 1] || '';
+    if (last.length >= 4) return last;
+    return parts.join(' ');
+  }
+
+  function techOrFilter(names, columns) {
+    const parts = [];
+    (names || []).forEach(function (name) {
+      const needle = ilikeNeedle(name);
+      if (!needle || needle.length < 2) return;
+      (columns || ['sampled_by']).forEach(function (col) {
+        parts.push(col + '.ilike.%' + needle + '%');
+      });
+    });
+    return parts.join(',');
+  }
+
+  async function fetchRecentTable(table, columns, names, nameCols) {
+    const client = database();
+    if (!client || !client.from) return [];
+    const filt = techOrFilter(names, nameCols);
+    async function run(orderCol) {
+      let q = client.from(table).select(columns).limit(60);
+      if (orderCol) q = q.order(orderCol, { ascending: false });
+      if (filt) q = q.or(filt);
+      const res = await q;
+      if (res.error) return null;
+      return res.data || [];
+    }
+    try {
+      const ordered = await run('created_at');
+      if (ordered) return ordered;
+      const fallback = await run('');
+      return fallback || [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  let recentCache = { key: '', rows: [], at: 0 };
+
+  async function recentGlossaryRows(values) {
+    if (!Glossary || typeof Glossary.collectRecentForTech !== 'function') return [];
+    const names = Glossary.techNamesFrom(values, loginTechName());
+    if (!names.length) return [];
+    const key = names.map(function (n) { return Glossary.normalize(n); }).sort().join('|');
+    if (key && recentCache.key === key && (Date.now() - recentCache.at) < 60000) {
+      return recentCache.rows;
+    }
+    const local = localReportStores();
+    const sampleCols = 'contract,fa_project,contractor,road,location,source,material_type,sampled_by,supplied_by,reported_by,reviewed_by,qa_supervisor,ia_supervisor,geo_engineer,sample_type,lab_data,nuclear_data,density_data,deleted_at,created_at,sampled_at';
+    const fieldCols = 'contract,fa_project,contractor,road,location,material_type,sampled_by,nuclear_data,density_data,field_workflow,created_at';
+    const coreCols = 'contract,road,location,station,layer_type,sampled_by,created_at';
+    const concreteCols = 'contract,fa_project,contractor,subcontractor,supplier,mix_design,pour_location,sampled_by,concrete_class,county,plant,materials,created_at,cast_date';
+    let remote = { samples: [], fieldTests: [], cores: [], concreteSets: [] };
+    try {
+      const fetched = await Promise.all([
+        fetchRecentTable('samples', sampleCols, names, ['sampled_by', 'reported_by', 'reviewed_by']),
+        fetchRecentTable('field_tests', fieldCols, names, ['sampled_by']),
+        fetchRecentTable('core_drills', coreCols, names, ['sampled_by']),
+        fetchRecentTable('concrete_sets', concreteCols, names, ['sampled_by'])
+      ]);
+      remote = {
+        samples: fetched[0] || [],
+        fieldTests: fetched[1] || [],
+        cores: fetched[2] || [],
+        concreteSets: fetched[3] || []
+      };
+    } catch (e) {
+      remote = { samples: [], fieldTests: [], cores: [], concreteSets: [] };
+    }
+    const stores = {
+      samples: (remote.samples || []).concat(local.samples || []),
+      fieldTests: (remote.fieldTests || []).concat(local.fieldTests || []),
+      cores: (remote.cores || []).concat(local.cores || []),
+      concreteSets: (remote.concreteSets || []).concat(local.concreteSets || [])
+    };
+    const rows = Glossary.collectRecentForTech(stores, names);
+    recentCache = { key: key, rows: rows, at: Date.now() };
+    return rows;
+  }
+
+  function scoreRead(sheet, values, rows, recentRows) {
     if (!Glossary || typeof Glossary.applyToValues !== 'function') {
       return { values: values, matches: {} };
     }
-    return Glossary.applyToValues(Sheets.fieldsOf(sheet), values, rows || []);
+    return Glossary.applyToValues(Sheets.fieldsOf(sheet), values, rows || [], { recentRows: recentRows || [] });
+  }
+
+  async function scoreAgainstGlossary(sheet, values) {
+    const rows = await glossaryRows();
+    const fields = Sheets.fieldsOf(sheet);
+    const first = scoreRead(sheet, values, rows, []);
+    const techValues = Object.assign({}, values);
+    ['technician', 'sampled_by', 'agg_sampled_by'].forEach(function (id) {
+      if (first.values && first.values[id]) techValues[id] = first.values[id];
+    });
+    const recentRows = await recentGlossaryRows(techValues);
+    return scoreRead(sheet, values, rows, recentRows);
   }
 
   function matchNoteHtml(fieldId, match) {
@@ -337,7 +455,7 @@
       const image = await compressImage(file);
       const raw = await callLabTrakAI(Sheets.buildPrompt(sheet), image);
       const values = Sheets.normalizeRead(sheet, raw);
-      const scored = scoreRead(sheet, values, await glossaryRows());
+      const scored = await scoreAgainstGlossary(sheet, values);
       pending = { kind: kind, values: scored.values, matches: scored.matches, rawValues: values };
       rememberRead(kind, scored.values);
       showReview(sheet, scored.values, scored.matches);
@@ -358,7 +476,7 @@
     const lead = document.getElementById('hsReviewLead');
     const confirmBtn = document.getElementById('hsConfirmBtn');
     const noun = sheet.id === 'concrete' ? 'set' : 'sample';
-    if (lead) lead.textContent = 'Check every box. Known terms from the shared glossary replace sloppy handwriting when they score close. Nothing becomes a ' + noun + ' until you confirm.';
+    if (lead) lead.textContent = 'Check every box. Every field is scored against the shared glossary. When the technician is known, a close match from their recent soil, field, and concrete samples wins over a looser glossary match. Nothing becomes a ' + noun + ' until you confirm.';
     if (confirmBtn) confirmBtn.textContent = 'Confirm and create ' + noun;
     const notes = matches || (pending && pending.matches) || {};
     body.innerHTML = Sheets.fieldsOf(sheet).map(function (field) {
@@ -648,10 +766,10 @@
     if (idField && values.sample_number) idField.style.opacity = '1';
   }
 
-  function showFilledReview(kind, values) {
+  async function showFilledReview(kind, values) {
     const sheet = Sheets && Sheets.sheetById(kind);
     if (!sheet) return;
-    const scored = scoreRead(sheet, values, window.LabTrakGlossaryRows || []);
+    const scored = await scoreAgainstGlossary(sheet, values);
     pending = { kind: kind, values: scored.values, matches: scored.matches, rawValues: values };
     rememberRead(kind, scored.values);
     showReview(sheet, scored.values, scored.matches);
@@ -681,7 +799,7 @@
       setInput('fc_s_testno', number);
     }
     hideScanNote();
-    if (photographed) showFilledReview(kind, values);
+    if (photographed) await showFilledReview(kind, values);
     if (typeof showToast === 'function') {
       showToast('Next ' + (category === 'aggregate' ? 'aggregate' : 'soil') + ' sample is ' + number + '. Nothing is saved until you confirm.', 'info');
     }
@@ -705,7 +823,7 @@
       if (idField) idField.style.opacity = '1';
     }
     hideScanNote();
-    if (photographed) showFilledReview('concrete', values);
+    if (photographed) await showFilledReview('concrete', values);
     if (typeof showToast === 'function') showToast('Next concrete sample is ' + number + '. Nothing is saved until you confirm.', 'info');
   }
 
