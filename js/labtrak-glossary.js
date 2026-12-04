@@ -68,7 +68,15 @@
 
   const CLOSE = 0.78;
   const SUGGEST = 0.62;
+  const RECENT_BOOST = 0.12;
+  const RECENT_LIMIT = 40;
   const SKIP = { 'n/a': 1, na: 1, none: 1, tbd: 1, '-': 1, '—': 1, '--': 1, '.': 1 };
+  const TECH_NAME_FIELDS = ['technician', 'sampled_by', 'agg_sampled_by'];
+  const TECH_RECORD_KEYS = [
+    'sampled_by', 'sampledBy', 'reported_by', 'reviewed_by', 'qa_supervisor',
+    'ia_supervisor', 'geo_engineer', 'tested_by', 'operator', 'techBreak',
+    'tech_break', 'technician'
+  ];
 
   function kindForField(field) {
     if (field && field.glossary) return field.glossary;
@@ -194,36 +202,86 @@
     };
   }
 
-  function matchField(raw, terms) {
-    const text = String(raw == null ? '' : raw).trim();
-    const empty = {
-      raw: text,
-      term: text,
-      score: 0,
+  function preferredList(preferred) {
+    if (!preferred) return [];
+    if (Array.isArray(preferred)) return preferred;
+    if (Array.isArray(preferred.preferred)) return preferred.preferred;
+    return [];
+  }
+
+  function preferredSet(preferred) {
+    const set = {};
+    preferredList(preferred).forEach(function (item) {
+      const term = typeof item === 'string' ? item : (item && item.term);
+      if (usableTerm(term)) set[normalize(term)] = true;
+    });
+    return set;
+  }
+
+  function matchCandidate(raw, term, score, recent) {
+    return {
+      raw: raw,
+      term: term,
+      score: score,
       used: false,
-      status: 'none'
+      status: 'none',
+      recent: !!recent
     };
-    if (!text || !usableTerm(text) || !terms || !terms.length) return empty;
-    let best = empty;
-    for (let i = 0; i < terms.length; i++) {
-      const term = typeof terms[i] === 'string' ? terms[i] : (terms[i] && terms[i].term);
-      if (!usableTerm(term)) continue;
+  }
+
+  function matchField(raw, terms, preferred) {
+    const text = String(raw == null ? '' : raw).trim();
+    const empty = matchCandidate(text, text, 0, false);
+    if (!text || !usableTerm(text)) return empty;
+    const pref = preferredSet(preferred);
+    const pool = [];
+    const seen = {};
+    function addTerm(item) {
+      const term = typeof item === 'string' ? item : (item && item.term);
+      if (!usableTerm(term)) return;
+      const key = normalize(term);
+      if (seen[key]) return;
+      seen[key] = true;
+      pool.push(term);
+    }
+    (terms || []).forEach(addTerm);
+    preferredList(preferred).forEach(addTerm);
+    if (!pool.length) return empty;
+    let bestAny = empty;
+    let bestAnyEff = -1;
+    let bestUsable = null;
+    let bestUsableEff = -1;
+    for (let i = 0; i < pool.length; i++) {
+      const term = pool[i];
       const score = scorePair(text, term);
-      if (score > best.score) best = { raw: text, term: term, score: score, used: false, status: 'none' };
+      const recent = !!pref[normalize(term)];
+      const effective = score + (recent ? RECENT_BOOST : 0);
+      const candidate = matchCandidate(text, term, score, recent);
+      if (effective > bestAnyEff) {
+        bestAny = candidate;
+        bestAnyEff = effective;
+      }
+      if (closeEnoughToUse(text, term, score) || score >= 0.999) {
+        if (effective > bestUsableEff) {
+          bestUsable = candidate;
+          bestUsableEff = effective;
+        }
+      }
     }
-    if (best.score >= 0.999) {
-      best.used = normalize(best.term) !== normalize(text) ? true : best.term !== text;
-      best.status = best.term === text ? 'exact' : 'close';
-      return best;
+    const pick = bestUsable || bestAny;
+    if (pick.score >= 0.999) {
+      pick.used = normalize(pick.term) !== normalize(text) ? true : pick.term !== text;
+      pick.status = pick.term === text ? 'exact' : 'close';
+      return pick;
     }
-    if (closeEnoughToUse(text, best.term, best.score)) {
-      best.used = best.term !== text;
-      best.status = 'close';
-      return best;
+    if (bestUsable && closeEnoughToUse(text, bestUsable.term, bestUsable.score)) {
+      bestUsable.used = bestUsable.term !== text;
+      bestUsable.status = 'close';
+      return bestUsable;
     }
-    if (best.score >= SUGGEST) {
-      best.status = 'suggest';
-      return best;
+    if (pick.score >= SUGGEST) {
+      pick.status = 'suggest';
+      return pick;
     }
     return empty;
   }
@@ -237,7 +295,24 @@
     return out;
   }
 
-  function applyToValues(fields, values, rows) {
+  function mergeTermRows(rows, extra) {
+    const out = [];
+    const seen = {};
+    function add(row) {
+      if (!row || row.active === false || !usableTerm(row.term)) return;
+      const key = (row.kind || '') + '\0' + normalize(row.term);
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push(row);
+    }
+    (rows || []).forEach(add);
+    (extra || []).forEach(add);
+    return out;
+  }
+
+  function applyToValues(fields, values, rows, opts) {
+    const recentRows = (opts && opts.recentRows) || [];
+    const merged = mergeTermRows(rows, recentRows);
     const next = {};
     const matches = {};
     Object.keys(values || {}).forEach(function (key) { next[key] = values[key]; });
@@ -246,7 +321,7 @@
       const id = field && field.id;
       if (!kind || !id) return;
       const raw = values && values[id] != null ? values[id] : '';
-      const match = matchField(raw, termsByKind(rows, kind));
+      const match = matchField(raw, termsByKind(merged, kind), termsByKind(recentRows, kind));
       match.kind = kind;
       match.field = id;
       if (match.status === 'none') return;
@@ -420,17 +495,143 @@
     return rows;
   }
 
+  function collectFromReports(stores) {
+    const rows = [];
+    rows._seen = {};
+    const src = stores || {};
+    (src.samples || []).forEach(function (s) { harvestSample(rows, s); });
+    (src.fieldTests || []).forEach(function (t) { harvestFieldTest(rows, t); });
+    (src.cores || src.coreDrills || []).forEach(function (c) { harvestCore(rows, c); });
+    (src.concreteSets || []).forEach(function (c) { harvestConcrete(rows, c); });
+    delete rows._seen;
+    return rows;
+  }
+
+  function uniqueNames(list) {
+    const out = [];
+    const seen = {};
+    (list || []).forEach(function (name) {
+      const trimmed = String(name == null ? '' : name).replace(/\s+/g, ' ').trim();
+      if (!usableTerm(trimmed)) return;
+      const key = normalize(trimmed);
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push(trimmed);
+    });
+    return out;
+  }
+
+  function techNamesFrom(values, loginName) {
+    const fromSheet = [];
+    TECH_NAME_FIELDS.forEach(function (id) {
+      const value = values && values[id];
+      if (value != null && String(value).trim()) fromSheet.push(value);
+    });
+    const sheet = uniqueNames(fromSheet);
+    if (sheet.length) return sheet;
+    return uniqueNames(loginName ? [loginName] : []);
+  }
+
+  function nameMatches(a, b) {
+    const na = normalize(a);
+    const nb = normalize(b);
+    if (!na || !nb) return false;
+    if (na === nb) return true;
+    if (scorePair(a, b) >= 0.86) return true;
+    const ta = na.split(' ').filter(Boolean);
+    const tb = nb.split(' ').filter(Boolean);
+    const lastA = ta[ta.length - 1] || '';
+    const lastB = tb[tb.length - 1] || '';
+    if (lastA && lastB && lastA === lastB && lastA.length >= 4) return true;
+    if (ta.length === 1 && tb.indexOf(ta[0]) >= 0 && ta[0].length >= 4) return true;
+    if (tb.length === 1 && ta.indexOf(tb[0]) >= 0 && tb[0].length >= 4) return true;
+    return false;
+  }
+
+  function pushTechName(out, value) {
+    if (value != null && String(value).trim()) out.push(String(value).trim());
+  }
+
+  function namesFromRecord(rec, out) {
+    if (!rec || typeof rec !== 'object') return;
+    TECH_RECORD_KEYS.forEach(function (key) { pushTechName(out, rec[key]); });
+    if (rec.lab_data && typeof rec.lab_data === 'object') {
+      namesFromRecord(rec.lab_data, out);
+      const techs = rec.lab_data.section_techs;
+      if (techs && typeof techs === 'object') {
+        Object.keys(techs).forEach(function (sec) {
+          const list = techs[sec];
+          if (Array.isArray(list)) list.forEach(function (name) { pushTechName(out, name); });
+          else pushTechName(out, list);
+        });
+      }
+    }
+    namesFromRecord(rec.nuclear_data, out);
+    namesFromRecord(rec.density_data, out);
+    (rec.cylinders || []).forEach(function (cyl) { namesFromRecord(cyl, out); });
+  }
+
+  function recTouchesTech(rec, names) {
+    if (!rec || !names || !names.length) return false;
+    const found = [];
+    namesFromRecord(rec, found);
+    for (let i = 0; i < found.length; i++) {
+      for (let j = 0; j < names.length; j++) {
+        if (nameMatches(found[i], names[j])) return true;
+      }
+    }
+    return false;
+  }
+
+  function recencyMs(rec) {
+    if (!rec) return 0;
+    const keys = ['created_at', 'updated_at', 'sampled_at', 'sample_date', 'test_date', 'cast_date', 'date'];
+    for (let i = 0; i < keys.length; i++) {
+      const t = Date.parse(rec[keys[i]] || '');
+      if (!isNaN(t)) return t;
+    }
+    return 0;
+  }
+
+  function pickRecentForTech(list, names, limit) {
+    const cap = limit || RECENT_LIMIT;
+    return (list || [])
+      .filter(function (rec) { return recTouchesTech(rec, names); })
+      .sort(function (a, b) { return recencyMs(b) - recencyMs(a); })
+      .slice(0, cap);
+  }
+
+  function recentReportsForTech(stores, names, limit) {
+    const src = stores || {};
+    return {
+      samples: pickRecentForTech(src.samples, names, limit),
+      fieldTests: pickRecentForTech(src.fieldTests, names, limit),
+      cores: pickRecentForTech(src.cores || src.coreDrills, names, limit),
+      concreteSets: pickRecentForTech(src.concreteSets, names, limit)
+    };
+  }
+
+  function collectRecentForTech(stores, names, limit) {
+    if (!names || !names.length) return [];
+    return collectFromReports(recentReportsForTech(stores, names, limit));
+  }
+
   function formatScore(score) {
     return Math.round((score || 0) * 100) + '%';
   }
 
   function noteForMatch(match) {
     if (!match || match.status === 'none') return '';
-    if (match.status === 'exact') return 'Known ' + (match.kind || 'term') + '.';
-    if (match.status === 'close') {
-      return 'Read as ' + match.raw + ' · used ' + match.term + ' (' + formatScore(match.score) + ')';
+    const via = match.recent ? ', from this technician\'s recent samples' : '';
+    if (match.status === 'exact') {
+      return match.recent
+        ? 'Known ' + (match.kind || 'term') + ' from this technician\'s recent samples.'
+        : 'Known ' + (match.kind || 'term') + '.';
     }
-    return 'Read as ' + match.raw + ' · closest ' + match.term + ' (' + formatScore(match.score) + ')';
+    if (match.status === 'close') {
+      return 'Read as ' + match.raw + ' · used ' + match.term + ' (' + formatScore(match.score) + via + ')';
+    }
+    return 'Read as ' + match.raw + ' · closest ' + match.term + ' (' + formatScore(match.score) + via + ')';
   }
 
   return {
@@ -438,6 +639,8 @@
     FIELD_KIND: FIELD_KIND,
     CLOSE: CLOSE,
     SUGGEST: SUGGEST,
+    RECENT_BOOST: RECENT_BOOST,
+    RECENT_LIMIT: RECENT_LIMIT,
     kindForField: kindForField,
     normalize: normalize,
     ocrFold: ocrFold,
@@ -445,6 +648,12 @@
     matchField: matchField,
     applyToValues: applyToValues,
     collectFromLabTrak: collectFromLabTrak,
+    collectFromReports: collectFromReports,
+    collectRecentForTech: collectRecentForTech,
+    recentReportsForTech: recentReportsForTech,
+    techNamesFrom: techNamesFrom,
+    recTouchesTech: recTouchesTech,
+    nameMatches: nameMatches,
     makeRow: makeRow,
     rowId: rowId,
     usableTerm: usableTerm,
