@@ -8,6 +8,7 @@
 
   const Sheets = window.LabTrakHandSheet;
   const Next = window.LabTrakNextSample;
+  const Glossary = window.LabTrakGlossary;
   const AI_FUNCTION = 'labtrak-ai';
   const AI_MODEL = 'claude-sonnet-4-20250514';
   let pending = null;
@@ -290,6 +291,43 @@
     return parsed;
   }
 
+  async function glossaryRows() {
+    if (typeof window.pullLabTrakGlossary === 'function') {
+      try { await window.pullLabTrakGlossary(); } catch (e) {}
+    }
+    if (Array.isArray(window.LabTrakGlossaryRows) && window.LabTrakGlossaryRows.length) {
+      return window.LabTrakGlossaryRows;
+    }
+    const client = database();
+    if (!client || !client.from) return [];
+    try {
+      const res = await client.from('labtrak_glossary').select('id,kind,term,term_norm,origin,active').eq('active', true);
+      if (res.error || !res.data) return [];
+      window.LabTrakGlossaryRows = res.data;
+      return res.data;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function scoreRead(sheet, values, rows) {
+    if (!Glossary || typeof Glossary.applyToValues !== 'function') {
+      return { values: values, matches: {} };
+    }
+    return Glossary.applyToValues(Sheets.fieldsOf(sheet), values, rows || []);
+  }
+
+  function matchNoteHtml(fieldId, match) {
+    if (!match || match.status === 'none') return '';
+    const note = Glossary && Glossary.noteForMatch ? Glossary.noteForMatch(match) : '';
+    if (!note) return '';
+    const keep = match.raw && match.raw !== match.term
+      ? ' <button type="button" class="hs-field-keep" data-hs-keep="' + esc(fieldId) + '">Keep the read</button>'
+      : '';
+    const cls = match.status === 'suggest' ? 'hs-field-note suggest' : 'hs-field-note matched';
+    return '<div class="' + cls + '">' + esc(note) + keep + '</div>';
+  }
+
   async function readPhoto(kind, file) {
     if (!Sheets) return;
     const sheet = Sheets.sheetById(kind);
@@ -299,9 +337,10 @@
       const image = await compressImage(file);
       const raw = await callLabTrakAI(Sheets.buildPrompt(sheet), image);
       const values = Sheets.normalizeRead(sheet, raw);
-      pending = { kind: kind, values: values };
-      rememberRead(kind, values);
-      showReview(sheet, values);
+      const scored = scoreRead(sheet, values, await glossaryRows());
+      pending = { kind: kind, values: scored.values, matches: scored.matches, rawValues: values };
+      rememberRead(kind, scored.values);
+      showReview(sheet, scored.values, scored.matches);
       setStatus(kind, 'Review the read. Nothing is saved until you confirm.');
     } catch (e) {
       pending = null;
@@ -310,7 +349,7 @@
     }
   }
 
-  function showReview(sheet, values) {
+  function showReview(sheet, values, matches) {
     const body = document.getElementById('hsReviewFields');
     const title = document.getElementById('hsReviewTitle');
     const overlay = document.getElementById('hsReview');
@@ -319,14 +358,27 @@
     const lead = document.getElementById('hsReviewLead');
     const confirmBtn = document.getElementById('hsConfirmBtn');
     const noun = sheet.id === 'concrete' ? 'set' : 'sample';
-    if (lead) lead.textContent = 'Check every box. Nothing becomes a ' + noun + ' until you confirm.';
+    if (lead) lead.textContent = 'Check every box. Known terms from the shared glossary replace sloppy handwriting when they score close. Nothing becomes a ' + noun + ' until you confirm.';
     if (confirmBtn) confirmBtn.textContent = 'Confirm and create ' + noun;
+    const notes = matches || (pending && pending.matches) || {};
     body.innerHTML = Sheets.fieldsOf(sheet).map(function (field) {
       const value = values[field.id] || '';
       const inputType = field.kind === 'date' ? 'date' : (field.kind === 'time' ? 'time' : 'text');
       return '<label class="hs-field"><span>' + esc(field.label) + '</span>' +
-        '<input data-hs-field="' + esc(field.id) + '" type="' + inputType + '" value="' + esc(value) + '"></label>';
+        '<input data-hs-field="' + esc(field.id) + '" type="' + inputType + '" value="' + esc(value) + '">' +
+        matchNoteHtml(field.id, notes[field.id]) + '</label>';
     }).join('');
+    body.querySelectorAll('[data-hs-keep]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        const id = btn.getAttribute('data-hs-keep');
+        const match = pending && pending.matches && pending.matches[id];
+        const input = body.querySelector('[data-hs-field="' + id + '"]');
+        if (!input || !match) return;
+        input.value = match.raw || '';
+        btn.parentNode.textContent = 'Kept the read: ' + (match.raw || '');
+      });
+    });
     overlay.hidden = false;
     const first = body.querySelector('input');
     if (first) first.focus();
@@ -408,6 +460,9 @@
     try {
       if (pending.kind === 'concrete') await confirmConcrete(values);
       else await confirmField(values, pending.kind);
+      if (pending === null && typeof window.glossaryRememberReport === 'function') {
+        try { window.glossaryRememberReport(values); } catch (e) {}
+      }
     } finally {
       confirmBusy = false;
     }
@@ -596,9 +651,10 @@
   function showFilledReview(kind, values) {
     const sheet = Sheets && Sheets.sheetById(kind);
     if (!sheet) return;
-    pending = { kind: kind, values: values };
-    rememberRead(kind, values);
-    showReview(sheet, values);
+    const scored = scoreRead(sheet, values, window.LabTrakGlossaryRows || []);
+    pending = { kind: kind, values: scored.values, matches: scored.matches, rawValues: values };
+    rememberRead(kind, scored.values);
+    showReview(sheet, scored.values, scored.matches);
   }
 
   async function openNewFieldSample(kind, photographed) {

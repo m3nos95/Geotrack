@@ -1229,6 +1229,14 @@ nav:not(#r18-nav), .nav-top-row { display: none !important; }
 .hs-field { display: block; margin-bottom: 10px; }
 .hs-field span { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
 .hs-field input { width: 100%; box-sizing: border-box; background: var(--panel); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 8px 10px; font-size: 16px; }
+.hs-field-note { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+.hs-field-note.matched { color: var(--accent2); }
+.hs-field-note.suggest { color: var(--gold); }
+.hs-field-keep { background: none; border: none; color: var(--accent2); cursor: pointer; font-size: 11px; padding: 0 0 0 6px; text-decoration: underline; font-family: inherit; }
+.gl-term-row { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; }
+.gl-term-kind { font-family: var(--mono); font-size: 9px; color: var(--muted); letter-spacing: 0.6px; text-transform: uppercase; width: 88px; flex-shrink: 0; }
+.gl-term-text { flex: 1; min-width: 0; font-size: 12px; color: var(--text); }
+.gl-term-origin { font-family: var(--mono); font-size: 9px; color: var(--muted); }
 #hsCameraVideo { width: 100%; max-height: 48vh; background: #041428; border-radius: 8px; object-fit: contain; }
 .hs-next-note { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: var(--panel); font-size: 14px; }
 @media (min-width: 760px) {
@@ -4619,6 +4627,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         <p style="color:var(--muted);font-size:12px;line-height:1.5;margin:0 0 12px;">
           A photographed Field Control or concrete sheet is read by the <strong style="color:var(--text);">labtrak-ai</strong> function.
           That function calls Anthropic. Enter the LabTrak product key for this browser. The Anthropic API key stays in the Supabase secret <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">ANTHROPIC_API_KEY</code>.
+          After the read, LabTrak scores contract numbers, technician names, and other known terms against the shared report glossary. Close matches show on the confirm-before-save review. Confirm is still the only save.
         </p>
         <div class="setup-field">
           <label for="aiKey">Product key</label>
@@ -4626,6 +4635,408 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         </div>
         <button class="btn-setup" type="button" onclick="saveAiKey()" style="margin-bottom:8px;">SAVE PRODUCT KEY</button>
         <div class="setup-err" id="aiKeyErr"></div>
+      </div>
+    </div>
+
+    <div class="user-mgmt-section setup-collapse" id="glossarySqlSection" data-setup-open="false" style="display:none;">
+      <button type="button" class="setup-collapse-hdr" onclick="toggleSetupSection(this)" aria-expanded="false">
+        <span class="setup-collapse-title">Report glossary</span>
+        <span class="setup-collapse-chevron" aria-hidden="true">▾</span>
+      </button>
+      <div class="setup-collapse-body">
+      <p style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:0 0 12px;line-height:1.6;">
+        One shared list of known report terms for every LabTrak login: contract numbers, project names, sources, contractors, technician names, materials, and similar fields.
+        One-time: copy the glossary SQL and run it in the Supabase SQL editor. The file is
+        <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supabase/migrations/20261204_labtrak_glossary.sql</code>.
+        <strong style="color:var(--text);">Refresh from LabTrak data</strong> reads saved soil, aggregate, field, and concrete reports — not only the projects list.
+        Photo-to-text then scores sloppy handwriting against this list on the confirm-before-save review. Nothing is saved until Confirm.
+      </p>
+      <button type="button" onclick="copyGlossarySql()"
+        style="margin-top:8px;width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);
+               padding:10px;font-family:var(--mono);font-size:10px;letter-spacing:1px;
+               border-radius:var(--radius);cursor:pointer;">
+        Copy Glossary SQL
+      </button>
+      <button type="button" onclick="glossaryRefreshFromLabTrak()"
+        style="margin-top:8px;width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);
+               padding:10px;font-family:var(--mono);font-size:10px;letter-spacing:1px;
+               border-radius:var(--radius);cursor:pointer;">
+        Refresh from LabTrak data
+      </button>
+      <p id="glossarySqlNote" style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:10px 0 0;line-height:1.5;"></p>
+      <div class="um-add-form" style="grid-template-columns:120px 1fr auto;margin-top:14px;">
+        <select id="gl_kind" aria-label="Glossary kind">
+          <option value="contract">Contract</option>
+          <option value="project">Project</option>
+          <option value="contractor">Contractor</option>
+          <option value="technician">Technician</option>
+          <option value="source">Source</option>
+          <option value="material">Material</option>
+          <option value="supplier">Supplier</option>
+          <option value="mix">Mix design</option>
+          <option value="road">Road</option>
+          <option value="location">Location</option>
+          <option value="county">County</option>
+          <option value="sample_type">Sample type</option>
+          <option value="class">Class</option>
+        </select>
+        <input type="text" id="gl_term" placeholder="Known term" maxlength="160" autocomplete="off">
+        <button type="button" class="btn-um-add" onclick="glossaryAddTerm()" style="grid-column:auto;padding:9px 12px;">Add</button>
+      </div>
+      <input type="search" id="gl_filter" placeholder="Filter glossary" oninput="renderGlossaryList()"
+        style="width:100%;box-sizing:border-box;background:var(--bg);border:1px solid var(--border);color:var(--text);
+               padding:8px 10px;border-radius:var(--radius-sm);font-family:var(--mono);font-size:11px;margin:10px 0 8px;">
+      <div id="glossaryTermList" style="max-height:280px;overflow:auto;"></div>
+      <pre id="glossarySql" style="display:none;">-- Shared LabTrak report glossary. Run once in the Supabase SQL editor.
+-- One copy for every login: contract numbers, project names, sources,
+-- contractors, technician names, and other known report terms.
+-- Photo-to-text scores sloppy handwriting against this list on the
+-- confirm-before-save review. Nothing is saved until Confirm.
+-- Safe to run again. Existing rows are kept.
+
+CREATE OR REPLACE FUNCTION public.st_current_role()
+RETURNS TEXT
+LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public
+AS $$
+  SELECT role FROM public.st_user_profiles
+  WHERE auth_user_id = auth.uid() AND active = TRUE
+  LIMIT 1
+$$;
+
+GRANT EXECUTE ON FUNCTION public.st_current_role() TO authenticated;
+
+CREATE TABLE IF NOT EXISTS public.labtrak_glossary (
+  id          TEXT PRIMARY KEY,
+  kind        TEXT NOT NULL,
+  term        TEXT NOT NULL,
+  term_norm   TEXT NOT NULL,
+  origin      TEXT NOT NULL DEFAULT 'seeded',
+  active      BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_by  TEXT NOT NULL DEFAULT '',
+  CONSTRAINT labtrak_glossary_kind_check
+    CHECK (kind IN (
+      'contract', 'project', 'contractor', 'technician', 'source',
+      'material', 'supplier', 'mix', 'road', 'location', 'county',
+      'sample_type', 'class'
+    )),
+  CONSTRAINT labtrak_glossary_origin_check
+    CHECK (origin IN ('seeded', 'manual', 'report')),
+  CONSTRAINT labtrak_glossary_term_len
+    CHECK (char_length(btrim(term)) BETWEEN 2 AND 160)
+);
+
+ALTER TABLE public.labtrak_glossary
+  ADD COLUMN IF NOT EXISTS term_norm TEXT;
+ALTER TABLE public.labtrak_glossary
+  ADD COLUMN IF NOT EXISTS origin TEXT NOT NULL DEFAULT 'seeded';
+ALTER TABLE public.labtrak_glossary
+  ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.labtrak_glossary
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+
+CREATE UNIQUE INDEX IF NOT EXISTS labtrak_glossary_kind_term_norm
+  ON public.labtrak_glossary (kind, term_norm);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'labtrak_glossary_kind_term_norm_key'
+  ) THEN
+    ALTER TABLE public.labtrak_glossary
+      ADD CONSTRAINT labtrak_glossary_kind_term_norm_key UNIQUE USING INDEX labtrak_glossary_kind_term_norm;
+  END IF;
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END $$;
+
+CREATE INDEX IF NOT EXISTS labtrak_glossary_kind_active
+  ON public.labtrak_glossary (kind) WHERE active = TRUE;
+
+ALTER TABLE public.labtrak_glossary ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "labtrak_glossary staff read" ON public.labtrak_glossary;
+DROP POLICY IF EXISTS "labtrak_glossary staff write" ON public.labtrak_glossary;
+DROP POLICY IF EXISTS "labtrak_glossary staff all" ON public.labtrak_glossary;
+
+CREATE POLICY "labtrak_glossary staff all" ON public.labtrak_glossary
+  FOR ALL TO authenticated
+  USING (
+    public.st_current_role() IS NOT NULL
+    AND public.st_current_role() NOT IN ('pm', 'supplier')
+  )
+  WITH CHECK (
+    public.st_current_role() IS NOT NULL
+    AND public.st_current_role() NOT IN ('pm', 'supplier')
+  );
+
+REVOKE ALL ON TABLE public.labtrak_glossary FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.labtrak_glossary TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.labtrak_glossary_norm(p_term TEXT)
+RETURNS TEXT
+LANGUAGE SQL IMMUTABLE
+AS $$
+  SELECT lower(btrim(regexp_replace(coalesce(p_term, ''), '\s+', ' ', 'g')))
+$$;
+
+CREATE OR REPLACE FUNCTION public.labtrak_glossary_put(
+  p_kind TEXT,
+  p_term TEXT,
+  p_origin TEXT DEFAULT 'seeded',
+  p_updated_by TEXT DEFAULT ''
+) RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_term TEXT := btrim(coalesce(p_term, ''));
+  v_norm TEXT;
+  v_role TEXT;
+  v_skip TEXT[] := ARRAY['n/a', 'na', 'none', 'tbd', '-', '—', '--', '.'];
+BEGIN
+  IF auth.uid() IS NOT NULL THEN
+    v_role := public.st_current_role();
+    IF v_role IS NULL OR v_role IN ('pm', 'supplier') THEN
+      RAISE EXCEPTION 'not allowed';
+    END IF;
+  END IF;
+  IF p_kind IS NULL OR v_term = '' OR char_length(v_term) < 2 OR char_length(v_term) > 160 THEN
+    RETURN FALSE;
+  END IF;
+  v_norm := public.labtrak_glossary_norm(v_term);
+  IF v_norm = '' OR v_norm = ANY (v_skip) THEN
+    RETURN FALSE;
+  END IF;
+  INSERT INTO public.labtrak_glossary (id, kind, term, term_norm, origin, updated_by)
+  VALUES (p_kind || ':' || v_norm, p_kind, v_term, v_norm, coalesce(nullif(p_origin, ''), 'seeded'), coalesce(p_updated_by, ''))
+  ON CONFLICT (kind, term_norm) DO NOTHING;
+  RETURN TRUE;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.labtrak_glossary_norm(TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.labtrak_glossary_put(TEXT, TEXT, TEXT, TEXT) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.labtrak_glossary_refresh(p_updated_by TEXT DEFAULT '')
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  n INTEGER := 0;
+  r RECORD;
+  t TEXT;
+  v_role TEXT;
+BEGIN
+  IF auth.uid() IS NOT NULL THEN
+    v_role := public.st_current_role();
+    IF v_role IS NULL OR v_role IN ('pm', 'supplier') THEN
+      RAISE EXCEPTION 'not allowed';
+    END IF;
+  END IF;
+  PERFORM public.labtrak_glossary_put('sample_type', 'Field Control', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('sample_type', 'Acceptance', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('sample_type', 'Verification', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('sample_type', 'Informational', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('county', 'New Castle', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('county', 'Kent', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('county', 'Sussex', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', '209B', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', '209C', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', 'GABC', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', 'Crushed Concrete', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', 'Millings', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', '#3', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', '#8', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', '#57', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', 'CBF', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', 'CBF Light', 'seeded', p_updated_by);
+
+  IF to_regclass('public.projects') IS NOT NULL THEN
+    FOR r IN
+      SELECT contract, fa_project, contractor, road, description, material_type,
+             reported_by, reviewed_by, qa_supervisor, geo_engineer
+      FROM public.projects
+      WHERE deleted_at IS NULL
+    LOOP
+      PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.fa_project, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.description, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('contractor', r.contractor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.reported_by, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.reviewed_by, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.qa_supervisor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.geo_engineer, 'seeded', p_updated_by);
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.samples') IS NOT NULL THEN
+    FOR r IN
+      SELECT contract, fa_project, contractor, road, location, source, material_type,
+             sampled_by, supplied_by, reported_by, reviewed_by, qa_supervisor,
+             ia_supervisor, geo_engineer, sample_type, lab_data, nuclear_data, density_data
+      FROM public.samples
+      WHERE deleted_at IS NULL
+      LIMIT 8000
+    LOOP
+      PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.fa_project, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('contractor', r.contractor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('location', r.location, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('source', r.source, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.reported_by, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.reviewed_by, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.qa_supervisor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.ia_supervisor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.geo_engineer, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('supplier', r.supplied_by, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('sample_type', r.sample_type, 'seeded', p_updated_by);
+      IF r.lab_data IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('material', r.lab_data->>'agg_type', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('technician', r.lab_data->>'reported_by', 'seeded', p_updated_by);
+        FOR t IN
+          SELECT jsonb_array_elements_text(e.value)
+          FROM jsonb_each(COALESCE(r.lab_data->'section_techs', '{}'::jsonb)) AS e
+          WHERE jsonb_typeof(e.value) = 'array'
+        LOOP
+          PERFORM public.labtrak_glossary_put('technician', t, 'seeded', p_updated_by);
+        END LOOP;
+      END IF;
+      IF r.nuclear_data IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('technician', r.nuclear_data->>'operator', 'seeded', p_updated_by);
+      END IF;
+      IF r.density_data IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('technician', r.density_data->>'tested_by', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('technician', r.density_data->>'reviewed_by', 'seeded', p_updated_by);
+      END IF;
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.field_tests') IS NOT NULL THEN
+    FOR r IN
+      SELECT contract, fa_project, contractor, road, location, material_type, sampled_by,
+             nuclear_data, density_data
+      FROM public.field_tests
+      LIMIT 4000
+    LOOP
+      PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.fa_project, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('contractor', r.contractor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('location', r.location, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
+      IF r.nuclear_data IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('technician', r.nuclear_data->>'operator', 'seeded', p_updated_by);
+      END IF;
+      IF r.density_data IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('technician', r.density_data->>'tested_by', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('technician', r.density_data->>'reviewed_by', 'seeded', p_updated_by);
+      END IF;
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.core_drills') IS NOT NULL THEN
+    FOR r IN
+      SELECT contract, road, location, station, layer_type, sampled_by
+      FROM public.core_drills
+      LIMIT 4000
+    LOOP
+      PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('location', r.location, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('location', r.station, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('material', r.layer_type, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.approved_sources') IS NOT NULL THEN
+    FOR r IN SELECT stockpile_location, material_type FROM public.approved_sources LOOP
+      PERFORM public.labtrak_glossary_put('source', r.stockpile_location, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.st_users') IS NOT NULL THEN
+    FOR r IN SELECT name FROM public.st_users LOOP
+      PERFORM public.labtrak_glossary_put('technician', r.name, 'seeded', p_updated_by);
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.st_user_profiles') IS NOT NULL THEN
+    FOR r IN SELECT display_name FROM public.st_user_profiles WHERE active = TRUE LOOP
+      PERFORM public.labtrak_glossary_put('technician', r.display_name, 'seeded', p_updated_by);
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.concrete_sets') IS NOT NULL THEN
+    FOR r IN
+      SELECT contract, fa_project, contractor, subcontractor, supplier, mix_design,
+             pour_location, sampled_by, concrete_class, county, plant, materials
+      FROM public.concrete_sets
+      LIMIT 4000
+    LOOP
+      PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.fa_project, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('contractor', r.contractor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('contractor', r.subcontractor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('supplier', r.supplier, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('mix', r.mix_design, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('location', r.pour_location, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('class', r.concrete_class, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('county', r.county, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('supplier', r.plant, 'seeded', p_updated_by);
+      IF r.materials IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('material', r.materials->>'cement1', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', r.materials->>'cement2', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', r.materials->>'cement3', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', r.materials->>'admix1', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', r.materials->>'aea', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', COALESCE(r.materials->>'fineAgg', r.materials->>'fine_agg'), 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', COALESCE(r.materials->>'coarseAgg', r.materials->>'coarse_agg'), 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('source', r.materials->>'water', 'seeded', p_updated_by);
+      END IF;
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.concrete_cylinders') IS NOT NULL THEN
+    FOR r IN SELECT tech_break FROM public.concrete_cylinders LIMIT 8000 LOOP
+      PERFORM public.labtrak_glossary_put('technician', r.tech_break, 'seeded', p_updated_by);
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.mix_designs') IS NOT NULL THEN
+    FOR r IN SELECT name, supplier, concrete_class, plant FROM public.mix_designs LOOP
+      PERFORM public.labtrak_glossary_put('mix', r.name, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('supplier', r.supplier, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('class', r.concrete_class, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('supplier', r.plant, 'seeded', p_updated_by);
+    END LOOP;
+  END IF;
+
+  SELECT count(*)::INTEGER INTO n FROM public.labtrak_glossary WHERE active = TRUE;
+  RETURN n;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.labtrak_glossary_refresh(TEXT) TO authenticated;
+
+SELECT public.labtrak_glossary_refresh('');
+
+NOTIFY pgrst, 'reload schema';
+</pre>
       </div>
     </div>
 
@@ -16216,6 +16627,9 @@ async function pullSharedOfficeSettings() {
       }
     } catch (e) {}
   }
+  if (typeof pullLabTrakGlossary === 'function') {
+    try { await pullLabTrakGlossary(); } catch (e) {}
+  }
   } finally {
     window._officeSyncReady = true;
   }
@@ -17999,7 +18413,7 @@ function showSetup() {
   updateComfortModeUI();
   const isAdmin = currentUser && currentUser.role === 'admin';
 
-  ['userMgmtSection','emailSettingsSection','manageTeamsSection','hubRestrictSection','approvalPathSection','teamAssignSection','contrakAccessSection','geotrakAccessSection','borelogSqlSection']
+  ['userMgmtSection','emailSettingsSection','manageTeamsSection','hubRestrictSection','approvalPathSection','teamAssignSection','contrakAccessSection','geotrakAccessSection','borelogSqlSection','glossarySqlSection']
     .forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
 
   showDataMaintenancePanel(isAdmin);
@@ -18100,6 +18514,7 @@ function applyPermissionUnlockUI() {
   showContrakAccessSection();
   showGeoTrakAccessSection();
   showBorelogSqlSection();
+  showGlossarySection();
 }
 
 
@@ -21524,6 +21939,380 @@ function copyBorelogSql() {
   if (typeof copyTextFallback === 'function' && copyTextFallback(sql)) done();
   else failed();
 }
+
+window.LabTrakGlossaryRows = window.LabTrakGlossaryRows || [];
+
+function glossaryWho() {
+  return (typeof currentUser === 'object' && currentUser && (currentUser.name || currentUser.id)) || '';
+}
+
+function glossaryKindLabel(id) {
+  const G = window.LabTrakGlossary;
+  if (G && G.KINDS) {
+    const hit = G.KINDS.find(function (k) { return k.id === id; });
+    if (hit) return hit.label;
+  }
+  return id || '';
+}
+
+function showGlossarySection() {
+  const sect = document.getElementById('glossarySqlSection');
+  if (!sect) return;
+  const show = !!(currentUser && currentUser.role === 'admin');
+  sect.style.display = show ? 'block' : 'none';
+  if (show) {
+    pullLabTrakGlossary().then(function () { renderGlossaryList(); });
+  }
+}
+
+function copySqlText(sql, okMsg, missingMsg, pre) {
+  const done = () => { if (typeof showToast === 'function') showToast(okMsg, 'success'); };
+  const failed = () => { if (pre) pre.style.display = 'block'; done(); };
+  if (!sql) {
+    if (typeof showToast === 'function') showToast(missingMsg, 'error');
+    return;
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(sql).then(done).catch(() => {
+      if (typeof copyTextFallback === 'function' && copyTextFallback(sql)) done();
+      else failed();
+    });
+    return;
+  }
+  if (typeof copyTextFallback === 'function' && copyTextFallback(sql)) done();
+  else failed();
+}
+
+async function copyGlossarySql() {
+  const pre = document.getElementById('glossarySql');
+  let sql = (pre && pre.textContent || '').trim();
+  try {
+    const res = await fetch('supabase/migrations/20261204_labtrak_glossary.sql', { cache: 'no-store' });
+    if (res.ok) {
+      const text = (await res.text()).trim();
+      if (text.indexOf('CREATE TABLE IF NOT EXISTS public.labtrak_glossary') >= 0) sql = text;
+    }
+  } catch (e) {}
+  if (!sql || sql.indexOf('CREATE TABLE IF NOT EXISTS public.labtrak_glossary') < 0) {
+    if (typeof showToast === 'function') showToast('The glossary SQL is missing from this page.', 'error');
+    return;
+  }
+  copySqlText(
+    sql,
+    'Glossary SQL copied. Paste it into the Supabase SQL editor and click Run. Once is enough.',
+    'The glossary SQL is missing from this page.',
+    pre
+  );
+}
+
+async function pullLabTrakGlossary() {
+  if (typeof db === 'undefined' || !db) return window.LabTrakGlossaryRows || [];
+  try {
+    const res = await db.from('labtrak_glossary')
+      .select('id,kind,term,term_norm,origin,active,updated_at')
+      .eq('active', true)
+      .order('kind')
+      .order('term');
+    if (res.error) {
+      window.__glossarySqlNeeded = true;
+      const note = document.getElementById('glossarySqlNote');
+      if (note) note.textContent = 'Copy the glossary SQL and run it once so every login shares this list.';
+      return window.LabTrakGlossaryRows || [];
+    }
+    window.__glossarySqlNeeded = false;
+    window.LabTrakGlossaryRows = res.data || [];
+    const note = document.getElementById('glossarySqlNote');
+    if (note) {
+      const n = window.LabTrakGlossaryRows.length;
+      note.textContent = n
+        ? n + ' known term' + (n === 1 ? '' : 's') + '. Shared for every login.'
+        : 'No terms yet. Refresh from LabTrak data, or add a term below.';
+    }
+    return window.LabTrakGlossaryRows;
+  } catch (e) {
+    window.__glossarySqlNeeded = true;
+    return window.LabTrakGlossaryRows || [];
+  }
+}
+
+function renderGlossaryList() {
+  const el = document.getElementById('glossaryTermList');
+  if (!el) return;
+  const q = String((document.getElementById('gl_filter') || {}).value || '').trim().toLowerCase();
+  const rows = (window.LabTrakGlossaryRows || []).filter(function (row) {
+    if (!row || row.active === false) return false;
+    if (!q) return true;
+    return String(row.term || '').toLowerCase().indexOf(q) >= 0
+      || String(row.kind || '').toLowerCase().indexOf(q) >= 0
+      || glossaryKindLabel(row.kind).toLowerCase().indexOf(q) >= 0;
+  });
+  if (!rows.length) {
+    el.innerHTML = '<div style="font-family:var(--mono);font-size:10px;color:var(--muted);padding:6px 0;">No matching terms.</div>';
+    return;
+  }
+  el.innerHTML = rows.map(function (row) {
+    const id = encodeURIComponent(row.id || '');
+    return '<div class="gl-term-row">' +
+      '<div class="gl-term-kind">' + ctEsc(glossaryKindLabel(row.kind)) + '</div>' +
+      '<div class="gl-term-text">' + ctEsc(row.term) + '</div>' +
+      '<div class="gl-term-origin">' + ctEsc(row.origin || '') + '</div>' +
+      '<button type="button" class="um-del" onclick="glossaryEditTerm(decodeURIComponent(\'' + id + '\'))" title="Edit" aria-label="Edit">✎</button>' +
+      '<button type="button" class="um-del" onclick="glossaryDeleteTerm(decodeURIComponent(\'' + id + '\'))" title="Remove" aria-label="Remove">✕</button>' +
+      '</div>';
+  }).join('');
+}
+
+async function glossaryUpsertRows(rows, opts) {
+  if (typeof db === 'undefined' || !db || !rows || !rows.length) return { ok: false, error: 'not connected' };
+  const payload = rows.map(function (row) {
+    return {
+      id: row.id,
+      kind: row.kind,
+      term: row.term,
+      term_norm: row.term_norm,
+      origin: row.origin || 'seeded',
+      active: row.active !== false,
+      updated_at: new Date().toISOString(),
+      updated_by: row.updated_by || glossaryWho()
+    };
+  });
+  const up = await db.from('labtrak_glossary').upsert(payload, {
+    onConflict: 'kind,term_norm',
+    ignoreDuplicates: !!(opts && opts.ignoreDuplicates)
+  });
+  if (up.error) {
+    window.__glossarySqlNeeded = true;
+    return { ok: false, error: up.error };
+  }
+  window.__glossarySqlNeeded = false;
+  return { ok: true };
+}
+
+async function glossaryAddTerm() {
+  const G = window.LabTrakGlossary;
+  const kindEl = document.getElementById('gl_kind');
+  const termEl = document.getElementById('gl_term');
+  const kind = kindEl && kindEl.value;
+  const term = termEl && termEl.value;
+  const row = G && G.makeRow ? G.makeRow(kind, term, 'manual') : null;
+  if (!row) {
+    if (typeof showToast === 'function') showToast('Enter a known term of at least two characters.', 'error');
+    return;
+  }
+  row.updated_by = glossaryWho();
+  const res = await glossaryUpsertRows([row], { ignoreDuplicates: false });
+  if (!res.ok) {
+    if (typeof showToast === 'function') showToast('Copy the glossary SQL and run it once, then add the term again.', 'error');
+    return;
+  }
+  if (termEl) termEl.value = '';
+  await pullLabTrakGlossary();
+  renderGlossaryList();
+  if (typeof showToast === 'function') showToast('Glossary term saved for every login', 'success');
+}
+
+async function glossaryEditTerm(id) {
+  const rows = window.LabTrakGlossaryRows || [];
+  const row = rows.find(function (r) { return r.id === id; });
+  if (!row) return;
+  const next = window.prompt('Edit glossary term', row.term);
+  if (next == null) return;
+  const G = window.LabTrakGlossary;
+  const updated = G && G.makeRow ? G.makeRow(row.kind, next, row.origin === 'seeded' ? 'manual' : (row.origin || 'manual')) : null;
+  if (!updated) {
+    if (typeof showToast === 'function') showToast('That term is too short.', 'error');
+    return;
+  }
+  updated.updated_by = glossaryWho();
+  if (updated.id !== row.id && typeof db !== 'undefined' && db) {
+    await db.from('labtrak_glossary').delete().eq('id', row.id);
+  }
+  const res = await glossaryUpsertRows([updated], { ignoreDuplicates: false });
+  if (!res.ok) {
+    if (typeof showToast === 'function') showToast('Could not save that term.', 'error');
+    return;
+  }
+  await pullLabTrakGlossary();
+  renderGlossaryList();
+  if (typeof showToast === 'function') showToast('Glossary term updated', 'success');
+}
+
+async function glossaryDeleteTerm(id) {
+  const rows = window.LabTrakGlossaryRows || [];
+  const row = rows.find(function (r) { return r.id === id; });
+  if (!row) return;
+  if (!window.confirm('Remove “' + row.term + '” from the shared glossary?')) return;
+  if (typeof db === 'undefined' || !db) return;
+  const res = await db.from('labtrak_glossary').delete().eq('id', id);
+  if (res.error) {
+    const hide = await db.from('labtrak_glossary').update({ active: false, updated_at: new Date().toISOString(), updated_by: glossaryWho() }).eq('id', id);
+    if (hide.error) {
+      if (typeof showToast === 'function') showToast('Could not remove that term.', 'error');
+      return;
+    }
+  }
+  await pullLabTrakGlossary();
+  renderGlossaryList();
+  if (typeof showToast === 'function') showToast('Glossary term removed', 'success');
+}
+
+function glossaryStoresFromPage() {
+  const users = (typeof _stUsersCache !== 'undefined' && _stUsersCache) ? _stUsersCache : [];
+  const mixes = (typeof mixDesigns === 'function') ? (mixDesigns() || [])
+    : ((typeof mixDesigns !== 'undefined' && Array.isArray(mixDesigns)) ? mixDesigns : []);
+  const sets = (typeof loadConcreteSets === 'function') ? (loadConcreteSets() || []) : [];
+  const sources = (typeof srcStockpiles !== 'undefined' && srcStockpiles && srcStockpiles.length)
+    ? srcStockpiles.map(function (name) { return { stockpile_location: name }; })
+    : [];
+  return {
+    projects: (typeof allProjects !== 'undefined' && allProjects) ? allProjects : [],
+    samples: (typeof allSamples !== 'undefined' && allSamples) ? allSamples : [],
+    fieldTests: (typeof window !== 'undefined' && window.allFieldTests) ? window.allFieldTests : [],
+    cores: (typeof window !== 'undefined' && window.allCoreDrills) ? window.allCoreDrills : [],
+    sources: sources,
+    materials: (typeof srcMaterials !== 'undefined' && srcMaterials) ? srcMaterials : [],
+    users: users,
+    concreteSets: sets,
+    mixes: mixes
+  };
+}
+
+async function glossarySelectPages(table, columns, apply) {
+  const out = [];
+  if (typeof db === 'undefined' || !db) return { rows: out, ok: false };
+  let from = 0;
+  const size = 1000;
+  while (from < 8000) {
+    let q = db.from(table).select(columns).range(from, from + size - 1);
+    if (apply) q = apply(q);
+    const res = await q;
+    if (res.error) return { rows: out, ok: false, error: res.error };
+    const rows = res.data || [];
+    out.push.apply(out, rows);
+    if (rows.length < size) break;
+    from += size;
+  }
+  return { rows: out, ok: true };
+}
+
+function glossaryMergeRows(fetched, local) {
+  const a = fetched && fetched.ok ? (fetched.rows || []) : [];
+  const b = local || [];
+  if (!a.length) return b;
+  if (!b.length) return a;
+  return a.concat(b);
+}
+
+async function glossaryFetchReportStores() {
+  const local = glossaryStoresFromPage();
+  if (typeof db === 'undefined' || !db) return local;
+  const sampleCols = 'contract,fa_project,contractor,road,location,source,material_type,sampled_by,supplied_by,reported_by,reviewed_by,qa_supervisor,ia_supervisor,geo_engineer,sample_type,lab_data,nuclear_data,density_data,deleted_at,test_category';
+  const fieldCols = 'contract,fa_project,contractor,road,location,material_type,sampled_by,nuclear_data,density_data,field_workflow';
+  const coreCols = 'contract,road,location,station,layer_type,sampled_by';
+  const concreteCols = 'contract,fa_project,contractor,subcontractor,supplier,mix_design,pour_location,sampled_by,concrete_class,county,plant,materials';
+  const cylCols = 'tech_break,set_id';
+  let samples, fieldTests, cores, concrete, cylinders, projects, sources;
+  try {
+    const fetched = await Promise.all([
+      glossarySelectPages('samples', sampleCols, function (q) { return q.is('deleted_at', null); }),
+      glossarySelectPages('field_tests', fieldCols),
+      glossarySelectPages('core_drills', coreCols),
+      glossarySelectPages('concrete_sets', concreteCols),
+      glossarySelectPages('concrete_cylinders', cylCols),
+      glossarySelectPages('projects', 'contract,fa_project,contractor,road,description,material_type,reported_by,reviewed_by,qa_supervisor,geo_engineer,deleted_at', function (q) { return q.is('deleted_at', null); }),
+      glossarySelectPages('approved_sources', 'stockpile_location,material_type')
+    ]);
+    samples = fetched[0];
+    fieldTests = fetched[1];
+    cores = fetched[2];
+    concrete = fetched[3];
+    cylinders = fetched[4];
+    projects = fetched[5];
+    sources = fetched[6];
+  } catch (e) {
+    return local;
+  }
+  const sets = glossaryMergeRows(concrete, local.concreteSets);
+  if (cylinders && cylinders.ok && cylinders.rows && cylinders.rows.length) {
+    const bySet = {};
+    cylinders.rows.forEach(function (row) {
+      if (!row || !row.set_id) return;
+      if (!bySet[row.set_id]) bySet[row.set_id] = [];
+      bySet[row.set_id].push(row);
+    });
+    sets.forEach(function (set) {
+      if (!set) return;
+      const extra = bySet[set.id];
+      if (extra && extra.length) set.cylinders = (set.cylinders || []).concat(extra);
+    });
+  }
+  return {
+    projects: glossaryMergeRows(projects, local.projects),
+    samples: glossaryMergeRows(samples, local.samples),
+    fieldTests: glossaryMergeRows(fieldTests, local.fieldTests),
+    cores: glossaryMergeRows(cores, local.cores),
+    sources: glossaryMergeRows(sources, local.sources),
+    materials: local.materials,
+    users: local.users,
+    concreteSets: sets,
+    mixes: local.mixes
+  };
+}
+
+async function glossaryRefreshFromLabTrak() {
+  const G = window.LabTrakGlossary;
+  const note = document.getElementById('glossarySqlNote');
+  if (note) note.textContent = 'Refreshing from saved soil, field, and concrete reports…';
+  let rpcOk = false;
+  if (typeof db !== 'undefined' && db && db.rpc) {
+    try {
+      const rpc = await db.rpc('labtrak_glossary_refresh', { p_updated_by: glossaryWho() });
+      if (!rpc.error) rpcOk = true;
+    } catch (e) {}
+  }
+  const stores = await glossaryFetchReportStores();
+  const collected = G && G.collectFromLabTrak ? G.collectFromLabTrak(stores) : [];
+  if (collected.length) {
+    const res = await glossaryUpsertRows(collected, { ignoreDuplicates: true });
+    if (!res.ok && !rpcOk) {
+      if (typeof showToast === 'function') showToast('Copy the glossary SQL and run it once, then refresh again.', 'error');
+      if (note) note.textContent = 'Copy the glossary SQL and run it once so every login shares this list.';
+      return;
+    }
+  } else if (!rpcOk && window.__glossarySqlNeeded) {
+    if (typeof showToast === 'function') showToast('Copy the glossary SQL and run it once, then refresh again.', 'error');
+    return;
+  }
+  const rows = await pullLabTrakGlossary();
+  renderGlossaryList();
+  if (typeof showToast === 'function') showToast('Glossary refreshed from soil, field, and concrete reports (' + (rows.length || 0) + ' terms)', 'success');
+}
+
+window.glossaryRememberReport = async function (values) {
+  const G = window.LabTrakGlossary;
+  if (!G || !values) return;
+  const rows = [];
+  Object.keys(values).forEach(function (id) {
+    const kind = G.kindForField(id);
+    const row = kind ? G.makeRow(kind, values[id], 'report') : null;
+    if (row) {
+      row.updated_by = glossaryWho();
+      rows.push(row);
+    }
+  });
+  if (!rows.length) return;
+  await glossaryUpsertRows(rows, { ignoreDuplicates: true });
+  await pullLabTrakGlossary();
+};
+
+window.pullLabTrakGlossary = pullLabTrakGlossary;
+window.copyGlossarySql = copyGlossarySql;
+window.glossaryAddTerm = glossaryAddTerm;
+window.glossaryEditTerm = glossaryEditTerm;
+window.glossaryDeleteTerm = glossaryDeleteTerm;
+window.glossaryRefreshFromLabTrak = glossaryRefreshFromLabTrak;
+window.renderGlossaryList = renderGlossaryList;
+window.showGlossarySection = showGlossarySection;
 
 function copyGeoTrakSql() {
   const pre = document.getElementById('geotrakSql');
@@ -54387,9 +55176,10 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
     </div>
   </div>
 </div>
+<script src="js/labtrak-glossary.js?v=20261204b"></script>
 <script src="js/next-sample.js?v=20261123b"></script>
-<script src="js/hand-sheet.js?v=20261124c"></script>
-<script src="js/hand-sheet-page.js?v=20261124a"></script>
+<script src="js/hand-sheet.js?v=20261204a"></script>
+<script src="js/hand-sheet-page.js?v=20261204a"></script>
 <script>
 (function () {
   function paintLabTrakLockup() {

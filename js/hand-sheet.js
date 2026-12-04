@@ -20,7 +20,7 @@
 
   const sharedHeader = [
     f('sample_number', 'Sample number', { wide: true, hint: 'Test number. One number in this box.' }),
-    f('contract', 'Contract number', { wide: true, hint: 'One contract number in this box.' })
+    f('contract', 'Contract number', { wide: true, glossary: 'contract', hint: 'One contract number in this box.' })
   ];
 
   const SOIL = {
@@ -33,23 +33,23 @@
       {
         title: 'Header',
         fields: sharedHeader.concat([
-          f('location', 'Road / location'),
-          f('material', 'Material type'),
-          f('technician', 'Technician'),
-          f('road', 'Road / route'),
+          f('location', 'Road / location', { glossary: 'location' }),
+          f('material', 'Material type', { glossary: 'material' }),
+          f('technician', 'Technician', { glossary: 'technician' }),
+          f('road', 'Road / route', { glossary: 'road' }),
           f('date', 'Date sampled', { kind: 'date' })
         ])
       },
       {
         title: 'Soil sample',
         fields: [
-          f('fa_project', 'F.A. project'),
-          f('contractor', 'Contractor'),
+          f('fa_project', 'F.A. project', { glossary: 'project' }),
+          f('contractor', 'Contractor', { glossary: 'contractor' }),
           f('depth', 'Depth'),
           f('elevation', 'Elevation'),
-          f('source', 'Source'),
+          f('source', 'Source', { glossary: 'source' }),
           f('method_placed', 'Method placed'),
-          f('sample_type', 'Type of sample', { hint: 'Field Control, Acceptance, Verification, or Informational' }),
+          f('sample_type', 'Type of sample', { glossary: 'sample_type', hint: 'Field Control, Acceptance, Verification, or Informational' }),
           f('remarks', 'Remarks', { wide: true }),
           f('special_requests', 'Special requests', { wide: true })
         ]
@@ -67,24 +67,24 @@
       {
         title: 'Header',
         fields: sharedHeader.concat([
-          f('agg_material', 'Material'),
-          f('agg_sampled_by', 'Sampled by'),
+          f('agg_material', 'Material', { glossary: 'material' }),
+          f('agg_sampled_by', 'Sampled by', { glossary: 'technician' }),
           f('agg_date', 'Date sampled', { kind: 'date' })
         ])
       },
       {
         title: 'Aggregate sample',
         fields: [
-          f('agg_size', 'Aggregate size'),
-          f('size_no', 'Size no.'),
+          f('agg_size', 'Aggregate size', { glossary: 'material' }),
+          f('size_no', 'Size no.', { glossary: 'material' }),
           f('lab_no', 'Lab no.'),
           f('est_qty', 'Est. quantity'),
-          f('sampled_at', 'Sampled at'),
+          f('sampled_at', 'Sampled at', { glossary: 'location' }),
           f('examined_for', 'Examined for'),
-          f('sampled_from', 'Sampled from'),
-          f('supplied_by', 'Supplied by'),
-          f('supply_location', 'Supply location'),
-          f('agg_contractor', 'Contractor')
+          f('sampled_from', 'Sampled from', { glossary: 'source' }),
+          f('supplied_by', 'Supplied by', { glossary: 'supplier' }),
+          f('supply_location', 'Supply location', { glossary: 'source' }),
+          f('agg_contractor', 'Contractor', { glossary: 'contractor' })
         ]
       }
     ]
@@ -101,17 +101,17 @@
         title: 'Pour',
         fields: [
           f('sample_number', 'Sample number', { wide: true, hint: 'Set ID. One value in this box.' }),
-          f('contract', 'Contract number', { wide: true, hint: 'One contract number in this box.' }),
-          f('fa_project', 'F.A. project'),
-          f('contractor', 'Contractor'),
-          f('supplier', 'Concrete supplier'),
-          f('mix_design', 'Mix design / class'),
-          f('pour_location', 'Pour location', { wide: true }),
+          f('contract', 'Contract number', { wide: true, glossary: 'contract', hint: 'One contract number in this box.' }),
+          f('fa_project', 'F.A. project', { glossary: 'project' }),
+          f('contractor', 'Contractor', { glossary: 'contractor' }),
+          f('supplier', 'Concrete supplier', { glossary: 'supplier' }),
+          f('mix_design', 'Mix design / class', { glossary: 'mix' }),
+          f('pour_location', 'Pour location', { wide: true, glossary: 'location' }),
           f('cast_date', 'Cast date', { kind: 'date' }),
           f('cast_time', 'Cast time', { kind: 'time' }),
           f('truck_no', 'Truck / load no.'),
           f('ticket_no', 'Ticket no.'),
-          f('sampled_by', 'Sampled by'),
+          f('sampled_by', 'Sampled by', { glossary: 'technician' }),
           f('tech_no', 'Technician no.')
         ]
       },
@@ -142,34 +142,34 @@
         fields: [
           f('test_no', 'Test no.'),
           f('section_no', 'Section no.'),
-          f('concrete_class', 'Class'),
-          f('county', 'County'),
+          f('concrete_class', 'Class', { glossary: 'class' }),
+          f('county', 'County', { glossary: 'county' }),
           f('cement_sks', 'Cement (SKS/CY)'),
           f('station', 'Station'),
           f('date_received', 'Date received', { kind: 'date' }),
-          f('subcontractor', 'Subcontractor'),
+          f('subcontractor', 'Subcontractor', { glossary: 'contractor' }),
           f('precast', 'Precast section', { hint: 'Yes or No' }),
-          f('cement1', 'Cement 1 brand'),
+          f('cement1', 'Cement 1 brand', { glossary: 'material' }),
           f('cement1_pct', 'Cement 1 %'),
-          f('cement2', 'Cement 2 brand'),
+          f('cement2', 'Cement 2 brand', { glossary: 'material' }),
           f('cement2_pct', 'Cement 2 %'),
-          f('cement3', 'Cement 3 brand'),
+          f('cement3', 'Cement 3 brand', { glossary: 'material' }),
           f('cement3_pct', 'Cement 3 %'),
-          f('admix1', 'Admix 1 brand'),
+          f('admix1', 'Admix 1 brand', { glossary: 'material' }),
           f('admix1_oz', 'Admix 1 oz/sk'),
-          f('admix2', 'Admix 2 brand'),
+          f('admix2', 'Admix 2 brand', { glossary: 'material' }),
           f('admix2_oz', 'Admix 2 oz/sk'),
-          f('admix3', 'Admix 3 brand'),
+          f('admix3', 'Admix 3 brand', { glossary: 'material' }),
           f('admix3_oz', 'Admix 3 oz/sk'),
-          f('admix4', 'Admix 4 brand'),
+          f('admix4', 'Admix 4 brand', { glossary: 'material' }),
           f('admix4_oz', 'Admix 4 oz/sk'),
-          f('aea', 'AEA brand'),
+          f('aea', 'AEA brand', { glossary: 'material' }),
           f('aea_oz', 'AEA oz/sk'),
-          f('water', 'Water source'),
-          f('fine_agg', 'Fine agg'),
-          f('coarse_agg', 'Coarse agg'),
+          f('water', 'Water source', { glossary: 'source' }),
+          f('fine_agg', 'Fine agg', { glossary: 'material' }),
+          f('coarse_agg', 'Coarse agg', { glossary: 'material' }),
           f('fibers', 'Fibers (lbs/cy)'),
-          f('plant', 'Plant / supplier detail'),
+          f('plant', 'Plant / supplier detail', { glossary: 'supplier' }),
           f('corr_factor', 'GGBFS corr. factor')
         ]
       }
