@@ -259,7 +259,10 @@
         if (!letterPreviewDirty) renderLetter();
         renderWarnings();
       });
-      el.addEventListener('blur', persistProject);
+      el.addEventListener('blur', () => {
+        persistProject();
+        if (id === 'ph-contract') scheduleLabtrakProjectCheck('blur');
+      });
     });
   }
 
@@ -2317,6 +2320,7 @@
     updateContractWarn();
     refreshSpecYearFromContract();
     persistProject();
+    scheduleLabtrakProjectCheck('import');
   }
 
   function renderImportPreview() {
@@ -2859,6 +2863,327 @@
     });
   }
 
+  let labtrakCheckTimer = null;
+  let labtrakPromptOpen = false;
+  let labtrakPromptResolver = null;
+  let labtrakPromptPromise = null;
+  let labtrakKnownOk = {};
+  let labtrakDismissed = {};
+
+  function contractKey(raw) {
+    return String(raw || '').trim().toLowerCase().replace(/[\s\-]/g, '');
+  }
+
+  function projectMatchesContract(project, contract) {
+    if (!project || !project.contract || !contract) return false;
+    const a = String(project.contract).trim();
+    const b = String(contract).trim();
+    if (a.toLowerCase() === b.toLowerCase()) return true;
+    const ka = contractKey(a);
+    const kb = contractKey(b);
+    return !!(ka && kb && ka === kb);
+  }
+
+  function readCachedLabtrakProjects() {
+    try {
+      const raw = localStorage.getItem('labtrak_cached_projects');
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list.filter(p => p && !p.deleted_at) : [];
+    } catch (e) { return []; }
+  }
+
+  function rememberLabtrakProject(row) {
+    if (!row || !row.contract) return;
+    const list = readCachedLabtrakProjects();
+    const idx = list.findIndex(p => (row.id && p.id === row.id) || projectMatchesContract(p, row.contract));
+    if (idx >= 0) list[idx] = Object.assign({}, list[idx], row);
+    else list.unshift(row);
+    try { localStorage.setItem('labtrak_cached_projects', JSON.stringify(list)); } catch (e) {}
+  }
+
+  function setLabtrakContractHint(msg) {
+    const el = document.getElementById('ph-labtrak-hint');
+    if (!el) return;
+    if (!msg) {
+      el.hidden = true;
+      el.textContent = '';
+      return;
+    }
+    el.hidden = false;
+    el.textContent = msg;
+  }
+
+  function clearMissingProjectStatus() {
+    setLabtrakContractHint('');
+    const el = document.getElementById('letter-save-status');
+    if (el && /create this project/i.test(el.textContent || '')) setLetterActionStatus('', 'blue');
+    const wrap = document.getElementById('import-status');
+    const txt = document.getElementById('import-status-text');
+    if (wrap && txt && /create this project/i.test(txt.textContent || '')) {
+      wrap.style.display = 'none';
+      txt.textContent = '';
+    }
+  }
+
+  function setSosProjStatus(msg) {
+    const el = document.getElementById('sos-proj-status');
+    if (el) el.textContent = msg || '';
+  }
+
+  function awardedRecord(contract) {
+    if (typeof SOSLists === 'undefined' || !SOSLists.lookupAwardedContract) return null;
+    try { return SOSLists.lookupAwardedContract(listsForEngine(), contract); }
+    catch (e) { return null; }
+  }
+
+  function findLabtrakProjectIn(list, contract) {
+    const rows = list || [];
+    return rows.find(p => projectMatchesContract(p, contract)) || null;
+  }
+
+  function peekLabtrakSession() {
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || '';
+        if (!k) continue;
+        if (k.indexOf('auth-token') === -1 && k.indexOf('supabase.auth') === -1) continue;
+        const v = localStorage.getItem(k);
+        if (v && /access_token/.test(v)) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  async function lookupLabtrakProject(contract) {
+    const want = String(contract || '').trim();
+    if (!want) return { found: false, project: null };
+    const cached = findLabtrakProjectIn(readCachedLabtrakProjects(), want);
+    if (cached) return { found: true, project: cached, from: 'cache' };
+    if (!peekLabtrakSession()) return { found: false, project: null, unsigned: true };
+    try {
+      const client = await labtrakClient();
+      const { data: sessionData } = await client.auth.getSession();
+      const session = sessionData && sessionData.session;
+      if (!session) return { found: false, project: null, unsigned: true };
+      const { data, error } = await client.from('projects').select('*').is('deleted_at', null);
+      if (error) return { found: false, project: null, error: error };
+      const list = data || [];
+      try { localStorage.setItem('labtrak_cached_projects', JSON.stringify(list)); } catch (e) {}
+      const hit = findLabtrakProjectIn(list, want);
+      return hit ? { found: true, project: hit, from: 'db' } : { found: false, project: null };
+    } catch (e) {
+      return { found: false, project: null, error: e };
+    }
+  }
+
+  function consumeLabtrakOpenContext() {
+    try {
+      const raw = sessionStorage.getItem('labtrak_sos_ctx');
+      if (!raw) return;
+      sessionStorage.removeItem('labtrak_sos_ctx');
+      const ctx = JSON.parse(raw);
+      if (!ctx || !ctx.contract) return;
+      if (!val('ph-contract').trim()) {
+        setVal('ph-contract', ctx.contract);
+        if (ctx.road && !val('ph-title').trim()) setVal('ph-title', ctx.road);
+        if (ctx.contractor && !val('ph-contractor').trim()) setVal('ph-contractor', ctx.contractor);
+        persistProject();
+        updateContractWarn();
+        refreshSpecYearFromContract();
+      }
+    } catch (e) {}
+  }
+
+  function applyCreatedProjectToSos(proj) {
+    if (!proj) return;
+    if (proj.contract) setVal('ph-contract', proj.contract);
+    if (proj.road) setVal('ph-title', proj.road);
+    if (proj.contractor) setVal('ph-contractor', proj.contractor);
+    persistProject();
+    updateContractWarn();
+    refreshSpecYearFromContract();
+    if (!letterPreviewDirty) renderLetter();
+    labtrakKnownOk[contractKey(proj.contract)] = true;
+    setLabtrakContractHint('');
+  }
+
+  function finishLabtrakPrompt(result) {
+    const modal = document.getElementById('labtrak-project-modal');
+    if (modal) modal.classList.remove('open');
+    labtrakPromptOpen = false;
+    labtrakPromptPromise = null;
+    const resolve = labtrakPromptResolver;
+    labtrakPromptResolver = null;
+    if (resolve) resolve(result || { ok: false, cancelled: true });
+  }
+
+  async function labtrakPmUsers() {
+    try {
+      const raw = localStorage.getItem('st_users');
+      const local = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(local) && local.length) {
+        const pms = local.filter(u => u && u.role === 'pm');
+        if (pms.length) return pms;
+      }
+    } catch (e) {}
+    try {
+      const client = await labtrakClient();
+      const { data } = await client.from('st_users').select('id,name,role');
+      return (data || []).filter(u => u && u.role === 'pm');
+    } catch (e) { return []; }
+  }
+
+  async function fillSosProjectManagerSelect(selected) {
+    const el = document.getElementById('sos-proj-manager');
+    if (!el) return;
+    const users = await labtrakPmUsers();
+    const current = String(selected || '').trim();
+    const known = users.some(u => String(u.id) === current);
+    const byName = users.find(u => u.name && current && u.name.trim().toLowerCase() === current.toLowerCase());
+    let html = '<option value="">No project manager</option>';
+    users.forEach(u => {
+      html += '<option value="' + esc(u.id) + '">' + esc(u.name || u.id) + '</option>';
+    });
+    if (current && !known && !byName) {
+      html += '<option value="' + esc(current) + '">' + esc(current) + ' (saved name)</option>';
+    }
+    el.innerHTML = html;
+    el.value = known ? current : (byName ? byName.id : current);
+  }
+
+  async function fillSosProjectModal(contract) {
+    const awarded = awardedRecord(contract);
+    setVal('sos-proj-contract', contract || '');
+    setVal('sos-proj-road', val('ph-title').trim() || (awarded && awarded.title) || '');
+    setVal('sos-proj-contractor', val('ph-contractor').trim() || '');
+    setVal('sos-proj-fa', (awarded && awarded.fap) || '');
+    setVal('sos-proj-email', '');
+    const track = document.getElementById('sos-proj-track');
+    if (track) track.checked = false;
+    setSosProjStatus('');
+    const copy = document.getElementById('sos-proj-copy');
+    if (copy) {
+      copy.textContent = 'This contract is not in LabTrak projects yet. Create it before you continue.';
+    }
+    fillSosProjectManagerSelect('');
+  }
+
+  function promptCreateLabtrakProject(contract) {
+    labtrakPromptPromise = new Promise(function (resolve) {
+      labtrakPromptOpen = true;
+      labtrakPromptResolver = resolve;
+      fillSosProjectModal(contract);
+      setLabtrakContractHint('Not in LabTrak projects yet — create it before you continue.');
+      openModal('labtrak-project-modal');
+    });
+    return labtrakPromptPromise;
+  }
+
+  function scheduleLabtrakProjectCheck(reason) {
+    if (applyingRemote) return;
+    clearTimeout(labtrakCheckTimer);
+    labtrakCheckTimer = setTimeout(function () {
+      ensureLabtrakProject({ reason: reason || 'check' });
+    }, 80);
+  }
+
+  async function ensureLabtrakProject(opts) {
+    const reason = (opts && opts.reason) || 'check';
+    const contract = val('ph-contract').trim();
+    if (!contract) {
+      clearMissingProjectStatus();
+      return { ok: true, skipped: true };
+    }
+    const key = contractKey(contract);
+    if (labtrakKnownOk[key]) {
+      clearMissingProjectStatus();
+      return { ok: true, existed: true };
+    }
+    if (labtrakPromptOpen && labtrakPromptPromise) return labtrakPromptPromise;
+    const looked = await lookupLabtrakProject(contract);
+    if (val('ph-contract').trim() !== contract) return ensureLabtrakProject(opts);
+    if (looked.found) {
+      labtrakKnownOk[key] = true;
+      clearMissingProjectStatus();
+      return { ok: true, existed: true, project: looked.project };
+    }
+    if (labtrakDismissed[key] && reason !== 'file') {
+      setLabtrakContractHint('Not in LabTrak projects yet — create it before you continue.');
+      return { ok: true, dismissed: true };
+    }
+    if (labtrakPromptOpen && labtrakPromptPromise) return labtrakPromptPromise;
+    return promptCreateLabtrakProject(contract);
+  }
+
+  window.cancelSosLabtrakProject = function () {
+    if (!labtrakPromptOpen && !document.getElementById('labtrak-project-modal')?.classList.contains('open')) return;
+    const contract = val('sos-proj-contract').trim() || val('ph-contract').trim();
+    if (contract) labtrakDismissed[contractKey(contract)] = true;
+    setLabtrakContractHint('Not in LabTrak projects yet — create it before you continue.');
+    finishLabtrakPrompt({ ok: false, cancelled: true });
+  };
+
+  window.saveSosLabtrakProject = async function () {
+    const gv = id => document.getElementById(id)?.value?.trim() || null;
+    const data = {
+      contract:           gv('sos-proj-contract'),
+      road:               gv('sos-proj-road'),
+      contractor:         gv('sos-proj-contractor'),
+      fa_project:         gv('sos-proj-fa'),
+      project_manager:    gv('sos-proj-manager'),
+      email_distribution: gv('sos-proj-email'),
+      track_sources:      document.getElementById('sos-proj-track')?.checked || false,
+    };
+    if (!data.contract) {
+      setSosProjStatus('Contract number is required');
+      return;
+    }
+    setSosProjStatus('Saving project…');
+    try {
+      const client = await labtrakClient();
+      const { data: sessionData } = await client.auth.getSession();
+      const session = sessionData && sessionData.session;
+      if (!session) {
+        setSosProjStatus('Sign in to LabTrak in this browser, then save the project.');
+        return;
+      }
+      let error;
+      ({ error } = await client.from('projects').insert(data));
+      if (error && /duplicate|unique/i.test(error.message || '')) {
+        const looked = await lookupLabtrakProject(data.contract);
+        if (looked.found) {
+          applyCreatedProjectToSos(looked.project);
+          finishLabtrakPrompt({ ok: true, existed: true, project: looked.project });
+          return;
+        }
+      }
+      if (error) {
+        const msg = error.message || 'Could not save the project.';
+        const roleHint = /row-level security|policy|42501|permission/i.test(msg)
+          ? ' Only administrators can create LabTrak projects.'
+          : '';
+        setSosProjStatus('Save failed: ' + msg + roleHint);
+        return;
+      }
+      rememberLabtrakProject(data);
+      const looked = await lookupLabtrakProject(data.contract);
+      const saved = looked.project || data;
+      applyCreatedProjectToSos(saved);
+      try {
+        if (window.opener && !window.opener.closed && typeof window.opener.loadProjects === 'function') {
+          window.opener.loadProjects();
+        }
+      } catch (e) {}
+      setLetterActionStatus('LabTrak project created for ' + data.contract + '.', 'green');
+      finishLabtrakPrompt({ ok: true, created: true, project: saved });
+    } catch (e) {
+      setSosProjStatus((e && e.message) || 'Could not save the project.');
+    }
+  };
+
+  window.ensureLabtrakProject = ensureLabtrakProject;
+  window.lookupLabtrakProject = lookupLabtrakProject;
+
   function scheduleWorkspacePush() {
     if (!workspaceReady || applyingRemote) return;
     clearTimeout(workspaceTimer);
@@ -3021,6 +3346,7 @@
       if (!session) {
         setLetterActionStatus('Sign in to LabTrak in this browser. Letters and libraries then load for every user.', 'blue');
         workspaceReady = true;
+        scheduleLabtrakProjectCheck('open');
         return;
       }
       const { data, error } = await client.from('labtrak_shared').select('payload').eq('id', 'sos').maybeSingle();
@@ -3030,14 +3356,17 @@
         if (missing) {
           setLetterActionStatus('Run supabase/migrations/20261107_labtrak_shared.sql in the Supabase SQL editor once so letters save for every browser.', 'red');
         }
+        scheduleLabtrakProjectCheck('open');
         return;
       }
       const remote = data && data.payload;
       if (workspaceHasWork(remote)) applyWorkspace(remote);
       workspaceReady = true;
       if (workspaceHasWork(remote) || workspaceHasWork(collectWorkspace())) pushWorkspace();
+      scheduleLabtrakProjectCheck('open');
     } catch (e) {
       workspaceReady = true;
+      scheduleLabtrakProjectCheck('open');
     }
   }
 
@@ -3046,6 +3375,11 @@
     const payload = letterLabtrakPayload();
     if (!payload.contract) {
       setLetterActionStatus('Enter the contract number. That number links the letter to the project.', 'red');
+      return;
+    }
+    const ensured = await ensureLabtrakProject({ reason: 'file' });
+    if (!ensured.ok) {
+      setLetterActionStatus('Create this project in LabTrak before you file the letter.', 'red');
       return;
     }
     window.saveLetterToLabtrak.busy = true;
@@ -3261,12 +3595,20 @@
   }
 
   document.querySelectorAll('.modal-backdrop').forEach(bd => {
-    bd.addEventListener('click', e => { if (e.target === bd) bd.classList.remove('open'); });
+    bd.addEventListener('click', e => {
+      if (e.target !== bd) return;
+      if (bd.id === 'labtrak-project-modal') {
+        cancelSosLabtrakProject();
+        return;
+      }
+      bd.classList.remove('open');
+    });
   });
 
   function initApp() {
     loadAuthor();
     loadProjectHeader();
+    consumeLabtrakOpenContext();
     wireProjectPersist();
     wireDropZone(document.getElementById('drop-zone'));
     document.querySelectorAll('.landing-drop').forEach(wireDropZone);

@@ -7,7 +7,16 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'deldot-sos.html'), 'utf
 assert.ok(!/pdf\.min\.js/.test(html), 'pdf.js must not load on page open');
 assert.ok(!/xlsx\.full\.min\.js/.test(html), 'SheetJS must not load on page open');
 assert.ok(!/cdn\.jsdelivr\.net/.test(html), 'no jsDelivr scripts on page open');
-assert.ok(/sos-app\.js\?v=20260909a/.test(html), 'cache-bust sos-app.js');
+assert.ok(/sos-app\.js\?v=20261204a/.test(html), 'cache-bust sos-app.js');
+assert.ok(/id="labtrak-project-modal"/.test(html), 'missing LabTrak project prompt lives on Source of Supply');
+assert.ok(/Contract No\. \*/.test(html), 'prompt uses the LabTrak contract field');
+assert.ok(/Contract Name \/ Road/.test(html), 'prompt uses the LabTrak road field');
+assert.ok(/id="sos-proj-contractor"/.test(html), 'prompt uses the LabTrak contractor field');
+assert.ok(/F\.A\. Project/.test(html), 'prompt uses the LabTrak FA project field');
+assert.ok(/id="sos-proj-manager"/.test(html), 'prompt uses the LabTrak project manager field');
+assert.ok(/Email Distribution/.test(html), 'prompt uses the LabTrak email distribution field');
+assert.ok(/Track Approved Sources/.test(html), 'prompt uses the LabTrak track-sources field');
+assert.ok(/SAVE PROJECT/.test(html), 'prompt saves through the LabTrak project action');
 assert.ok(/sos-formpdf\.js\?v=20260928a/.test(html), 'cache-bust sos-formpdf.js');
 assert.ok(/letter-export\.js\?v=20260908a/.test(html), 'cache-bust letter-export.js');
 assert.ok(/sos\.css\?v=20260908a/.test(html), 'cache-bust sos.css');
@@ -16,6 +25,14 @@ assert.ok(/id="file-input"[^>]*multiple/.test(html.replace(/\s+/g, ' ')), 'Impor
 assert.ok(/several files at once/.test(html), 'drop box tells Aaron he can drop more than one file');
 
 const app = fs.readFileSync(path.join(__dirname, 'sos-app.js'), 'utf8');
+assert.ok(/labtrak_cached_projects/.test(app), 'looks up the existing LabTrak projects store');
+assert.ok(/client\.from\('projects'\)\.insert\(data\)/.test(app), 'creates the project on the same LabTrak save path');
+assert.ok(/scheduleLabtrakProjectCheck\('blur'\)/.test(app), 'prompt after leaving the contract field');
+assert.ok(/scheduleLabtrakProjectCheck\('import'\)/.test(app), 'prompt after a contractor form fills the contract');
+assert.ok(/scheduleLabtrakProjectCheck\('open'\)/.test(app), 'prompt when a restored letter already has a contract');
+assert.ok(/ensureLabtrakProject\(\{ reason: 'file' \}\)/.test(app), 'prompt again before filing if the project is still missing');
+const persistWire = app.slice(app.indexOf("el.addEventListener('input'"), app.indexOf("el.addEventListener('blur'"));
+assert.ok(!/scheduleLabtrakProjectCheck/.test(persistWire), 'do not prompt on every keystroke');
 assert.ok(!/After you send the letter/.test(app), 'training copy is for already-issued letters, not a live send');
 assert.ok(/function fetchWithTimeout\(/.test(app), 'do not wait forever for start-sos.bat');
 assert.ok(/AbortController/.test(app), 'abort helper fetch if it hangs');
