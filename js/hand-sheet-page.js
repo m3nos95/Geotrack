@@ -10,7 +10,7 @@
   const Next = window.LabTrakNextSample;
   const Glossary = window.LabTrakGlossary;
   const AI_FUNCTION = 'labtrak-ai';
-  const AI_MODEL = 'claude-sonnet-4-20250514';
+  const AI_MODEL = 'claude-sonnet-5-5';
   let pending = null;
   let confirmBusy = false;
 
@@ -265,6 +265,21 @@
     }
   }
 
+  async function sheetReaderError(error) {
+    const fallback = (error && error.message) || 'Sheet reader failed';
+    const context = error && error.context;
+    if (!context) return fallback;
+    try {
+      const body = typeof context.json === 'function' ? await context.json() : context;
+      const nested = body && body.error;
+      const message = typeof nested === 'string' ? nested
+        : (nested && nested.message) || (body && body.message) || '';
+      const text = String(message || '').trim();
+      if (text) return text;
+    } catch (e) {}
+    return fallback;
+  }
+
   async function callLabTrakAI(prompt, image) {
     const databaseClient = database();
     if (!databaseClient || !databaseClient.functions || typeof databaseClient.functions.invoke !== 'function') {
@@ -283,7 +298,7 @@
       },
       headers: { 'x-labtrak-ai-key': featureKey }
     });
-    if (error) throw new Error(error.message || 'Sheet reader failed');
+    if (error) throw new Error(await sheetReaderError(error));
     if (!data) throw new Error('Sheet reader returned nothing');
     if (data.error) throw new Error(data.error.message || data.error);
     const parsed = parseAiJson(data.text || '');
