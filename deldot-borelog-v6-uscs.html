@@ -1035,7 +1035,7 @@ const DELDOT_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAADwCAYAA
    - Storage wrapper abstracted for future Supabase port
    ========================================================================= */
 const STORE_KEY = 'deldot_borelog_v2';
-const BORELOG_BUILD = '2026.12.04-device-sync';
+const BORELOG_BUILD = '2026.12.05-archive-full';
 const MAP_MIGRATE_KEY = 'deldot_borelog_gps_migrated_v2';
 const STORE_TS_KEY = 'deldot_borelog_v2_ts';
 const DE_STATE_PLANE = '+proj=lcc +lat_1=38.43333333333334 +lat_2=39.83333333333333 +lat_0=38 +lon_0=-75.41666666666666 +x_0=200000.99998984026 +y_0=0 +ellps=GRS80 +units=us-ft +no_defs';
@@ -1896,7 +1896,7 @@ async function fetchBorelogArchiveCards(db, boringRows) {
       .is('deleted_at', null)
       .not('archived_at', 'is', null));
     const borings = boringRows || await fetchAllBorelogRows(() =>
-      db.from('borelog_borings').select('project_id').is('deleted_at', null));
+      db.from('borelog_borings').select('id,project_id').is('deleted_at', null));
     return archiveCardsFromCloudRows(rows, borings);
   } catch (err) {
     if (borelogMissingArchiveColumn(err)) {
@@ -1924,27 +1924,60 @@ async function rememberBorelogArchiveCards(cards, keepIds) {
 }
 
 const BORELOG_PAGE = 1000;
+const BORELOG_PAGE_MIN = 20;
 const BORELOG_UPSERT_CHUNK = 80;
 
+function borelogRangeNotAllowed(err) {
+  const msg = String((err && (err.message || err.details || err.code || err)) || '');
+  return /PGRST103|416|not satisfiable|max.rows|requested range|range header/i.test(msg);
+}
+
+function borelogUpsertTooBig(err) {
+  const msg = String((err && (err.message || err.details || err.code || err)) || '');
+  return /payload|too large|request entity|413|statement timeout|bytes/i.test(msg);
+}
+
+/* Page until a request comes back empty. A short page is not "the last page":
+   PostgREST silently truncates to db-max-rows (often 30 or 1000). Asking for
+   1000 and getting 30 used to stop the loop, so VIEW ARCHIVE showed ~30 borings. */
 async function fetchAllBorelogRows(makeQuery, pageSize) {
-  const size = pageSize || BORELOG_PAGE;
+  let size = pageSize || BORELOG_PAGE;
   const rows = [];
+  const seen = new Set();
   let from = 0;
-  for (;;) {
-    const res = await makeQuery().range(from, from + size - 1);
+  while (from < 500000) {
+    let res;
+    try {
+      res = await makeQuery().order('id', { ascending: true }).range(from, from + size - 1);
+    } catch (err) {
+      if (borelogRangeNotAllowed(err) && size > BORELOG_PAGE_MIN) {
+        size = Math.max(BORELOG_PAGE_MIN, Math.floor(size / 2));
+        continue;
+      }
+      throw err;
+    }
     if (res.error) {
-      if (from === 0) {
-        const fallback = await makeQuery();
-        if (fallback.error) throw fallback.error;
-        return fallback.data || [];
+      if (borelogRangeNotAllowed(res.error) && size > BORELOG_PAGE_MIN) {
+        size = Math.max(BORELOG_PAGE_MIN, Math.floor(size / 2));
+        continue;
       }
       throw res.error;
     }
     const batch = res.data || [];
-    rows.push(...batch);
-    if (batch.length < size) break;
-    from += size;
-    if (from > 500000) break;
+    if (!batch.length) break;
+    if (batch[0] && batch[0].id != null) {
+      let added = 0;
+      batch.forEach(row => {
+        if (!row || row.id == null || seen.has(row.id)) return;
+        seen.add(row.id);
+        rows.push(row);
+        added++;
+      });
+      if (!added) break;
+    } else {
+      rows.push(...batch);
+    }
+    from += batch.length;
   }
   return rows;
 }
@@ -1956,10 +1989,18 @@ async function pushBorelogRows(db, table, rows) {
 }
 
 async function pushBorelogRowsChunked(db, table, rows, chunkSize) {
-  const size = chunkSize || BORELOG_UPSERT_CHUNK;
-  for (let i = 0; i < rows.length; i += size) {
+  let size = chunkSize || BORELOG_UPSERT_CHUNK;
+  let i = 0;
+  while (i < rows.length) {
     const err = await pushBorelogRows(db, table, rows.slice(i, i + size));
-    if (err) return err;
+    if (err) {
+      if (size > 1 && borelogUpsertTooBig(err)) {
+        size = Math.max(1, Math.floor(size / 2));
+        continue;
+      }
+      return err;
+    }
+    i += size;
   }
   return null;
 }
@@ -2002,6 +2043,16 @@ async function listBorelogArchivePayloadIds() {
     fromKeys = await new Promise((resolve, reject) => {
       const tx = idb.transaction(IDB_KV, 'readonly');
       const os = tx.objectStore(IDB_KV);
+      const prefix = 'deldot_borelog_archive:';
+      const take = (keys) => (keys || [])
+        .filter(key => typeof key === 'string' && key.startsWith(prefix))
+        .map(key => key.slice(prefix.length));
+      if (typeof os.getAllKeys === 'function') {
+        const req = os.getAllKeys();
+        req.onsuccess = () => resolve(take(req.result));
+        req.onerror = () => reject(req.error);
+        return;
+      }
       if (typeof os.openCursor !== 'function') { resolve([]); return; }
       const ids = [];
       const req = os.openCursor();
@@ -2009,7 +2060,6 @@ async function listBorelogArchivePayloadIds() {
         const cursor = e.target.result;
         if (!cursor) { resolve(ids); return; }
         const key = cursor.key;
-        const prefix = 'deldot_borelog_archive:';
         if (typeof key === 'string' && key.startsWith(prefix)) ids.push(key.slice(prefix.length));
         cursor.continue();
       };
@@ -2115,8 +2165,8 @@ async function migrateLocalArchivePacksToCloud() {
   const packs = await collectLocalArchivePacks();
   const uploaded = new Set();
   for (const pack of packs) {
-    await pushArchivedPack(pack);
-    if (pack.project && pack.project.id) uploaded.add(pack.project.id);
+    const status = await pushArchivedPack(pack);
+    if (status === 'saved' && pack.project && pack.project.id) uploaded.add(pack.project.id);
   }
   return uploaded;
 }
@@ -2179,11 +2229,31 @@ async function publishRestoredProject(payload) {
   }
 }
 
+async function refreshBorelogArchiveCardsFromCloud(db, boringRows, keepIds) {
+  if (!db || !_borelogArchiveColumn) return [];
+  try {
+    const cards = await fetchBorelogArchiveCards(db, boringRows);
+    await rememberBorelogArchiveCards(cards, keepIds);
+    return cards;
+  } catch (err) {
+    if (borelogMissingArchiveColumn(err)) {
+      _borelogArchiveColumn = false;
+      borelogSqlNeededToast();
+      return [];
+    }
+    console.warn('refreshBorelogArchiveCardsFromCloud:', err);
+    return [];
+  }
+}
+
 async function pullAndMergeBorelog() {
   const db = getBorelogSupabaseClient();
   if (!db) return false;
 
-  const [allProjects, allBorings, allSamples, pDelRows, bDelRows, sDelRows] = await Promise.all([
+  // Desktop leftover archive payloads must upload even if a later full pull fails.
+  const uploadedArchiveIds = await migrateLocalArchivePacksToCloud();
+
+  const [projRes, borRes, sampRes, pDelRes, bDelRes, sDelRes] = await Promise.allSettled([
     fetchAllBorelogRows(() => db.from('borelog_projects').select('*').is('deleted_at', null)),
     fetchAllBorelogRows(() => db.from('borelog_borings').select('*').is('deleted_at', null)),
     fetchAllBorelogRows(() => db.from('borelog_samples').select('*').is('deleted_at', null)),
@@ -2191,6 +2261,15 @@ async function pullAndMergeBorelog() {
     fetchAllBorelogRows(() => db.from('borelog_borings').select('id').not('deleted_at', 'is', null)),
     fetchAllBorelogRows(() => db.from('borelog_samples').select('id').not('deleted_at', 'is', null)),
   ]);
+  if (projRes.status === 'rejected') throw projRes.reason;
+  if (borRes.status === 'rejected') throw borRes.reason;
+  const allProjects = projRes.value || [];
+  const allBorings = borRes.value || [];
+  const allSamples = sampRes.status === 'fulfilled' ? (sampRes.value || []) : [];
+  if (sampRes.status === 'rejected') console.warn('borelog samples pull:', sampRes.reason);
+  const pDelRows = pDelRes.status === 'fulfilled' ? pDelRes.value : [];
+  const bDelRows = bDelRes.status === 'fulfilled' ? bDelRes.value : [];
+  const sDelRows = sDelRes.status === 'fulfilled' ? sDelRes.value : [];
 
   const archivedCloudProjects = _borelogArchiveColumn
     ? allProjects.filter(r => r && r.archived_at)
@@ -2199,7 +2278,7 @@ async function pullAndMergeBorelog() {
     ? allProjects.filter(r => r && !r.archived_at)
     : allProjects;
   const archiveCards = archiveCardsFromCloudRows(archivedCloudProjects, allBorings);
-  await rememberBorelogArchiveCards(archiveCards);
+  await rememberBorelogArchiveCards(archiveCards, uploadedArchiveIds);
   const archivedIds = archivedProjectIdSet();
 
   const pendingQueueDel = getBorelogQueueDeleteSets();
@@ -2275,8 +2354,13 @@ async function pullAndMergeBorelog() {
 
   // Desktop-only IndexedDB leftovers (never saved after PR 493) go into the shared database.
   await migrateLocalOpenCacheToCloud(cloudProjMap, cloudBorMap, cloudSampMap);
-  const uploadedArchiveIds = await migrateLocalArchivePacksToCloud();
-  if (uploadedArchiveIds.size) await rememberBorelogArchiveCards(archiveCards, uploadedArchiveIds);
+  const moreUploaded = await migrateLocalArchivePacksToCloud();
+  moreUploaded.forEach(id => uploadedArchiveIds.add(id));
+  if (uploadedArchiveIds.size) {
+    const lightBorings = await fetchAllBorelogRows(() =>
+      db.from('borelog_borings').select('id,project_id').is('deleted_at', null));
+    await refreshBorelogArchiveCardsFromCloud(db, lightBorings, uploadedArchiveIds);
+  }
 
   return true;
 }
@@ -2301,6 +2385,11 @@ async function initBorelogSync() {
     const archiveReady = await probeBorelogArchiveColumn(db);
     if (!archiveReady) borelogSqlNeededToast();
     await flushBorelogSyncQueue();
+    try {
+      await migrateLocalArchivePacksToCloud();
+    } catch (e) {
+      console.warn('leftover archive upload:', e);
+    }
     await pullAndMergeBorelog();
     await flushBorelogSyncQueue();
     updateBlSyncChip('ok', 'CLOUD');
@@ -2310,6 +2399,7 @@ async function initBorelogSync() {
   } catch (e) {
     console.warn('initBorelogSync:', e);
     updateBlSyncChip('pending', 'OFFLINE');
+    if (document.querySelector('#view-projects.active')) renderProjects();
   }
 }
 
@@ -3973,6 +4063,13 @@ function archiveCardLabel(card){
 function renderArchivedProjects(list){
   const cards = (_archiveIndex || []).slice().sort((a,b)=>
     (b.archived_at||'').localeCompare(a.archived_at||''));
+  const sub = document.querySelector('#view-projects .ph-sub');
+  const totalBorings = cards.reduce((n, card) => n + (Number(card && card.boring_count) || 0), 0);
+  if(sub){
+    sub.textContent = cards.length
+      ? (cards.length + ' project' + (cards.length===1?'':'s') + ' · ' + totalBorings + ' boring' + (totalBorings===1?'':'s'))
+      : 'Not loaded with the open projects';
+  }
   if(!cards.length){
     list.innerHTML = `<div class="empty-state"><div class="emoji">📦</div>No archived projects. Archive takes a project off the open list without deleting it.</div>`;
     return;
