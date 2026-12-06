@@ -1,0 +1,95 @@
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = path.join(__dirname, '..');
+const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
+
+assert.ok(sampletrack.includes("APP_BUILD = '2026.12.06-live-samples'"));
+assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.05-archive-full'"), 'do not regress BoreLog cache bust');
+assert.ok(sampletrack.includes('from += batch.length'));
+assert.ok(sampletrack.includes('A short page is not "the last page"'));
+assert.ok(sampletrack.includes('async function fetchAllLabtrakRows('));
+assert.ok(sampletrack.includes('async function pushLeftoverConcreteSets('));
+assert.ok(sampletrack.includes('function startLabtrakSampleLive('));
+assert.ok(sampletrack.includes('pushLeftoverLabtrakLocalRows'));
+assert.ok(sampletrack.includes("channel('labtrak-sample-live')"));
+assert.ok(!/select\('\*'\)\.is\('deleted_at', null\)\.order\('created_at', \{ ascending: false \}\)\.limit\(500\)/.test(sampletrack),
+  'sample list must not stop at a 500/30 row cap');
+assert.ok(sampletrack.includes('await fetchAllLabtrakRows(() => db.from(\'concrete_sets\')'));
+assert.ok(sampletrack.includes('await fetchAllLabtrakRows(() => db.from(\'concrete_cylinders\')'));
+assert.ok(sampletrack.includes('loadAllFieldTestsFromCloud'));
+assert.ok(sampletrack.includes('loadAllCoreDrillsFromCloud'));
+assert.strictEqual(borelog.includes('fetchAllLabtrakRows'), false, 'do not edit BoreLog');
+
+const start = sampletrack.indexOf('const LABTRAK_PAGE =');
+const end = sampletrack.indexOf('function sortLabtrakCreatedDesc(');
+assert.ok(start > 0 && end > start, 'fetchAllLabtrakRows block not found');
+const ctx = {};
+vm.createContext(ctx);
+vm.runInContext(sampletrack.slice(start, end) + '\nthis.fetchAllLabtrakRows = fetchAllLabtrakRows;', ctx);
+
+function silentMaxRows(allRows, maxRows) {
+  return function makeQuery() {
+    const q = {
+      order: function () { return q; },
+      range: async function (from, to) {
+        const want = Math.max(0, to - from + 1);
+        return { data: allRows.slice(from, from + Math.min(want, maxRows)), error: null };
+      }
+    };
+    return q;
+  };
+}
+
+function rangeErrorThenPage(allRows, maxRows) {
+  return function makeQuery() {
+    const q = {
+      order: function () { return q; },
+      range: async function (from, to) {
+        const want = Math.max(0, to - from + 1);
+        if (want > maxRows) {
+          return { data: null, error: { code: 'PGRST103', message: 'Requested range not satisfiable' } };
+        }
+        return { data: allRows.slice(from, to + 1), error: null };
+      }
+    };
+    return q;
+  };
+}
+
+(async function run() {
+  const soil = Array.from({ length: 87 }, (_, i) => ({ id: 's' + String(i).padStart(4, '0'), test_category: 'soil' }));
+  const agg = Array.from({ length: 41 }, (_, i) => ({ id: 'a' + String(i).padStart(4, '0'), test_category: 'aggregate' }));
+  const field = Array.from({ length: 63 }, (_, i) => ({ id: 'f' + String(i).padStart(4, '0') }));
+  const cores = Array.from({ length: 55 }, (_, i) => ({ id: 'c' + String(i).padStart(4, '0') }));
+  const concrete = Array.from({ length: 74 }, (_, i) => ({ id: 'k' + String(i).padStart(4, '0') }));
+  const all = soil.concat(agg, field, cores, concrete);
+
+  assert.strictEqual(all.slice(0, 30).length, 30, 'control: first page of 30');
+
+  const gotSilent = await ctx.fetchAllLabtrakRows(silentMaxRows(all, 30));
+  assert.strictEqual(gotSilent.length, 87 + 41 + 63 + 55 + 74, 'silent db-max-rows=30 must still return every sample type');
+  assert.strictEqual(gotSilent[0].id, 's0000');
+  assert.strictEqual(gotSilent[gotSilent.length - 1].id, 'k0073');
+
+  const gotErr = await ctx.fetchAllLabtrakRows(rangeErrorThenPage(all, 30));
+  assert.strictEqual(gotErr.length, all.length, 'PGRST103 oversize range must shrink and page through all rows');
+
+  const empty = await ctx.fetchAllLabtrakRows(silentMaxRows([], 30));
+  assert.strictEqual(empty.length, 0);
+
+  const small = await ctx.fetchAllLabtrakRows(silentMaxRows(soil.slice(0, 12), 30));
+  assert.strictEqual(small.length, 12);
+
+  const soilOnly = await ctx.fetchAllLabtrakRows(silentMaxRows(soil, 30));
+  assert.strictEqual(soilOnly.length, 87);
+
+  console.log('labtrak-sample-pages.test.js: ' + all.length + ' soil/agg/field/core/concrete rows past a 30-row cap');
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -9980,7 +9980,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.04-sheet-model';
+const APP_BUILD = '2026.12.06-live-samples';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -11661,30 +11661,30 @@ async function mapLoadCoreDrills(contract, fieldTestId) {
   const mergeRows = (rows) => (rows || []).forEach(bucket.add);
 
   try {
-    let query = db.from('core_drills').select(MAP_CORE_DRILL_SELECT);
-    if (fieldTestId) {
-      query = query.eq('field_test_id', fieldTestId);
-    } else if (contract) {
-      query = query.ilike('contract', contract.trim());
-    }
-    const { data, error } = await query;
-    if (!error) mergeRows(data);
-    else throw error;
-  } catch (e) {
-    try {
-      let query = db.from('core_drills').select('id,test_no,contract,core_no,gps_coordinates,layer_type,thickness_in,station,lane,field_test_id');
+    const data = await fetchAllLabtrakRows(() => {
+      let query = db.from('core_drills').select(MAP_CORE_DRILL_SELECT);
       if (fieldTestId) query = query.eq('field_test_id', fieldTestId);
       else if (contract) query = query.ilike('contract', contract.trim());
-      const { data } = await query;
+      return query;
+    });
+    mergeRows(data);
+  } catch (e) {
+    try {
+      const data = await fetchAllLabtrakRows(() => {
+        let query = db.from('core_drills').select('id,test_no,contract,core_no,gps_coordinates,layer_type,thickness_in,station,lane,field_test_id');
+        if (fieldTestId) query = query.eq('field_test_id', fieldTestId);
+        else if (contract) query = query.ilike('contract', contract.trim());
+        return query;
+      });
       mergeRows(data);
     } catch (e2) { console.warn('mapLoadCoreDrills:', e2); }
   }
 
   if (contract && fieldTestId) {
     try {
-      const { data } = await db.from('core_drills')
+      const data = await fetchAllLabtrakRows(() => db.from('core_drills')
         .select(MAP_CORE_DRILL_SELECT)
-        .ilike('contract', contract.trim());
+        .ilike('contract', contract.trim()));
       mergeRows(data);
     } catch (e3) { /* optional second pass */ }
   }
@@ -11721,18 +11721,16 @@ async function openProjectMap(contract, projectName, opts) {
   let allConc = [];
   if (db && contract) {
     try {
-      const { data: samples } = await db.from('samples')
+      mapSamples = await fetchAllLabtrakRows(() => db.from('samples')
         .select('*')
         .eq('contract', contract)
-        .or('archived.is.null,archived.eq.false');
-      mapSamples = samples || [];
+        .or('archived.is.null,archived.eq.false'));
     } catch (e) { mapSamples = []; }
 
     try {
-      const { data: concData } = await db.from('concrete_sets')
+      allConc = await fetchAllLabtrakRows(() => db.from('concrete_sets')
         .select('*')
-        .eq('contract', contract);
-      allConc = concData || [];
+        .eq('contract', contract));
     } catch (e) { allConc = []; }
   }
 
@@ -14010,36 +14008,32 @@ async function labMapFetchData() {
   if (!db) return store;
 
   try {
-    const { data: samples } = await db.from('samples')
+    const samples = await fetchAllLabtrakRows(() => db.from('samples')
       .select('*')
       .is('deleted_at', null)
       .or('archived.is.null,archived.eq.false')
-      .not('gps_coordinates', 'is', null)
-      .limit(4000);
+      .not('gps_coordinates', 'is', null));
     (samples || []).forEach(addSample);
   } catch (e) { console.warn('labMapFetchData samples:', e); }
 
   try {
-    const { data: cores } = await db.from('core_drills')
+    const cores = await fetchAllLabtrakRows(() => db.from('core_drills')
       .select('*')
-      .not('gps_coordinates', 'is', null)
-      .limit(4000);
+      .not('gps_coordinates', 'is', null));
     (cores || []).forEach(addCore);
   } catch (e) {
     try {
-      const { data: cores } = await db.from('core_drills')
+      const cores = await fetchAllLabtrakRows(() => db.from('core_drills')
         .select(MAP_CORE_DRILL_SELECT)
-        .not('gps_coordinates', 'is', null)
-        .limit(4000);
+        .not('gps_coordinates', 'is', null));
       (cores || []).forEach(addCore);
     } catch (e2) { console.warn('labMapFetchData cores:', e2); }
   }
 
   try {
-    const { data: conc } = await db.from('concrete_sets')
+    const conc = await fetchAllLabtrakRows(() => db.from('concrete_sets')
       .select('*')
-      .not('gps_coordinates', 'is', null)
-      .limit(2000);
+      .not('gps_coordinates', 'is', null));
     (conc || []).forEach(addConcrete);
   } catch (e) { console.warn('labMapFetchData concrete:', e); }
 
@@ -14246,14 +14240,17 @@ async function renderProjectCards(projects) {
 
   let counts = {};
   try {
-    let sampleQuery = samplesReadAllowed()
-      ? db.from('samples').select('contract,status').or('archived.is.null,archived.eq.false')
-      : null;
-    if (currentUser?.role === 'pm') {
-      const contracts = projects.map(p => p.contract).filter(Boolean);
-      sampleQuery = contracts.length ? sampleQuery.in('contract', contracts) : null;
-    }
-    const { data: samples } = sampleQuery ? await sampleQuery : { data: [] };
+    const samples = samplesReadAllowed()
+      ? await fetchAllLabtrakRows(() => {
+          let q = db.from('samples').select('id,contract,status').or('archived.is.null,archived.eq.false');
+          if (currentUser?.role === 'pm') {
+            const contracts = projects.map(p => p.contract).filter(Boolean);
+            if (!contracts.length) return q.eq('id', '00000000-0000-0000-0000-000000000000');
+            q = q.in('contract', contracts);
+          }
+          return q;
+        })
+      : [];
     (samples || []).forEach(s => {
       if (!s.contract) return;
       if (!counts[s.contract]) counts[s.contract] = { total:0, complete:0, pending:0 };
@@ -14336,6 +14333,15 @@ async function pmLoadRows(query) {
     const { data, error } = await query;
     if (error) return { rows: [], error: error.message || 'Could not load' };
     return { rows: data || [], error: '' };
+  } catch (e) {
+    return { rows: [], error: (e && e.message) || 'Could not load' };
+  }
+}
+
+async function pmLoadRowsPaged(makeQuery) {
+  try {
+    const rows = await fetchAllLabtrakRows(makeQuery);
+    return { rows, error: '' };
   } catch (e) {
     return { rows: [], error: (e && e.message) || 'Could not load' };
   }
@@ -14428,9 +14434,9 @@ async function openPmProject(id) {
   if (db && proj.contract) {
     [letters, samples, fieldTests, concrete] = await Promise.all([
       pmLoadRows(pmContractQuery('sos_letters', 'id,contract,title,contractor,letter_date,revision,sources,created_at', proj.contract).is('deleted_at', null).order('created_at', { ascending: false })),
-      pmLoadRows(pmContractQuery('samples', 'id,test_no,sample_type,status,date_sampled,location,contract,archived,lab_data,test_category', proj.contract).is('deleted_at', null).order('created_at', { ascending: false })),
-      pmLoadRows(pmContractQuery('field_tests', 'id,test_no,test_category,location,status,test_date,contract', proj.contract).order('created_at', { ascending: false })),
-      pmLoadRows(pmContractQuery('concrete_sets', 'id,test_no,pour_location,cast_date,supplier,contract', proj.contract).order('created_at', { ascending: false })),
+      pmLoadRowsPaged(() => pmContractQuery('samples', 'id,test_no,sample_type,status,date_sampled,location,contract,archived,lab_data,test_category', proj.contract).is('deleted_at', null)),
+      pmLoadRowsPaged(() => pmContractQuery('field_tests', 'id,test_no,test_category,location,status,test_date,contract', proj.contract)),
+      pmLoadRowsPaged(() => pmContractQuery('concrete_sets', 'id,test_no,pour_location,cast_date,supplier,contract', proj.contract)),
     ]);
     samples.rows = (samples.rows || []).filter(s => !s.archived);
   }
@@ -14922,9 +14928,9 @@ async function refreshApprovalBadge() {
   // Fall back to a direct query when the in-memory lab list has not caught up
   if (!mine.some(sample => isSoilLabSample(sample)) && db) {
     try {
-      const { data } = await db.from('samples')
+      const data = await fetchAllLabtrakRows(() => db.from('samples')
         .select('id, dist_status, dist_submitted_by, test_category, dist_approved_by, record_kind, sample_type, status, deleted_at')
-        .is('deleted_at', null);
+        .is('deleted_at', null));
       (data || []).filter(sample => isSoilLabSample(sample) && reportAwaitingMyApproval(sample)).forEach(sample => {
         if (!mine.some(item => item.id === sample.id)) mine.push(sample);
       });
@@ -16719,10 +16725,15 @@ function runBackgroundSync() {
     .then(() => offlineSync())
     .then(() => flushSampleHistoryQueue())
     .then(() => flushConcreteSyncQueue())
+    .then(() => (typeof pushLeftoverConcreteSets === 'function' ? pushLeftoverConcreteSets() : null))
+    .then(() => pullAndMergeConcreteSets())
+    .then(() => (samplesReadAllowed() ? loadSamples() : null))
+    .then(() => (typeof loadDensityRecords === 'function' ? loadDensityRecords() : null))
     .then(() => flushBorelogSyncQueueFromLabtrak().catch(e => console.warn('borelog flush:', e)))
     .then(() => pullAndMergeBorelogCloud().catch(e => console.warn('borelog pull:', e)))
     .then(() => flushBorelogSyncQueueFromLabtrak().catch(e => console.warn('borelog flush:', e)))
     .then(() => loadProjects())
+    .then(() => { if (typeof startLabtrakSampleLive === 'function') startLabtrakSampleLive(); })
     .finally(() => {
       setSyncInProgress(false);
       offlineUpdateBanner();
@@ -18341,7 +18352,11 @@ async function connectSupabase(silent = false) {
     refreshAuthProvisionUI();
     offlineQueuePruneDeadOps();
     await flushSampleHistoryQueue();
-    await flushConcreteSyncQueue();
+    if (typeof pushLeftoverLabtrakLocalRows === 'function') {
+      await pushLeftoverLabtrakLocalRows();
+    } else {
+      await flushConcreteSyncQueue();
+    }
     await pullAndMergeConcreteSets();
     await flushConcreteSyncQueue();
     await flushBorelogSyncQueueFromLabtrak().catch(e => console.warn('borelog flush:', e));
@@ -18349,9 +18364,10 @@ async function connectSupabase(silent = false) {
     await flushBorelogSyncQueueFromLabtrak().catch(e => console.warn('borelog flush:', e));
 
     umRenderUsers();
-    if (samplesReadAllowed()) loadSamples();
-    loadProjects();
-    if (typeof loadDensityRecords === 'function') loadDensityRecords();
+    if (samplesReadAllowed()) await loadSamples();
+    await loadProjects();
+    if (typeof loadDensityRecords === 'function') await loadDensityRecords();
+    if (typeof startLabtrakSampleLive === 'function') startLabtrakSampleLive();
     if (document.getElementById('setupOverlay')?.style.display !== 'none' && currentUser?.role === 'admin') {
       showDataMaintenancePanel(true);
     }
@@ -19839,22 +19855,256 @@ function reportSamplesLoadError(error) {
   showToast('Error loading samples: ' + (error.message || 'permission denied'), 'error');
 }
 
+const LABTRAK_PAGE = 1000;
+const LABTRAK_PAGE_MIN = 20;
+let _samplesCloudComplete = false;
+let _sampleLiveTimer = null;
+let _sampleLiveChannel = null;
+let _sampleLiveInFlight = null;
+let _sampleLiveDebounce = null;
+let _lastSampleLiveAt = 0;
+let _fieldTestsCloudAt = 0;
+let _coreDrillsCloudAt = 0;
+const SAMPLE_LIVE_MIN_MS = 8000;
+const SAMPLE_LIVE_POLL_MS = 20000;
+
+function labtrakRangeNotAllowed(err) {
+  const msg = String((err && (err.message || err.details || err.code || err)) || '');
+  return /PGRST103|416|not satisfiable|max.rows|requested range|range header/i.test(msg);
+}
+
+/* Page until a request comes back empty. A short page is not "the last page":
+   PostgREST silently truncates to db-max-rows (often 30). Asking for 1000 and
+   getting 30 used to stop the loop, so a phone showed ~30 soil, aggregate,
+   field, core, or concrete rows while the shared table still held the rest. */
+async function fetchAllLabtrakRows(makeQuery, pageSize) {
+  let size = pageSize || LABTRAK_PAGE;
+  const rows = [];
+  const seen = new Set();
+  let from = 0;
+  while (from < 500000) {
+    let res;
+    try {
+      res = await makeQuery().order('id', { ascending: true }).range(from, from + size - 1);
+    } catch (err) {
+      if (labtrakRangeNotAllowed(err) && size > LABTRAK_PAGE_MIN) {
+        size = Math.max(LABTRAK_PAGE_MIN, Math.floor(size / 2));
+        continue;
+      }
+      throw err;
+    }
+    if (res.error) {
+      if (labtrakRangeNotAllowed(res.error) && size > LABTRAK_PAGE_MIN) {
+        size = Math.max(LABTRAK_PAGE_MIN, Math.floor(size / 2));
+        continue;
+      }
+      throw res.error;
+    }
+    const batch = res.data || [];
+    if (!batch.length) break;
+    if (batch[0] && batch[0].id != null) {
+      let added = 0;
+      batch.forEach(row => {
+        if (!row || row.id == null || seen.has(row.id)) return;
+        seen.add(row.id);
+        rows.push(row);
+        added++;
+      });
+      if (!added) break;
+    } else {
+      rows.push(...batch);
+    }
+    from += batch.length;
+  }
+  return rows;
+}
+
+function sortLabtrakCreatedDesc(rows) {
+  return (rows || []).slice().sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+}
+
+function cacheLabtrakSamples(rows) {
+  try {
+    localStorage.setItem('labtrak_cached_samples', JSON.stringify(rows || []));
+  } catch (e) {
+    try { localStorage.setItem('labtrak_cached_samples', JSON.stringify((rows || []).slice(0, 300))); } catch (e2) {}
+  }
+}
+
+function sampleLabIsDirty() {
+  return !!(typeof slDirtySections !== 'undefined' && slDirtySections && slDirtySections.size && slCurrentSample && slCurrentSample.id);
+}
+
+function applyCloudSamples(incoming) {
+  const gone = typeof queuedDeletedSampleIds === 'function' ? queuedDeletedSampleIds() : new Set();
+  const next = sortLabtrakCreatedDesc((incoming || []).filter(s => s && !s.deleted_at && !gone.has(s.id)));
+  if (sampleLabIsDirty()) {
+    const keepId = slCurrentSample.id;
+    next.forEach(s => {
+      if (s.id === keepId) return;
+      upsertAllSample(s);
+    });
+    const keep = new Set(next.map(s => s.id));
+    keep.add(keepId);
+    allSamples = (allSamples || []).filter(s => s && keep.has(s.id));
+  } else {
+    allSamples = next;
+  }
+  cacheLabtrakSamples(allSamples);
+  _samplesCloudComplete = true;
+}
+
+async function loadAllFieldTestsFromCloud(force) {
+  if (typeof db === 'undefined' || !db) return window.allFieldTests || [];
+  if (!force && _fieldTestsCloudAt && Date.now() - _fieldTestsCloudAt < 4000 && (window.allFieldTests || []).length) {
+    return window.allFieldTests;
+  }
+  const rows = await fetchAllLabtrakRows(() => db.from('field_tests').select('*'));
+  window.allFieldTests = sortLabtrakCreatedDesc(rows);
+  _fieldTestsCloudAt = Date.now();
+  return window.allFieldTests;
+}
+
+async function loadAllCoreDrillsFromCloud(force) {
+  if (typeof db === 'undefined' || !db) return window.allCoreDrills || [];
+  if (!force && _coreDrillsCloudAt && Date.now() - _coreDrillsCloudAt < 4000 && (window.allCoreDrills || []).length) {
+    return window.allCoreDrills;
+  }
+  const sel = (typeof FC_CORE_DRILL_SELECT === 'string') ? FC_CORE_DRILL_SELECT : '*';
+  const rows = await fetchAllLabtrakRows(() => db.from('core_drills').select(sel));
+  window.allCoreDrills = sortLabtrakCreatedDesc(rows);
+  _coreDrillsCloudAt = Date.now();
+  return window.allCoreDrills;
+}
+
+async function pushLeftoverCachedSamples() {
+  if (!db) return;
+  let cached = [];
+  try { cached = JSON.parse(localStorage.getItem('labtrak_cached_samples') || '[]'); } catch (e) { return; }
+  for (const row of cached || []) {
+    if (!row || !row.id || !row._offline) continue;
+    if (String(row.id).indexOf('OFFLINE_') === 0) continue;
+    try {
+      const body = Object.assign({}, row);
+      delete body._offline;
+      delete body._fc_table;
+      const { error } = await db.from('samples').upsert(body, { onConflict: 'id' });
+      if (error) console.warn('leftover cached sample', row.id, error);
+    } catch (e) { console.warn('leftover cached sample', row.id, e); }
+  }
+}
+
+async function pushLeftoverLabtrakLocalRows() {
+  if (typeof offlineSync === 'function') {
+    try { await offlineSync(); } catch (e) { console.warn('leftover sample queue:', e); }
+  }
+  try { await pushLeftoverCachedSamples(); } catch (e) { console.warn('leftover cached samples:', e); }
+  if (typeof pushLeftoverConcreteSets === 'function') {
+    try { await pushLeftoverConcreteSets(); } catch (e) { console.warn('leftover concrete:', e); }
+  }
+}
+
 function refreshSampleDependentViews() {
-  if (document.getElementById('soillab-view')?.classList.contains('active')) {
+  const name = typeof getActiveViewName === 'function' ? getActiveViewName() : '';
+  if (document.getElementById('soillab-view')?.classList.contains('active') || name === 'soillab') {
     if (typeof slRenderQueue === 'function') slRenderQueue();
     if (typeof slSyncMobileLayout === 'function') slSyncMobileLayout();
   }
-  if (document.getElementById('labhub-view')?.classList.contains('active')) {
+  if (document.getElementById('labhub-view')?.classList.contains('active') || name === 'labhub') {
     if (typeof renderLabHub === 'function') renderLabHub();
   }
-  if (document.getElementById('fieldhub-view')?.classList.contains('active')) {
+  if (document.getElementById('fieldhub-view')?.classList.contains('active') || name === 'fieldhub') {
     if (typeof renderFieldHub === 'function') renderFieldHub();
   }
+  if (name === 'dashboard' && typeof paintAllSamples === 'function') paintAllSamples();
+  if ((name === 'home' || name === '') && typeof renderDashboard === 'function') renderDashboard();
+  if (name === 'conchub' && typeof renderConcreteHub === 'function') renderConcreteHub();
+  if (name === 'concrete') {
+    if (typeof renderConcreteLog === 'function' && typeof activeConcSubTab !== 'undefined' && activeConcSubTab === 'log') renderConcreteLog();
+    if (typeof renderBreakSchedule === 'function' && typeof activeConcSubTab !== 'undefined' && activeConcSubTab === 'schedule') renderBreakSchedule();
+    if (typeof renderConcreteHub === 'function') renderConcreteHub();
+  }
+  if (name === 'fieldcontrol') {
+    if (typeof renderDensityRecords === 'function') renderDensityRecords();
+    if (typeof renderCoreTrack === 'function') renderCoreTrack();
+  }
+  if (name === 'calendar') {
+    if (typeof _renderDashCal === 'function') _renderDashCal();
+    if (typeof renderPhoneDash === 'function') renderPhoneDash();
+  }
+}
+
+function scheduleLabtrakSampleLive(reason) {
+  if (_sampleLiveDebounce) return;
+  _sampleLiveDebounce = setTimeout(() => {
+    _sampleLiveDebounce = null;
+    void refreshLabtrakSampleLive({ reason: reason || 'debounce' });
+  }, 400);
+}
+
+async function refreshLabtrakSampleLive(opts) {
+  opts = opts || {};
+  if (!db || !samplesReadAllowed()) return;
+  const now = Date.now();
+  if (!opts.force && now - _lastSampleLiveAt < SAMPLE_LIVE_MIN_MS) return;
+  if (_sampleLiveInFlight) return _sampleLiveInFlight;
+  _lastSampleLiveAt = now;
+  _sampleLiveInFlight = (async () => {
+    try {
+      if (typeof flushConcreteSyncQueue === 'function') await flushConcreteSyncQueue();
+      if (typeof pullAndMergeConcreteSets === 'function') await pullAndMergeConcreteSets();
+      await loadSamples();
+      if (typeof loadDensityRecords === 'function') await loadDensityRecords();
+      if (typeof loadCoreTrack === 'function' && getActiveViewName() === 'fieldcontrol') await loadCoreTrack();
+    } catch (e) {
+      console.warn('refreshLabtrakSampleLive:', e);
+    } finally {
+      _sampleLiveInFlight = null;
+    }
+  })();
+  return _sampleLiveInFlight;
+}
+
+function subscribeLabtrakSampleRealtime() {
+  if (!db || typeof db.channel !== 'function' || _sampleLiveChannel) return;
+  try {
+    const bump = () => scheduleLabtrakSampleLive('realtime');
+    _sampleLiveChannel = db.channel('labtrak-sample-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'samples' }, bump)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'field_tests' }, bump)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'core_drills' }, bump)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'concrete_sets' }, bump)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'concrete_cylinders' }, bump)
+      .subscribe();
+  } catch (e) {
+    console.warn('labtrak sample realtime:', e);
+  }
+}
+
+function startLabtrakSampleLive() {
+  if (_sampleLiveTimer) {
+    subscribeLabtrakSampleRealtime();
+    return;
+  }
+  document.addEventListener('visibilitychange', onLabtrakSampleLiveWake);
+  window.addEventListener('focus', onLabtrakSampleLiveWake);
+  _sampleLiveTimer = setInterval(onLabtrakSampleLiveTick, SAMPLE_LIVE_POLL_MS);
+  subscribeLabtrakSampleRealtime();
+}
+
+function onLabtrakSampleLiveWake() {
+  if (document.hidden) return;
+  scheduleLabtrakSampleLive('wake');
+}
+
+function onLabtrakSampleLiveTick() {
+  if (document.hidden) return;
+  void refreshLabtrakSampleLive({ reason: 'poll' });
 }
 
 async function ensureSamplesLoaded() {
   if (_samplesLoadPromise) return _samplesLoadPromise;
-  if ((allSamples || []).length > 0) return allSamples;
+  if (_samplesCloudComplete && (allSamples || []).length > 0) return allSamples;
   if (!db) {
     offlineLoadCached();
     return allSamples;
@@ -19924,9 +20174,10 @@ function showDataMaintenancePanel(isAdmin) {
 async function dmFetchOrphanStubs() {
   if (db) {
     try {
-      const { data, error } = await db.from('samples').select('id,test_no,contract,status,record_kind,sample_type,deleted_at')
-        .is('deleted_at', null).order('created_at', { ascending: false }).limit(500);
-      if (!error && data) return data.filter(isLabOrphanStub);
+      const data = await fetchAllLabtrakRows(() => db.from('samples')
+        .select('id,test_no,contract,status,record_kind,sample_type,deleted_at')
+        .is('deleted_at', null));
+      if (data) return data.filter(isLabOrphanStub);
     } catch (e) { console.warn('dmFetchOrphanStubs:', e); }
   }
   return (allSamples || []).filter(isLabOrphanStub);
@@ -20149,13 +20400,8 @@ async function loadCoreRegistryRows() {
   let loaded = false;
   if (typeof db !== 'undefined' && db) {
     try {
-      const sel = (typeof FC_CORE_DRILL_SELECT === 'string') ? FC_CORE_DRILL_SELECT : '*';
-      const res = await db.from('core_drills').select(sel).order('created_at', { ascending: false }).limit(500);
-      if (res && !res.error) {
-        rows = res.data || [];
-        loaded = true;
-        window.allCoreDrills = rows;
-      }
+      rows = await loadAllCoreDrillsFromCloud();
+      loaded = true;
     } catch (e) {}
   }
   if (!loaded) rows = window.allCoreDrills || [];
@@ -20243,15 +20489,9 @@ async function loadUnlinkedFieldTestRows() {
   let loaded = false;
   if (typeof db !== 'undefined' && db) {
     try {
-      const res = await db.from('field_tests')
-        .select('id,test_no,contract,location,material_type,sampled_by,date_sampled,test_date,status,sample_id,field_workflow,created_at')
-        .is('sample_id', null)
-        .order('created_at', { ascending: false })
-        .limit(500);
-      if (res && !res.error) {
-        rows = res.data || [];
-        loaded = true;
-      }
+      const all = await loadAllFieldTestsFromCloud();
+      rows = (all || []).filter(t => t && !t.sample_id);
+      loaded = true;
     } catch (e) {}
   }
   if (!loaded) rows = (window.allFieldTests || []).filter(t => t && !t.sample_id);
@@ -20286,19 +20526,17 @@ async function _loadSamplesImpl() {
   if (!db) {
     offlineLoadCached();
   } else {
-    let query = db.from('samples').select('*').is('deleted_at', null).order('created_at', { ascending: false }).limit(500);
-    if (!showingArchived) {
-      query = query.or('archived.is.null,archived.eq.false');
-    } else {
-      query = query.eq('archived', true);
-    }
-    const { data, error } = await query;
-    if (error) {
+    try {
+      const data = await fetchAllLabtrakRows(() => {
+        let q = db.from('samples').select('*').is('deleted_at', null);
+        if (!showingArchived) q = q.or('archived.is.null,archived.eq.false');
+        else q = q.eq('archived', true);
+        return q;
+      });
+      applyCloudSamples(data);
+    } catch (error) {
       reportSamplesLoadError(error);
       if (!allSamples || !allSamples.length) offlineLoadCached();
-    } else {
-      allSamples = (data || []).filter(s => !s.deleted_at && !queuedDeletedSampleIds().has(s.id));
-      try { localStorage.setItem('labtrak_cached_samples', JSON.stringify(allSamples.slice(0, 300))); } catch (e) {}
     }
   }
   await loadSampleRegistryExtras();
@@ -26540,7 +26778,7 @@ function patchCachedSampleRow(row) {
     const i = rows.findIndex(s => s && s.id === row.id);
     if (i >= 0) rows[i] = Object.assign({}, rows[i], row);
     else rows.unshift(row);
-    localStorage.setItem('labtrak_cached_samples', JSON.stringify(rows.slice(0, 300)));
+    cacheLabtrakSamples(rows);
   } catch (e) {}
 }
 
@@ -26671,12 +26909,10 @@ function upsertAllSample(sample) {
 async function slRefreshPendingApprovalSamples() {
   if (!db) return;
   try {
-    const { data, error } = await db.from('samples').select('*')
+    const data = await fetchAllLabtrakRows(() => db.from('samples').select('*')
       .in('dist_status', ['pending_review', 'pending_final'])
-      .is('deleted_at', null)
-      .order('date_sampled', { ascending: false })
-      .limit(100);
-    if (error || !data) return;
+      .is('deleted_at', null));
+    if (!data) return;
     data.forEach(upsertAllSample);
   } catch (e) { console.warn('slRefreshPendingApprovalSamples:', e); }
 }
@@ -26926,16 +27162,7 @@ function maptrakClearMap() {
 
 async function maptrakFetchPaged(table, columns) {
   if (typeof db === 'undefined' || !db) return null;
-  const pageSize = 1000;
-  const rows = [];
-  for (let from = 0; from < 50000; from += pageSize) {
-    const { data, error } = await db.from(table).select(columns).range(from, from + pageSize - 1);
-    if (error) throw error;
-    const batch = data || [];
-    rows.push(...batch);
-    if (batch.length < pageSize) break;
-  }
-  return rows;
+  return fetchAllLabtrakRows(() => db.from(table).select(columns));
 }
 
 function maptrakCoords(raw) {
@@ -28424,9 +28651,13 @@ function loginUser(user, silent = false) {
   if (samplesReadAllowed()) loadSamples();
   refreshProjectAdminUI();
   if (db && typeof pullAndMergeConcreteSets === 'function') {
-    flushConcreteSyncQueue()
+    Promise.resolve()
+      .then(() => (typeof pushLeftoverLabtrakLocalRows === 'function' ? pushLeftoverLabtrakLocalRows() : flushConcreteSyncQueue()))
       .then(() => pullAndMergeConcreteSets())
+      .then(() => { if (typeof startLabtrakSampleLive === 'function') startLabtrakSampleLive(); })
       .catch(e => console.warn('concrete login sync:', e));
+  } else if (typeof startLabtrakSampleLive === 'function') {
+    startLabtrakSampleLive();
   }
   // Refresh approval badge after the path and samples have loaded
   ensureApprovalRoutes().then(() => refreshApprovalBadge()).catch(() => {});
@@ -29439,10 +29670,9 @@ async function collectMyApprovalQueue() {
   });
   if (db && approvalRouteReady((_approvalRoutes?.routes || []).find(route => route.id === 'field-compaction'))) {
     try {
-      const { data } = await db.from('field_tests')
+      const data = await fetchAllLabtrakRows(() => db.from('field_tests')
         .select('id,test_no,contract,location,material_type,date_sampled,test_category,density_data,field_workflow,status,sampled_by')
-        .not('density_data', 'is', null)
-        .limit(400);
+        .not('density_data', 'is', null));
       (data || []).forEach(row => {
         const shaped = compactionApprovalSample({ ...row, _fc_table: 'field_tests' });
         if (shaped && reportAwaitingMyApproval(shaped) && !mine.some(item => item.id === shaped.id)) mine.push(shaped);
@@ -34457,9 +34687,9 @@ async function fcRefreshCoreSessionNo() {
     let nums = fcCollectCoreSessionNums(contract);
     if (!nums.length && db) {
       try {
-        const [{ data: cores }, { data: fts }] = await Promise.all([
-          db.from('core_drills').select('core_no,test_no,contract').eq('contract', contract),
-          db.from('field_tests').select('core_no,test_no,contract').eq('contract', contract).eq('field_workflow', 'core_drill'),
+        const [cores, fts] = await Promise.all([
+          fetchAllLabtrakRows(() => db.from('core_drills').select('id,core_no,test_no,contract').eq('contract', contract)),
+          fetchAllLabtrakRows(() => db.from('field_tests').select('id,core_no,test_no,contract').eq('contract', contract).eq('field_workflow', 'core_drill')),
         ]);
         (cores || []).forEach(c => {
           const n = fcParseCoreNum(c.core_no) ?? fcParseCoreNum(c.test_no);
@@ -34581,19 +34811,20 @@ async function getLastTestNumber(category) {
   let max = 0;
   const tables = ['samples', 'field_tests'];
   for (const table of tables) {
-    let query = db.from(table)
-      .select('test_no, created_at')
-      .eq('test_category', category)
-      .gte('created_at', startIso)
-      .order('created_at', { ascending: false })
-      .limit(500);
-    if (table === 'samples') query = query.is('deleted_at', null);
-    const { data, error } = await query;
-    if (error || !data) continue;
-    data.forEach(r => {
-      const n = parseInt(String(r.test_no).replace(/[^\d]/g,''), 10);
-      if (!isNaN(n) && n > max) max = n;
-    });
+    try {
+      const data = await fetchAllLabtrakRows(() => {
+        let query = db.from(table)
+          .select('id,test_no,created_at')
+          .eq('test_category', category)
+          .gte('created_at', startIso);
+        if (table === 'samples') query = query.is('deleted_at', null);
+        return query;
+      });
+      (data || []).forEach(r => {
+        const n = parseInt(String(r.test_no).replace(/[^\d]/g,''), 10);
+        if (!isNaN(n) && n > max) max = n;
+      });
+    } catch (e) { /* next table */ }
   }
   return max || null;
 }
@@ -35140,12 +35371,7 @@ async function loadCoreTrack() {
   }
   list.textContent = 'Loading…';
   try {
-    const { data, error } = await db.from('core_drills')
-      .select(FC_CORE_DRILL_SELECT)
-      .order('created_at', { ascending: false })
-      .limit(100);
-    if (error) throw error;
-    window.allCoreDrills = data || [];
+    window.allCoreDrills = await loadAllCoreDrillsFromCloud(true);
     renderCoreTrack();
   } catch (e) {
     list.textContent = 'Could not load core track.';
@@ -35199,13 +35425,7 @@ function renderCoreTrack() {
 async function loadDensityRecords() {
   if (!db) return;
   try {
-    const { data, error } = await db
-      .from('field_tests')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(100);
-    if (error) { console.warn('field_tests load error:', error.message); return; }
-    window.allFieldTests = data || [];
+    window.allFieldTests = await loadAllFieldTestsFromCloud(true);
     renderDensityRecords();
   } catch(e) { console.warn('loadDensityRecords:', e); }
 }
@@ -35221,32 +35441,25 @@ async function loadOpenFieldSessions() {
   list.textContent = 'Loading…';
   try {
     let openTests = null;
-    const ftQuery = db.from('field_tests')
-      .select('id,test_no,core_no,contract,location,sampled_by,field_workflow,sample_id,test_category,created_at,status')
-      .order('created_at', { ascending: false })
-      .limit(15);
-    const { data: openByStatus, error: ftErr } = await ftQuery.eq('status', 'open');
-    if (ftErr && (fcSchemaMissingColumn(ftErr, 'status') || fcSchemaMissingColumn(ftErr, 'core_no'))) {
-      const { data, error } = await db.from('field_tests')
-        .select('id,test_no,contract,location,sampled_by,field_workflow,sample_id,test_category,created_at')
-        .order('created_at', { ascending: false })
-        .limit(15);
-      if (error) throw error;
-      openTests = (data || []).filter(r => (r.status || 'open') !== 'closed');
-    } else if (ftErr) {
-      throw ftErr;
-    } else {
-      openTests = openByStatus || [];
+    try {
+      openTests = await fetchAllLabtrakRows(() => db.from('field_tests')
+        .select('id,test_no,core_no,contract,location,sampled_by,field_workflow,sample_id,test_category,created_at,status')
+        .eq('status', 'open'));
+    } catch (ftErr) {
+      if (fcSchemaMissingColumn(ftErr, 'status') || fcSchemaMissingColumn(ftErr, 'core_no')) {
+        const data = await fetchAllLabtrakRows(() => db.from('field_tests')
+          .select('id,test_no,contract,location,sampled_by,field_workflow,sample_id,test_category,created_at'));
+        openTests = (data || []).filter(r => (r.status || 'open') !== 'closed');
+      } else {
+        throw ftErr;
+      }
     }
 
-    const { data: openLab, error: labErr } = await db.from('samples')
+    const openLab = await fetchAllLabtrakRows(() => db.from('samples')
       .select('id,test_no,contract,location,sampled_by,record_kind,field_test_id,test_category,created_at')
       .is('deleted_at', null)
       .in('record_kind', ['lab_sample', 'linked'])
-      .neq('status', 'complete')
-      .order('created_at', { ascending: false })
-      .limit(15);
-    if (labErr) throw labErr;
+      .neq('status', 'complete'));
 
     const ftIds = new Set((openTests || []).map(r => r.id));
     const labOnly = (openLab || []).filter(s => !s.field_test_id || !ftIds.has(s.field_test_id));
@@ -36232,7 +36445,8 @@ async function offlineSync() {
   if (synced > 0 && failed === 0) {
     showToast(`✅ Synced ${synced} record${synced>1?'s':''} to server`, 'success');
     // Reload data to get server state
-    if (typeof loadAllSamples === 'function') loadAllSamples();
+    if (typeof loadSamples === 'function') loadSamples();
+    if (typeof pullAndMergeConcreteSets === 'function') pullAndMergeConcreteSets();
   } else if (synced > 0 && failed > 0) {
     showToast(`Synced ${synced}, failed ${failed} — will retry`, 'info');
   } else if (failed > 0) {
@@ -37273,15 +37487,24 @@ async function flushConcreteSyncQueue() {
   updateSyncStatusChip();
 }
 
+async function pushLeftoverConcreteSets() {
+  if (!db) return;
+  await flushConcreteSyncQueue();
+  const local = typeof loadConcreteSets === 'function' ? loadConcreteSets() : [];
+  for (const set of local) {
+    if (!set || !set.id || set._cloudSynced) continue;
+    try { await syncConcreteSetToCloud(set); } catch (e) { console.warn('leftover concrete set', set.id, e); }
+  }
+}
+
 async function pullAndMergeConcreteSets() {
   if (!db) return;
   try {
-    const { data, error } = await db.from('concrete_sets').select('*').order('created_at', { ascending: false });
-    if (error) throw error;
-    const cylRes = await db.from('concrete_cylinders').select('*');
-    if (cylRes.error) throw cylRes.error;
+    await pushLeftoverConcreteSets();
+    const data = await fetchAllLabtrakRows(() => db.from('concrete_sets').select('*'));
+    const cyls = await fetchAllLabtrakRows(() => db.from('concrete_cylinders').select('*'));
     const local = loadConcreteSets();
-    const { merged, toPush } = mergeConcreteSets(local, data || [], cylRes.data || []);
+    const { merged, toPush } = mergeConcreteSets(local, data || [], cyls || []);
     const pushing = new Set(toPush.map(s => s.id));
     merged.forEach(s => { if (!pushing.has(s.id)) s._cloudSynced = true; });
     saveConcreteSets(merged);
