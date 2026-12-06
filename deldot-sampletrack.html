@@ -5728,10 +5728,11 @@ NOTIFY pgrst, 'reload schema';</pre>
       <div class="setup-collapse-body">
       <p style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:0 0 12px;line-height:1.6;">
         One-time: copy the BoreLog SQL and run it in the Supabase SQL editor.
-        That is the shared copy of projects, borings, samples, archive, and soft-delete.
-        A save on one computer shows up for every LabTrak login. The browser only keeps a cache of the open projects.
+        That is the only copy of projects, borings, samples, archive, and soft-delete.
+        A save on one computer shows up for every LabTrak login. The browser is only a cache.
+        If the database is unreachable, BoreLog shows an error instead of using this device's list.
         GeoTrak reference layers are not in this database. They stay on Google Drive.
-        The file is <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supabase/migrations/20261124_borelog_shared.sql</code>.
+        The file is <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supabase/migrations/20261206_borelog_source.sql</code>.
       </p>
       <button type="button" onclick="copyBorelogSql()"
         style="margin-top:8px;width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);
@@ -5739,11 +5740,14 @@ NOTIFY pgrst, 'reload schema';</pre>
                border-radius:var(--radius);cursor:pointer;">
         Copy BoreLog SQL
       </button>
-      <pre id="borelogSql" style="display:none;">-- BoreLog shared data. Run once in the Supabase SQL editor.
+      <pre id="borelogSql" style="display:none;">-- BoreLog source of truth. Run once in the Supabase SQL editor.
 -- Projects, borings, samples, archive (archived_at), and soft-delete (deleted_at)
--- live here. This is the copy that counts for every device and every LabTrak login.
--- Browser storage is only a cache of the open projects.
--- GeoTrak reference layers are not stored here. They stay on Google Drive.
+-- live here. This is the only copy that counts for every device and every LabTrak login.
+-- Browser storage is only a cache. If this database is unreachable, BoreLog shows an
+-- error instead of treating the device cache as the working list.
+-- Adds created_by / updated_by. updated_at already exists and stays the row clock.
+-- Auth and RLS stay LabTrak: labtrak_sb_url / labtrak_sb_anon_key, st_current_role().
+-- GeoTrak ~4GB reference layers are not stored here. They stay on Google Drive.
 -- Safe to run again. Existing rows are kept.
 
 CREATE TABLE IF NOT EXISTS public.borelog_projects (
@@ -5766,6 +5770,8 @@ CREATE TABLE IF NOT EXISTS public.borelog_projects (
   date_end            TEXT,
   remarks             TEXT,
   archived_at         TIMESTAMPTZ,
+  created_by          TEXT NOT NULL DEFAULT '',
+  updated_by          TEXT NOT NULL DEFAULT '',
   created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   deleted_at          TIMESTAMPTZ
@@ -5773,16 +5779,31 @@ CREATE TABLE IF NOT EXISTS public.borelog_projects (
 
 ALTER TABLE public.borelog_projects
   ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
+ALTER TABLE public.borelog_projects
+  ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.borelog_projects
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.borelog_projects
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 CREATE TABLE IF NOT EXISTS public.borelog_borings (
   id           TEXT PRIMARY KEY,
   project_id   TEXT NOT NULL REFERENCES public.borelog_projects(id) ON DELETE CASCADE,
   boring_no    TEXT,
   header_data  JSONB NOT NULL DEFAULT '{}',
+  created_by   TEXT NOT NULL DEFAULT '',
+  updated_by   TEXT NOT NULL DEFAULT '',
   created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   deleted_at   TIMESTAMPTZ
 );
+
+ALTER TABLE public.borelog_borings
+  ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.borelog_borings
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.borelog_borings
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 CREATE TABLE IF NOT EXISTS public.borelog_samples (
   id           TEXT PRIMARY KEY,
@@ -5790,10 +5811,19 @@ CREATE TABLE IF NOT EXISTS public.borelog_samples (
   project_id   TEXT NOT NULL REFERENCES public.borelog_projects(id) ON DELETE CASCADE,
   sample_no    INTEGER NOT NULL DEFAULT 0,
   lab_data     JSONB NOT NULL DEFAULT '{}',
+  created_by   TEXT NOT NULL DEFAULT '',
+  updated_by   TEXT NOT NULL DEFAULT '',
   created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   deleted_at   TIMESTAMPTZ
 );
+
+ALTER TABLE public.borelog_samples
+  ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.borelog_samples
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.borelog_samples
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 CREATE INDEX IF NOT EXISTS idx_borelog_projects_contract
   ON public.borelog_projects (contract) WHERE deleted_at IS NULL;
@@ -9954,7 +9984,7 @@ const APP_BUILD = '2026.12.04-sheet-model';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
-const BORELOG_BUILD = '2026.12.05-archive-full';
+const BORELOG_BUILD = '2026.12.06-source';
 const BORELOG_URL = BORELOG_PATH + '?v=' + encodeURIComponent(BORELOG_BUILD);
 const BORELOG_WIN_NAME = 'deldot-borelog';
 const BORELOG_CTX_KEY = 'labtrak_borelog_context';
