@@ -91,6 +91,12 @@ nav{background:var(--surface);border-bottom:1px solid var(--border);box-shadow:0
 .bl-sync-chip.ok{color:var(--green2);border-color:rgba(46,204,120,0.35);}
 .bl-sync-chip.pending{color:var(--gold);border-color:rgba(219,160,64,0.35);}
 .bl-sync-chip.off{color:var(--muted);opacity:0.7;}
+.bl-sync-chip.err{color:var(--red2);border-color:rgba(224,85,85,0.45);}
+.bl-source-banner{background:rgba(139,32,32,.22);border:1px solid var(--red2);color:var(--text);
+  padding:14px 16px;border-radius:var(--radius);margin-bottom:16px;font-size:14px;line-height:1.5;}
+.bl-source-banner strong{display:block;margin-bottom:6px;color:var(--red2);font-family:var(--display);letter-spacing:.5px;}
+.bl-source-banner.loading{background:rgba(37,96,168,.18);border-color:var(--blue2);}
+.bl-source-banner.loading strong{color:var(--blue2);}
 .list-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);
   padding:18px 22px;margin-bottom:10px;cursor:pointer;transition:all .15s;display:flex;justify-content:space-between;align-items:center;}
 .list-card:hover{border-color:var(--accent2);background:var(--panel);}
@@ -582,7 +588,7 @@ html.comfort-mode .hab-pulse{animation:none !important;box-shadow:none !importan
     <div id="blSyncWrap" style="margin-left:auto;display:flex;align-items:center;gap:8px;padding-right:4px;flex-shrink:0;">
       <button type="button" class="btn-comfort-mode" id="btnComfortMode" onclick="toggleComfortMode()"
               title="Comfort mode — softer visuals for long sessions" aria-pressed="false" aria-label="Comfort mode">☾</button>
-      <span id="blSyncChip" class="bl-sync-chip off" title="Uses LabTrak Supabase settings">LOCAL</span>
+      <span id="blSyncChip" class="bl-sync-chip pending" title="Uses LabTrak Supabase settings">LOADING</span>
       <button type="button" class="btn btn-ghost btn-sm" onclick="syncBorelogNow()" id="blSyncBtn">☁ SYNC</button>
     </div>
   </nav>
@@ -599,6 +605,7 @@ html.comfort-mode .hab-pulse{animation:none !important;box-shadow:none !importan
           <button class="btn btn-primary" onclick="openProjectModal()">+ NEW PROJECT</button>
         </div>
       </div>
+      <div id="blSourceBanner" class="bl-source-banner loading" hidden></div>
       <div id="projectSelectBar" class="proj-select-bar" hidden>
         <label class="proj-select-all">
           <input type="checkbox" id="projectSelectAll" class="proj-check" onchange="toggleAllListedProjects(this.checked)">
@@ -1035,7 +1042,7 @@ const DELDOT_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAADwCAYAA
    - Storage wrapper abstracted for future Supabase port
    ========================================================================= */
 const STORE_KEY = 'deldot_borelog_v2';
-const BORELOG_BUILD = '2026.12.05-archive-full';
+const BORELOG_BUILD = '2026.12.06-source';
 const MAP_MIGRATE_KEY = 'deldot_borelog_gps_migrated_v2';
 const STORE_TS_KEY = 'deldot_borelog_v2_ts';
 const DE_STATE_PLANE = '+proj=lcc +lat_1=38.43333333333334 +lat_2=39.83333333333333 +lat_0=38 +lon_0=-75.41666666666666 +x_0=200000.99998984026 +y_0=0 +ellps=GRS80 +units=us-ft +no_defs';
@@ -1046,10 +1053,11 @@ const SB_KEY_DEFAULT = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmF
 const BORELOG_SYNC_QUEUE_KEY = 'deldot_borelog_sync_queue';
 const BORELOG_TOMBSTONES_KEY = 'deldot_borelog_tombstones';
 
-/* ---------- STORAGE (IndexedDB + in-memory cache) ----------
-   localStorage caps at ~5–10 MB — large Geo imports exceed that quickly.
-   Primary store is IndexedDB (typically hundreds of MB). A tiny timestamp
-   key in localStorage notifies LabTrak when BoreLog data changes. ---------- */
+/* ---------- STORAGE (cache only) ----------
+   Supabase is the only copy of BoreLog projects, borings, samples, archive,
+   and soft-delete. IndexedDB / localStorage is a cache of that list so the
+   page can redraw while a save is in flight. GeoTrak ~4GB reference layers
+   never go in this cache or in the database. ---------- */
 let _memStore = null;
 let _saveTimer = null;
 let _batchSaveDepth = 0;
@@ -1108,8 +1116,8 @@ function _idbDelete(key) {
 
 /* Archive is not a delete. The shared database holds the project.
    The open cache does not keep an archived project's borings or samples.
-   A local payload is only a stand-in until that database write lands.
-   On login, leftover desktop-only archive payloads are uploaded so every
+   A local payload is only a cache until that database write lands.
+   On first load, leftover desktop-only archive payloads are uploaded so every
    device can show the same VIEW ARCHIVE list. */
 const ARCHIVE_INDEX_KEY = 'deldot_borelog_archive_index';
 let _archiveIndex = [];
@@ -1405,9 +1413,44 @@ const store = {
 /* ---------- SUPABASE SYNC ---------- */
 let _blDb = null;
 let _borelogArchiveColumn = true;
+let _borelogActorColumn = true;
 let _borelogSqlToastShown = false;
+let _borelogActorName = '';
+/* loading | ok | error | sql — never treat the device cache as the working list. */
+let _borelogSourceState = 'loading';
+let _borelogSourceError = '';
 
 function _blTs(v) { return v ? new Date(v).getTime() : 0; }
+
+function borelogActor() {
+  return _borelogActorName || '';
+}
+
+function borelogSetActor(user) {
+  _borelogActorName = String((user && (user.email || user.id)) || '');
+}
+
+function borelogUnreachableMessage(err) {
+  const msg = String((err && (err.message || err.details || err)) || err || '').trim();
+  if (/failed to fetch|network|offline|load failed|timeout|ERR_INTERNET|Failed to fetch/i.test(msg)) {
+    return 'The lab database is unreachable. BoreLog will not use this device\'s saved list. Check the network, then tap SYNC.';
+  }
+  if (msg) return 'The lab database could not be read: ' + msg + ' BoreLog will not use this device\'s saved list.';
+  return 'The lab database is unreachable. BoreLog will not use this device\'s saved list. Check the network, then tap SYNC.';
+}
+
+function setBorelogSourceState(state, message) {
+  _borelogSourceState = state || 'error';
+  _borelogSourceError = message || '';
+  if (state === 'ok') updateBlSyncChip('ok', 'CLOUD');
+  else if (state === 'loading') updateBlSyncChip('pending', 'LOADING');
+  else if (state === 'sql') updateBlSyncChip('off', 'SQL');
+  else updateBlSyncChip('err', 'UNREACHABLE');
+}
+
+function borelogSourceIsReady() {
+  return _borelogSourceState === 'ok';
+}
 
 function updateBlSyncChip(state, label) {
   const el = $('blSyncChip');
@@ -1435,6 +1478,36 @@ function _labtrakProjectLink(p) {
     if (ctx?.labtrakProjectId) return ctx.labtrakProjectId;
   } catch (e) {}
   return null;
+}
+
+const BORELOG_ROW_META = new Set([
+  'id', 'project_id', 'boring_id', 'sample_no', 'boring_no',
+  'updated_at', 'created_at', 'deleted_at', 'archived_at',
+  '_archiveWrite', '_cloudSynced', 'created_by', 'updated_by',
+  'labtrak_project_id'
+]);
+
+function borelogJsonPayload(obj) {
+  const out = {};
+  Object.keys(obj || {}).forEach(k => {
+    if (BORELOG_ROW_META.has(k)) return;
+    if (/geotrak|geo_pack|geo_ref|statewide|lidar|mbtiles|pmtiles|ref_layer/i.test(k)) return;
+    const v = obj[k];
+    if (typeof v === 'string' && v.length > 200000) return;
+    if (typeof ArrayBuffer !== 'undefined' && v instanceof ArrayBuffer) return;
+    if (typeof Blob !== 'undefined' && v instanceof Blob) return;
+    out[k] = v;
+  });
+  return out;
+}
+
+function borelogStampActor(row, entity, isNew) {
+  if (!_borelogActorColumn) return row;
+  const who = borelogActor();
+  row.updated_by = who || entity.updated_by || '';
+  const created = entity.created_by || (isNew ? who : '');
+  row.created_by = created || who || '';
+  return row;
 }
 
 function projectToRow(p) {
@@ -1466,7 +1539,7 @@ function projectToRow(p) {
     else if (rest._archiveWrite === 'clear') row.archived_at = null;
     else row.archived_at = rest.archived_at || null;
   }
-  return row;
+  return borelogStampActor(row, rest, !rest.created_at && !rest.created_by);
 }
 
 function rowToProject(r) {
@@ -1491,6 +1564,8 @@ function rowToProject(r) {
     remarks: r.remarks || '',
     created_at: r.created_at,
     updated_at: r.updated_at,
+    created_by: r.created_by || '',
+    updated_by: r.updated_by || '',
     archived_at: r.archived_at || null,
     _cloudSynced: true,
   };
@@ -1498,14 +1573,15 @@ function rowToProject(r) {
 
 function boringToRow(b) {
   const { id, project_id, boring_no, updated_at, created_at, _cloudSynced, ...header } = b;
-  return {
+  const row = {
     id,
     project_id,
     boring_no: boring_no || '',
-    header_data: header,
+    header_data: borelogJsonPayload(header),
     updated_at: updated_at || new Date().toISOString(),
     deleted_at: null
   };
+  return borelogStampActor(row, b, !created_at && !b.created_by);
 }
 
 function rowToBoring(r) {
@@ -1516,21 +1592,24 @@ function rowToBoring(r) {
     ...(r.header_data || {}),
     created_at: r.created_at,
     updated_at: r.updated_at,
+    created_by: r.created_by || '',
+    updated_by: r.updated_by || '',
     _cloudSynced: true,
   };
 }
 
 function sampleToRow(s) {
   const { id, boring_id, project_id, sample_no, updated_at, created_at, _cloudSynced, ...lab } = s;
-  return {
+  const row = {
     id,
     boring_id,
     project_id,
     sample_no: sample_no || 0,
-    lab_data: lab,
+    lab_data: borelogJsonPayload(lab),
     updated_at: updated_at || new Date().toISOString(),
     deleted_at: null
   };
+  return borelogStampActor(row, s, !created_at && !s.created_by);
 }
 
 function rowToSample(r) {
@@ -1542,6 +1621,8 @@ function rowToSample(r) {
     ...(r.lab_data || {}),
     created_at: r.created_at,
     updated_at: r.updated_at,
+    created_by: r.created_by || '',
+    updated_by: r.updated_by || '',
     _cloudSynced: true,
   };
 }
@@ -1830,7 +1911,12 @@ function applyCloudSoftDeletedBorelog(merged, deletedProjIds, deletedBorIds, del
 
 function borelogMissingArchiveColumn(err) {
   const msg = String((err && (err.message || err.details || err)) || '');
-  return /archived_at|42703|PGRST204|schema cache/i.test(msg);
+  return /archived_at/i.test(msg) && /42703|PGRST204|schema cache|column/i.test(msg);
+}
+
+function borelogMissingActorColumn(err) {
+  const msg = String((err && (err.message || err.details || err)) || '');
+  return /created_by|updated_by/i.test(msg) && /42703|PGRST204|schema cache|column/i.test(msg);
 }
 
 function borelogSqlNeededToast() {
@@ -1877,6 +1963,17 @@ async function probeBorelogArchiveColumn(db) {
   return true;
 }
 
+async function probeBorelogActorColumns(db) {
+  const res = await db.from('borelog_projects').select('created_by,updated_by').limit(1);
+  if (res.error && borelogMissingActorColumn(res.error)) {
+    _borelogActorColumn = false;
+    return false;
+  }
+  if (res.error) throw res.error;
+  _borelogActorColumn = true;
+  return true;
+}
+
 function archiveCardsFromCloudRows(projectRows, boringRows) {
   const counts = {};
   (boringRows || []).forEach(row => {
@@ -1915,9 +2012,7 @@ async function rememberBorelogArchiveCards(cards, keepIds) {
   const pending = [];
   for (const card of (_archiveIndex || [])) {
     if (!card || !card.id || cloudIds.has(card.id)) continue;
-    if (keep.has(card.id)) { pending.push(card); continue; }
-    const payload = await _idbGet(borelogArchivePayloadKey(card.id));
-    if (payload && payload.project) pending.push(card);
+    if (keep.has(card.id)) pending.push(card);
   }
   _archiveIndex = incoming.concat(pending);
   await saveBorelogArchiveIndex();
@@ -1982,9 +2077,25 @@ async function fetchAllBorelogRows(makeQuery, pageSize) {
   return rows;
 }
 
+function borelogStripActorFields(rows) {
+  return (rows || []).map(row => {
+    const copy = Object.assign({}, row);
+    delete copy.created_by;
+    delete copy.updated_by;
+    return copy;
+  });
+}
+
 async function pushBorelogRows(db, table, rows) {
   if (!rows.length) return null;
-  const res = await db.from(table).upsert(rows, { onConflict: 'id' });
+  const payload = _borelogActorColumn ? rows : borelogStripActorFields(rows);
+  const res = await db.from(table).upsert(payload, { onConflict: 'id' });
+  if (res.error && _borelogActorColumn && borelogMissingActorColumn(res.error)) {
+    _borelogActorColumn = false;
+    borelogSqlNeededToast();
+    const retry = await db.from(table).upsert(borelogStripActorFields(rows), { onConflict: 'id' });
+    return retry.error || null;
+  }
   return res.error || null;
 }
 
@@ -2109,56 +2220,44 @@ function localRowNeedsCloudWrite(local, cloud) {
   return _blTs(local.updated_at) > _blTs(cloud.updated_at);
 }
 
-async function migrateLocalOpenCacheToCloud(cloudProjMap, cloudBorMap, cloudSampMap) {
-  const all = store._all();
+async function migrateLocalOpenCacheToCloud(cloudProjMap, cloudBorMap, cloudSampMap, leftover) {
+  const all = leftover || store._all();
   const archived = archivedProjectIdSet();
   const projects = [];
   const borings = [];
   const samples = [];
   Object.values(all.projects || {}).forEach(p => {
-    if (!p?.id || archived.has(p.id)) return;
+    if (!p?.id || archived.has(p.id) || p.archived_at) return;
     if (localRowNeedsCloudWrite(p, cloudProjMap[p.id])) projects.push(p);
   });
   Object.values(all.borings || {}).forEach(b => {
-    if (!b?.id || archived.has(b.project_id)) return;
+    if (!b?.id || archived.has(b.project_id) || ((all.projects || {})[b.project_id] && (all.projects || {})[b.project_id].archived_at)) return;
     if (localRowNeedsCloudWrite(b, cloudBorMap[b.id])) borings.push(b);
   });
   Object.values(all.samples || {}).forEach(s => {
-    if (!s?.id || archived.has(s.project_id)) return;
+    if (!s?.id || archived.has(s.project_id) || ((all.projects || {})[s.project_id] && (all.projects || {})[s.project_id].archived_at)) return;
     if (localRowNeedsCloudWrite(s, cloudSampMap[s.id])) samples.push(s);
   });
-  if (!projects.length && !borings.length && !samples.length) return;
-  const db = getBorelogSupabaseClient();
-  const queueAll = () => {
-    beginBorelogQueueBatch();
-    try {
-      projects.forEach(p => borelogQueueUpsert('borelog_projects', p));
-      borings.forEach(b => borelogQueueUpsert('borelog_borings', b));
-      samples.forEach(s => borelogQueueUpsert('borelog_samples', s));
-    } finally {
-      endBorelogQueueBatch();
-    }
-  };
-  if (!db) {
-    queueAll();
-    return;
+  if (!projects.length && !borings.length && !samples.length) {
+    return { projects, borings, samples };
   }
+  const db = getBorelogSupabaseClient();
+  if (!db) throw new Error('The lab database is not configured.');
   const projectError = await pushBorelogRowsChunked(db, 'borelog_projects', projects.map(projectToRow));
   const boringError = await pushBorelogRowsChunked(db, 'borelog_borings', borings.map(boringToRow));
   const sampleError = await pushBorelogRowsChunked(db, 'borelog_samples', samples.map(sampleToRow));
   const error = projectError || boringError || sampleError;
   if (error) {
-    queueAll();
     if (borelogMissingArchiveColumn(error)) {
       _borelogArchiveColumn = false;
       borelogSqlNeededToast();
     }
-    return;
+    throw error;
   }
   projects.forEach(p => { p._cloudSynced = true; });
   borings.forEach(b => { b._cloudSynced = true; });
   samples.forEach(s => { s._cloudSynced = true; });
-  store._save(all);
+  return { projects, borings, samples };
 }
 
 async function migrateLocalArchivePacksToCloud() {
@@ -2172,33 +2271,32 @@ async function migrateLocalArchivePacksToCloud() {
 }
 
 async function loadArchivedPayload(id) {
+  const db = getBorelogSupabaseClient();
+  if (db) {
+    try {
+      const pRes = await db.from('borelog_projects').select('*').eq('id', id).is('deleted_at', null);
+      if (pRes.error) throw pRes.error;
+      const projectRow = (pRes.data || [])[0];
+      if (projectRow) {
+        const boringRows = await fetchAllBorelogRows(() =>
+          db.from('borelog_borings').select('*').eq('project_id', id).is('deleted_at', null));
+        const sampleRows = await fetchAllBorelogRows(() =>
+          db.from('borelog_samples').select('*').eq('project_id', id).is('deleted_at', null));
+        const project = rowToProject(projectRow);
+        delete project.archived_at;
+        const borings = {};
+        boringRows.forEach(r => { const b = rowToBoring(r); borings[b.id] = b; });
+        const samples = {};
+        sampleRows.forEach(r => { const s = rowToSample(r); samples[s.id] = s; });
+        return { project, borings, samples };
+      }
+    } catch (e) {
+      console.warn('loadArchivedPayload cloud:', e);
+    }
+  }
   const local = await _idbGet(borelogArchivePayloadKey(id));
   if (local && local.project) return local;
-  const db = getBorelogSupabaseClient();
-  if (!db) return null;
-  let projectRow = null;
-  let boringRows = [];
-  let sampleRows = [];
-  try {
-    const pRes = await db.from('borelog_projects').select('*').eq('id', id).is('deleted_at', null);
-    if (pRes.error) throw pRes.error;
-    projectRow = (pRes.data || [])[0];
-    if (!projectRow) return null;
-    boringRows = await fetchAllBorelogRows(() =>
-      db.from('borelog_borings').select('*').eq('project_id', id).is('deleted_at', null));
-    sampleRows = await fetchAllBorelogRows(() =>
-      db.from('borelog_samples').select('*').eq('project_id', id).is('deleted_at', null));
-  } catch (e) {
-    console.warn('loadArchivedPayload:', e);
-    return null;
-  }
-  const project = rowToProject(projectRow);
-  delete project.archived_at;
-  const borings = {};
-  boringRows.forEach(r => { const b = rowToBoring(r); borings[b.id] = b; });
-  const samples = {};
-  sampleRows.forEach(r => { const s = rowToSample(r); samples[s.id] = s; });
-  return { project, borings, samples };
+  return null;
 }
 
 async function publishRestoredProject(payload) {
@@ -2246,14 +2344,64 @@ async function refreshBorelogArchiveCardsFromCloud(db, boringRows, keepIds) {
   }
 }
 
-async function pullAndMergeBorelog() {
-  const db = getBorelogSupabaseClient();
-  if (!db) return false;
+function pendingBorelogUpsertMaps() {
+  const projects = {};
+  const borings = {};
+  const samples = {};
+  _borelogActiveSyncQueue().forEach(e => {
+    if (e.op !== 'upsert' || !e.entity || !e.id) return;
+    if (e.table === 'borelog_projects') projects[e.id] = e.entity;
+    else if (e.table === 'borelog_borings') borings[e.id] = e.entity;
+    else if (e.table === 'borelog_samples') samples[e.id] = e.entity;
+  });
+  return { projects, borings, samples };
+}
 
-  // Desktop leftover archive payloads must upload even if a later full pull fails.
-  const uploadedArchiveIds = await migrateLocalArchivePacksToCloud();
+/* Cloud rows are the working list. Pending upserts are in-flight saves only.
+   Local-only leftovers are not kept here — they upload first, then appear from cloud. */
+function buildBorelogWorkingStoreFromCloud(cloudEntities, pendingUpserts, pendingDeletes, archivedIds) {
+  const delP = (pendingDeletes && pendingDeletes.borelog_projects) || new Set();
+  const delB = (pendingDeletes && pendingDeletes.borelog_borings) || new Set();
+  const delS = (pendingDeletes && pendingDeletes.borelog_samples) || new Set();
+  const arch = archivedIds || new Set();
+  const upserts = pendingUpserts || { projects: {}, borings: {}, samples: {} };
+  const projects = {};
+  const borings = {};
+  const samples = {};
+  Object.values(cloudEntities.projects || {}).forEach(p => {
+    if (!p || !p.id || arch.has(p.id) || delP.has(p.id)) return;
+    projects[p.id] = p;
+  });
+  Object.values(upserts.projects || {}).forEach(p => {
+    if (!p || !p.id || delP.has(p.id) || arch.has(p.id)) return;
+    const cur = projects[p.id];
+    if (!cur || _blTs(p.updated_at) > _blTs(cur.updated_at)) projects[p.id] = p;
+  });
+  Object.values(cloudEntities.borings || {}).forEach(b => {
+    if (!b || !b.id || arch.has(b.project_id) || delP.has(b.project_id) || delB.has(b.id)) return;
+    borings[b.id] = b;
+  });
+  Object.values(upserts.borings || {}).forEach(b => {
+    if (!b || !b.id || delB.has(b.id) || delP.has(b.project_id) || arch.has(b.project_id)) return;
+    const cur = borings[b.id];
+    if (!cur || _blTs(b.updated_at) > _blTs(cur.updated_at)) borings[b.id] = b;
+  });
+  Object.values(cloudEntities.samples || {}).forEach(s => {
+    if (!s || !s.id || arch.has(s.project_id) || delP.has(s.project_id) || delS.has(s.id)) return;
+    if (s.boring_id && delB.has(s.boring_id)) return;
+    samples[s.id] = s;
+  });
+  Object.values(upserts.samples || {}).forEach(s => {
+    if (!s || !s.id || delS.has(s.id) || delP.has(s.project_id) || arch.has(s.project_id)) return;
+    if (s.boring_id && delB.has(s.boring_id)) return;
+    const cur = samples[s.id];
+    if (!cur || _blTs(s.updated_at) > _blTs(cur.updated_at)) samples[s.id] = s;
+  });
+  return { projects, borings, samples };
+}
 
-  const [projRes, borRes, sampRes, pDelRes, bDelRes, sDelRes] = await Promise.allSettled([
+async function fetchBorelogCloudCopy(db) {
+  const [allProjects, allBorings, allSamples, pDelRows, bDelRows, sDelRows] = await Promise.all([
     fetchAllBorelogRows(() => db.from('borelog_projects').select('*').is('deleted_at', null)),
     fetchAllBorelogRows(() => db.from('borelog_borings').select('*').is('deleted_at', null)),
     fetchAllBorelogRows(() => db.from('borelog_samples').select('*').is('deleted_at', null)),
@@ -2261,101 +2409,107 @@ async function pullAndMergeBorelog() {
     fetchAllBorelogRows(() => db.from('borelog_borings').select('id').not('deleted_at', 'is', null)),
     fetchAllBorelogRows(() => db.from('borelog_samples').select('id').not('deleted_at', 'is', null)),
   ]);
-  if (projRes.status === 'rejected') throw projRes.reason;
-  if (borRes.status === 'rejected') throw borRes.reason;
-  const allProjects = projRes.value || [];
-  const allBorings = borRes.value || [];
-  const allSamples = sampRes.status === 'fulfilled' ? (sampRes.value || []) : [];
-  if (sampRes.status === 'rejected') console.warn('borelog samples pull:', sampRes.reason);
-  const pDelRows = pDelRes.status === 'fulfilled' ? pDelRes.value : [];
-  const bDelRows = bDelRes.status === 'fulfilled' ? bDelRes.value : [];
-  const sDelRows = sDelRes.status === 'fulfilled' ? sDelRes.value : [];
+  return { allProjects, allBorings, allSamples, pDelRows, bDelRows, sDelRows };
+}
+
+async function pullAndMergeBorelog() {
+  const db = getBorelogSupabaseClient();
+  if (!db) throw new Error('The lab database is not configured.');
+
+  const leftoverLocal = {
+    projects: { ...(store._all().projects || {}) },
+    borings: { ...(store._all().borings || {}) },
+    samples: { ...(store._all().samples || {}) }
+  };
+
+  // Leftover desktop cache, including archive payloads, must land before the working list is rebuilt.
+  const uploadedArchiveIds = await migrateLocalArchivePacksToCloud();
+  const cloud = await fetchBorelogCloudCopy(db);
 
   const archivedCloudProjects = _borelogArchiveColumn
-    ? allProjects.filter(r => r && r.archived_at)
+    ? (cloud.allProjects || []).filter(r => r && r.archived_at)
     : [];
   const openCloudProjects = _borelogArchiveColumn
-    ? allProjects.filter(r => r && !r.archived_at)
-    : allProjects;
-  const archiveCards = archiveCardsFromCloudRows(archivedCloudProjects, allBorings);
+    ? (cloud.allProjects || []).filter(r => r && !r.archived_at)
+    : (cloud.allProjects || []);
+
+  const cloudProjMap = Object.fromEntries(openCloudProjects.map(r => [r.id, r]));
+  const cloudBorMap = Object.fromEntries((cloud.allBorings || []).map(r => [r.id, r]));
+  const cloudSampMap = Object.fromEntries((cloud.allSamples || []).map(r => [r.id, r]));
+
+  const leftoverOpen = await migrateLocalOpenCacheToCloud(cloudProjMap, cloudBorMap, cloudSampMap, leftoverLocal);
+
+  const moreUploaded = await migrateLocalArchivePacksToCloud();
+  moreUploaded.forEach(id => uploadedArchiveIds.add(id));
+
+  const archiveCards = archiveCardsFromCloudRows(archivedCloudProjects, cloud.allBorings);
   await rememberBorelogArchiveCards(archiveCards, uploadedArchiveIds);
   const archivedIds = archivedProjectIdSet();
 
   const pendingQueueDel = getBorelogQueueDeleteSets();
   const tombProj = new Set((_readBorelogTombstonesRaw().projects) || []);
-  const keepProjectTombstones = new Set();
-  const local = store._all();
-  const merged = {
-    projects: { ...(local.projects || {}) },
-    borings: { ...(local.borings || {}) },
-    samples: { ...(local.samples || {}) }
-  };
-  // Only strip local deletes still waiting to flush — never wipe from tombstones alone.
-  purgeBorelogPendingDeletes(merged, pendingQueueDel);
+  pendingQueueDel.borelog_projects = new Set([...(pendingQueueDel.borelog_projects || []), ...tombProj]);
 
-  const cloudDeletedProj = new Set((pDelRows || []).map(r => r.id));
-  const cloudDeletedBor = new Set((bDelRows || []).map(r => r.id));
-  const cloudDeletedSamp = new Set((sDelRows || []).map(r => r.id));
-  applyCloudSoftDeletedBorelog(merged, cloudDeletedProj, cloudDeletedBor, cloudDeletedSamp);
+  const cloudDeletedProj = new Set((cloud.pDelRows || []).map(r => r.id));
+  const cloudDeletedBor = new Set((cloud.bDelRows || []).map(r => r.id));
+  const cloudDeletedSamp = new Set((cloud.sDelRows || []).map(r => r.id));
 
-  const activeProjIds = new Set();
-  const activeBorIds = new Set();
-
+  const cloudEntities = { projects: {}, borings: {}, samples: {} };
   openCloudProjects.forEach(r => {
     const p = rowToProject(r);
-    if (archivedIds.has(p.id)) return;
-    if (pendingQueueDel.borelog_projects.has(p.id) || tombProj.has(p.id)) {
-      if (tombProj.has(p.id) && !cloudDeletedProj.has(p.id)) keepProjectTombstones.add(p.id);
-      return;
-    }
     if (cloudDeletedProj.has(p.id)) return;
-    activeProjIds.add(p.id);
-    const cur = merged.projects[p.id];
-    if (!cur || _blTs(p.updated_at) >= _blTs(cur.updated_at)) merged.projects[p.id] = p;
+    cloudEntities.projects[p.id] = p;
   });
-  allBorings.forEach(r => {
+  leftoverOpen.projects.forEach(p => {
+    if (!p || !p.id || cloudDeletedProj.has(p.id)) return;
+    const cur = cloudEntities.projects[p.id];
+    if (!cur || _blTs(p.updated_at) > _blTs(cur.updated_at)) {
+      cloudEntities.projects[p.id] = Object.assign({}, p, { _cloudSynced: true });
+    }
+  });
+  (cloud.allBorings || []).forEach(r => {
     const b = rowToBoring(r);
-    if (archivedIds.has(b.project_id)) return;
-    if (tombProj.has(b.project_id) || pendingQueueDel.borelog_projects.has(b.project_id)) return;
-    if (pendingQueueDel.borelog_borings.has(b.id)) return;
     if (cloudDeletedBor.has(b.id)) return;
-    activeBorIds.add(b.id);
-    const cur = merged.borings[b.id];
-    if (!cur || _blTs(b.updated_at) >= _blTs(cur.updated_at)) merged.borings[b.id] = b;
+    cloudEntities.borings[b.id] = b;
   });
-  allSamples.forEach(r => {
+  leftoverOpen.borings.forEach(b => {
+    if (!b || !b.id || cloudDeletedBor.has(b.id)) return;
+    const cur = cloudEntities.borings[b.id];
+    if (!cur || _blTs(b.updated_at) > _blTs(cur.updated_at)) {
+      cloudEntities.borings[b.id] = Object.assign({}, b, { _cloudSynced: true });
+    }
+  });
+  (cloud.allSamples || []).forEach(r => {
     const s = rowToSample(r);
-    if (archivedIds.has(s.project_id)) return;
-    if (tombProj.has(s.project_id) || pendingQueueDel.borelog_projects.has(s.project_id)) return;
-    if (pendingQueueDel.borelog_samples.has(s.id)) return;
     if (cloudDeletedSamp.has(s.id)) return;
-    const bid = s.boring_id;
-    if (bid && pendingQueueDel.borelog_borings.has(bid)) return;
-    if (bid && cloudDeletedBor.has(bid)) return;
-    const cur = merged.samples[s.id];
-    if (!cur || _blTs(s.updated_at) >= _blTs(cur.updated_at)) merged.samples[s.id] = s;
+    cloudEntities.samples[s.id] = s;
+  });
+  leftoverOpen.samples.forEach(s => {
+    if (!s || !s.id || cloudDeletedSamp.has(s.id)) return;
+    const cur = cloudEntities.samples[s.id];
+    if (!cur || _blTs(s.updated_at) > _blTs(cur.updated_at)) {
+      cloudEntities.samples[s.id] = Object.assign({}, s, { _cloudSynced: true });
+    }
   });
 
-  purgeBorelogPendingDeletes(merged, {
-    borelog_projects: tombProj,
-    borelog_borings: new Set(),
-    borelog_samples: new Set(),
+  const working = buildBorelogWorkingStoreFromCloud(
+    cloudEntities,
+    pendingBorelogUpsertMaps(),
+    pendingQueueDel,
+    archivedIds
+  );
+
+  const activeProjIds = new Set(Object.keys(working.projects || {}));
+  const activeBorIds = new Set(Object.keys(working.borings || {}));
+  const keepProjectTombstones = new Set();
+  tombProj.forEach(id => {
+    if (!cloudDeletedProj.has(id) && cloudEntities.projects[id] && !archivedIds.has(id)) keepProjectTombstones.add(id);
   });
   clearBorelogTombstonesForActiveCloud(activeProjIds, activeBorIds, cloudDeletedProj, keepProjectTombstones);
-  purgeBorelogPendingDeletes(merged, pendingQueueDel);
-  archivedIds.forEach(id => borelogDropProject(merged, id));
 
-  store._save(merged);
+  store._save(working);
   pruneOrphanBoringsInStore();
 
-  const cloudProjMap = Object.fromEntries(openCloudProjects.map(r => [r.id, r]));
-  const cloudBorMap = Object.fromEntries(allBorings.map(r => [r.id, r]));
-  const cloudSampMap = Object.fromEntries(allSamples.map(r => [r.id, r]));
-
-  // Desktop-only IndexedDB leftovers (never saved after PR 493) go into the shared database.
-  await migrateLocalOpenCacheToCloud(cloudProjMap, cloudBorMap, cloudSampMap);
-  const moreUploaded = await migrateLocalArchivePacksToCloud();
-  moreUploaded.forEach(id => uploadedArchiveIds.add(id));
   if (uploadedArchiveIds.size) {
     const lightBorings = await fetchAllBorelogRows(() =>
       db.from('borelog_borings').select('id,project_id').is('deleted_at', null));
@@ -2369,37 +2523,37 @@ async function initBorelogSync() {
   if (_borelogGeoImporting) return;
   const db = getBorelogSupabaseClient();
   if (!db) {
-    updateBlSyncChip('off', 'LOCAL');
+    setBorelogSourceState('error', 'Connect LabTrak to Supabase first (Settings). BoreLog will not use this device\'s saved list.');
+    renderProjects();
     return;
   }
+  setBorelogSourceState('loading');
   try {
     const probe = await db.from('borelog_projects').select('id').limit(1);
     if (probe.error) {
       if (/relation|does not exist|42P01/i.test(probe.error.message || '')) {
-        updateBlSyncChip('off', 'NO TABLE');
+        setBorelogSourceState('sql', 'BoreLog tables are missing. In LabTrak Settings, choose Copy BoreLog SQL and run it once.');
         borelogSqlNeededToast();
+        renderProjects();
         return;
       }
       throw probe.error;
     }
     const archiveReady = await probeBorelogArchiveColumn(db);
     if (!archiveReady) borelogSqlNeededToast();
+    const actorReady = await probeBorelogActorColumns(db);
+    if (!actorReady) borelogSqlNeededToast();
     await flushBorelogSyncQueue();
-    try {
-      await migrateLocalArchivePacksToCloud();
-    } catch (e) {
-      console.warn('leftover archive upload:', e);
-    }
     await pullAndMergeBorelog();
     await flushBorelogSyncQueue();
-    updateBlSyncChip('ok', 'CLOUD');
+    setBorelogSourceState('ok');
     if (document.querySelector('#view-projects.active')) renderProjects();
     else if (currentProjectId && !store.getProject(currentProjectId)) showView('projects');
     else if (document.querySelector('#view-borings.active') && currentProjectId) renderBorings();
   } catch (e) {
     console.warn('initBorelogSync:', e);
-    updateBlSyncChip('pending', 'OFFLINE');
-    if (document.querySelector('#view-projects.active')) renderProjects();
+    setBorelogSourceState('error', borelogUnreachableMessage(e));
+    renderProjects();
   }
 }
 
@@ -2408,23 +2562,26 @@ async function syncBorelogNow() {
   if (btn) btn.disabled = true;
   try {
     if (!getBorelogSupabaseClient()) {
+      setBorelogSourceState('error', 'Connect LabTrak to Supabase first (Settings). BoreLog will not use this device\'s saved list.');
+      renderProjects();
       toast('Connect LabTrak to Supabase first (Settings)', true);
-      updateBlSyncChip('off', 'NO CONFIG');
       return;
     }
-    updateBlSyncChip('pending', 'SYNCING…');
+    setBorelogSourceState('loading');
+    renderProjects();
     await flushBorelogSyncQueue();
     await pullAndMergeBorelog();
     await flushBorelogSyncQueue();
-    updateBlSyncChip('ok', 'CLOUD');
+    setBorelogSourceState('ok');
     if (document.querySelector('#view-projects.active')) renderProjects();
     if (document.querySelector('#view-borings.active') && currentProjectId) renderBorings();
     if (document.querySelector('#view-boring-edit.active') && currentBoringId) renderBoringEdit();
     toast('Cloud sync complete');
   } catch (e) {
     console.warn('syncBorelogNow:', e);
-    updateBlSyncChip('pending', 'ERROR');
-    toast('Sync failed: ' + (e.message || e), true);
+    setBorelogSourceState('error', borelogUnreachableMessage(e));
+    renderProjects();
+    toast(borelogUnreachableMessage(e), true);
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -3765,6 +3922,7 @@ async function gateBorelog() {
     return;
   }
   _blAuthOk = true;
+  borelogSetActor(user);
   startApp();
 }
 
@@ -3773,10 +3931,10 @@ function startApp(){
     showBorelogSignInWall();
     return;
   }
+  setBorelogSourceState('loading');
   initBorelogStore().then(() => {
     purgeStaleBorelogLocalMirror();
     backfillBorelogTombstonesFromQueue();
-    pruneOrphanBoringsInStore();
     backfillBorelogContractIds();
     const tag = $('blBuildTag');
     if (tag) tag.textContent = 'M&R · ' + BORELOG_BUILD;
@@ -3812,28 +3970,40 @@ document.addEventListener('visibilitychange', () => {
 async function refreshBorelogFromDatabase() {
   if (_borelogGeoImporting || !_blAuthOk) return;
   if (document.visibilityState && document.visibilityState !== 'visible') return;
-  if (!getBorelogSupabaseClient()) return;
+  if (!getBorelogSupabaseClient()) {
+    setBorelogSourceState('error', 'Connect LabTrak to Supabase first (Settings). BoreLog will not use this device\'s saved list.');
+    renderProjects();
+    return;
+  }
   try {
     await flushBorelogSyncQueue();
     const ok = await pullAndMergeBorelog();
     if (!ok) return;
+    setBorelogSourceState('ok');
     if (document.querySelector('#view-projects.active')) renderProjects();
     else if (currentProjectId && !store.getProject(currentProjectId)) showView('projects');
     else if (document.querySelector('#view-borings.active') && currentProjectId) renderBorings();
   } catch (e) {
     console.warn('refreshBorelogFromDatabase:', e);
+    setBorelogSourceState('error', borelogUnreachableMessage(e));
+    renderProjects();
   }
 }
 
 function scheduleBackgroundBorelogWork(attempt) {
   const n = attempt || 0;
+  const delay = n === 0 ? 80 : 1500;
   setTimeout(() => {
     if (typeof _borelogGeoImporting !== 'undefined' && _borelogGeoImporting && n < 120) {
       scheduleBackgroundBorelogWork(n + 1);
       return;
     }
-    initBorelogSync().catch(e => console.warn('initBorelogSync:', e));
-  }, 1500);
+    initBorelogSync().catch(e => {
+      console.warn('initBorelogSync:', e);
+      setBorelogSourceState('error', borelogUnreachableMessage(e));
+      renderProjects();
+    });
+  }, delay);
   setTimeout(() => scheduleMigrateAllBoringMapCoords(), 2500);
 }
 
@@ -4092,11 +4262,43 @@ function renderArchivedProjects(list){
   }).join('');
 }
 
+function paintBorelogSourceBanner() {
+  const banner = $('blSourceBanner');
+  if (!banner) return;
+  if (_borelogSourceState === 'ok') {
+    banner.hidden = true;
+    banner.textContent = '';
+    banner.className = 'bl-source-banner';
+    return;
+  }
+  banner.hidden = false;
+  if (_borelogSourceState === 'loading') {
+    banner.className = 'bl-source-banner loading';
+    banner.innerHTML = '<strong>Loading from the lab database</strong>Projects, borings, samples, and archive come from Supabase. This device only keeps a cache.';
+    return;
+  }
+  banner.className = 'bl-source-banner';
+  const msg = _borelogSourceError || borelogUnreachableMessage();
+  banner.innerHTML = '<strong>Lab database unreachable</strong>' + escape(msg);
+}
+
 function renderProjects(){
   const list = $('projectList');
   const head = document.querySelector('#view-projects h2');
   const sub = document.querySelector('#view-projects .ph-sub');
   const toggle = $('archiveToggleBtn');
+  paintBorelogSourceBanner();
+  if (!borelogSourceIsReady()) {
+    if(head) head.textContent = _showingArchive ? 'Archive' : 'Projects';
+    if(sub) sub.textContent = _borelogSourceState === 'loading'
+      ? 'Waiting for the lab database'
+      : 'The lab database is the only copy';
+    if(toggle) toggle.textContent = 'VIEW ARCHIVE';
+    if(list) list.innerHTML = '';
+    syncProjectSelectionToList();
+    updateProjectSelectionBar();
+    return;
+  }
   if(_showingArchive){
     if(head) head.textContent = 'Archive';
     if(sub) sub.textContent = 'Not loaded with the open projects';
@@ -4387,6 +4589,7 @@ function openProject(id){ currentProjectId=id; currentBoringId=null; showView('b
 
 /* ---------- BORINGS LIST ---------- */
 function renderBorings(){
+  if (!borelogSourceIsReady()) { showView('projects'); return; }
   const proj = store.getProject(currentProjectId); if(!proj){ showView('projects'); return; }
   const idn = borelogProjectIdentity(proj);
   $('bcProjName').textContent = idn.title;
