@@ -1776,7 +1776,7 @@ nav:not(#r18-nav), .nav-top-row { display: none !important; }
 @media (max-width: 420px) {
   .mix-sheet .form-grid.three { grid-template-columns: 1fr; }
 }
-.concrete-phone { max-width: 480px; margin: 0 auto; }
+.concrete-phone { max-width: 480px; margin: 0 auto; padding-bottom: 140px; }
 #concrete-view .concrete-phone > .card,
 #concrete-view .concrete-form {
   background: transparent; border: none; box-shadow: none; padding: 0;
@@ -8513,11 +8513,17 @@ NOTIFY pgrst, 'reload schema';
           <div class="mix-phone-count">Log a pour and its cylinders.</div>
         </div>
       </div>
+      <div class="lt-drafts-card" id="ci_offline_drafts" hidden>
+        <h3>Waiting to push</h3>
+        <p>On this device only. Not the live cylinder log. Set ID fills in after a successful push.</p>
+        <div id="ci_offline_drafts_list"></div>
+      </div>
       <div class="card concrete-form">
         <div class="form-grid three" style="margin-bottom:12px;" data-guide="intake-job">
           <div class="form-group">
-            <label>Set ID <span style="color:var(--muted);font-size:9px;">(auto-assigned if blank)</span></label>
+            <label>Set ID <span id="ci_set_id_hint" style="color:var(--muted);font-size:9px;">(auto-assigned if blank)</span></label>
             <input type="text" id="ci_set_id" placeholder="e.g. CON-26-001" style="color:var(--accent2);font-weight:600;" autocomplete="off">
+            <div id="ci_set_id_offline" style="display:none;font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:6px;line-height:1.4;">Assigned after push — the set ID fills in when this device is connected.</div>
           </div>
           <div class="form-group"><label>Contract No.</label><input type="text" id="ci_contract" placeholder="T201109502" onblur="autoFillFromProject(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();autoFillFromProject(this.value);}"></div>
           <div class="form-group"><label>F.A. Project</label><input type="text" id="ci_fa_project" placeholder="FSTP-K029(67)"></div>
@@ -8697,7 +8703,7 @@ NOTIFY pgrst, 'reload schema';
         </div>
 
         <div class="btn-row" data-guide="intake-create">
-          <button class="btn btn-success" onclick="submitConcreteIntake()">Create set &amp; log cylinders</button>
+          <button class="btn btn-success" id="ci_submit_btn" onclick="submitConcreteIntake()">Create set &amp; log cylinders</button>
           <button class="btn btn-ghost" onclick="clearConcreteIntakeForm()">CLEAR</button>
         </div>
       </div>
@@ -10173,7 +10179,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.07-offline';
+const APP_BUILD = '2026.12.07-concrete-offline';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -22025,13 +22031,15 @@ function concreteSetsForQueue() {
   const pendingConcreteDeletes = (typeof getConcretePendingDeleteIds === 'function') ? getConcretePendingDeleteIds() : new Set();
   return sets.filter(set => {
     if (!set || !set.id || pendingConcreteDeletes.has(set.id)) return false;
+    const Offline = typeof labtrakOfflineApi === 'function' ? labtrakOfflineApi() : null;
+    if (Offline && Offline.isDraftRow && Offline.isDraftRow(set)) return false;
     if (!!set.archived !== archivedView) return false;
     return true;
   }).map(set => ({
     id: 'concrete:' + set.id,
     _queueKind: 'concrete',
     _concreteSetId: set.id,
-    test_no: set.testNo || set.id,
+    test_no: set.testNo || concreteSetLabel(set) || set.id,
     contract: set.contract || '',
     location: set.pourLocation || set.location || '',
     material_type: set.mixDesign || set.concreteClass || '',
@@ -30322,7 +30330,7 @@ function concreteApprovalSample(set) {
     _approvalTable: 'concrete',
     _concreteSetId: set.id,
     test_category: 'concrete',
-    test_no: set.testNo || set.id,
+    test_no: set.testNo || concreteSetLabel(set) || set.id,
     contract: set.contract || '',
     location: set.pourLocation || '',
     material_type: set.mixDesign || set.concreteClass || '',
@@ -37178,12 +37186,27 @@ function labtrakFindDraftRow(id) {
   const ops = typeof offlineQueueGet === 'function' ? offlineQueueGet() : [];
   const samples = Offline ? Offline.queuedDraftRows(ops, 'samples') : [];
   const tests = Offline ? Offline.queuedDraftRows(ops, 'field_tests') : [];
-  return samples.concat(tests).find(r => String(r.id) === String(id)) || null;
+  const sets = Offline ? Offline.queuedDraftRows(ops, 'concrete_sets') : [];
+  return samples.concat(tests, sets).find(r => String(r.id) === String(id)) || null;
+}
+
+function queueConcreteDraft(set) {
+  const prepared = labtrakQueueSampleCreate('concrete_sets', set);
+  offlineQueueAdd({
+    table: 'concrete_sets',
+    op: 'insert',
+    payload: prepared.payload,
+    matchId: prepared.payload.id,
+    tempId: prepared.payload.id,
+    group: prepared.group
+  });
+  return prepared.payload;
 }
 
 function labtrakDraftNumberLabel(row) {
   const Offline = labtrakOfflineApi();
   if (Offline && Offline.hasSampleNumber(row)) return Offline.sampleNumberLabel(row);
+  if (Offline && Offline.hasSetNumber && Offline.hasSetNumber(row)) return Offline.setNumberLabel(row);
   return 'Assigned after push';
 }
 
@@ -37192,6 +37215,7 @@ function renderLabtrakOfflineDrafts() {
   const ops = typeof offlineQueueGet === 'function' ? offlineQueueGet() : [];
   const samples = Offline ? Offline.queuedDraftRows(ops, 'samples') : [];
   const tests = Offline ? Offline.queuedDraftRows(ops, 'field_tests') : [];
+  const concrete = Offline ? Offline.queuedDraftRows(ops, 'concrete_sets') : [];
   const rows = samples.concat(tests).filter((row, idx, all) => all.findIndex(r => r.id === row.id) === idx);
   const html = rows.length
     ? rows.map(row => {
@@ -37211,6 +37235,23 @@ function renderLabtrakOfflineDrafts() {
     wrap.hidden = false;
     list.innerHTML = html;
   });
+  const concWrap = document.getElementById('ci_offline_drafts');
+  const concList = document.getElementById('ci_offline_drafts_list');
+  if (concWrap && concList) {
+    if (!concrete.length) {
+      concWrap.hidden = true;
+      concList.innerHTML = '';
+    } else {
+      concWrap.hidden = false;
+      concList.innerHTML = concrete.map(row => {
+        const where = [row.contract, row.pourLocation, row.supplier, row.sampledBy].filter(Boolean).join(' · ') || 'Concrete set';
+        return `<div class="lt-draft-row">
+          <div class="lt-draft-no">${labtrakDraftNumberLabel(row)}</div>
+          <div class="lt-draft-meta">${where} <span>Concrete</span></div>
+        </div>`;
+      }).join('');
+    }
+  }
   syncLabtrakOfflineSampleNumberFields();
 }
 
@@ -37247,6 +37288,23 @@ function syncLabtrakOfflineSampleNumberFields() {
   if (slNote) slNote.style.display = offline ? '' : 'none';
   const slBtn = document.getElementById('sl_ns_submit_btn');
   if (slBtn && !slBtn.disabled) slBtn.textContent = offline ? 'SAVE DRAFT' : '＋ CREATE SAMPLE';
+  const ciInput = document.getElementById('ci_set_id');
+  const ciHint = document.getElementById('ci_set_id_hint');
+  const ciNote = document.getElementById('ci_set_id_offline');
+  if (ciInput) {
+    ciInput.disabled = offline;
+    if (offline) {
+      ciInput.value = '';
+      ciInput.placeholder = 'Assigned after push';
+      ciInput.style.opacity = '0.7';
+    } else if (!ciInput.placeholder || ciInput.placeholder === 'Assigned after push') {
+      ciInput.placeholder = 'e.g. CON-26-001';
+    }
+  }
+  if (ciHint) ciHint.textContent = offline ? '(assigned after push)' : '(auto-assigned if blank)';
+  if (ciNote) ciNote.style.display = offline ? '' : 'none';
+  const ciBtn = document.getElementById('ci_submit_btn');
+  if (ciBtn && !ciBtn.disabled) ciBtn.textContent = offline ? 'SAVE DRAFT' : 'Create set & log cylinders';
 }
 
 // ── Offline-aware DB wrapper ────────────────────────────────────
@@ -37338,8 +37396,74 @@ function labtrakIsDuplicateNumberError(error) {
   return msg.includes('duplicate') || msg.includes('unique') || msg.includes('conflict');
 }
 
+function labtrakIsNetworkWriteError(error) {
+  if (!error) return !navigator.onLine;
+  const msg = String((error && (error.message || error.details || error.code)) || '').toLowerCase();
+  return msg.includes('fetch') || msg.includes('network') || msg.includes('offline') || msg.includes('failed to fetch');
+}
+
+async function labtrakConcreteTakenSets() {
+  let cloud = [];
+  try {
+    if (typeof fetchAllLabtrakRows === 'function' && db) {
+      cloud = await fetchAllLabtrakRows(() => db.from('concrete_sets').select('id,materials'));
+    }
+  } catch (e) { cloud = []; }
+  const fromCloud = (cloud || []).map(row => {
+    const meta = row && row.materials && row.materials._labtrak ? row.materials._labtrak : {};
+    return { id: row && row.id, setNo: meta.setNo || '' };
+  });
+  const local = (typeof loadConcreteSets === 'function') ? (loadConcreteSets() || []) : [];
+  const Offline = labtrakOfflineApi();
+  const queued = Offline && typeof offlineQueueGet === 'function'
+    ? Offline.queuedDraftRows(offlineQueueGet(), 'concrete_sets')
+    : [];
+  return fromCloud.concat(local, queued);
+}
+
+async function labtrakAssignConcreteSetNo(op, assignedByGroup) {
+  const payload = op.payload || {};
+  const group = op.group || payload._draft_group;
+  if (group && assignedByGroup[group]) return assignedByGroup[group];
+  const Offline = labtrakOfflineApi();
+  if (Offline && Offline.hasSetNumber && Offline.hasSetNumber(payload)) return Offline.setNumberLabel(payload);
+  const n = nextConcreteId(await labtrakConcreteTakenSets());
+  if (group && n) assignedByGroup[group] = n;
+  return n;
+}
+
+async function labtrakPushQueuedConcreteSet(op, assignedByGroup) {
+  const Offline = labtrakOfflineApi();
+  let lastError = null;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    let assigned = '';
+    if (attempt === 0) assigned = await labtrakAssignConcreteSetNo(op, assignedByGroup);
+    else {
+      assigned = nextConcreteId(await labtrakConcreteTakenSets());
+      const group = op.group || (op.payload && op.payload._draft_group);
+      if (group) assignedByGroup[group] = assigned;
+    }
+    const set = Offline && Offline.preparePushConcreteInsert
+      ? Offline.preparePushConcreteInsert(op.payload, assigned)
+      : Object.assign({}, op.payload, { setNo: assigned });
+    delete set._offline;
+    delete set._awaiting_set_no;
+    try {
+      const result = await writeConcreteSetToCloud(set);
+      if (result && result.ok) return { data: result.set || set, error: null };
+      lastError = (result && result.error) || new Error('concrete push failed');
+    } catch (e) {
+      lastError = e;
+      if (labtrakIsDuplicateNumberError(e)) continue;
+      return { data: null, error: e };
+    }
+  }
+  return { data: null, error: lastError };
+}
+
 async function labtrakPushQueuedInsert(op, assignedByGroup) {
   const Offline = labtrakOfflineApi();
+  if (op.table === 'concrete_sets') return labtrakPushQueuedConcreteSet(op, assignedByGroup);
   let payload = op.table === 'core_drills'
     ? fcSanitizeCoreDrillPayload(op.payload)
     : (op.table === 'field_tests')
@@ -37467,8 +37591,10 @@ async function offlineSync() {
   offlineQueueSave(remaining);
 
   if (synced > 0 && failed === 0) {
-    const numbers = Object.values(assignedByGroup).filter(Boolean);
-    const numberNote = numbers.length === 1 ? ` Sample number ${numbers[0]} is on that record.` : '';
+    const numbers = Object.values(assignedByGroup).filter(n => n && String(n).indexOf('CON-') !== 0);
+    const setNos = Object.values(assignedByGroup).filter(n => n && String(n).indexOf('CON-') === 0);
+    const numberNote = numbers.length === 1 ? ` Sample number ${numbers[0]} is on that record.`
+      : (setNos.length === 1 ? ` Set ID ${setNos[0]} is on that record.` : '');
     showToast(`✅ Synced ${synced} record${synced>1?'s':''} to server.${numberNote}`, 'success');
     if (typeof loadSamples === 'function') loadSamples();
     if (typeof pullAndMergeConcreteSets === 'function') pullAndMergeConcreteSets();
@@ -38065,7 +38191,29 @@ function readConcreteSetCache() {
 }
 function loadConcreteSets() {
   if (typeof _labtrakSourceState !== 'undefined' && _labtrakSourceState === 'error') return [];
-  return readConcreteSetCache();
+  const Offline = typeof labtrakOfflineApi === 'function' ? labtrakOfflineApi() : null;
+  let sets = readConcreteSetCache();
+  if (Offline && Offline.liveListExcludesDrafts) sets = Offline.liveListExcludesDrafts(sets);
+  return sets;
+}
+
+function concreteSetLabel(set) {
+  if (!set) return '';
+  const Offline = typeof labtrakOfflineApi === 'function' ? labtrakOfflineApi() : null;
+  if (Offline && Offline.setNumberLabel) {
+    const n = Offline.setNumberLabel(set);
+    if (n) return n;
+  }
+  if (set.setNo) return String(set.setNo).trim();
+  return String(set.id || '');
+}
+
+function concreteCylLabel(set, cyl) {
+  const cylId = String((cyl && (cyl.cylId || cyl.id)) || '');
+  const setId = String((set && set.id) || '');
+  const label = concreteSetLabel(set);
+  if (setId && label && cylId.indexOf(setId) === 0) return label + cylId.slice(setId.length);
+  return cylId;
 }
 function saveConcreteSets(sets) {
   try { localStorage.setItem(CONCRETE_KEY, JSON.stringify(sets)); } catch(e) {
@@ -38137,7 +38285,8 @@ function concreteSetToRow(set) {
     archived: !!set.archived,
     updatedAt: set.updatedAt || set.createdAt || null,
     approval: set.approval && typeof set.approval === 'object' ? set.approval : null,
-    mixDesignId: set.mixDesignId || null
+    mixDesignId: set.mixDesignId || null,
+    setNo: set.setNo || null
   };
   return labtrakStampRow({
     id: set.id,
@@ -38226,6 +38375,7 @@ function concreteRowToSet(row, cylinders) {
   }));
   const set = {
     id: row.id,
+    setNo: meta.setNo || '',
     testNo: row.test_no || '',
     contract: row.contract || '',
     faProject: row.fa_project || '',
@@ -38331,6 +38481,8 @@ function mergeConcreteSets(localSets, cloudRows, cylinderRows) {
 
   (localSets || []).forEach(s => {
     if (!s || pendingDeletes.has(s.id)) return;
+    const Offline = typeof labtrakOfflineApi === 'function' ? labtrakOfflineApi() : null;
+    if (Offline && Offline.isDraftRow && Offline.isDraftRow(s)) return;
     const existing = byId.get(s.id);
     if (!existing) {
       // A set this browser already confirmed, and the cloud no longer has,
@@ -38532,6 +38684,8 @@ async function pushLeftoverConcreteSets() {
   const local = typeof readConcreteSetCache === 'function' ? readConcreteSetCache() : [];
   for (const set of local) {
     if (!set || !set.id || set._cloudSynced) continue;
+    const Offline = typeof labtrakOfflineApi === 'function' ? labtrakOfflineApi() : null;
+    if (Offline && Offline.isDraftRow && Offline.isDraftRow(set)) continue;
     try { await syncConcreteSetToCloud(set); } catch (e) { console.warn('leftover concrete set', set.id, e); }
   }
 }
@@ -38569,7 +38723,13 @@ async function pullAndMergeConcreteSets() {
 function nextConcreteId(sets) {
   const yr = new Date().getFullYear().toString().slice(-2);
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const taken = new Set((sets || []).map(s => s.id));
+  const taken = new Set();
+  (sets || []).forEach(s => {
+    if (!s) return;
+    const id = String(s.id || '');
+    if (id.indexOf('CON-') === 0) taken.add(id);
+    if (s.setNo) taken.add(String(s.setNo));
+  });
   let id = '';
   do {
     let tail = '';
@@ -39939,14 +40099,24 @@ function switchConcreteTab(tab, opts) {
 function initConcreteIntakeForm() {
   const sets = loadConcreteSets();
   const idField = document.getElementById('ci_set_id');
-  // Only auto-assign if field is empty (let user override)
-  if (!idField.value.trim()) {
-    idField.value = nextConcreteId(sets);
-    idField.style.opacity = '0.7';
+  const offline = typeof labtrakSampleCreateIsOffline === 'function' && labtrakSampleCreateIsOffline();
+  if (offline) {
+    if (idField) {
+      idField.value = '';
+      idField.disabled = true;
+      idField.placeholder = 'Assigned after push';
+      idField.style.opacity = '0.7';
+    }
+  } else if (idField) {
+    idField.disabled = false;
+    if (!idField.value.trim()) {
+      idField.value = nextConcreteId(sets);
+      idField.style.opacity = '0.7';
+    }
+    idField.addEventListener('input', function() {
+      this.style.opacity = this.value.trim() ? '1' : '0.7';
+    }, { once: true });
   }
-  idField.addEventListener('input', function() {
-    this.style.opacity = this.value.trim() ? '1' : '0.7';
-  }, { once: true });
   const today = new Date().toISOString().slice(0,10);
   const now   = new Date().toTimeString().slice(0,5);
   const castDate = document.getElementById('ci_cast_date');
@@ -39955,6 +40125,7 @@ function initConcreteIntakeForm() {
   _autoFillTech(); // fill Sampled By with user's last name
   if (!castTime.value) castTime.value = now;
   refreshApprovedMixDropdown();
+  if (typeof syncLabtrakOfflineSampleNumberFields === 'function') syncLabtrakOfflineSampleNumberFields();
 }
 
 function clearConcreteIntakeForm() {
@@ -39981,10 +40152,18 @@ async function submitConcreteIntake() {
   const gv = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
   const gn = id => { const v = parseFloat(document.getElementById(id)?.value); return isNaN(v) ? null : v; };
 
-  // If user left Set ID blank, auto-assign now
+  const offlineCreate = typeof labtrakSampleCreateIsOffline === 'function' && labtrakSampleCreateIsOffline();
+  const Offline = typeof labtrakOfflineApi === 'function' ? labtrakOfflineApi() : null;
   const setIdField = document.getElementById('ci_set_id');
-  if (!setIdField.value.trim()) {
-    setIdField.value = nextConcreteId(loadConcreteSets());
+  let setId;
+  if (offlineCreate) {
+    setId = Offline && Offline.newId ? Offline.newId() : ('OFFLINE_' + Date.now());
+    if (setIdField) setIdField.value = '';
+  } else {
+    if (setIdField && !setIdField.value.trim()) {
+      setIdField.value = nextConcreteId(loadConcreteSets());
+    }
+    setId = gv('ci_set_id');
   }
   const castDate = gv('ci_cast_date');
   if (!castDate) { showToast('Cast date is required', 'error'); return; }
@@ -40014,7 +40193,7 @@ async function submitConcreteIntake() {
   sortedAges.forEach(age => {
     for (let i = 0; i < ageCounts[age]; i++) {
       cylinders.push({
-        cylId: gv('ci_set_id') + '-' + letters[idx++],
+        cylId: setId + '-' + letters[idx++],
         breakAge: age,
         dueDate: addDays(castDate, age),
         status: 'pending',
@@ -40025,7 +40204,7 @@ async function submitConcreteIntake() {
   if (cylinders.length === 0) { showToast('Add at least one cylinder', 'error'); return; }
 
   const newSet = {
-    id: gv('ci_set_id'),
+    id: setId,
     testNo: gv('ci_test_no'),
     gps_coordinates: gv('ci_gps'),
     contract: gv('ci_contract'),
@@ -40076,14 +40255,35 @@ async function submitConcreteIntake() {
     cylinders
   };
 
+  if (offlineCreate) {
+    queueConcreteDraft(newSet);
+    if (typeof renderLabtrakOfflineDrafts === 'function') renderLabtrakOfflineDrafts();
+    showToast('Saved on this device. Set ID fills in after a successful push.', 'info');
+    clearConcreteIntakeForm();
+    if (typeof scrollActiveViewTop === 'function') scrollActiveViewTop();
+    return;
+  }
+
   const sets = loadConcreteSets();
   sets.unshift(newSet);
   saveConcreteSets(sets);
   const saved = await syncConcreteSetToCloud(newSet);
   if (saved.ok) {
-    showToast(`Set ${newSet.id} saved — ${cylinders.length} cylinders logged`, 'success');
+    showToast(`Set ${concreteSetLabel(newSet)} saved — ${cylinders.length} cylinders logged`, 'success');
+  } else if (labtrakIsNetworkWriteError(saved.error) || !labtrakWriteIsOnline()) {
+    saveConcreteSets(sets.filter(s => s.id !== newSet.id));
+    if (typeof unqueueConcreteUpsert === 'function') unqueueConcreteUpsert(newSet.id);
+    const uuid = Offline && Offline.newId ? Offline.newId() : ('OFFLINE_' + Date.now());
+    const draftSet = typeof retargetConcreteSetId === 'function' ? retargetConcreteSetId(newSet, uuid) : Object.assign({}, newSet, { id: uuid });
+    delete draftSet.setNo;
+    queueConcreteDraft(draftSet);
+    if (typeof renderLabtrakOfflineDrafts === 'function') renderLabtrakOfflineDrafts();
+    showToast('Saved on this device. Set ID fills in after a successful push.', 'info');
+    clearConcreteIntakeForm();
+    if (typeof scrollActiveViewTop === 'function') scrollActiveViewTop();
+    return;
   } else {
-    showToast(concreteSyncFailureText(saved.error).replace('Saved on this computer', `Set ${newSet.id} saved on this computer`), saved.error ? 'error' : 'info');
+    showToast(concreteSyncFailureText(saved.error).replace('Saved on this computer', `Set ${concreteSetLabel(newSet)} saved on this computer`), saved.error ? 'error' : 'info');
   }
   clearConcreteIntakeForm();
   switchConcreteTab('log');
@@ -40115,7 +40315,7 @@ function concreteBreakRow(item) {
   const st = cylDueStatus(item.dueDate);
   return '<button type="button" class="mix-row" onclick="openBreakFor(\'' + concJs(item.set.id) + '\',\'' + concJs(item.cylId) + '\')">' +
     '<div class="mix-row-main">' +
-      '<div class="mix-row-name">' + mixEsc(item.set.id) + ' · ' + mixEsc(item.breakAge) + '-day</div>' +
+      '<div class="mix-row-name">' + mixEsc(concreteSetLabel(item.set)) + ' · ' + mixEsc(item.breakAge) + '-day</div>' +
       '<div class="mix-row-sub">' + mixEsc(item.set.pourLocation || 'No location') + '</div>' +
       '<div class="mix-row-products">Due ' + mixEsc(formatDate(item.dueDate)) + '</div>' +
     '</div>' +
@@ -40183,7 +40383,7 @@ function openConcreteSet(id) {
   ].filter(([, value]) => value != null && String(value).trim() !== '');
   const cyls = (set.cylinders || []).map(c => {
     if (c.status === 'broken') {
-      return '<div class="mix-detail-row"><span>' + mixEsc(c.breakAge + '-day · ' + c.cylId) + '</span><strong>' +
+        return '<div class="mix-detail-row"><span>' + mixEsc(c.breakAge + '-day · ' + concreteCylLabel(set, c)) + '</span><strong>' +
         mixEsc(c.strength ? (c.strength.toLocaleString() + ' psi') : 'Broken') + '</strong></div>';
     }
     return '<button type="button" class="mix-row" onclick="openBreakFor(\'' + concJs(set.id) + '\',\'' + concJs(c.cylId) + '\')">' +
@@ -40194,7 +40394,7 @@ function openConcreteSet(id) {
   }).join('');
   sheet.innerHTML = '<div class="mix-sheet-inner">' +
     '<button type="button" class="mix-sheet-back" onclick="closeConcreteSet()">‹ Cylinder log</button>' +
-    '<h2 class="mix-detail-title">' + mixEsc(set.id) + '</h2>' +
+    '<h2 class="mix-detail-title">' + mixEsc(concreteSetLabel(set)) + '</h2>' +
     rows.map(([label, value]) => '<div class="mix-detail-row"><span>' + mixEsc(label) + '</span><strong>' + mixEsc(value) + '</strong></div>').join('') +
     '<div style="margin-top:16px;">' + cyls + '</div>' +
     '<div class="mix-detail-actions">' +
@@ -40214,7 +40414,7 @@ function renderConcreteLog() {
   });
 
   const filtered = sets.filter(s => {
-    const hay = [s.id, s.contract, s.pourLocation, s.contractor, s.supplier, s.mixDesign, s.testNo].join(' ').toLowerCase();
+    const hay = [s.id, s.setNo, s.contract, s.pourLocation, s.contractor, s.supplier, s.mixDesign, s.testNo].join(' ').toLowerCase();
     const matchSearch = !search || search.trim().split(/\s+/).every(part => hay.includes(part));
     const pending = (s.cylinders || []).some(c => c.status === 'pending');
     const matchFilter = filter === 'all' || (filter === 'active' && pending) || (filter === 'complete' && !pending);
@@ -40249,7 +40449,7 @@ function renderConcreteLog() {
     const pillText = overdue ? 'Overdue' : (pending ? 'Active' : 'Complete');
     return '<button type="button" class="mix-row" onclick="openConcreteSet(\'' + concJs(s.id) + '\')">' +
       '<div class="mix-row-main">' +
-        '<div class="mix-row-name">' + mixEsc(s.id) + '</div>' +
+        '<div class="mix-row-name">' + mixEsc(concreteSetLabel(s)) + '</div>' +
         '<div class="mix-row-sub">' + mixEsc(s.pourLocation || s.contract || 'No location') + '</div>' +
         (meta || products ? '<div class="mix-row-products">' + mixEsc([meta, products].filter(Boolean).join(' · ')) + '</div>' : '') +
       '</div>' +
@@ -40260,13 +40460,15 @@ function renderConcreteLog() {
 }
 
 function deleteConcreteSet(id) {
-  if (!confirm('Delete set ' + id + '? This cannot be undone.')) return;
+  const doomed = loadConcreteSets().find(s => s.id === id);
+  const label = doomed ? concreteSetLabel(doomed) : id;
+  if (!confirm('Delete set ' + label + '? This cannot be undone.')) return;
   const sets = loadConcreteSets().filter(s => s.id !== id);
   saveConcreteSets(sets);
   deleteConcreteSetFromCloud(id);
   closeConcreteSet();
   renderConcreteLog();
-  showToast('Set ' + id + ' deleted', 'success');
+  showToast('Set ' + label + ' deleted', 'success');
 }
 
 function renderBreakSchedule() {
@@ -40317,7 +40519,7 @@ function populateBreakSetSelect() {
   const cur = sel.value;
   sel.innerHTML = '<option value="">— Choose Set —</option>' +
     sets.filter(s => s.cylinders.some(c => c.status === 'pending'))
-        .map(s => `<option value="${s.id}" ${s.id === cur ? 'selected' : ''}>${s.id} — ${s.pourLocation || s.contract || 'Unlabeled'}</option>`).join('');
+        .map(s => `<option value="${s.id}" ${s.id === cur ? 'selected' : ''}>${concreteSetLabel(s)} — ${s.pourLocation || s.contract || 'Unlabeled'}</option>`).join('');
   if (cur) populateBreakCylSelect();
   renderBreakQueue();
 }
@@ -40333,7 +40535,7 @@ function populateBreakCylSelect() {
   const pending = set.cylinders.filter(c => c.status === 'pending');
   sel.innerHTML += pending.map(c => {
     const st = cylDueStatus(c.dueDate);
-    return `<option value="${c.cylId}">${c.cylId} — ${c.breakAge}-day — Due ${formatDate(c.dueDate)} (${st.label})</option>`;
+    return `<option value="${c.cylId}">${concreteCylLabel(set, c)} — ${c.breakAge}-day — Due ${formatDate(c.dueDate)} (${st.label})</option>`;
   }).join('');
   document.getElementById('cb-info-banner').style.display = 'none';
   document.getElementById('cb-result-preview').style.display = 'none';
@@ -40351,7 +40553,7 @@ function populateBreakCylInfo() {
   const cyl = set.cylinders.find(c => c.cylId === cylId);
   if (!cyl) return;
   banner.style.display = 'grid';
-  document.getElementById('cb_info_set').textContent  = set.id;
+  document.getElementById('cb_info_set').textContent  = concreteSetLabel(set);
   document.getElementById('cb_info_age').textContent  = cyl.breakAge + '-day';
   document.getElementById('cb_info_due').textContent  = formatDate(cyl.dueDate);
   document.getElementById('cb_info_loc').textContent  = set.pourLocation || '—';
@@ -40454,7 +40656,7 @@ function populateReportSetSelect() {
   if (!sel) return;
   const cur = sel.value;
   sel.innerHTML = '<option value="">— Select a Set to Report —</option>' +
-    sets.map(s => `<option value="${s.id}" ${s.id === cur ? 'selected' : ''}>${s.id}${s.testNo ? ' · ' + s.testNo : ''} — ${s.pourLocation || s.contract || 'Unlabeled'} — Cast ${formatDateShort(s.castDate)}</option>`).join('');
+    sets.map(s => `<option value="${s.id}" ${s.id === cur ? 'selected' : ''}>${concreteSetLabel(s)}${s.testNo ? ' · ' + s.testNo : ''} — ${s.pourLocation || s.contract || 'Unlabeled'} — Cast ${formatDateShort(s.castDate)}</option>`).join('');
   if (cur) renderBothConcreteReports(cur);
   renderConcreteReportList();
 }
@@ -40465,7 +40667,7 @@ function renderConcreteReportList() {
   const query = (document.getElementById('crpt-search')?.value || '').trim().toLowerCase();
   const sets = loadConcreteSets().filter(s => {
     if (!query) return true;
-    const hay = [s.id, s.testNo, s.contract, s.pourLocation, s.contractor, s.mixDesign].join(' ').toLowerCase();
+    const hay = [s.id, s.setNo, s.testNo, s.contract, s.pourLocation, s.contractor, s.mixDesign].join(' ').toLowerCase();
     return query.split(/\s+/).every(part => hay.includes(part));
   });
   if (!loadConcreteSets().length) {
@@ -40480,7 +40682,7 @@ function renderConcreteReportList() {
     const meta = [s.pourLocation || s.contract || 'No location', s.castDate ? ('Cast ' + formatDate(s.castDate)) : ''].filter(Boolean).join(' · ');
     return '<button type="button" class="mix-row" onclick="openConcreteReport(\'' + concJs(s.id) + '\')">' +
       '<div class="mix-row-main">' +
-        '<div class="mix-row-name">' + mixEsc(s.id) + '</div>' +
+        '<div class="mix-row-name">' + mixEsc(concreteSetLabel(s)) + '</div>' +
         '<div class="mix-row-sub">' + mixEsc(meta) + '</div>' +
       '</div>' +
       '<span class="mix-chevron" aria-hidden="true">›</span>' +
@@ -56500,10 +56702,10 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   </div>
 </div>
 <script src="js/labtrak-glossary.js?v=20261204c"></script>
-<script src="js/labtrak-offline-samples.js?v=20261207a"></script>
-<script src="js/next-sample.js?v=20261123b"></script>
+<script src="js/labtrak-offline-samples.js?v=20261207b"></script>
+<script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
-<script src="js/hand-sheet-page.js?v=20261207a"></script>
+<script src="js/hand-sheet-page.js?v=20261207b"></script>
 <script>
 (function () {
   function paintLabTrakLockup() {

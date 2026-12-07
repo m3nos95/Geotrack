@@ -128,6 +128,8 @@
 
   function sequenceNumber(value) {
     if (value && typeof value === 'object') {
+      const fromSet = sequenceNumber(value.setNo || value.set_no);
+      if (fromSet != null) return fromSet;
       const fromTest = sequenceNumber(value.testNo || value.test_no);
       if (fromTest != null) return fromTest;
       return sequenceNumber(value.id);
@@ -154,13 +156,15 @@
     let width = 0;
     let prefix = '';
     (sets || []).forEach(function (set) {
-      const id = String(set && set.id || '');
-      const match = id.match(/^(.*-)(\d+)$/);
-      if (!match) return;
-      if (match[2].length >= width) {
-        width = match[2].length;
-        prefix = match[1];
-      }
+      [set && set.setNo, set && set.id].forEach(function (raw) {
+        const id = String(raw || '');
+        const match = id.match(/^(.*-)(\d+)$/);
+        if (!match) return;
+        if (match[2].length >= width) {
+          width = match[2].length;
+          prefix = match[1];
+        }
+      });
     });
     if (!prefix) return String(nextNumber);
     return prefix + String(nextNumber).padStart(width, '0');

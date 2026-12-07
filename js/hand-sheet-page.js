@@ -721,7 +721,7 @@
   }
 
   function fillConcreteForm(values) {
-    setInput('ci_set_id', values.sample_number);
+    if (values.sample_number) setInput('ci_set_id', values.sample_number);
     setInput('ci_contract', values.contract);
     setInput('ci_fa_project', values.fa_project);
     setInput('ci_contractor', values.contractor);
@@ -828,22 +828,28 @@
     if (typeof pullAndMergeConcreteSets === 'function' && database()) {
       try { await pullAndMergeConcreteSets(); } catch (e) {}
     }
+    const offline = typeof labtrakSampleCreateIsOffline === 'function' && labtrakSampleCreateIsOffline();
     const sets = typeof loadConcreteSets === 'function' ? loadConcreteSets() : [];
-    const nextNumber = Next.nextConsecutive(sets);
-    const number = Next.formatConcreteNumber(sets, nextNumber);
+    const nextNumber = offline ? '' : Next.nextConsecutive(sets);
+    const number = offline ? '' : Next.formatConcreteNumber(sets, nextNumber);
     const values = Object.assign({}, photographed || {});
-    values.sample_number = number;
+    if (offline) values.sample_number = '';
+    else values.sample_number = number;
     if (typeof switchView === 'function') switchView('concrete');
     if (typeof switchConcreteTab === 'function') switchConcreteTab('intake');
     if (photographed) fillConcreteForm(values);
-    else {
+    else if (!offline) {
       setInput('ci_set_id', number);
       const idField = document.getElementById('ci_set_id');
       if (idField) idField.style.opacity = '1';
     }
+    if (typeof syncLabtrakOfflineSampleNumberFields === 'function') syncLabtrakOfflineSampleNumberFields();
     hideScanNote();
     if (photographed) await showFilledReview('concrete', values);
-    if (typeof showToast === 'function') showToast('Next concrete sample is ' + number + '. Nothing is saved until you confirm.', 'info');
+    if (typeof showToast === 'function') {
+      if (offline) showToast('Set ID fills in after a successful push. Nothing is saved until you confirm.', 'info');
+      else showToast('Next concrete sample is ' + number + '. Nothing is saved until you confirm.', 'info');
+    }
   }
 
   window.ltOpenNextSample = async function (section, reportId, kind) {
