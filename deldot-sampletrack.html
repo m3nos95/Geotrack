@@ -766,6 +766,15 @@ nav:not(#r18-nav), .nav-top-row { display: none !important; }
   padding: 3px 10px; border-radius: 4px; cursor: pointer;
 }
 #offlineSyncBtn:hover { background: rgba(245,158,11,0.3); }
+#labtrakSourceBanner {
+  display: none; position: fixed; bottom: 64px; left: 50%; transform: translateX(-50%);
+  z-index: 8001; background: #1e293b; border: 1px solid rgba(239,68,68,0.55);
+  border-radius: 10px; padding: 10px 18px; max-width: min(640px, calc(100vw - 24px));
+  align-items: center; gap: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  font-family: var(--mono); font-size: 11px; color: #fca5a5; line-height: 1.45;
+  white-space: normal;
+}
+#labtrakSourceBanner.visible { display: flex; }
 .offline-dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b;
   animation: pulse-amber 1.4s infinite; flex-shrink: 0; }
 @keyframes pulse-amber {
@@ -5921,6 +5930,131 @@ NOTIFY pgrst, 'reload schema';
       </div>
     </div>
 
+    <div class="user-mgmt-section setup-collapse" id="labtrakSourceSqlSection" data-setup-open="false" style="display:none;">
+      <button type="button" class="setup-collapse-hdr" onclick="toggleSetupSection(this)" aria-expanded="false">
+        <span class="setup-collapse-title">LabTrak data</span>
+        <span class="setup-collapse-chevron" aria-hidden="true">▾</span>
+      </button>
+      <div class="setup-collapse-body">
+      <p style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:0 0 12px;line-height:1.6;">
+        One-time: copy the LabTrak SQL and run it in the Supabase SQL editor.
+        That is the only copy of soil, aggregate, field tests, cores, concrete, projects, mix designs, and supplier company profiles.
+        A save on one computer shows up for every LabTrak login. The browser is only a cache.
+        If the database is unreachable, LabTrak shows an error instead of using this device's list.
+        BoreLog has its own SQL. GeoTrak reference layers are not in this database. They stay on Google Drive.
+        The file is <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supabase/migrations/20261207_labtrak_source.sql</code>.
+      </p>
+      <button type="button" onclick="copyLabtrakSourceSql()"
+        style="margin-top:8px;width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);
+               padding:10px;font-family:var(--mono);font-size:10px;letter-spacing:1px;
+               border-radius:var(--radius);cursor:pointer;">
+        Copy LabTrak SQL
+      </button>
+      <pre id="labtrakSourceSql" style="display:none;">-- LabTrak source of truth. Run once in the Supabase SQL editor.
+-- Soil, aggregate, field tests, cores, concrete, projects, mix designs, and
+-- supplier company profiles live here. This is the only copy that counts for
+-- every device and every LabTrak login. Browser storage is only a cache.
+-- If this database is unreachable, LabTrak shows an error instead of treating
+-- the device cache as the working list.
+-- Adds created_by / updated_by / updated_at where they were missing.
+-- Auth and RLS stay LabTrak: labtrak_sb_url / labtrak_sb_anon_key, st_current_role().
+-- BoreLog tables are not changed here. GeoTrak ~4GB reference layers stay on Google Drive.
+-- Safe to run again. Existing rows are kept.
+
+CREATE OR REPLACE FUNCTION public.st_current_role()
+RETURNS TEXT
+LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public
+AS $$
+  SELECT role FROM public.st_user_profiles
+  WHERE auth_user_id = auth.uid() AND active = TRUE
+  LIMIT 1
+$$;
+
+GRANT EXECUTE ON FUNCTION public.st_current_role() TO authenticated;
+
+ALTER TABLE public.projects
+  ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.projects
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.projects
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+ALTER TABLE public.samples
+  ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.samples
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.samples
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+ALTER TABLE public.field_tests
+  ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.field_tests
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.field_tests
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+ALTER TABLE public.core_drills
+  ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.core_drills
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.core_drills
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+ALTER TABLE public.concrete_sets
+  ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.concrete_sets
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.concrete_sets
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+ALTER TABLE public.concrete_cylinders
+  ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.concrete_cylinders
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.concrete_cylinders
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+ALTER TABLE public.mix_designs
+  ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.mix_designs
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.mix_designs
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+ALTER TABLE public.supplier_profiles
+  ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.supplier_profiles
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.supplier_profiles
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+DO $$
+BEGIN
+  IF to_regprocedure('public.set_updated_at()') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS trg_projects_updated_at ON public.projects';
+    EXECUTE 'CREATE TRIGGER trg_projects_updated_at BEFORE UPDATE ON public.projects FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()';
+    EXECUTE 'DROP TRIGGER IF EXISTS trg_samples_updated_at ON public.samples';
+    EXECUTE 'CREATE TRIGGER trg_samples_updated_at BEFORE UPDATE ON public.samples FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()';
+    EXECUTE 'DROP TRIGGER IF EXISTS trg_field_tests_updated_at ON public.field_tests';
+    EXECUTE 'CREATE TRIGGER trg_field_tests_updated_at BEFORE UPDATE ON public.field_tests FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()';
+    EXECUTE 'DROP TRIGGER IF EXISTS trg_core_drills_updated_at ON public.core_drills';
+    EXECUTE 'CREATE TRIGGER trg_core_drills_updated_at BEFORE UPDATE ON public.core_drills FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()';
+    EXECUTE 'DROP TRIGGER IF EXISTS trg_concrete_sets_updated_at ON public.concrete_sets';
+    EXECUTE 'CREATE TRIGGER trg_concrete_sets_updated_at BEFORE UPDATE ON public.concrete_sets FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()';
+    EXECUTE 'DROP TRIGGER IF EXISTS trg_concrete_cylinders_updated_at ON public.concrete_cylinders';
+    EXECUTE 'CREATE TRIGGER trg_concrete_cylinders_updated_at BEFORE UPDATE ON public.concrete_cylinders FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()';
+    EXECUTE 'DROP TRIGGER IF EXISTS trg_mix_designs_updated_at ON public.mix_designs';
+    EXECUTE 'CREATE TRIGGER trg_mix_designs_updated_at BEFORE UPDATE ON public.mix_designs FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()';
+    EXECUTE 'DROP TRIGGER IF EXISTS trg_supplier_profiles_updated_at ON public.supplier_profiles';
+    EXECUTE 'CREATE TRIGGER trg_supplier_profiles_updated_at BEFORE UPDATE ON public.supplier_profiles FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()';
+  END IF;
+END $$;
+
+NOTIFY pgrst, 'reload schema';
+</pre>
+      </div>
+    </div>
+
     <!-- Hub Restrictions — admin only -->
     <div class="user-mgmt-section setup-collapse" id="hubRestrictSection" data-setup-open="false" style="display:none;">
       <button type="button" class="setup-collapse-hdr" onclick="toggleSetupSection(this)" aria-expanded="false">
@@ -9980,7 +10114,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.06-live-samples';
+const APP_BUILD = '2026.12.07-source';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -14210,18 +14344,35 @@ function refreshPmPortalChrome() {
   }
 }
 
+function applyCloudProjects(incoming) {
+  allProjects = projectsForCurrentUser(sortLabtrakCreatedDesc(incoming || []));
+  try { localStorage.setItem('labtrak_cached_projects', JSON.stringify(allProjects)); } catch (e) {}
+}
+
 async function loadProjects() {
   showGridSkeleton('projectsGrid', 4);
   if (!db) {
-    offlineLoadCached();
-    allProjects = projectsForCurrentUser(allProjects || []);
-    await renderProjectCards(allProjects || []);
+    setLabtrakSourceUnreachable('The lab database is not configured.');
+    allProjects = [];
+    await renderProjectCards([]);
     return;
   }
-  const { data, error } = await db.from('projects').select('*').is('deleted_at', null).order('created_at', { ascending: false });
-  if (error) { console.error('Projects error:', error.message); return; }
-  allProjects = projectsForCurrentUser(data || []);
-  try { localStorage.setItem('labtrak_cached_projects', JSON.stringify(allProjects)); } catch(e) {}
+  try {
+    await pushLeftoverProjects();
+    const data = await fetchAllLabtrakRows(() => db.from('projects').select('*').is('deleted_at', null));
+    applyCloudProjects(data);
+    setLabtrakSourceState('ok');
+  } catch (error) {
+    console.error('Projects error:', error && error.message);
+    setLabtrakSourceUnreachable(error);
+    allProjects = [];
+    const grid = document.getElementById('projectsGrid');
+    if (grid) {
+      grid.innerHTML = '<div style="color:#fca5a5;font-family:var(--mono);font-size:11px;padding:20px;grid-column:span 3;line-height:1.5;">'
+        + labtrakUnreachableMessage(error) + '</div>';
+    }
+    return;
+  }
   await renderProjectCards(allProjects);
   refreshProjectAdminUI();
 }
@@ -14544,11 +14695,18 @@ async function saveProject() {
     track_sources:      document.getElementById('proj_track_sources')?.checked || false,
   };
   if (!data.contract) { showToast('Contract number is required', 'error'); return; }
+  const stamped = labtrakStampRow(data, !id);
   let error;
   if (id) {
-    ({ error } = await db.from('projects').update(data).eq('id', id));
+    ({ error } = await db.from('projects').update(stamped).eq('id', id));
+    if (error && labtrakActorColumnMissing(error)) {
+      ({ error } = await db.from('projects').update(labtrakStripActorCols(stamped)).eq('id', id));
+    }
   } else {
-    ({ error } = await db.from('projects').insert(data));
+    ({ error } = await db.from('projects').insert(stamped));
+    if (error && labtrakActorColumnMissing(error)) {
+      ({ error } = await db.from('projects').insert(labtrakStripActorCols(stamped)));
+    }
   }
   if (error) {
     console.warn('saveProject:', { uid: _supabaseAuthSession?.user?.id, profileRole: _authProfile?.role, currentRole: currentUser?.role, error });
@@ -16700,6 +16858,10 @@ function updateSyncStatusChip() {
     chip.classList.add('syncing');
     labelEl.textContent = 'Syncing…';
     chip.title = 'Synchronizing with the database';
+  } else if (_labtrakSourceState === 'error') {
+    chip.classList.add('offline');
+    labelEl.textContent = 'UNREACHABLE';
+    chip.title = _labtrakSourceError || 'The lab database is unreachable. LabTrak will not use this device\'s saved list.';
   } else if (synced) {
     chip.classList.add('connected');
     labelEl.textContent = 'Synced';
@@ -16708,10 +16870,10 @@ function updateSyncStatusChip() {
     chip.title = host ? ('Synced to ' + host + ' — click to refresh') : 'Synced to database — click to refresh';
   } else {
     chip.classList.add('offline');
-    labelEl.textContent = 'Local';
+    labelEl.textContent = 'UNREACHABLE';
     chip.title = !online
-      ? 'Working locally — will sync when back online'
-      : 'Working locally — click to connect to Supabase';
+      ? 'The lab database is unreachable. LabTrak will not use this device\'s saved list.'
+      : 'The lab database is not connected. LabTrak will not use this device\'s saved list.';
   }
 
   updateSupabaseStatus();
@@ -18286,7 +18448,9 @@ async function connectSupabase(silent = false) {
     }
     revealAppShell();
     setDbConnected(false);
-    offlineLoadCached();
+    allSamples = [];
+    allProjects = [];
+    setLabtrakSourceUnreachable('offline');
     umRenderUsers();
     const authSessOffline = _supabaseAuthSession || (db?.auth ? await restoreSupabaseAuthSession().catch(() => null) : null);
     if (isAuthRequired() && authSessOffline) {
@@ -18302,7 +18466,6 @@ async function connectSupabase(silent = false) {
     }
     offlineUpdateBanner();
     updateSupabaseStatus();
-    if (!url || !key) showToast('Working offline — limited functionality', 'info');
     markLabtrakBootDone();
     return;
   }
@@ -18403,7 +18566,9 @@ async function connectSupabase(silent = false) {
     }
     revealAppShell();
     setDbConnected(false);
-    offlineLoadCached();
+    allSamples = [];
+    allProjects = [];
+    setLabtrakSourceUnreachable(e);
     umRenderUsers();
     if (!passwordOpen && _supabaseAuthSession?.user && isAuthRequired()) {
       try { await completeAuthLogin(); }
@@ -18419,7 +18584,6 @@ async function connectSupabase(silent = false) {
     }
     offlineUpdateBanner();
     updateSupabaseStatus();
-    showToast('Working offline — data will sync when connected', 'info');
     } finally {
     setSyncInProgress(false);
     refreshSessionActionsUI();
@@ -18459,7 +18623,7 @@ function showSetup() {
   updateComfortModeUI();
   const isAdmin = currentUser && currentUser.role === 'admin';
 
-  ['userMgmtSection','emailSettingsSection','manageTeamsSection','hubRestrictSection','approvalPathSection','teamAssignSection','contrakAccessSection','geotrakAccessSection','borelogSqlSection','glossarySqlSection']
+  ['userMgmtSection','emailSettingsSection','manageTeamsSection','hubRestrictSection','approvalPathSection','teamAssignSection','contrakAccessSection','geotrakAccessSection','borelogSqlSection','labtrakSourceSqlSection','glossarySqlSection']
     .forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
 
   showDataMaintenancePanel(isAdmin);
@@ -18560,6 +18724,7 @@ function applyPermissionUnlockUI() {
   showContrakAccessSection();
   showGeoTrakAccessSection();
   showBorelogSqlSection();
+  showLabtrakSourceSqlSection();
   showGlossarySection();
 }
 
@@ -19852,12 +20017,14 @@ function samplesReadAllowed() {
 
 function reportSamplesLoadError(error) {
   if (!error || signInOverlayOpen() || !samplesReadAllowed()) return;
-  showToast('Error loading samples: ' + (error.message || 'permission denied'), 'error');
+  showToast(labtrakUnreachableMessage(error), 'error');
 }
 
 const LABTRAK_PAGE = 1000;
 const LABTRAK_PAGE_MIN = 20;
 let _samplesCloudComplete = false;
+let _labtrakSourceState = 'loading';
+let _labtrakSourceError = '';
 let _sampleLiveTimer = null;
 let _sampleLiveChannel = null;
 let _sampleLiveInFlight = null;
@@ -19868,6 +20035,71 @@ let _coreDrillsCloudAt = 0;
 const SAMPLE_LIVE_MIN_MS = 8000;
 const SAMPLE_LIVE_POLL_MS = 20000;
 
+function labtrakActor() {
+  return String((typeof currentUser === 'object' && currentUser && (currentUser.name || currentUser.id))
+    || (typeof _authProfile === 'object' && _authProfile && (_authProfile.display_name || _authProfile.role))
+    || '');
+}
+
+function labtrakStampRow(row, isNew) {
+  if (!row || typeof row !== 'object') return row;
+  const who = labtrakActor();
+  const copy = Object.assign({}, row);
+  if (isNew || !copy.created_by) copy.created_by = copy.created_by || who || '';
+  copy.updated_by = who || copy.updated_by || '';
+  if (!copy.updated_at) copy.updated_at = new Date().toISOString();
+  return copy;
+}
+
+function labtrakStripActorCols(row) {
+  if (!row || typeof row !== 'object') return row;
+  const copy = Object.assign({}, row);
+  delete copy.created_by;
+  delete copy.updated_by;
+  return copy;
+}
+
+function labtrakActorColumnMissing(err) {
+  const msg = String((err && (err.message || err.details || err.code || err)) || '');
+  return /created_by|updated_by/i.test(msg) && /42703|PGRST204|schema cache|column/i.test(msg);
+}
+
+function labtrakUnreachableMessage(err) {
+  const msg = String((err && (err.message || err.details || err)) || err || '').trim();
+  if (/failed to fetch|network|offline|load failed|timeout|ERR_INTERNET|Failed to fetch/i.test(msg)) {
+    return 'The lab database is unreachable. LabTrak will not use this device\'s saved list. Check the network, then tap Synced.';
+  }
+  if (msg) return 'The lab database could not be read: ' + msg + ' LabTrak will not use this device\'s saved list.';
+  return 'The lab database is unreachable. LabTrak will not use this device\'s saved list. Check the network, then tap Synced.';
+}
+
+function setLabtrakSourceState(state, message) {
+  _labtrakSourceState = state || 'error';
+  _labtrakSourceError = message || '';
+  const banner = document.getElementById('labtrakSourceBanner');
+  const text = document.getElementById('labtrakSourceBannerText');
+  if (banner && text) {
+    if (state === 'ok' || state === 'loading') {
+      banner.classList.remove('visible');
+      text.textContent = '';
+    } else {
+      text.textContent = _labtrakSourceError || labtrakUnreachableMessage('');
+      banner.classList.add('visible');
+    }
+  }
+  if (typeof updateSyncStatusChip === 'function') updateSyncStatusChip();
+}
+
+function setLabtrakSourceUnreachable(err) {
+  const msg = labtrakUnreachableMessage(err);
+  setLabtrakSourceState('error', msg);
+  if (!signInOverlayOpen() && typeof showToast === 'function') showToast(msg, 'error');
+}
+
+function labtrakSourceIsReady() {
+  return _labtrakSourceState === 'ok';
+}
+
 function labtrakRangeNotAllowed(err) {
   const msg = String((err && (err.message || err.details || err.code || err)) || '');
   return /PGRST103|416|not satisfiable|max.rows|requested range|range header/i.test(msg);
@@ -19876,16 +20108,18 @@ function labtrakRangeNotAllowed(err) {
 /* Page until a request comes back empty. A short page is not "the last page":
    PostgREST silently truncates to db-max-rows (often 30). Asking for 1000 and
    getting 30 used to stop the loop, so a phone showed ~30 soil, aggregate,
-   field, core, or concrete rows while the shared table still held the rest. */
-async function fetchAllLabtrakRows(makeQuery, pageSize) {
+   field, core, concrete, project, mix, or supplier rows while the shared table
+   still held the rest. */
+async function fetchAllLabtrakRows(makeQuery, pageSize, orderCol) {
   let size = pageSize || LABTRAK_PAGE;
+  const col = orderCol || 'id';
   const rows = [];
   const seen = new Set();
   let from = 0;
   while (from < 500000) {
     let res;
     try {
-      res = await makeQuery().order('id', { ascending: true }).range(from, from + size - 1);
+      res = await makeQuery().order(col, { ascending: true }).range(from, from + size - 1);
     } catch (err) {
       if (labtrakRangeNotAllowed(err) && size > LABTRAK_PAGE_MIN) {
         size = Math.max(LABTRAK_PAGE_MIN, Math.floor(size / 2));
@@ -19902,11 +20136,12 @@ async function fetchAllLabtrakRows(makeQuery, pageSize) {
     }
     const batch = res.data || [];
     if (!batch.length) break;
-    if (batch[0] && batch[0].id != null) {
+    const key = (batch[0] && batch[0].id != null) ? 'id' : col;
+    if (batch[0] && batch[0][key] != null) {
       let added = 0;
       batch.forEach(row => {
-        if (!row || row.id == null || seen.has(row.id)) return;
-        seen.add(row.id);
+        if (!row || row[key] == null || seen.has(row[key])) return;
+        seen.add(row[key]);
         rows.push(row);
         added++;
       });
@@ -19917,6 +20152,37 @@ async function fetchAllLabtrakRows(makeQuery, pageSize) {
     from += batch.length;
   }
   return rows;
+}
+
+/* Cloud rows are the working list. Pending upserts are in-flight saves only.
+   Local-only leftovers are not kept here — they upload first, then appear from cloud. */
+function buildLabtrakWorkingList(cloudRows, pendingById, pendingDeletes, idKey) {
+  const key = idKey || 'id';
+  const gone = pendingDeletes || new Set();
+  const byId = new Map();
+  (cloudRows || []).forEach(row => {
+    if (!row || row[key] == null || gone.has(row[key]) || row.deleted_at) return;
+    byId.set(row[key], row);
+  });
+  Object.keys(pendingById || {}).forEach(id => {
+    if (gone.has(id)) return;
+    const row = pendingById[id];
+    if (!row) return;
+    const cur = byId.get(id);
+    const rowTs = Date.parse(row.updated_at || row.updatedAt || row.created_at || row.createdAt || '') || 0;
+    const curTs = cur ? (Date.parse(cur.updated_at || cur.updatedAt || cur.created_at || cur.createdAt || '') || 0) : 0;
+    if (!cur || rowTs >= curTs) byId.set(id, row);
+  });
+  return Array.from(byId.values());
+}
+
+async function labtrakUpsertRow(table, row, conflict, orderHint) {
+  const stamped = labtrakStampRow(row, !row.created_at && !row.created_by);
+  let res = await db.from(table).upsert(stamped, { onConflict: conflict || 'id' });
+  if (res.error && labtrakActorColumnMissing(res.error)) {
+    res = await db.from(table).upsert(labtrakStripActorCols(stamped), { onConflict: conflict || 'id' });
+  }
+  return res;
 }
 
 function sortLabtrakCreatedDesc(rows) {
@@ -19935,28 +20201,33 @@ function sampleLabIsDirty() {
   return !!(typeof slDirtySections !== 'undefined' && slDirtySections && slDirtySections.size && slCurrentSample && slCurrentSample.id);
 }
 
+function pendingSampleUpserts() {
+  const map = {};
+  try {
+    (typeof offlineQueueGet === 'function' ? offlineQueueGet() : []).forEach(op => {
+      if (!op || op.table !== 'samples' || op.op === 'delete' || !op.payload) return;
+      const id = op.payload.id || op.matchId;
+      if (id && String(id).indexOf('OFFLINE_') !== 0) map[id] = op.payload;
+    });
+  } catch (e) {}
+  if (sampleLabIsDirty() && slCurrentSample && slCurrentSample.id) {
+    map[slCurrentSample.id] = slCurrentSample;
+  }
+  return map;
+}
+
 function applyCloudSamples(incoming) {
   const gone = typeof queuedDeletedSampleIds === 'function' ? queuedDeletedSampleIds() : new Set();
-  const next = sortLabtrakCreatedDesc((incoming || []).filter(s => s && !s.deleted_at && !gone.has(s.id)));
-  if (sampleLabIsDirty()) {
-    const keepId = slCurrentSample.id;
-    next.forEach(s => {
-      if (s.id === keepId) return;
-      upsertAllSample(s);
-    });
-    const keep = new Set(next.map(s => s.id));
-    keep.add(keepId);
-    allSamples = (allSamples || []).filter(s => s && keep.has(s.id));
-  } else {
-    allSamples = next;
-  }
+  const next = sortLabtrakCreatedDesc(buildLabtrakWorkingList(incoming, pendingSampleUpserts(), gone));
+  allSamples = next;
   cacheLabtrakSamples(allSamples);
   _samplesCloudComplete = true;
+  setLabtrakSourceState('ok');
 }
 
 async function loadAllFieldTestsFromCloud(force) {
-  if (typeof db === 'undefined' || !db) return window.allFieldTests || [];
-  if (!force && _fieldTestsCloudAt && Date.now() - _fieldTestsCloudAt < 4000 && (window.allFieldTests || []).length) {
+  if (typeof db === 'undefined' || !db) throw new Error('The lab database is not configured.');
+  if (!force && _fieldTestsCloudAt && Date.now() - _fieldTestsCloudAt < 4000 && (window.allFieldTests || []).length && labtrakSourceIsReady()) {
     return window.allFieldTests;
   }
   const rows = await fetchAllLabtrakRows(() => db.from('field_tests').select('*'));
@@ -19966,8 +20237,8 @@ async function loadAllFieldTestsFromCloud(force) {
 }
 
 async function loadAllCoreDrillsFromCloud(force) {
-  if (typeof db === 'undefined' || !db) return window.allCoreDrills || [];
-  if (!force && _coreDrillsCloudAt && Date.now() - _coreDrillsCloudAt < 4000 && (window.allCoreDrills || []).length) {
+  if (typeof db === 'undefined' || !db) throw new Error('The lab database is not configured.');
+  if (!force && _coreDrillsCloudAt && Date.now() - _coreDrillsCloudAt < 4000 && (window.allCoreDrills || []).length && labtrakSourceIsReady()) {
     return window.allCoreDrills;
   }
   const sel = (typeof FC_CORE_DRILL_SELECT === 'string') ? FC_CORE_DRILL_SELECT : '*';
@@ -19988,9 +20259,86 @@ async function pushLeftoverCachedSamples() {
       const body = Object.assign({}, row);
       delete body._offline;
       delete body._fc_table;
-      const { error } = await db.from('samples').upsert(body, { onConflict: 'id' });
+      const { error } = await labtrakUpsertRow('samples', body, 'id');
       if (error) console.warn('leftover cached sample', row.id, error);
     } catch (e) { console.warn('leftover cached sample', row.id, e); }
+  }
+}
+
+async function pushLeftoverProjects() {
+  if (!db) return;
+  let cached = [];
+  try { cached = JSON.parse(localStorage.getItem('labtrak_cached_projects') || '[]'); } catch (e) { return; }
+  if (!cached.length) return;
+  const live = await fetchAllLabtrakRows(() => db.from('projects').select('id').is('deleted_at', null));
+  const dead = await fetchAllLabtrakRows(() => db.from('projects').select('id').not('deleted_at', 'is', null));
+  const known = new Set([...(live || []), ...(dead || [])].map(r => r && r.id).filter(Boolean));
+  for (const p of cached) {
+    if (!p || !p.id || p.deleted_at || known.has(p.id)) continue;
+    try {
+      const { error } = await labtrakUpsertRow('projects', Object.assign({}, p), 'id');
+      if (error) console.warn('leftover project', p.id, error);
+    } catch (e) { console.warn('leftover project', p.id, e); }
+  }
+}
+
+async function pushLeftoverMixDesigns() {
+  if (!db || window._mixTableReady === false) return;
+  const local = typeof readMixDesignDoc === 'function' ? readMixDesignDoc().designs : [];
+  if (!local.length) return;
+  let remote = [];
+  try {
+    remote = await fetchAllLabtrakRows(() => db.from('mix_designs').select('id'));
+  } catch (e) {
+    if (typeof mixTableMissing === 'function' && mixTableMissing(e)) {
+      window._mixTableReady = false;
+      return;
+    }
+    throw e;
+  }
+  const known = new Set((remote || []).map(r => r && r.id).filter(Boolean));
+  for (const d of local) {
+    if (!d || !d.id || known.has(d.id)) continue;
+    try {
+      const row = typeof mixDesignToRow === 'function' ? mixDesignToRow(d) : d;
+      const { error } = await labtrakUpsertRow('mix_designs', row, 'id');
+      if (error && typeof mixTableMissing === 'function' && mixTableMissing(error)) {
+        window._mixTableReady = false;
+        return;
+      }
+      if (error) console.warn('leftover mix', d.id, error);
+    } catch (e) { console.warn('leftover mix', d.id, e); }
+  }
+}
+
+async function pushLeftoverSupplierProfiles() {
+  if (!db || window._supplierProfileTableReady === false) return;
+  const local = typeof readSupplierProfileMap === 'function' ? readSupplierProfileMap() : {};
+  const keys = Object.keys(local || {});
+  if (!keys.length) return;
+  let remote = [];
+  try {
+    remote = await fetchAllLabtrakRows(() => db.from('supplier_profiles').select('plant_key'), null, 'plant_key');
+  } catch (e) {
+    if (typeof mixTableMissing === 'function' && mixTableMissing(e)) {
+      window._supplierProfileTableReady = false;
+      return;
+    }
+    throw e;
+  }
+  const known = new Set((remote || []).map(r => r && r.plant_key).filter(Boolean));
+  for (const key of keys) {
+    const profile = typeof supplierProfileFromRow === 'function' ? supplierProfileFromRow(local[key]) : local[key];
+    if (!profile || !profile.plantKey || known.has(profile.plantKey)) continue;
+    try {
+      const row = typeof supplierProfileToRow === 'function' ? supplierProfileToRow(profile) : profile;
+      const { error } = await labtrakUpsertRow('supplier_profiles', row, 'plant_key');
+      if (error && typeof mixTableMissing === 'function' && mixTableMissing(error)) {
+        window._supplierProfileTableReady = false;
+        return;
+      }
+      if (error) console.warn('leftover supplier profile', profile.plantKey, error);
+    } catch (e) { console.warn('leftover supplier profile', key, e); }
   }
 }
 
@@ -19999,9 +20347,12 @@ async function pushLeftoverLabtrakLocalRows() {
     try { await offlineSync(); } catch (e) { console.warn('leftover sample queue:', e); }
   }
   try { await pushLeftoverCachedSamples(); } catch (e) { console.warn('leftover cached samples:', e); }
+  try { await pushLeftoverProjects(); } catch (e) { console.warn('leftover projects:', e); }
   if (typeof pushLeftoverConcreteSets === 'function') {
     try { await pushLeftoverConcreteSets(); } catch (e) { console.warn('leftover concrete:', e); }
   }
+  try { await pushLeftoverMixDesigns(); } catch (e) { console.warn('leftover mix:', e); }
+  try { await pushLeftoverSupplierProfiles(); } catch (e) { console.warn('leftover supplier:', e); }
 }
 
 function refreshSampleDependentViews() {
@@ -20104,9 +20455,10 @@ function onLabtrakSampleLiveTick() {
 
 async function ensureSamplesLoaded() {
   if (_samplesLoadPromise) return _samplesLoadPromise;
-  if (_samplesCloudComplete && (allSamples || []).length > 0) return allSamples;
+  if (_samplesCloudComplete && labtrakSourceIsReady() && (allSamples || []).length > 0) return allSamples;
   if (!db) {
-    offlineLoadCached();
+    setLabtrakSourceUnreachable('The lab database is not configured.');
+    allSamples = [];
     return allSamples;
   }
   return loadSamples();
@@ -20402,9 +20754,12 @@ async function loadCoreRegistryRows() {
     try {
       rows = await loadAllCoreDrillsFromCloud();
       loaded = true;
-    } catch (e) {}
+    } catch (e) {
+      setLabtrakSourceUnreachable(e);
+      return [];
+    }
   }
-  if (!loaded) rows = window.allCoreDrills || [];
+  if (!loaded) return [];
   rows = rows.filter(c => c && c.id && !registryIdHidden('core', c.id));
   window.allCoreDrills = rows;
   return rows.map(c => ({
@@ -20492,9 +20847,12 @@ async function loadUnlinkedFieldTestRows() {
       const all = await loadAllFieldTestsFromCloud();
       rows = (all || []).filter(t => t && !t.sample_id);
       loaded = true;
-    } catch (e) {}
+    } catch (e) {
+      setLabtrakSourceUnreachable(e);
+      return [];
+    }
   }
-  if (!loaded) rows = (window.allFieldTests || []).filter(t => t && !t.sample_id);
+  if (!loaded) return [];
   if (window.allFieldTests) {
     window.allFieldTests = window.allFieldTests.filter(t => !(t && registryIdHidden('field_test', t.id)));
   }
@@ -20524,7 +20882,8 @@ async function _loadSamplesImpl() {
   if (!samplesReadAllowed()) return;
   showTableSkeleton('sampleTableBody', 9, 6);
   if (!db) {
-    offlineLoadCached();
+    setLabtrakSourceUnreachable('The lab database is not configured.');
+    allSamples = [];
   } else {
     try {
       const data = await fetchAllLabtrakRows(() => {
@@ -20535,8 +20894,8 @@ async function _loadSamplesImpl() {
       });
       applyCloudSamples(data);
     } catch (error) {
-      reportSamplesLoadError(error);
-      if (!allSamples || !allSamples.length) offlineLoadCached();
+      setLabtrakSourceUnreachable(error);
+      allSamples = [];
     }
   }
   await loadSampleRegistryExtras();
@@ -22206,6 +22565,34 @@ function copyBorelogSql() {
   }
   if (typeof copyTextFallback === 'function' && copyTextFallback(sql)) done();
   else failed();
+}
+
+function showLabtrakSourceSqlSection() {
+  const sect = document.getElementById('labtrakSourceSqlSection');
+  if (!sect) return;
+  sect.style.display = (currentUser && currentUser.role === 'admin') ? 'block' : 'none';
+}
+
+async function copyLabtrakSourceSql() {
+  const pre = document.getElementById('labtrakSourceSql');
+  let sql = (pre && pre.textContent || '').trim();
+  try {
+    const res = await fetch('supabase/migrations/20261207_labtrak_source.sql', { cache: 'no-store' });
+    if (res.ok) {
+      const text = (await res.text()).trim();
+      if (text.indexOf('ADD COLUMN IF NOT EXISTS created_by') >= 0) sql = text;
+    }
+  } catch (e) {}
+  if (!sql || sql.indexOf('ADD COLUMN IF NOT EXISTS created_by') < 0) {
+    if (typeof showToast === 'function') showToast('The LabTrak SQL is missing from this page.', 'error');
+    return;
+  }
+  copySqlText(
+    sql,
+    'LabTrak SQL copied. Paste it into the Supabase SQL editor and click Run. Once is enough.',
+    'The LabTrak SQL is missing from this page.',
+    pre
+  );
 }
 
 window.LabTrakGlossaryRows = window.LabTrakGlossaryRows || [];
@@ -26600,7 +26987,7 @@ const SAMPLE_ROW_UPDATE_KEYS = new Set([
   'ia_supervisor', 'geo_engineer', 'date_received', 'date_tested', 'date_reported', 'conforms',
   'lab_remarks', 'test_category', 'supplied_by', 'archived', 'dist_status', 'dist_submitted_by',
   'dist_approved_by', 'dist_approved_at', 'dist_rejected_reason', 'deleted_at', 'record_kind',
-  'field_test_id', 'nuclear_data', 'density_data',
+  'field_test_id', 'nuclear_data', 'density_data', 'created_by', 'updated_by', 'updated_at',
 ]);
 
 function pickSampleRowUpdates(updates) {
@@ -26608,6 +26995,10 @@ function pickSampleRowUpdates(updates) {
   Object.keys(updates || {}).forEach((k) => {
     if (SAMPLE_ROW_UPDATE_KEYS.has(k)) out[k] = updates[k];
   });
+  const who = labtrakActor();
+  if (!out.created_by) out.created_by = updates.created_by || who || '';
+  out.updated_by = who || out.updated_by || '';
+  if (!out.updated_at) out.updated_at = new Date().toISOString();
   return out;
 }
 
@@ -26799,11 +27190,17 @@ async function slPersistMergedSample(id, updates, dirtySections) {
     const fresh = read.data;
     const localLab = updates.lab_data != null ? updates.lab_data : fresh.lab_data;
     const merged = mergeLabSections(fresh.lab_data, localLab, dirtySections, techName);
-    const body = pickSampleRowUpdates(Object.assign({}, updates, { lab_data: sanitizeForJsonb(merged) }));
+    let body = pickSampleRowUpdates(Object.assign({}, updates, { lab_data: sanitizeForJsonb(merged) }));
     let query = db.from('samples').update(body).eq('id', id).select('*');
     const locked = attempt < 4 && !!fresh.updated_at;
     if (locked) query = query.eq('updated_at', fresh.updated_at);
-    const written = await query;
+    let written = await query;
+    if (written.error && labtrakActorColumnMissing(written.error)) {
+      body = labtrakStripActorCols(body);
+      query = db.from('samples').update(body).eq('id', id).select('*');
+      if (locked) query = query.eq('updated_at', fresh.updated_at);
+      written = await query;
+    }
     if (written.error) {
       lastError = written.error;
       continue;
@@ -26829,7 +27226,10 @@ async function slPersistSample(id, updates) {
   }
   const body = pickSampleRowUpdates(updates);
   if (body.lab_data != null) body.lab_data = sanitizeForJsonb(body.lab_data);
-  const { data, error } = await db.from('samples').update(body).eq('id', id).select('*').single();
+  let { data, error } = await db.from('samples').update(body).eq('id', id).select('*').single();
+  if (error && labtrakActorColumnMissing(error)) {
+    ({ data, error } = await db.from('samples').update(labtrakStripActorCols(body)).eq('id', id).select('*').single());
+  }
   if (error) {
     console.error('slPersistSample:', error);
     showToast('Save failed: ' + error.message, 'error');
@@ -35131,7 +35531,7 @@ function fcSanitizeSampleInsertPayload(payload) {
 
 // core_drills — explicit column list (never reference status; column may be absent)
 const FC_CORE_DRILL_SELECT = 'id,test_no,contract,road,location,station,lane,core_no,gps_coordinates,thickness_in,depth_in,layer_type,remarks,photo_data,field_test_id,sampled_by,date_drilled,created_at,updated_at';
-const FC_CORE_DRILL_WRITE_KEYS = ['test_no','contract','road','location','station','lane','core_no','gps_coordinates','thickness_in','depth_in','layer_type','remarks','photo_data','field_test_id','sampled_by','date_drilled'];
+const FC_CORE_DRILL_WRITE_KEYS = ['test_no','contract','road','location','station','lane','core_no','gps_coordinates','thickness_in','depth_in','layer_type','remarks','photo_data','field_test_id','sampled_by','date_drilled','created_by','updated_by','updated_at'];
 
 function fcSanitizeCoreDrillPayload(payload) {
   if (!payload || typeof payload !== 'object') return payload;
@@ -35374,8 +35774,9 @@ async function loadCoreTrack() {
     window.allCoreDrills = await loadAllCoreDrillsFromCloud(true);
     renderCoreTrack();
   } catch (e) {
-    list.textContent = 'Could not load core track.';
-    console.warn('loadCoreTrack:', e);
+    window.allCoreDrills = [];
+    setLabtrakSourceUnreachable(e);
+    list.textContent = labtrakUnreachableMessage(e);
   }
 }
 
@@ -35423,11 +35824,18 @@ function renderCoreTrack() {
 // ══════════════════════════════════════════════════════════════
 
 async function loadDensityRecords() {
-  if (!db) return;
+  if (!db) {
+    window.allFieldTests = [];
+    return;
+  }
   try {
     window.allFieldTests = await loadAllFieldTestsFromCloud(true);
     renderDensityRecords();
-  } catch(e) { console.warn('loadDensityRecords:', e); }
+  } catch(e) {
+    window.allFieldTests = [];
+    setLabtrakSourceUnreachable(e);
+    console.warn('loadDensityRecords:', e);
+  }
 }
 
 async function loadOpenFieldSessions() {
@@ -36320,6 +36728,7 @@ async function dbWrite(table, op, payload, matchId) {
   if (table === 'core_drills') body = fcSanitizeCoreDrillPayload(payload);
   else if (table === 'field_tests' && op === 'insert') body = fcSanitizeFieldTestInsertPayload(payload);
   else if (table === 'samples') body = fcSanitizeSampleInsertPayload(payload);
+  body = labtrakStampRow(body, op === 'insert');
   const sel = table === 'core_drills' ? FC_CORE_DRILL_SELECT : '*';
   if (navigator.onLine && db) {
     try {
@@ -36328,6 +36737,11 @@ async function dbWrite(table, op, payload, matchId) {
         result = await db.from(table).insert(body).select(sel).single();
       } else {
         result = await db.from(table).update(body).eq('id', matchId).select(sel).single();
+      }
+      if (result.error && labtrakActorColumnMissing(result.error)) {
+        body = labtrakStripActorCols(body);
+        if (op === 'insert') result = await db.from(table).insert(body).select(sel).single();
+        else result = await db.from(table).update(body).eq('id', matchId).select(sel).single();
       }
       if (!result.error) return { data: result.data, error: null, queued: false };
       // If it's a network error, fall through to queue
@@ -37033,9 +37447,13 @@ const FRACTURE_SHORT = {
   '3':'3','4':'4','5a':'5A','5b':'5B','6':'6'
 };
 
-function loadConcreteSets() {
+function readConcreteSetCache() {
   try { const r = localStorage.getItem(CONCRETE_KEY); return r ? JSON.parse(r) : []; }
   catch { return []; }
+}
+function loadConcreteSets() {
+  if (typeof _labtrakSourceState !== 'undefined' && _labtrakSourceState === 'error') return [];
+  return readConcreteSetCache();
 }
 function saveConcreteSets(sets) {
   try { localStorage.setItem(CONCRETE_KEY, JSON.stringify(sets)); } catch(e) {
@@ -37109,7 +37527,7 @@ function concreteSetToRow(set) {
     approval: set.approval && typeof set.approval === 'object' ? set.approval : null,
     mixDesignId: set.mixDesignId || null
   };
-  return {
+  return labtrakStampRow({
     id: set.id,
     test_no: concreteText(set.testNo),
     contract: concreteText(set.contract),
@@ -37143,8 +37561,11 @@ function concreteSetToRow(set) {
     cyl_diam: concreteNum(set.cylDiam),
     required_fc: concreteNum(set.requiredFc),
     remarks: concreteText(set.remarks),
-    materials
-  };
+    materials,
+    created_by: set.createdBy || set.created_by || '',
+    updated_by: set.updatedBy || set.updated_by || '',
+    updated_at: set.updatedAt || set.createdAt || new Date().toISOString()
+  }, !set.createdAt && !set.created_by);
 }
 
 function concreteCylindersToRows(set) {
@@ -37153,7 +37574,7 @@ function concreteCylindersToRows(set) {
     const diam = concreteNum(c.actualDiam);
     const area = c.area != null ? concreteNum(c.area) : (diam ? Number(cylArea(diam).toFixed(2)) : null);
     const mpa = c.mpa != null ? concreteNum(c.mpa) : (strength != null ? Number((strength * 0.00689476).toFixed(2)) : null);
-    return {
+    return labtrakStampRow({
       id: c.cylId || c.id,
       set_id: set.id,
       break_age: concreteNum(c.breakAge),
@@ -37167,7 +37588,7 @@ function concreteCylindersToRows(set) {
       fracture: concreteText(c.fracture),
       tech_break: concreteText(c.techBreak),
       broken_date: concreteDate(c.brokenDate)
-    };
+    }, !c.created_at && !c.createdAt);
   });
 }
 
@@ -37400,11 +37821,17 @@ async function adoptConcreteSetIdIfNeeded(set) {
 async function writeConcreteSetToCloud(set) {
   const row = concreteSetToRow(set);
   if (!row) return { ok: false, error: null, set };
-  const { error } = await db.from('concrete_sets').upsert(row, { onConflict: 'id' });
+  let { error } = await db.from('concrete_sets').upsert(row, { onConflict: 'id' });
+  if (error && labtrakActorColumnMissing(error)) {
+    ({ error } = await db.from('concrete_sets').upsert(labtrakStripActorCols(row), { onConflict: 'id' }));
+  }
   if (error) throw error;
   const cylRows = concreteCylindersToRows(set);
   if (cylRows.length) {
-    const { error: cylErr } = await db.from('concrete_cylinders').upsert(cylRows, { onConflict: 'id' });
+    let { error: cylErr } = await db.from('concrete_cylinders').upsert(cylRows, { onConflict: 'id' });
+    if (cylErr && labtrakActorColumnMissing(cylErr)) {
+      ({ error: cylErr } = await db.from('concrete_cylinders').upsert(cylRows.map(labtrakStripActorCols), { onConflict: 'id' }));
+    }
     if (cylErr) throw cylErr;
   }
   const keep = new Set(cylRows.map(c => c.id));
@@ -37490,7 +37917,7 @@ async function flushConcreteSyncQueue() {
 async function pushLeftoverConcreteSets() {
   if (!db) return;
   await flushConcreteSyncQueue();
-  const local = typeof loadConcreteSets === 'function' ? loadConcreteSets() : [];
+  const local = typeof readConcreteSetCache === 'function' ? readConcreteSetCache() : [];
   for (const set of local) {
     if (!set || !set.id || set._cloudSynced) continue;
     try { await syncConcreteSetToCloud(set); } catch (e) { console.warn('leftover concrete set', set.id, e); }
@@ -37498,12 +37925,16 @@ async function pushLeftoverConcreteSets() {
 }
 
 async function pullAndMergeConcreteSets() {
-  if (!db) return;
+  if (!db) {
+    setLabtrakSourceUnreachable('The lab database is not configured.');
+    return;
+  }
   try {
     await pushLeftoverConcreteSets();
     const data = await fetchAllLabtrakRows(() => db.from('concrete_sets').select('*'));
     const cyls = await fetchAllLabtrakRows(() => db.from('concrete_cylinders').select('*'));
-    const local = loadConcreteSets();
+    const pendingIds = getConcretePendingUpsertIds();
+    const local = readConcreteSetCache().filter(s => s && pendingIds.has(s.id));
     const { merged, toPush } = mergeConcreteSets(local, data || [], cyls || []);
     const pushing = new Set(toPush.map(s => s.id));
     merged.forEach(s => { if (!pushing.has(s.id)) s._cloudSynced = true; });
@@ -37511,6 +37942,7 @@ async function pullAndMergeConcreteSets() {
     for (const set of toPush) {
       await syncConcreteSetToCloud(set);
     }
+    setLabtrakSourceState('ok');
     if (activeConcSubTab === 'log') renderConcreteLog();
     if (activeConcSubTab === 'schedule') renderBreakSchedule();
     if (typeof renderConcreteHub === 'function') renderConcreteHub();
@@ -37519,6 +37951,7 @@ async function pullAndMergeConcreteSets() {
     }
   } catch (e) {
     console.warn('pullAndMergeConcreteSets:', e);
+    setLabtrakSourceUnreachable(e);
   }
 }
 function nextConcreteId(sets) {
@@ -37623,7 +38056,7 @@ function supplierProfileFromRow(row) {
 }
 
 function supplierProfileToRow(profile) {
-  return {
+  return labtrakStampRow({
     plant_key: profile.plantKey,
     company_name: profile.companyName,
     address: profile.address,
@@ -37633,9 +38066,10 @@ function supplierProfileToRow(profile) {
     logo_data: profile.logoData,
     years_in_service: profile.yearsInService,
     note: profile.note || '',
-    updated_by: profile.updatedBy || '',
+    created_by: profile.createdBy || profile.created_by || '',
+    updated_by: profile.updatedBy || labtrakActor(),
     updated_at: profile.updatedAt || new Date().toISOString()
-  };
+  }, !profile.created_by && !profile.createdBy);
 }
 
 function supplierProfileCanRead() {
@@ -37649,6 +38083,7 @@ function supplierProfileVisible(profile) {
 }
 
 function supplierProfiles() {
+  if (typeof _labtrakSourceState !== 'undefined' && _labtrakSourceState === 'error') return [];
   return Object.values(readSupplierProfileMap()).map(supplierProfileFromRow).filter(supplierProfileVisible);
 }
 
@@ -37927,33 +38362,37 @@ async function saveSupplierProfile(event) {
 }
 
 async function loadSupplierProfiles() {
-  const local = readSupplierProfileMap();
-  if (typeof db === 'undefined' || !db) return supplierProfiles();
+  if (typeof db === 'undefined' || !db) {
+    setLabtrakSourceUnreachable('The lab database is not configured.');
+    return [];
+  }
   try {
-    const table = await db.from('supplier_profiles').select('*');
-    if (table.error) {
-      if (mixTableMissing(table.error)) {
+    await pushLeftoverSupplierProfiles();
+    let remote;
+    try {
+      remote = await fetchAllLabtrakRows(() => db.from('supplier_profiles').select('*'), null, 'plant_key');
+    } catch (tableErr) {
+      if (mixTableMissing(tableErr) && !labtrakActorColumnMissing(tableErr)) {
         window._supplierProfileTableReady = false;
         return supplierProfiles();
       }
-      throw table.error;
+      throw tableErr;
     }
     window._supplierProfileTableReady = true;
-    const map = { ...local };
-    (table.data || []).forEach(row => {
+    const map = {};
+    (remote || []).forEach(row => {
       const profile = supplierProfileFromRow(row);
       if (!profile) return;
-      const previous = supplierProfileFromRow(map[profile.plantKey]);
-      if (!previous || String(profile.updatedAt || '') >= String(previous.updatedAt || '')) {
-        map[profile.plantKey] = supplierProfileToRow(profile);
-      }
+      map[profile.plantKey] = row;
     });
     writeSupplierProfileMap(map);
     if (document.getElementById('csub-company')?.style.display !== 'none') renderSupplierProfileForm();
+    setLabtrakSourceState('ok');
     return supplierProfiles();
   } catch (e) {
     console.warn('loadSupplierProfiles:', e);
-    return supplierProfiles();
+    setLabtrakSourceUnreachable(e);
+    return [];
   }
 }
 
@@ -38068,6 +38507,7 @@ function writeMixDesignDoc(designs) {
 }
 
 function mixDesigns() {
+  if (typeof _labtrakSourceState !== 'undefined' && _labtrakSourceState === 'error') return [];
   return readMixDesignDoc().designs;
 }
 
@@ -38310,7 +38750,7 @@ async function openMixRow(id) {
 }
 
 function mixDesignToRow(design) {
-  return {
+  return labtrakStampRow({
     id: design.id,
     name: design.name,
     supplier: design.supplier,
@@ -38327,8 +38767,10 @@ function mixDesignToRow(design) {
     reviewed_by: design.reviewedBy || '',
     reviewed_at: design.reviewedAt || null,
     created_at: design.createdAt || new Date().toISOString(),
-    updated_at: design.updatedAt || new Date().toISOString()
-  };
+    updated_at: design.updatedAt || new Date().toISOString(),
+    created_by: design.createdBy || design.created_by || '',
+    updated_by: design.updatedBy || design.updated_by || ''
+  }, !design.createdAt && !design.created_by);
 }
 
 function mixDesignFromRow(row) {
@@ -38406,9 +38848,12 @@ async function persistMixDesigns(designs) {
 async function saveMixDesignRows(previous, next) {
   const rows = mixDesignRowsToWrite(next).map(mixDesignToRow);
   if (rows.length) {
-    const saved = await db.from('mix_designs').upsert(rows, { onConflict: 'id' });
+    let saved = await db.from('mix_designs').upsert(rows, { onConflict: 'id' });
+    if (saved.error && labtrakActorColumnMissing(saved.error)) {
+      saved = await db.from('mix_designs').upsert(rows.map(labtrakStripActorCols), { onConflict: 'id' });
+    }
     if (saved.error) {
-      if (mixTableMissing(saved.error)) return 'missing';
+      if (mixTableMissing(saved.error) && !labtrakActorColumnMissing(saved.error)) return 'missing';
       throw saved.error;
     }
   }
@@ -38446,37 +38891,46 @@ async function loadMixDesigns() {
   if (typeof db === 'undefined' || !db) {
     renderMixDesignLibrary();
     refreshApprovedMixDropdown();
-    return local;
+    setLabtrakSourceUnreachable('The lab database is not configured.');
+    return [];
   }
   try {
-    const table = await db.from('mix_designs').select('*').order('updated_at', { ascending: false });
-    if (table.error) {
-      if (mixTableMissing(table.error)) {
+    await pushLeftoverMixDesigns();
+    let remoteAll;
+    try {
+      remoteAll = await fetchAllLabtrakRows(() => db.from('mix_designs').select('*'));
+    } catch (tableErr) {
+      if (mixTableMissing(tableErr) && !labtrakActorColumnMissing(tableErr)) {
         window._mixTableReady = false;
         return loadMixDesignsFromConfig(local);
       }
-      throw table.error;
+      throw tableErr;
     }
     window._mixTableReady = true;
-    const remoteAll = (table.data || []).map(mixDesignFromRow).filter(Boolean);
+    const pending = {};
+    if (_mixEditingId) {
+      const editing = local.find(d => d && d.id === _mixEditingId);
+      if (editing) pending[editing.id] = editing;
+    }
+    const working = buildLabtrakWorkingList(
+      (remoteAll || []).map(mixDesignFromRow).filter(Boolean),
+      pending,
+      new Set()
+    );
     const remote = currentUser?.role === 'supplier'
-      ? remoteAll.filter(d => d.ownerId === currentUser.id)
-      : remoteAll;
-    const base = currentUser?.role === 'supplier'
-      ? local.filter(d => d.ownerId && d.ownerId === currentUser.id)
-      : local;
-    const merged = mergeMixDesigns(base, remote);
-    writeMixDesignDoc(merged);
+      ? working.filter(d => d.ownerId === currentUser.id)
+      : working;
+    writeMixDesignDoc(remote);
     renderMixDesignLibrary();
     refreshApprovedMixDropdown();
-    if (mixDesignCanReview() && !remote.length && local.length) {
-      await saveMixDesignRows([], mergeMixDesigns(local, remote));
-    }
+    setLabtrakSourceState('ok');
     return mixDesigns();
   } catch (e) {
     console.warn('loadMixDesigns:', e);
-    window._mixTableReady = false;
-    return loadMixDesignsFromConfig(local);
+    setLabtrakSourceUnreachable(e);
+    renderMixDesignLibrary();
+    refreshApprovedMixDropdown();
+    return [];
   }
 }
 
@@ -55407,6 +55861,9 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
     <button id="offlineSyncBtn" onclick="offlineSync()" style="display:none;">SYNC NOW</button>
     <button onclick="document.getElementById('offlineBanner').classList.remove('visible')"
       style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;margin-left:4px;">✕</button>
+  </div>
+  <div id="labtrakSourceBanner">
+    <span id="labtrakSourceBannerText">The lab database is unreachable. LabTrak will not use this device's saved list.</span>
   </div>
 <div id="hsCamera" class="hs-review" hidden>
   <div class="hs-review-card" role="dialog" aria-labelledby="hsCameraTitle" aria-modal="true">

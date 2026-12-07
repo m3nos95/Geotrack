@@ -8,8 +8,8 @@ const root = path.join(__dirname, '..');
 const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 
-assert.ok(sampletrack.includes("APP_BUILD = '2026.12.06-live-samples'"));
-assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.05-archive-full'"), 'do not regress BoreLog cache bust');
+assert.ok(sampletrack.includes("APP_BUILD = '2026.12.07-source'"));
+assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.06-source'"), 'do not regress BoreLog cache bust');
 assert.ok(sampletrack.includes('from += batch.length'));
 assert.ok(sampletrack.includes('A short page is not "the last page"'));
 assert.ok(sampletrack.includes('async function fetchAllLabtrakRows('));
@@ -25,12 +25,18 @@ assert.ok(sampletrack.includes('loadAllFieldTestsFromCloud'));
 assert.ok(sampletrack.includes('loadAllCoreDrillsFromCloud'));
 assert.strictEqual(borelog.includes('fetchAllLabtrakRows'), false, 'do not edit BoreLog');
 
-const start = sampletrack.indexOf('const LABTRAK_PAGE =');
-const end = sampletrack.indexOf('function sortLabtrakCreatedDesc(');
-assert.ok(start > 0 && end > start, 'fetchAllLabtrakRows block not found');
+const fnStart = sampletrack.indexOf('async function fetchAllLabtrakRows');
+const fnEnd = sampletrack.indexOf('function buildLabtrakWorkingList');
+assert.ok(fnStart > 0 && fnEnd > fnStart, 'fetchAllLabtrakRows block not found');
 const ctx = {};
 vm.createContext(ctx);
-vm.runInContext(sampletrack.slice(start, end) + '\nthis.fetchAllLabtrakRows = fetchAllLabtrakRows;', ctx);
+vm.runInContext(
+  "const LABTRAK_PAGE = 1000; const LABTRAK_PAGE_MIN = 20;\n" +
+  "function labtrakRangeNotAllowed(err) { const msg = String((err && (err.message || err.details || err.code || err)) || ''); return /PGRST103|416|not satisfiable|max.rows|requested range|range header/i.test(msg); }\n" +
+  sampletrack.slice(fnStart, fnEnd) +
+  '\nthis.fetchAllLabtrakRows = fetchAllLabtrakRows;',
+  ctx
+);
 
 function silentMaxRows(allRows, maxRows) {
   return function makeQuery() {
