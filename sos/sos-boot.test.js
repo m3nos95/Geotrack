@@ -7,7 +7,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'deldot-sos.html'), 'utf
 assert.ok(!/pdf\.min\.js/.test(html), 'pdf.js must not load on page open');
 assert.ok(!/xlsx\.full\.min\.js/.test(html), 'SheetJS must not load on page open');
 assert.ok(!/cdn\.jsdelivr\.net/.test(html), 'no jsDelivr scripts on page open');
-assert.ok(/sos-app\.js\?v=20261204a/.test(html), 'cache-bust sos-app.js');
+assert.ok(/sos-app\.js\?v=20261207-source/.test(html), 'cache-bust sos-app.js');
 assert.ok(/id="labtrak-project-modal"/.test(html), 'missing LabTrak project prompt lives on Source of Supply');
 assert.ok(/Contract No\. \*/.test(html), 'prompt uses the LabTrak contract field');
 assert.ok(/Contract Name \/ Road/.test(html), 'prompt uses the LabTrak road field');

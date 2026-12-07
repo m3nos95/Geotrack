@@ -23,6 +23,7 @@
     cc_samplers: 'deldot_sos_cc_samplers_v1',
     author: 'deldot_sos_author_v1',
     letter: 'deldot_sos_letter_html_v1',
+    filed: 'deldot_sos_filed_v1',
   };
 
   const actionMeta = {
@@ -49,21 +50,28 @@
   let workspacePushAgain = false;
   let filedByContract = {};
   let toldToSignIn = false;
+  let sosSourceState = 'loading';
+  let sosSourceHadCloud = false;
+  let sessionWorkspaceDirty = false;
+  let cloudCacheReady = false;
+  const SOS_PAGE = 1000;
+  const SOS_PAGE_MIN = 20;
 
   function ls_set(key, val) {
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+    if (workspaceReady && !applyingRemote) sessionWorkspaceDirty = true;
     scheduleWorkspacePush();
   }
 
-  let items = ls_get(STORE.items, []);
-  let ccList = ls_get(STORE.cc, []);
+  let items = [];
+  let ccList = [];
   let ccLib = [];
   let ccLibSortDir = 'asc';
   let ccRetired = [];
   let ccAssignments = [];
   let samplerContacts = {};
-  let revisions = ls_get(STORE.revisions, []);
-  let currentRev = ls_get(STORE.rev, 1);
+  let revisions = [];
+  let currentRev = 1;
   let sourceLib = [];
   let specLib = [];
   let specTags = [];
@@ -71,8 +79,8 @@
   let editingItemId = null;
   let parsedImport = null;
   let liveLists = (typeof SOSLists !== 'undefined' && SOSLists.emptyBundle) ? SOSLists.emptyBundle() : { tack: { entries: [] }, aggregate: { entries: [] } };
-  let warnings = ls_get(STORE.warnings, []);
-  let signatureImage = localStorage.getItem('sosSignatureImage') || '';
+  let warnings = [];
+  let signatureImage = '';
   let signedAt = '';
   let highlightMode = false;
   let letterPreviewDirty = false;
@@ -88,6 +96,121 @@
   const PDFJS_WORKER_SRC = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
   const XLSX_SRC = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
   const LIB_TABLE_CAP = 250;
+
+  function sosRangeNotAllowed(err) {
+    const msg = String((err && (err.message || err.details || err.code || err)) || '');
+    return /PGRST103|416|not satisfiable|max.rows|requested range|range header/i.test(msg);
+  }
+  function sosActorColumnMissing(err) {
+    const msg = String((err && (err.message || err.details || err.code || err)) || '');
+    return /created_by|updated_by|schema cache|PGRST204/i.test(msg);
+  }
+  /* Page until a request comes back empty. A short page is not "the last page":
+     PostgREST silently truncates to db-max-rows (often 30). Asking for 1000 and
+     getting 30 used to stop the loop, so a phone showed ~30 letters or projects. */
+  async function fetchAllSosRows(makeQuery, pageSize, orderCol) {
+    let size = pageSize || SOS_PAGE;
+    const col = orderCol || 'id';
+    const rows = [];
+    const seen = new Set();
+    let from = 0;
+    while (from < 500000) {
+      let res;
+      try {
+        res = await makeQuery().order(col, { ascending: true }).range(from, from + size - 1);
+      } catch (err) {
+        if (sosRangeNotAllowed(err) && size > SOS_PAGE_MIN) {
+          size = Math.max(SOS_PAGE_MIN, Math.floor(size / 2));
+          continue;
+        }
+        throw err;
+      }
+      if (res.error) {
+        if (sosRangeNotAllowed(res.error) && size > SOS_PAGE_MIN) {
+          size = Math.max(SOS_PAGE_MIN, Math.floor(size / 2));
+          continue;
+        }
+        throw res.error;
+      }
+      const batch = res.data || [];
+      if (!batch.length) break;
+      const key = (batch[0] && batch[0].id != null) ? 'id' : col;
+      if (batch[0] && batch[0][key] != null) {
+        let added = 0;
+        batch.forEach(row => {
+          if (!row || row[key] == null || seen.has(row[key])) return;
+          seen.add(row[key]);
+          rows.push(row);
+          added++;
+        });
+        if (!added) break;
+      } else {
+        rows.push(...batch);
+      }
+      from += batch.length;
+    }
+    return rows;
+  }
+  function leftoverWorkspaceFromCache() {
+    return {
+      items: ls_get(STORE.items, []),
+      cc: ls_get(STORE.cc, []),
+      revisions: ls_get(STORE.revisions, []),
+      currentRev: ls_get(STORE.rev, 1),
+      warnings: ls_get(STORE.warnings, []),
+      project: ls_get(STORE.project, {}),
+      author: ls_get(STORE.author, {}),
+      contractors: ls_get(STORE.contractors, []),
+      projects: ls_get(STORE.projects, []),
+      contacts: ls_get(STORE.contacts, []),
+      sources: ls_get(STORE.sources, []),
+      specs: ls_get(STORE.specs, []),
+      ccLib: ls_get(STORE.cc_lib, []),
+      ccRetired: ls_get(STORE.cc_retired, []),
+      ccSort: ls_get(STORE.cc_lib_sort, 'asc'),
+      ccRules: ls_get(STORE.cc_rules, []),
+      samplers: ls_get(STORE.cc_samplers, {}),
+      letter: ls_get(STORE.letter, null),
+      lists: ls_get(STORE.lists, null),
+      signatureImage: (function () { try { return localStorage.getItem('sosSignatureImage') || ''; } catch (e) { return ''; } })(),
+      filedByContract: ls_get(STORE.filed, {}),
+    };
+  }
+  /* Cloud workspace is the working copy. Pending upserts are in-flight saves only.
+     Local-only leftovers are not kept here — they upload first, then appear from cloud. */
+  function buildSosWorkingWorkspace(cloudPayload, pendingPayload) {
+    if (pendingPayload && workspaceHasWork(pendingPayload) && sessionWorkspaceDirty) return pendingPayload;
+    return cloudPayload || {};
+  }
+  function sosUnreachableMessage(err) {
+    const msg = String((err && (err.message || err.details || err.hint || err.code || err)) || '');
+    if (/jwt|not authenticated|sign in|401/i.test(msg)) {
+      return 'Sign in to LabTrak in this browser. Source of Supply will not use this device\'s saved letters.';
+    }
+    if (/sos_letters|labtrak_shared|schema cache|does not exist|PGRST205/i.test(msg)) {
+      return 'Source of Supply tables are missing. In LabTrak Settings, choose Copy SoS SQL and run it once. Source of Supply will not use this device\'s saved letters.';
+    }
+    if (msg && msg !== 'offline') return 'The lab database is unreachable. Source of Supply will not use this device\'s saved letters. ' + msg;
+    return 'The lab database is unreachable. Source of Supply will not use this device\'s saved letters.';
+  }
+  function setSosSourceUnreachable(err) {
+    sosSourceState = 'error';
+    const msg = sosUnreachableMessage(err);
+    paintSosSourceBanner(msg, 'red');
+    setLetterActionStatus(msg, 'red');
+  }
+  function paintSosSourceBanner(msg, color) {
+    const el = document.getElementById('sos-source-banner');
+    if (!el) return;
+    if (!msg) {
+      el.hidden = true;
+      el.textContent = '';
+      return;
+    }
+    el.hidden = false;
+    el.textContent = msg;
+    el.className = 'letter-save-status' + (color === 'green' ? ' is-ok' : color === 'red' ? ' is-err' : ' is-info');
+  }
 
   function persistAll() {
     ls_set(STORE.items, items);
@@ -136,7 +259,7 @@
     ls_set(STORE.author, currentAuthor());
   }
   function loadAuthor() {
-    const saved = ls_get(STORE.author, null) || {};
+    const saved = cloudCacheReady ? (ls_get(STORE.author, null) || {}) : {};
     const d = defaultAuthor();
     setVal('ph-author-name', saved.name || d.name);
     setVal('ph-author-title', saved.title || d.title);
@@ -180,7 +303,7 @@
   }
 
   function loadProjectHeader() {
-    const p = ls_get(STORE.project, {});
+    const p = cloudCacheReady ? ls_get(STORE.project, {}) : {};
     setVal('ph-contract', p.contract || '');
     setVal('ph-title', p.title || '');
     setVal('ph-contractor', p.contractor || '');
@@ -267,7 +390,8 @@
   }
 
   function loadSourceLib() {
-    sourceLib = ls_get(STORE.sources, []);
+    if (cloudCacheReady) sourceLib = ls_get(STORE.sources, sourceLib || []);
+    if (!Array.isArray(sourceLib)) sourceLib = [];
     if (!sourceLib.length) {
       sourceLib = SOSData.SOURCE_SEEDS.map((s, i) => ({ id: 's' + (i + 1), contact: '', ...s }));
       ls_set(STORE.sources, sourceLib);
@@ -295,7 +419,7 @@
     if (n) n.textContent = specLib.length;
   }
   function loadSpecLib() {
-    specLib = ls_get(STORE.specs, []);
+    if (cloudCacheReady) specLib = ls_get(STORE.specs, specLib || []);
     if (!Array.isArray(specLib)) specLib = [];
     if (!specLib.length) {
       specLib = Object.entries(SOSData.SPEC_CATALOG).map(([num, v]) => ({
@@ -333,7 +457,7 @@
   }
 
   function loadRetiredNames() {
-    const raw = ls_get(STORE.cc_retired, []);
+    const raw = cloudCacheReady ? ls_get(STORE.cc_retired, []) : [];
     ccRetired = Array.isArray(raw) ? raw.map(ccNameKey).filter(Boolean) : [];
   }
 
@@ -366,9 +490,9 @@
 
   function loadCCLib() {
     loadRetiredNames();
-    const ready = !!ls_get(STORE.cc_lib_ready, false);
-    ccLibSortDir = ls_get(STORE.cc_lib_sort, 'asc') === 'desc' ? 'desc' : 'asc';
-    ccLib = ls_get(STORE.cc_lib, []);
+    const ready = cloudCacheReady && !!ls_get(STORE.cc_lib_ready, false);
+    ccLibSortDir = (cloudCacheReady ? ls_get(STORE.cc_lib_sort, 'asc') : 'asc') === 'desc' ? 'desc' : 'asc';
+    ccLib = cloudCacheReady ? ls_get(STORE.cc_lib, []) : [];
     if (!Array.isArray(ccLib)) ccLib = [];
     if (!ready && !ccLib.length) {
       ccLib = SOSData.CC_LIBRARY_SEEDS.map((p, i) => ({ id: 'cl' + (i + 1), role: p.role || '', ...p }));
@@ -392,9 +516,9 @@
   }
 
   function loadCcRules() {
-    const saved = ls_get(STORE.cc_rules, null);
+    const saved = cloudCacheReady ? ls_get(STORE.cc_rules, null) : null;
     ccAssignments = cloneCcAssignments(saved && saved.length ? saved : SOSData.CC_ASSIGNMENT_SEEDS);
-    const sam = ls_get(STORE.cc_samplers, null);
+    const sam = cloudCacheReady ? ls_get(STORE.cc_samplers, null) : null;
     samplerContacts = {
       sampling: Object.assign({}, SOSData.CONTACTS.sampling, sam && sam.sampling),
       samplingNorth: Object.assign({}, SOSData.CONTACTS.samplingNorth, sam && sam.samplingNorth),
@@ -1047,7 +1171,7 @@
   }
 
   function loadLetterEdits() {
-    const saved = ls_get(STORE.letter, null);
+    const saved = cloudCacheReady ? ls_get(STORE.letter, null) : null;
     if (!saved || !saved.dirty || !saved.html) return;
     const doc = document.getElementById('letter-doc');
     if (!doc) return;
@@ -2957,17 +3081,13 @@
   async function lookupLabtrakProject(contract) {
     const want = String(contract || '').trim();
     if (!want) return { found: false, project: null };
-    const cached = findLabtrakProjectIn(readCachedLabtrakProjects(), want);
-    if (cached) return { found: true, project: cached, from: 'cache' };
     if (!peekLabtrakSession()) return { found: false, project: null, unsigned: true };
     try {
       const client = await labtrakClient();
       const { data: sessionData } = await client.auth.getSession();
       const session = sessionData && sessionData.session;
       if (!session) return { found: false, project: null, unsigned: true };
-      const { data, error } = await client.from('projects').select('*').is('deleted_at', null);
-      if (error) return { found: false, project: null, error: error };
-      const list = data || [];
+      const list = await fetchAllSosRows(() => client.from('projects').select('*').is('deleted_at', null), null, 'id');
       try { localStorage.setItem('labtrak_cached_projects', JSON.stringify(list)); } catch (e) {}
       const hit = findLabtrakProjectIn(list, want);
       return hit ? { found: true, project: hit, from: 'db' } : { found: false, project: null };
@@ -3102,6 +3222,14 @@
     if (labtrakPromptOpen && labtrakPromptPromise) return labtrakPromptPromise;
     const looked = await lookupLabtrakProject(contract);
     if (val('ph-contract').trim() !== contract) return ensureLabtrakProject(opts);
+    if (looked.error) {
+      setSosSourceUnreachable(looked.error);
+      return { ok: false, unreachable: true };
+    }
+    if (looked.unsigned) {
+      setLetterActionStatus('Sign in to LabTrak in this browser. Source of Supply will not use this device\'s saved letters.', 'red');
+      return { ok: false, unsigned: true };
+    }
     if (looked.found) {
       labtrakKnownOk[key] = true;
       clearMissingProjectStatus();
@@ -3252,9 +3380,11 @@
         try { localStorage.setItem('sosSignatureImage', signatureImage); } catch (e) {}
       }
       filedByContract = payload.filedByContract || {};
+      ls_set(STORE.filed, filedByContract);
     } finally {
       applyingRemote = false;
     }
+    cloudCacheReady = true;
     loadAuthor();
     loadProjectHeader();
     loadSourceLib();
@@ -3284,12 +3414,89 @@
     if (!letter.sources.length && !(letter.letter_html || '').trim()) return { ok: true, skipped: true };
     const key = letter.contract.toLowerCase();
     if (!filedByContract[key]) filedByContract[key] = crypto.randomUUID();
-    const { error } = await client.from('sos_letters').upsert(Object.assign({ id: filedByContract[key] }, letter, {
-      saved_by: (session.user && session.user.email) || '',
+    ls_set(STORE.filed, filedByContract);
+    const actor = (session.user && session.user.email) || '';
+    const row = Object.assign({ id: filedByContract[key] }, letter, {
+      saved_by: actor,
+      created_by: actor,
+      updated_by: actor,
       updated_at: new Date().toISOString(),
-    }), { onConflict: 'id' });
+    });
+    let { error } = await client.from('sos_letters').upsert(row, { onConflict: 'id' });
+    if (error && sosActorColumnMissing(error)) {
+      const stripped = Object.assign({}, row);
+      delete stripped.created_by;
+      delete stripped.updated_by;
+      ({ error } = await client.from('sos_letters').upsert(stripped, { onConflict: 'id' }));
+    }
     if (error) return { ok: false, error: error };
     return { ok: true, contract: letter.contract };
+  }
+
+  async function upsertSosWorkspace(client, session, payload) {
+    const actor = (session.user && session.user.email) || '';
+    const row = {
+      id: 'sos',
+      payload: payload,
+      updated_at: new Date().toISOString(),
+      updated_by: actor,
+      created_by: actor,
+    };
+    let { error } = await client.from('labtrak_shared').upsert(row, { onConflict: 'id' });
+    if (error && sosActorColumnMissing(error)) {
+      const stripped = { id: 'sos', payload: payload, updated_at: row.updated_at, updated_by: actor };
+      ({ error } = await client.from('labtrak_shared').upsert(stripped, { onConflict: 'id' }));
+    }
+    return error;
+  }
+
+  async function pushLeftoverSos(client, session, remote, letterIds) {
+    const leftover = leftoverWorkspaceFromCache();
+    if (!workspaceHasWork(remote) && workspaceHasWork(leftover)) {
+      const err = await upsertSosWorkspace(client, session, leftover);
+      if (err) throw err;
+    }
+    const project = leftover.project || {};
+    const key = String(project.contract || '').toLowerCase();
+    const letterId = leftover.filedByContract && leftover.filedByContract[key];
+    if (!letterId || (letterIds && letterIds[letterId]) || !project.contract) return;
+    const sources = (leftover.items || []).map(item => ({
+      specs: item.letterSpecs || item.specs || [],
+      material: item.desc || '',
+      source: item.srcName || '',
+      location: item.srcLoc || '',
+      action: item.action || '',
+      actionNotes: item.actionNotes || '',
+    }));
+    const html = leftover.letter && leftover.letter.html ? leftover.letter.html : '';
+    if (!sources.length && !String(html).trim()) return;
+    const actor = (session.user && session.user.email) || '';
+    const row = {
+      id: letterId,
+      contract: project.contract,
+      title: project.title || '',
+      contractor: project.contractor || '',
+      district: project.district || '',
+      contact: project.contact || '',
+      letter_date: /^\d{4}-\d{2}-\d{2}$/.test(project.date || '') ? project.date : null,
+      doc_kind: project.docKind || '',
+      revision: Number(leftover.currentRev) || null,
+      sources: sources,
+      cc: (leftover.cc || []).map(c => ({ name: c.name || '', org: c.org || '' })),
+      letter_text: leftover.letter && leftover.letter.text ? leftover.letter.text : '',
+      letter_html: html,
+      saved_by: actor,
+      created_by: actor,
+      updated_by: actor,
+      updated_at: new Date().toISOString(),
+    };
+    let { error } = await client.from('sos_letters').upsert(row, { onConflict: 'id' });
+    if (error && sosActorColumnMissing(error)) {
+      delete row.created_by;
+      delete row.updated_by;
+      ({ error } = await client.from('sos_letters').upsert(row, { onConflict: 'id' }));
+    }
+    if (error) throw error;
   }
 
   async function pushWorkspace() {
@@ -3300,35 +3507,22 @@
       const { data: sessionData } = await client.auth.getSession();
       const session = sessionData && sessionData.session;
       if (!session) {
-        if (!toldToSignIn) {
-          toldToSignIn = true;
-          setLetterActionStatus('Sign in to LabTrak in this browser. Letters and libraries then save for every user.', 'blue');
-        }
+        setSosSourceUnreachable({ message: 'Sign in to LabTrak in this browser.' });
         return;
       }
       const filed = await fileLetterOnProject(client, session);
       const payload = collectWorkspace();
-      const { error } = await client.from('labtrak_shared').upsert({
-        id: 'sos',
-        payload: payload,
-        updated_at: new Date().toISOString(),
-        updated_by: (session.user && session.user.email) || '',
-      }, { onConflict: 'id' });
+      const error = await upsertSosWorkspace(client, session, payload);
       if (error) {
-        const missing = /labtrak_shared|schema cache|relation|does not exist/i.test(error.message || '');
-        setLetterActionStatus(missing
-          ? 'Run supabase/migrations/20261107_labtrak_shared.sql in the Supabase SQL editor once. Letters stay in this browser until that table exists.'
-          : (error.message || 'Could not save to LabTrak.'), 'red');
+        setSosSourceUnreachable(error);
         return;
       }
-      if (filed && filed.error) {
-        const missingLetter = /sos_letters|schema cache|relation|does not exist/i.test(filed.error.message || '');
-        setLetterActionStatus(missingLetter
-          ? 'The shared letter saved. Run supabase/migrations/20261107_sos_letters.sql once so the project manager can open it.'
-          : ('Shared letter saved. The project copy did not: ' + (filed.error.message || 'unknown error')), 'red');
-      }
+      sessionWorkspaceDirty = false;
+      sosSourceState = 'ok';
+      paintSosSourceBanner('', 'green');
+      if (filed && filed.error) setSosSourceUnreachable(filed.error);
     } catch (e) {
-      setLetterActionStatus((e && e.message) || 'Could not save to LabTrak.', 'red');
+      setSosSourceUnreachable(e);
     } finally {
       workspacePushing = false;
       if (workspacePushAgain) {
@@ -3344,29 +3538,55 @@
       const { data: sessionData } = await client.auth.getSession();
       const session = sessionData && sessionData.session;
       if (!session) {
-        setLetterActionStatus('Sign in to LabTrak in this browser. Letters and libraries then load for every user.', 'blue');
+        setSosSourceUnreachable({ message: 'Sign in to LabTrak in this browser.' });
         workspaceReady = true;
-        scheduleLabtrakProjectCheck('open');
         return;
       }
       const { data, error } = await client.from('labtrak_shared').select('payload').eq('id', 'sos').maybeSingle();
       if (error) {
+        setSosSourceUnreachable(error);
         workspaceReady = true;
-        const missing = /labtrak_shared|schema cache|relation|does not exist/i.test(error.message || '');
-        if (missing) {
-          setLetterActionStatus('Run supabase/migrations/20261107_labtrak_shared.sql in the Supabase SQL editor once so letters save for every browser.', 'red');
-        }
-        scheduleLabtrakProjectCheck('open');
         return;
       }
+      let letterRows = [];
+      try {
+        letterRows = await fetchAllSosRows(() => client.from('sos_letters').select('id').is('deleted_at', null), null, 'id');
+      } catch (letterErr) {
+        if (!/sos_letters|schema cache|does not exist|PGRST205/i.test(String(letterErr && letterErr.message || letterErr))) {
+          setSosSourceUnreachable(letterErr);
+          workspaceReady = true;
+          return;
+        }
+      }
+      const letterIds = {};
+      (letterRows || []).forEach(row => { if (row && row.id) letterIds[row.id] = true; });
       const remote = data && data.payload;
-      if (workspaceHasWork(remote)) applyWorkspace(remote);
+      await pushLeftoverSos(client, session, remote, letterIds);
+      const { data: again, error: againErr } = await client.from('labtrak_shared').select('payload').eq('id', 'sos').maybeSingle();
+      if (againErr) {
+        setSosSourceUnreachable(againErr);
+        workspaceReady = true;
+        return;
+      }
+      const cloud = (again && again.payload) || remote || {};
+      const working = buildSosWorkingWorkspace(cloud, sessionWorkspaceDirty ? collectWorkspace() : null);
+      if (workspaceHasWork(working)) applyWorkspace(working);
+      else {
+        loadAuthor();
+        setVal('ph-date', headerToday());
+        loadSourceLib();
+        loadSpecLib();
+      }
+      sosSourceHadCloud = true;
+      sosSourceState = 'ok';
       workspaceReady = true;
-      if (workspaceHasWork(remote) || workspaceHasWork(collectWorkspace())) pushWorkspace();
+      paintSosSourceBanner('', 'green');
+      setLetterActionStatus('', 'blue');
+      if (workspaceHasWork(working) || sessionWorkspaceDirty) pushWorkspace();
       scheduleLabtrakProjectCheck('open');
     } catch (e) {
+      setSosSourceUnreachable(e);
       workspaceReady = true;
-      scheduleLabtrakProjectCheck('open');
     }
   }
 
@@ -3395,9 +3615,8 @@
       const filed = await fileLetterOnProject(client, session);
       if (filed.error) {
         const missing = /sos_letters|schema cache|relation|does not exist/i.test(filed.error.message || '');
-        setLetterActionStatus(missing
-          ? 'Run supabase/migrations/20261107_sos_letters.sql in the Supabase SQL editor once, then file the letter again.'
-          : (filed.error.message || 'Could not file the letter.'), 'red');
+        setSosSourceUnreachable(filed.error);
+        setLetterActionStatus(sosUnreachableMessage(filed.error), 'red');
         return;
       }
       workspaceReady = true;
@@ -3606,8 +3825,10 @@
   });
 
   function initApp() {
-    loadAuthor();
-    loadProjectHeader();
+    sosSourceState = 'loading';
+    paintSosSourceBanner('Loading Source of Supply from LabTrak…', 'blue');
+    setLetterActionStatus('Loading Source of Supply from LabTrak…', 'blue');
+    setVal('ph-date', headerToday());
     consumeLabtrakOpenContext();
     wireProjectPersist();
     wireDropZone(document.getElementById('drop-zone'));
@@ -3621,17 +3842,7 @@
     renderRevisions();
     renderLetter();
     renderWarnings();
-    loadLetterEdits();
-    syncContractManagerToLetter();
     setTimeout(function () {
-      loadSourceLib();
-      loadSpecLib();
-      loadCCLib();
-      loadCcRules();
-      updateSourceLibCounts();
-      updateSpecLibCounts();
-      renderCcRules();
-      renderCCHarvestStatus();
       loadAplSnapshot().then(() => {
         mergeLiveListsIntoLibraries();
         renderLists();

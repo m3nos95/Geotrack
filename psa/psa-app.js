@@ -133,6 +133,7 @@
     if (who.me) {
       E.noteSyncSeen(state);
       writeBookLocal(who.me.id, state, { dirty: true });
+      sessionDirty[who.me.id] = readBooks()[who.me.id];
       schedulePush();
     }
     if (!(opts && opts.skipFolder)) scheduleBackupWrite();
@@ -762,6 +763,128 @@
       return "";
     }
   }
+  var CONTRAK_PAGE = 1000;
+  var CONTRAK_PAGE_MIN = 20;
+  var sessionDirty = {};
+  var sourceHadCloud = false;
+  function contrakRangeNotAllowed(err) {
+    var msg = String((err && (err.message || err.details || err.code || err)) || "");
+    return /PGRST103|416|not satisfiable|max.rows|requested range|range header/i.test(msg);
+  }
+  function contrakActorColumnMissing(err) {
+    var msg = String((err && (err.message || err.details || err.code || err)) || "");
+    return /created_by|updated_by|schema cache|PGRST204/i.test(msg);
+  }
+  /* Page until a request comes back empty. A short page is not "the last page":
+     PostgREST silently truncates to db-max-rows (often 30). Asking for 1000 and
+     getting 30 used to stop the loop, so a phone showed ~30 ConTrak books. */
+  async function fetchAllContrakRows(makeQuery, pageSize, orderCol) {
+    var size = pageSize || CONTRAK_PAGE;
+    var col = orderCol || "user_id";
+    var rows = [];
+    var seen = {};
+    var from = 0;
+    while (from < 500000) {
+      var res;
+      try {
+        res = await makeQuery().order(col, { ascending: true }).range(from, from + size - 1);
+      } catch (err) {
+        if (contrakRangeNotAllowed(err) && size > CONTRAK_PAGE_MIN) {
+          size = Math.max(CONTRAK_PAGE_MIN, Math.floor(size / 2));
+          continue;
+        }
+        throw err;
+      }
+      if (res.error) {
+        if (contrakRangeNotAllowed(res.error) && size > CONTRAK_PAGE_MIN) {
+          size = Math.max(CONTRAK_PAGE_MIN, Math.floor(size / 2));
+          continue;
+        }
+        throw res.error;
+      }
+      var batch = res.data || [];
+      if (!batch.length) break;
+      var key = (batch[0] && batch[0].user_id != null) ? "user_id" : col;
+      if (batch[0] && batch[0][key] != null) {
+        var added = 0;
+        batch.forEach(function (row) {
+          if (!row || row[key] == null || seen[row[key]]) return;
+          seen[row[key]] = true;
+          rows.push(row);
+          added++;
+        });
+        if (!added) break;
+      } else {
+        rows.push.apply(rows, batch);
+      }
+      from += batch.length;
+    }
+    return rows;
+  }
+  /* Cloud rows are the working books. Pending upserts are in-flight saves only.
+     Local-only leftovers are not kept here — they upload first, then appear from cloud. */
+  function buildContrakWorkingBooks(cloudRows, pendingById) {
+    var byId = {};
+    (cloudRows || []).forEach(function (row) {
+      if (!row || !row.user_id || !row.state) return;
+      byId[row.user_id] = {
+        state: row.state,
+        updatedAt: row.updated_at || "",
+        dirty: false,
+        pushedAt: row.updated_at || "",
+        created_by: row.created_by || "",
+        updated_by: row.updated_by || "",
+      };
+    });
+    Object.keys(pendingById || {}).forEach(function (id) {
+      var row = pendingById[id];
+      if (!row || !row.state) return;
+      var cur = byId[id];
+      var rowTs = Date.parse(row.updatedAt || row.updated_at || "") || 0;
+      var curTs = cur ? (Date.parse(cur.updatedAt || cur.updated_at || "") || 0) : 0;
+      if (!cur || rowTs >= curTs) byId[id] = row;
+    });
+    return byId;
+  }
+  function leftoverLocalBooks() {
+    var books = readBooks();
+    if (who.me && !books[who.me.id]) {
+      try {
+        var raw = localStorage.getItem(STORE);
+        if (raw) {
+          var parsed = E.parseBackup(raw);
+          var st = T.migrateState(parsed && parsed.state ? parsed.state : parsed);
+          if (st) {
+            books[who.me.id] = {
+              state: st,
+              updatedAt: new Date().toISOString(),
+              dirty: true,
+            };
+          }
+        }
+      } catch (e) {}
+    }
+    return books;
+  }
+  function leftoverLocalAccess() {
+    return readAccess();
+  }
+  function contrakUnreachableMessage(err) {
+    var msg = String((err && (err.message || err.details || err.hint || err.code || err)) || "");
+    if (/jwt|not authenticated|sign in|401/i.test(msg)) {
+      return "Sign in to LabTrak again. ConTrak will not use this device's saved books.";
+    }
+    if (/contrak_books|contrak_access|schema cache|does not exist|PGRST205/i.test(msg)) {
+      return "ConTrak tables are missing. In LabTrak Settings, choose Copy ConTrak SQL and run it once. ConTrak will not use this device's saved books.";
+    }
+    if (msg && msg !== "offline") return "The lab database is unreachable. ConTrak will not use this device's saved books. " + msg;
+    return "The lab database is unreachable. ConTrak will not use this device's saved books.";
+  }
+  function setContrakSourceUnreachable(err) {
+    who.sourceState = "error";
+    who.cloudNote = contrakUnreachableMessage(err);
+    paintCloudNote();
+  }
   function typingInApp() {
     var active = document.activeElement;
     return !!(active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));
@@ -805,17 +928,7 @@
     if (!typingInApp()) render();
   }
   function cloudFail(err) {
-    var msg = (err && (err.message || err.details || err.hint)) || "";
-    if (/row-level security|permission|jwt|not authenticated|401|403/i.test(String(msg))) {
-      who.cloudNote = "Saved on this browser only. Sign in to LabTrak again so this book can reach your iPad.";
-    } else if (/contrak_books|schema cache|does not exist|PGRST205/i.test(String(msg))) {
-      who.cloudNote = "Saved on this browser only. Run the ConTrak SQL once in LabTrak settings so the book can sync.";
-    } else if (msg) {
-      who.cloudNote = "Saved on this browser only. " + msg;
-    } else {
-      who.cloudNote = "Saved on this browser only. Your iPad will not show this change until LabTrak accepts the book.";
-    }
-    paintCloudNote();
+    setContrakSourceUnreachable(err);
   }
   function ownState() {
     if (who.me && !who.foreign && who.viewId === who.me.id) return state;
@@ -879,6 +992,25 @@
   function pushBook() {
     schedulePush();
   }
+  function stampContrakBook(id, stateCopy, at) {
+    var actor = (who.me && who.me.id) || "";
+    return {
+      user_id: id,
+      state: stateCopy,
+      updated_at: at,
+      updated_by: actor,
+      created_by: actor,
+    };
+  }
+  function upsertContrakBook(client, row) {
+    return Promise.resolve(client.from("contrak_books").upsert(row, { onConflict: "user_id" })).then(function (up) {
+      if (up && up.error && contrakActorColumnMissing(up.error)) {
+        var stripped = { user_id: row.user_id, state: row.state, updated_at: row.updated_at };
+        return client.from("contrak_books").upsert(stripped, { onConflict: "user_id" });
+      }
+      return up;
+    });
+  }
   function pushBookNow() {
     var client = contrakClient();
     var id = who.me && who.me.id;
@@ -887,37 +1019,19 @@
     var sentAt = new Date().toISOString();
     return rememberToken().then(function (token) {
       if (!token) {
-        cloudFail({ message: "Sign in to LabTrak again so this book can reach your iPad." });
+        cloudFail({ message: "Sign in to LabTrak again." });
         return null;
       }
-      return client.from("contrak_books").select("state,updated_at").eq("user_id", id).maybeSingle();
-    }).then(function (res) {
-      if (!res) return null;
-      if (res.error) throw res.error;
-      var remote = res.data;
-      var merged = JSON.parse(JSON.stringify(ownState() || local));
-      if (remote && remote.state) {
-        merged = E.mergeLedgerStates(merged, remote.state, sentAt, remote.updated_at || "");
-      }
-      E.noteSyncSeen(merged);
-      var payload = cloudCopy(merged);
-      var payloadSig = ledgerSig(payload);
-      var remoteSig = remote && remote.state ? ledgerSig(remote.state) : "";
-      if (remote && remote.state && payloadSig === remoteSig) {
-        storeOwnBook(merged, remote.updated_at || sentAt, false);
+      var payload = cloudCopy(ownState() || local);
+      E.noteSyncSeen(payload);
+      return upsertContrakBook(client, stampContrakBook(id, payload, sentAt)).then(function (up) {
+        if (up && up.error) throw up.error;
+        storeOwnBook(payload, sentAt, false);
+        delete sessionDirty[id];
+        who.sourceState = "ok";
         who.cloudNote = "";
         paintCloudNote();
-        return null;
-      }
-      return client
-        .from("contrak_books")
-        .upsert({ user_id: id, state: payload, updated_at: sentAt }, { onConflict: "user_id" })
-        .then(function (up) {
-          if (up && up.error) throw up.error;
-          storeOwnBook(merged, sentAt, false);
-          who.cloudNote = "";
-          paintCloudNote();
-        });
+      });
     }).catch(function (err) {
       cloudFail(err);
     });
@@ -926,11 +1040,7 @@
     var id = who.me && who.me.id;
     var book = id && readBooks()[id];
     if (!id || !liveToken || !book || !book.dirty) return;
-    var payload = {
-      user_id: id,
-      state: cloudCopy(ownState() || book.state),
-      updated_at: new Date().toISOString(),
-    };
+    var payload = stampContrakBook(id, cloudCopy(ownState() || book.state), new Date().toISOString());
     try {
       fetch(sbUrl() + "/rest/v1/contrak_books?on_conflict=user_id", {
         method: "POST",
@@ -949,30 +1059,12 @@
     who.me = readActor();
     who.locked = false;
     who.foreign = false;
+    who.sourceState = who.sourceState || "loading";
     if (!who.me) return;
-    who.grant = grantFor(who.me, readAccess());
-    if (!who.grant) {
-      who.locked = true;
-      return;
-    }
     who.viewId = who.me.id;
-    var mine = readBooks()[who.me.id];
-    if (mine && mine.state) {
-      state = T.migrateState(mine.state);
-      applyRestoredState();
-      return;
-    }
-    var owner = "";
-    try { owner = localStorage.getItem(OWNER_KEY) || ""; } catch (e) {}
-    var claim = who.grant.role === "user" && who.grant.scope !== "all" && (!owner || owner === who.me.id);
-    if (claim) {
-      try { localStorage.setItem(OWNER_KEY, who.me.id); } catch (e) {}
-      writeBookLocal(who.me.id, state, { dirty: true });
-      pushBook(who.me.id, state);
-    } else {
-      state = defaultState();
-      applyRestoredState();
-    }
+    who.grant = grantFor(who.me, readAccess());
+    state = defaultState();
+    applyRestoredState();
   }
   function switchWho(id) {
     if (visibleIds().indexOf(id) < 0) return;
@@ -990,124 +1082,167 @@
       return pullCloudNow();
     });
   }
-  function pullCloudNow() {
-    var client = contrakClient();
-    if (!client || !who.me || who.locked || who.signedOut) return Promise.resolve();
-    return rememberToken().then(function (token) {
-      if (!token) {
-        cloudFail({ message: "Sign in to LabTrak again so this book can reach your iPad." });
-        return null;
-      }
-      return client.from("contrak_access").select("user_id,contrak_role,contrak_scope,view_ids");
-    }).then(function (res) {
-      if (!res) return null;
-      if (res.error) {
-        who.cloudNote = "Saved on this browser only. Run the ConTrak SQL once in LabTrak settings so the book can sync.";
-        paintCloudNote();
-        return null;
-      }
-      if (res.data && res.data.length) {
-        var map = {};
-        res.data.forEach(function (row) {
-          map[row.user_id] = {
-            role: row.contrak_role || "none",
-            scope: row.contrak_scope || "own",
-            viewIds: Array.isArray(row.view_ids) ? row.view_ids : [],
+  function applyAccessRows(rows) {
+    var map = {};
+    (rows || []).forEach(function (row) {
+      if (!row || !row.user_id) return;
+      map[row.user_id] = {
+        role: row.contrak_role || "none",
+        scope: row.contrak_scope || "own",
+        viewIds: Array.isArray(row.view_ids) ? row.view_ids : [],
+      };
+    });
+    writeAccess(map);
+    who.grant = grantFor(who.me, map);
+    if (!who.grant) {
+      who.locked = true;
+    } else {
+      who.locked = false;
+    }
+    return map;
+  }
+  function applyWorkingBooks(books) {
+    try {
+      localStorage.setItem(BOOKS_KEY, JSON.stringify(books || {}));
+    } catch (e) {}
+    if (who.locked || !who.me) return;
+    var viewing = who.viewId || who.me.id;
+    var shown = books[viewing];
+    var next = shown && shown.state ? T.migrateState(shown.state) : defaultState();
+    var keepUi = state && state.ui;
+    if (keepUi) next.ui = keepUi;
+    if (ledgerSig(next) !== ledgerSig(state)) {
+      state = next;
+      applyRestoredState();
+      if (!typingInApp()) render();
+    }
+  }
+  function pushLeftoverContrakAccess(client, cloudIds) {
+    var local = leftoverLocalAccess();
+    var actor = (who.me && who.me.id) || "";
+    var now = new Date().toISOString();
+    var rows = Object.keys(local || {}).filter(function (id) {
+      return id && !cloudIds[id] && local[id] && local[id].role && local[id].role !== "none";
+    }).map(function (id) {
+      return {
+        user_id: id,
+        contrak_role: local[id].role,
+        contrak_scope: local[id].scope || "own",
+        view_ids: local[id].viewIds || [],
+        updated_at: now,
+        updated_by: actor,
+        created_by: actor,
+      };
+    });
+    if (!rows.length) return Promise.resolve();
+    return Promise.resolve(client.from("contrak_access").upsert(rows, { onConflict: "user_id" })).then(function (up) {
+      if (up && up.error && contrakActorColumnMissing(up.error)) {
+        var stripped = rows.map(function (row) {
+          return {
+            user_id: row.user_id,
+            contrak_role: row.contrak_role,
+            contrak_scope: row.contrak_scope,
+            view_ids: row.view_ids,
+            updated_at: row.updated_at,
           };
         });
-        var accessBefore = "";
-        try { accessBefore = JSON.stringify(readAccess()); } catch (e) {}
-        writeAccess(map);
-        who.grant = grantFor(who.me, map);
-        if (!who.grant) {
-          who.locked = true;
+        return client.from("contrak_access").upsert(stripped, { onConflict: "user_id" });
+      }
+      return up;
+    });
+  }
+  function pushLeftoverContrakBooks(client, cloudIds) {
+    var local = leftoverLocalBooks();
+    var uploads = Object.keys(local || {}).filter(function (id) {
+      return id && !cloudIds[id] && local[id] && local[id].state;
+    });
+    var chain = Promise.resolve();
+    uploads.forEach(function (id) {
+      chain = chain.then(function () {
+        var sentAt = local[id].updatedAt || new Date().toISOString();
+        return upsertContrakBook(client, stampContrakBook(id, cloudCopy(local[id].state), sentAt));
+      });
+    });
+    return chain;
+  }
+  function pullCloudNow() {
+    var client = contrakClient();
+    if (!client || !who.me || who.signedOut) return Promise.resolve();
+    return rememberToken().then(function (token) {
+      if (!token) {
+        cloudFail({ message: "Sign in to LabTrak again." });
+        return null;
+      }
+      return fetchAllContrakRows(function () {
+        return client.from("contrak_access").select("user_id,contrak_role,contrak_scope,view_ids");
+      }, null, "user_id").then(function (accessRows) {
+        var cloudAccess = {};
+        (accessRows || []).forEach(function (row) {
+          if (row && row.user_id) cloudAccess[row.user_id] = true;
+        });
+        return pushLeftoverContrakAccess(client, cloudAccess).then(function () {
+          if (!Object.keys(cloudAccess).length) {
+            return fetchAllContrakRows(function () {
+              return client.from("contrak_access").select("user_id,contrak_role,contrak_scope,view_ids");
+            }, null, "user_id");
+          }
+          return fetchAllContrakRows(function () {
+            return client.from("contrak_access").select("user_id,contrak_role,contrak_scope,view_ids");
+          }, null, "user_id");
+        });
+      }).then(function (accessRows) {
+        applyAccessRows(accessRows);
+        if (who.locked) {
+          who.sourceState = "ok";
+          who.cloudNote = "";
           render();
           return null;
         }
-        if (JSON.stringify(map) !== accessBefore && !typingInApp()) render();
-      }
-      return client.from("contrak_books").select("user_id,state,updated_at");
-    }).then(function (res) {
-      if (!res) return;
-      if (res.error) {
-        cloudFail(res.error);
-        return;
-      }
-      var books = readBooks();
-      var mine = who.me.id;
-      var remoteMine = null;
-      (res.data || []).forEach(function (row) {
-        if (!row || !row.user_id || !row.state) return;
-        if (row.user_id === mine) {
-          remoteMine = row;
-          return;
-        }
-        var local = books[row.user_id];
-        var cloudAt = Date.parse(row.updated_at || "") || 0;
-        var localAt = Date.parse((local && local.updatedAt) || "") || 0;
-        if (!local || local.dirty !== true && cloudAt >= localAt) {
-          books[row.user_id] = {
-            state: row.state,
-            updatedAt: row.updated_at || new Date().toISOString(),
-            dirty: false,
-            pushedAt: row.updated_at || "",
-          };
+        return fetchAllContrakRows(function () {
+          return client.from("contrak_books").select("user_id,state,updated_at,created_by,updated_by");
+        }, null, "user_id").catch(function (err) {
+          if (contrakActorColumnMissing(err)) {
+            return fetchAllContrakRows(function () {
+              return client.from("contrak_books").select("user_id,state,updated_at");
+            }, null, "user_id");
+          }
+          throw err;
+        });
+      }).then(function (bookRows) {
+        if (!bookRows) return null;
+        var cloudIds = {};
+        (bookRows || []).forEach(function (row) {
+          if (row && row.user_id) cloudIds[row.user_id] = true;
+        });
+        return pushLeftoverContrakBooks(client, cloudIds).then(function () {
+          return fetchAllContrakRows(function () {
+            return client.from("contrak_books").select("user_id,state,updated_at,created_by,updated_by");
+          }, null, "user_id").catch(function (err) {
+            if (contrakActorColumnMissing(err)) {
+              return fetchAllContrakRows(function () {
+                return client.from("contrak_books").select("user_id,state,updated_at");
+              }, null, "user_id");
+            }
+            throw err;
+          });
+        });
+      }).then(function (bookRows) {
+        if (!bookRows) return;
+        var working = buildContrakWorkingBooks(bookRows, sessionDirty);
+        applyWorkingBooks(working);
+        sourceHadCloud = true;
+        who.sourceState = "ok";
+        who.cloudNote = "";
+        paintCloudNote();
+        if (!typingInApp()) render();
+        var mine = who.me && who.me.id;
+        if (mine && (!working[mine] || !working[mine].state) && !who.locked) {
+          return pushBookNow();
         }
       });
-      try {
-        localStorage.setItem(BOOKS_KEY, JSON.stringify(books));
-      } catch (e) {}
-      var viewing = who.viewId || mine;
-      if (viewing !== mine) {
-        var shown = books[viewing];
-        if (shown && shown.state && ledgerSig(shown.state) !== ledgerSig(state)) {
-          state = T.migrateState(shown.state);
-          applyRestoredState();
-          if (!typingInApp()) render();
-        }
-        return;
-      }
-      var localBook = books[mine];
-      if (
-        localBook &&
-        localBook.dirty !== true &&
-        remoteMine &&
-        localBook.pushedAt &&
-        String(localBook.pushedAt) === String(remoteMine.updated_at || "")
-      ) {
-        who.cloudNote = "";
-        return;
-      }
-      if (!localBook) {
-        if (remoteMine && remoteMine.state) {
-          storeOwnBook(remoteMine.state, remoteMine.updated_at || new Date().toISOString(), false);
-          who.cloudNote = "";
-          paintCloudNote();
-          return;
-        }
-        return pushBookNow();
-      }
-      var localState = ownState() || localBook.state || state;
-      if (!remoteMine) {
-        return pushBookNow();
-      }
-      var merged = E.mergeLedgerStates(
-        localState,
-        remoteMine.state,
-        (localBook && localBook.updatedAt) || "",
-        remoteMine.updated_at || ""
-      );
-      var mergedSig = ledgerSig(merged);
-      var remoteSig = ledgerSig(remoteMine.state);
-      var screenSig = ledgerSig(state);
-      if (mergedSig !== screenSig) {
-        storeOwnBook(merged, remoteMine.updated_at || new Date().toISOString(), mergedSig !== remoteSig);
-      }
-      if (mergedSig !== remoteSig) return pushBookNow();
-      who.cloudNote = "";
-      paintCloudNote();
     }).catch(function (err) {
       cloudFail(err);
+      if (!sourceHadCloud && !typingInApp()) render();
     });
   }
   function whoBar() {
@@ -1148,8 +1283,15 @@
         "'s ConTrak.</div>"
       );
     }
-    if (who.cloudNote) {
-      return '<div class="backup-banner" id="contrak-cloud-note">' + esc(who.cloudNote) + "</div>";
+    if (who.sourceState === "error" || who.cloudNote) {
+      return (
+        '<div class="backup-banner" id="contrak-cloud-note">' +
+        esc(who.cloudNote || contrakUnreachableMessage("offline")) +
+        "</div>"
+      );
+    }
+    if (who.sourceState === "loading") {
+      return '<div class="backup-banner" id="contrak-cloud-note">Loading ConTrak from LabTrak…</div>';
     }
     return "";
   }
@@ -1271,15 +1413,20 @@
     writeAccess(map);
     who.grant = grantFor(who.me, map);
     var client = contrakClient();
-    var done = function (ok) {
-      toast(ok ? "ConTrak access saved" : "Saved on this browser. Run the ConTrak SQL once in LabTrak settings.");
+    var done = function (ok, err) {
+      if (ok) toast("ConTrak access saved");
+      else {
+        setContrakSourceUnreachable(err || { message: "Could not save ConTrak access." });
+        toast(who.cloudNote);
+      }
       render();
     };
     if (!client) {
-      done(false);
+      done(false, { message: "The lab database is not configured." });
       return;
     }
     var now = new Date().toISOString();
+    var actor = (who.me && who.me.id) || "";
     var rows = Object.keys(map).map(function (id) {
       return {
         user_id: id,
@@ -1287,14 +1434,32 @@
         contrak_scope: map[id].scope || "own",
         view_ids: map[id].viewIds || [],
         updated_at: now,
+        updated_by: actor,
+        created_by: actor,
       };
     });
     Promise.resolve(client.from("contrak_access").upsert(rows, { onConflict: "user_id" }))
       .then(function (res) {
-        done(!(res && res.error));
+        if (res && res.error && contrakActorColumnMissing(res.error)) {
+          var stripped = rows.map(function (row) {
+            return {
+              user_id: row.user_id,
+              contrak_role: row.contrak_role,
+              contrak_scope: row.contrak_scope,
+              view_ids: row.view_ids,
+              updated_at: row.updated_at,
+            };
+          });
+          return client.from("contrak_access").upsert(stripped, { onConflict: "user_id" });
+        }
+        return res;
       })
-      .catch(function () {
-        done(false);
+      .then(function (res) {
+        if (res && res.error) done(false, res.error);
+        else done(true);
+      })
+      .catch(function (err) {
+        done(false, err);
       });
   }
 
@@ -1535,6 +1700,26 @@
     var app = document.getElementById("app");
     if (who.signedOut) {
       app.innerHTML = signedOutHtml();
+      return;
+    }
+    if (who.sourceState === "loading" && !sourceHadCloud) {
+      app.innerHTML =
+        '<div class="setup-wrap">' +
+        labtrakHomeLink() +
+        whoBanner() +
+        '<h2 style="margin-top:14px">Loading ConTrak</h2>' +
+        '<p class="muted">Reading the lab database. This device\'s saved books are only a cache.</p></div>';
+      return;
+    }
+    if (who.sourceState === "error" && !sourceHadCloud) {
+      app.innerHTML =
+        '<div class="setup-wrap">' +
+        labtrakHomeLink() +
+        whoBanner() +
+        '<h2 style="margin-top:14px">UNREACHABLE</h2>' +
+        '<p class="muted">' +
+        esc(who.cloudNote || contrakUnreachableMessage("offline")) +
+        "</p></div>";
       return;
     }
     if (who.locked) {
@@ -6292,7 +6477,9 @@
       return;
     }
     who.signedOut = false;
-    load();
+    who.sourceState = "loading";
+    state = defaultState();
+    applyRestoredState();
     bootWho();
     render();
     pullCloud();
