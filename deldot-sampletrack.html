@@ -8196,7 +8196,7 @@ NOTIFY pgrst, 'reload schema';
     <div class="page">
       <div class="card">
         <div class="card-title">Scan Sample QR Code</div>
-        <p style="color:var(--muted);font-size:12px;margin-bottom:16px;font-family:var(--mono);">Point the phone camera at a sample bag or a printed report. A report QR opens that same sample. The next-sample code on a sheet opens a new sample at the next number. It does not open a saved sample. Photograph sheet reads a filled sheet. Field Control stays in Field Control. Concrete stays in Concrete. A lab report opens that lab sample.</p>
+        <p style="color:var(--muted);font-size:12px;margin-bottom:16px;font-family:var(--mono);">Point the phone camera at a sample bag or a printed report. A report QR opens that same sample. The next-sample code on a soil sheet asks whether to enter sample info or photograph the sheet. It does not open a saved sample. Photograph sheet reads a filled sheet. Field Control stays in Field Control. Concrete stays in Concrete. A lab report opens that lab sample.</p>
         <div id="scanNextNote" class="hs-next-note" hidden></div>
         <div id="scanner-box" data-tour="scan-box">
           <div id="reader"></div>
@@ -10179,7 +10179,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.07-offline-numbers';
+const APP_BUILD = '2026.12.07-soil-qr-choice';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -56721,6 +56721,28 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   <div id="labtrakSourceBanner">
     <span id="labtrakSourceBannerText">The lab database is unreachable. LabTrak will not use this device's saved list.</span>
   </div>
+<div id="hsSoilQrChoice" class="hs-review" hidden>
+  <div class="hs-review-card" role="dialog" aria-labelledby="hsSoilQrChoiceTitle" aria-modal="true">
+    <h2 id="hsSoilQrChoiceTitle">What are you doing?</h2>
+    <p>This is a soil sheet. Enter the sample info, or photograph the filled sheet. Photographing does not open the sample form.</p>
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary" onclick="hsSoilQrEnterInfo()">Enter sample info</button>
+      <button type="button" class="btn btn-success" onclick="hsSoilQrPhotograph()">Photograph the soil sheet</button>
+      <button type="button" class="btn btn-ghost" onclick="hsCloseSoilQrChoice()">Cancel</button>
+    </div>
+  </div>
+</div>
+<div id="hsPhotoChoice" class="hs-review" hidden>
+  <div class="hs-review-card" role="dialog" aria-labelledby="hsPhotoChoiceTitle" aria-modal="true">
+    <h2 id="hsPhotoChoiceTitle">Photograph the soil sheet</h2>
+    <p>Open the camera, or browse for a photo you already have. Nothing is saved until you confirm the read.</p>
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary" onclick="hsChoosePhoto('camera')">Open camera</button>
+      <button type="button" class="btn btn-success" onclick="hsChoosePhoto('file')">Browse a file</button>
+      <button type="button" class="btn btn-ghost" onclick="hsClosePhotoChoice()">Cancel</button>
+    </div>
+  </div>
+</div>
 <div id="hsCamera" class="hs-review" hidden>
   <div class="hs-review-card" role="dialog" aria-labelledby="hsCameraTitle" aria-modal="true">
     <h2 id="hsCameraTitle">Photograph the sheet</h2>
@@ -56747,7 +56769,7 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
-<script src="js/hand-sheet-page.js?v=20261207c"></script>
+<script src="js/hand-sheet-page.js?v=20261207d"></script>
 <script>
 (function () {
   function paintLabTrakLockup() {
