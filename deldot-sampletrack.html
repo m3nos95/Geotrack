@@ -5676,7 +5676,10 @@ NOTIFY pgrst, 'reload schema';</pre>
         All M/R contracts opens every assigned book. Their contracts is that person's own book, plus anyone checked under Can open.
         Soil and concrete admins get a line when they need ConTrak. Field control stays on No ConTrak.
         A LabTrak administrator can open ConTrak until their line is set to No ConTrak.
-        The file already on this browser stays with the first person set to Their contracts.
+        One-time: copy the ConTrak SQL and run it in the Supabase SQL editor.
+        That is the only copy of each person's book. The browser is only a cache.
+        If the database is unreachable, ConTrak shows an error instead of using this device's books.
+        The file is <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supabase/migrations/20261207_contrak_sos_source.sql</code>.
         ConTrak opens only after a LabTrak sign-in. The ConTrak address by itself does not show the books.
       </p>
       <div id="contrakAccessList"></div>
@@ -5726,6 +5729,29 @@ NOTIFY pgrst, 'reload schema';</pre>
         COPY GEOTRAK SQL
       </button>
       <pre id="geotrakSql" style="display:none;"></pre>
+      </div>
+    </div>
+
+    <div class="user-mgmt-section setup-collapse" id="sosSqlSection" data-setup-open="false" style="display:none;">
+      <button type="button" class="setup-collapse-hdr" onclick="toggleSetupSection(this)" aria-expanded="false">
+        <span class="setup-collapse-title">Source of Supply</span>
+        <span class="setup-collapse-chevron" aria-hidden="true">▾</span>
+      </button>
+      <div class="setup-collapse-body">
+      <p style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:0 0 12px;line-height:1.6;">
+        One-time: copy the SoS SQL and run it in the Supabase SQL editor.
+        That is the only copy of Source of Supply letters, the shared workspace, and the SoS project library.
+        A save on one computer shows up for every LabTrak login. The browser is only a cache.
+        If the database is unreachable, Source of Supply shows an error instead of using this device's letters.
+        The file is the same ConTrak SQL: <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supabase/migrations/20261207_contrak_sos_source.sql</code>.
+      </p>
+      <button type="button" onclick="copySosSql()"
+        style="margin-top:8px;width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);
+               padding:10px;font-family:var(--mono);font-size:10px;letter-spacing:1px;
+               border-radius:var(--radius);cursor:pointer;">
+        Copy SoS SQL
+      </button>
+      <pre id="sosSourceSql" style="display:none;"></pre>
       </div>
     </div>
 
@@ -14584,11 +14610,12 @@ async function openPmProject(id) {
   let concrete = { rows: [], error: offline };
   if (db && proj.contract) {
     [letters, samples, fieldTests, concrete] = await Promise.all([
-      pmLoadRows(pmContractQuery('sos_letters', 'id,contract,title,contractor,letter_date,revision,sources,created_at', proj.contract).is('deleted_at', null).order('created_at', { ascending: false })),
+      pmLoadRowsPaged(() => pmContractQuery('sos_letters', 'id,contract,title,contractor,letter_date,revision,sources,created_at', proj.contract).is('deleted_at', null)),
       pmLoadRowsPaged(() => pmContractQuery('samples', 'id,test_no,sample_type,status,date_sampled,location,contract,archived,lab_data,test_category', proj.contract).is('deleted_at', null)),
       pmLoadRowsPaged(() => pmContractQuery('field_tests', 'id,test_no,test_category,location,status,test_date,contract', proj.contract)),
       pmLoadRowsPaged(() => pmContractQuery('concrete_sets', 'id,test_no,pour_location,cast_date,supplier,contract', proj.contract)),
     ]);
+    letters.rows = (letters.rows || []).slice().sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
     samples.rows = (samples.rows || []).filter(s => !s.archived);
   }
   box.innerHTML = pmProjectPacketHtml(proj, letters, samples, fieldTests, concrete);
@@ -18623,7 +18650,7 @@ function showSetup() {
   updateComfortModeUI();
   const isAdmin = currentUser && currentUser.role === 'admin';
 
-  ['userMgmtSection','emailSettingsSection','manageTeamsSection','hubRestrictSection','approvalPathSection','teamAssignSection','contrakAccessSection','geotrakAccessSection','borelogSqlSection','labtrakSourceSqlSection','glossarySqlSection']
+  ['userMgmtSection','emailSettingsSection','manageTeamsSection','hubRestrictSection','approvalPathSection','teamAssignSection','contrakAccessSection','geotrakAccessSection','sosSqlSection','borelogSqlSection','labtrakSourceSqlSection','glossarySqlSection']
     .forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
 
   showDataMaintenancePanel(isAdmin);
@@ -18723,6 +18750,7 @@ function applyPermissionUnlockUI() {
 
   showContrakAccessSection();
   showGeoTrakAccessSection();
+  showSosSqlSection();
   showBorelogSqlSection();
   showLabtrakSourceSqlSection();
   showGlossarySection();
@@ -22140,44 +22168,236 @@ function phoneNewSample() {
   if (typeof slOpenNewSample === 'function') slOpenNewSample();
 }
 
+const CONTRAK_SOS_PAGE = 1000;
+const CONTRAK_SOS_PAGE_MIN = 20;
+function contrakSosRangeNotAllowed(err) {
+  const msg = String((err && (err.message || err.details || err.code || err)) || '');
+  return /PGRST103|416|not satisfiable|max.rows|requested range|range header/i.test(msg);
+}
+async function fetchAllContrakSosRows(makeQuery, pageSize, orderCol) {
+  let size = pageSize || CONTRAK_SOS_PAGE;
+  const col = orderCol || 'id';
+  const rows = [];
+  const seen = new Set();
+  let from = 0;
+  while (from < 500000) {
+    let res;
+    try {
+      res = await makeQuery().order(col, { ascending: true }).range(from, from + size - 1);
+    } catch (err) {
+      if (contrakSosRangeNotAllowed(err) && size > CONTRAK_SOS_PAGE_MIN) {
+        size = Math.max(CONTRAK_SOS_PAGE_MIN, Math.floor(size / 2));
+        continue;
+      }
+      throw err;
+    }
+    if (res.error) {
+      if (contrakSosRangeNotAllowed(res.error) && size > CONTRAK_SOS_PAGE_MIN) {
+        size = Math.max(CONTRAK_SOS_PAGE_MIN, Math.floor(size / 2));
+        continue;
+      }
+      throw res.error;
+    }
+    const batch = res.data || [];
+    if (!batch.length) break;
+    const key = (batch[0] && batch[0].id != null) ? 'id' : ((batch[0] && batch[0].user_id != null) ? 'user_id' : col);
+    if (batch[0] && batch[0][key] != null) {
+      let added = 0;
+      batch.forEach(row => {
+        if (!row || row[key] == null || seen.has(row[key])) return;
+        seen.add(row[key]);
+        rows.push(row);
+        added++;
+      });
+      if (!added) break;
+    } else {
+      rows.push(...batch);
+    }
+    from += batch.length;
+  }
+  return rows;
+}
+
 const CONTRAK_ACCESS_KEY = 'labtrak_contrak_access';
-const CONTRAK_SQL = `-- ConTrak access and each person's book. Run once.
--- contrak_role: none | user | admin
--- contrak_scope: own (their contracts) | all (every Materials & Research book)
+const CONTRAK_SQL = `-- ConTrak + Source of Supply source of truth. Run once in the Supabase SQL editor.
+-- ConTrak books/access and Source of Supply letters/workspace/projects live here.
+-- This is the only copy that counts for every device and every LabTrak login.
+-- Browser storage is only a cache. If this database is unreachable, ConTrak and
+-- Source of Supply show an error instead of treating the device cache as the
+-- working list.
+-- Adds created_by / updated_by / updated_at where they were missing.
+-- Auth and RLS stay LabTrak: labtrak_sb_url / labtrak_sb_anon_key, st_current_role().
+-- BoreLog tables are not changed here. GeoTrak ~4GB reference layers stay on Google Drive.
+-- Safe to run again. Existing rows are kept.
+
+CREATE OR REPLACE FUNCTION public.st_current_role()
+RETURNS TEXT
+LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public
+AS $$
+  SELECT role FROM public.st_user_profiles
+  WHERE auth_user_id = auth.uid() AND active = TRUE
+  LIMIT 1
+$$;
+
+GRANT EXECUTE ON FUNCTION public.st_current_role() TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.st_app_user_id()
+RETURNS TEXT
+LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public
+AS $$
+  SELECT app_user_id FROM public.st_user_profiles
+  WHERE auth_user_id = auth.uid() AND active = TRUE
+  LIMIT 1
+$$;
+
+CREATE OR REPLACE FUNCTION public.st_profile_name()
+RETURNS TEXT
+LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public
+AS $$
+  SELECT display_name FROM public.st_user_profiles
+  WHERE auth_user_id = auth.uid() AND active = TRUE
+  LIMIT 1
+$$;
+
+CREATE OR REPLACE FUNCTION public.project_visible_to_current_pm(manager TEXT)
+RETURNS BOOLEAN
+LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public
+AS $$
+  SELECT public.st_current_role() = 'pm'
+    AND manager IS NOT NULL
+    AND btrim(manager) <> ''
+    AND (
+      manager = public.st_app_user_id()
+      OR lower(btrim(manager)) = lower(btrim(COALESCE(public.st_profile_name(), '')))
+    )
+$$;
+
+GRANT EXECUTE ON FUNCTION public.st_app_user_id() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.st_profile_name() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.project_visible_to_current_pm(TEXT) TO authenticated;
+
 CREATE TABLE IF NOT EXISTS public.contrak_access (
   user_id TEXT PRIMARY KEY,
   contrak_role TEXT NOT NULL DEFAULT 'none',
   contrak_scope TEXT NOT NULL DEFAULT 'own',
   view_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_by TEXT NOT NULL DEFAULT '',
+  updated_by TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS public.contrak_books (
   user_id TEXT PRIMARY KEY,
   state JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_by TEXT NOT NULL DEFAULT '',
+  updated_by TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE public.contrak_access
+  ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.contrak_access
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.contrak_access
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+ALTER TABLE public.contrak_access
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+ALTER TABLE public.contrak_books
+  ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.contrak_books
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.contrak_books
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+ALTER TABLE public.contrak_books
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+CREATE TABLE IF NOT EXISTS public.sos_letters (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  contract     TEXT NOT NULL,
+  title        TEXT NOT NULL DEFAULT '',
+  contractor   TEXT NOT NULL DEFAULT '',
+  district     TEXT NOT NULL DEFAULT '',
+  contact      TEXT NOT NULL DEFAULT '',
+  letter_date  DATE,
+  doc_kind     TEXT NOT NULL DEFAULT '',
+  revision     INTEGER,
+  sources      JSONB NOT NULL DEFAULT '[]'::jsonb,
+  cc           JSONB NOT NULL DEFAULT '[]'::jsonb,
+  letter_text  TEXT NOT NULL DEFAULT '',
+  letter_html  TEXT NOT NULL DEFAULT '',
+  saved_by     TEXT NOT NULL DEFAULT '',
+  created_by   TEXT NOT NULL DEFAULT '',
+  updated_by   TEXT NOT NULL DEFAULT '',
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  deleted_at   TIMESTAMPTZ
+);
+
+ALTER TABLE public.sos_letters
+  ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.sos_letters
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.sos_letters
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+CREATE TABLE IF NOT EXISTS public.labtrak_shared (
+  id          TEXT PRIMARY KEY,
+  payload     JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_by  TEXT NOT NULL DEFAULT '',
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_by  TEXT NOT NULL DEFAULT ''
+);
+
+ALTER TABLE public.labtrak_shared
+  ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.labtrak_shared
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.labtrak_shared
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+CREATE INDEX IF NOT EXISTS idx_sos_letters_contract ON public.sos_letters (contract);
+CREATE INDEX IF NOT EXISTS idx_sos_letters_created ON public.sos_letters (created_at DESC);
+
+DO $$
+BEGIN
+  IF to_regprocedure('public.set_updated_at()') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS trg_contrak_access_updated_at ON public.contrak_access';
+    EXECUTE 'CREATE TRIGGER trg_contrak_access_updated_at BEFORE UPDATE ON public.contrak_access FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()';
+    EXECUTE 'DROP TRIGGER IF EXISTS trg_contrak_books_updated_at ON public.contrak_books';
+    EXECUTE 'CREATE TRIGGER trg_contrak_books_updated_at BEFORE UPDATE ON public.contrak_books FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()';
+    EXECUTE 'DROP TRIGGER IF EXISTS trg_sos_letters_updated_at ON public.sos_letters';
+    EXECUTE 'CREATE TRIGGER trg_sos_letters_updated_at BEFORE UPDATE ON public.sos_letters FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()';
+    EXECUTE 'DROP TRIGGER IF EXISTS trg_labtrak_shared_updated_at ON public.labtrak_shared';
+    EXECUTE 'CREATE TRIGGER trg_labtrak_shared_updated_at BEFORE UPDATE ON public.labtrak_shared FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()';
+  END IF;
+END $$;
+
 ALTER TABLE public.contrak_access ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.contrak_books ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "contrak_access_all" ON public.contrak_access;
-DROP POLICY IF EXISTS "contrak_books_all" ON public.contrak_books;
+ALTER TABLE public.sos_letters ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.labtrak_shared ENABLE ROW LEVEL SECURITY;
 
 CREATE OR REPLACE FUNCTION public.contrak_can_read_user(target TEXT)
 RETURNS BOOLEAN
 LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public
 AS $$
-  SELECT public.st_is_admin()
-    OR (target IS NOT NULL AND target = public.st_app_user_id())
-    OR EXISTS (
-      SELECT 1 FROM public.contrak_access AS a
-      WHERE a.user_id = public.st_app_user_id()
-        AND (
-          a.contrak_role = 'admin'
-          OR a.contrak_scope = 'all'
-          OR jsonb_exists(COALESCE(a.view_ids, '[]'::jsonb), target)
-        )
+  SELECT public.st_current_role() IS NOT NULL
+    AND public.st_current_role() NOT IN ('pm', 'supplier')
+    AND (
+      public.st_is_admin()
+      OR (target IS NOT NULL AND target = public.st_app_user_id())
+      OR EXISTS (
+        SELECT 1 FROM public.contrak_access AS a
+        WHERE a.user_id = public.st_app_user_id()
+          AND (
+            a.contrak_role = 'admin'
+            OR a.contrak_scope = 'all'
+            OR jsonb_exists(COALESCE(a.view_ids, '[]'::jsonb), target)
+          )
+      )
     )
 $$;
 
@@ -22185,11 +22405,15 @@ CREATE OR REPLACE FUNCTION public.contrak_can_write_access()
 RETURNS BOOLEAN
 LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public
 AS $$
-  SELECT public.st_is_admin()
-    OR EXISTS (
-      SELECT 1 FROM public.contrak_access AS a
-      WHERE a.user_id = public.st_app_user_id()
-        AND a.contrak_role = 'admin'
+  SELECT public.st_current_role() IS NOT NULL
+    AND public.st_current_role() NOT IN ('pm', 'supplier')
+    AND (
+      public.st_is_admin()
+      OR EXISTS (
+        SELECT 1 FROM public.contrak_access AS a
+        WHERE a.user_id = public.st_app_user_id()
+          AND a.contrak_role = 'admin'
+      )
     )
 $$;
 
@@ -22197,15 +22421,21 @@ CREATE OR REPLACE FUNCTION public.contrak_can_write_book(target TEXT)
 RETURNS BOOLEAN
 LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public
 AS $$
-  SELECT public.st_is_admin()
-    OR target = public.st_app_user_id()
-    OR EXISTS (
-      SELECT 1 FROM public.contrak_access AS a
-      WHERE a.user_id = public.st_app_user_id()
-        AND a.contrak_role = 'admin'
+  SELECT public.st_current_role() IS NOT NULL
+    AND public.st_current_role() NOT IN ('pm', 'supplier')
+    AND (
+      public.st_is_admin()
+      OR target = public.st_app_user_id()
+      OR EXISTS (
+        SELECT 1 FROM public.contrak_access AS a
+        WHERE a.user_id = public.st_app_user_id()
+          AND a.contrak_role = 'admin'
+      )
     )
 $$;
 
+DROP POLICY IF EXISTS "contrak_access_all" ON public.contrak_access;
+DROP POLICY IF EXISTS "contrak_books_all" ON public.contrak_books;
 DROP POLICY IF EXISTS "contrak_access read" ON public.contrak_access;
 DROP POLICY IF EXISTS "contrak_access write" ON public.contrak_access;
 CREATE POLICY "contrak_access read" ON public.contrak_access
@@ -22226,6 +22456,65 @@ CREATE POLICY "contrak_books update" ON public.contrak_books
   FOR UPDATE TO authenticated
   USING (public.contrak_can_write_book(user_id))
   WITH CHECK (public.contrak_can_write_book(user_id));
+
+DROP POLICY IF EXISTS "sos_letters staff read" ON public.sos_letters;
+DROP POLICY IF EXISTS "sos_letters staff insert" ON public.sos_letters;
+DROP POLICY IF EXISTS "sos_letters staff update" ON public.sos_letters;
+DROP POLICY IF EXISTS "sos_letters pm read" ON public.sos_letters;
+DROP POLICY IF EXISTS "labtrak_sos_letters_all" ON public.sos_letters;
+CREATE POLICY "sos_letters staff read" ON public.sos_letters
+  FOR SELECT TO authenticated USING (
+    public.st_current_role() IS NOT NULL
+    AND public.st_current_role() NOT IN ('pm', 'supplier')
+  );
+CREATE POLICY "sos_letters staff insert" ON public.sos_letters
+  FOR INSERT TO authenticated WITH CHECK (
+    public.st_current_role() IS NOT NULL
+    AND public.st_current_role() NOT IN ('pm', 'supplier')
+  );
+CREATE POLICY "sos_letters staff update" ON public.sos_letters
+  FOR UPDATE TO authenticated
+  USING (
+    public.st_current_role() IS NOT NULL
+    AND public.st_current_role() NOT IN ('pm', 'supplier')
+  )
+  WITH CHECK (
+    public.st_current_role() IS NOT NULL
+    AND public.st_current_role() NOT IN ('pm', 'supplier')
+  );
+CREATE POLICY "sos_letters pm read" ON public.sos_letters
+  FOR SELECT TO authenticated USING (
+    public.st_current_role() = 'pm'
+    AND lower(btrim(contract)) IN (
+      SELECT lower(btrim(p.contract))
+      FROM public.projects p
+      WHERE p.deleted_at IS NULL
+        AND p.contract IS NOT NULL
+        AND public.project_visible_to_current_pm(p.project_manager)
+    )
+  );
+
+DROP POLICY IF EXISTS "labtrak_shared staff all" ON public.labtrak_shared;
+DROP POLICY IF EXISTS "labtrak_shared_all" ON public.labtrak_shared;
+CREATE POLICY "labtrak_shared staff all" ON public.labtrak_shared
+  FOR ALL TO authenticated
+  USING (
+    public.st_current_role() IS NOT NULL
+    AND public.st_current_role() NOT IN ('pm', 'supplier')
+  )
+  WITH CHECK (
+    public.st_current_role() IS NOT NULL
+    AND public.st_current_role() NOT IN ('pm', 'supplier')
+  );
+
+REVOKE ALL ON TABLE public.contrak_access FROM anon;
+REVOKE ALL ON TABLE public.contrak_books FROM anon;
+REVOKE ALL ON TABLE public.sos_letters FROM anon;
+REVOKE ALL ON TABLE public.labtrak_shared FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.contrak_access TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.contrak_books TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.sos_letters TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.labtrak_shared TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
 `;
@@ -22539,6 +22828,12 @@ function showGeoTrakAccessSection() {
     renderGeoTrakAccess();
     pullGeoTrakAccess().then(() => { if (userCanAssignGeoTrak(currentUser)) renderGeoTrakAccess(); });
   }
+}
+
+function showSosSqlSection() {
+  const sect = document.getElementById('sosSqlSection');
+  if (!sect) return;
+  sect.style.display = (currentUser && currentUser.role === 'admin') ? 'block' : 'none';
 }
 
 function showBorelogSqlSection() {
@@ -23140,23 +23435,32 @@ async function pushContrakAccess(map) {
   if (typeof db === 'undefined' || !db) return false;
   try {
     const now = new Date().toISOString();
+    const actor = (typeof currentUser === 'object' && currentUser && currentUser.id) || '';
     const rows = Object.keys(map).map(id => ({
       user_id: id,
       contrak_role: map[id].role,
       contrak_scope: map[id].scope || 'own',
       view_ids: Array.isArray(map[id].viewIds) ? map[id].viewIds : [],
-      updated_at: now
+      updated_at: now,
+      updated_by: actor,
+      created_by: actor
     }));
-    const existing = await db.from('contrak_access').select('user_id');
-    if (existing.error) {
-      window.__contrakSqlNeeded = true;
-      return false;
-    }
+    const existingRows = await fetchAllContrakSosRows(() => db.from('contrak_access').select('user_id'), null, 'user_id');
     const keep = new Set(Object.keys(map));
-    const drop = (existing.data || []).map(r => r.user_id).filter(id => !keep.has(id));
+    const drop = (existingRows || []).map(r => r.user_id).filter(id => !keep.has(id));
     if (drop.length) await db.from('contrak_access').delete().in('user_id', drop);
     if (rows.length) {
-      const up = await db.from('contrak_access').upsert(rows, { onConflict: 'user_id' });
+      let up = await db.from('contrak_access').upsert(rows, { onConflict: 'user_id' });
+      if (up.error && /created_by|updated_by|schema cache|PGRST204/i.test(String(up.error.message || ''))) {
+        const stripped = rows.map(row => ({
+          user_id: row.user_id,
+          contrak_role: row.contrak_role,
+          contrak_scope: row.contrak_scope,
+          view_ids: row.view_ids,
+          updated_at: row.updated_at
+        }));
+        up = await db.from('contrak_access').upsert(stripped, { onConflict: 'user_id' });
+      }
       if (up.error) { window.__contrakSqlNeeded = true; return false; }
     }
     window.__contrakSqlNeeded = false;
@@ -23170,12 +23474,39 @@ async function pushContrakAccess(map) {
 async function pullContrakAccess() {
   if (typeof db === 'undefined' || !db) return;
   try {
-    const res = await db.from('contrak_access').select('user_id,contrak_role,contrak_scope,view_ids');
-    if (res.error) { window.__contrakSqlNeeded = true; return; }
+    let rows = await fetchAllContrakSosRows(() => db.from('contrak_access').select('user_id,contrak_role,contrak_scope,view_ids'), null, 'user_id');
+    const cloudIds = new Set((rows || []).map(r => r.user_id));
+    const local = readContrakAccessMap();
+    const leftover = Object.keys(local || {}).filter(id => id && !cloudIds.has(id) && local[id] && local[id].role && local[id].role !== 'none');
+    if (leftover.length) {
+      const now = new Date().toISOString();
+      const actor = (typeof currentUser === 'object' && currentUser && currentUser.id) || '';
+      const extra = leftover.map(id => ({
+        user_id: id,
+        contrak_role: local[id].role,
+        contrak_scope: local[id].scope || 'own',
+        view_ids: Array.isArray(local[id].viewIds) ? local[id].viewIds : [],
+        updated_at: now,
+        updated_by: actor,
+        created_by: actor
+      }));
+      let up = await db.from('contrak_access').upsert(extra, { onConflict: 'user_id' });
+      if (up.error && /created_by|updated_by|schema cache|PGRST204/i.test(String(up.error.message || ''))) {
+        up = await db.from('contrak_access').upsert(extra.map(row => ({
+          user_id: row.user_id,
+          contrak_role: row.contrak_role,
+          contrak_scope: row.contrak_scope,
+          view_ids: row.view_ids,
+          updated_at: row.updated_at
+        })), { onConflict: 'user_id' });
+      }
+      if (!up.error) {
+        rows = await fetchAllContrakSosRows(() => db.from('contrak_access').select('user_id,contrak_role,contrak_scope,view_ids'), null, 'user_id');
+      }
+    }
     window.__contrakSqlNeeded = false;
-    if (!res.data || !res.data.length) return;
     const map = {};
-    res.data.forEach(row => {
+    (rows || []).forEach(row => {
       map[row.user_id] = {
         role: row.contrak_role || 'none',
         scope: row.contrak_scope || 'own',
@@ -23200,20 +23531,36 @@ function showContrakAccessSection() {
   }
 }
 
-function copyContrakSql() {
-  const pre = document.getElementById('contrakSql');
-  if (pre) pre.textContent = CONTRAK_SQL;
-  const done = () => { if (typeof showToast === 'function') showToast('ConTrak SQL copied', 'success'); };
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(CONTRAK_SQL).then(done).catch(() => {
-      if (pre) { pre.style.display = 'block'; }
-      done();
-    });
-  } else if (pre) {
-    pre.style.display = 'block';
-    done();
+async function copyContrakSosSourceSql(kind) {
+  const label = kind === 'sos' ? 'SoS' : 'ConTrak';
+  const pre = document.getElementById(kind === 'sos' ? 'sosSourceSql' : 'contrakSql');
+  let sql = (pre && pre.textContent || '').trim() || (typeof CONTRAK_SQL === 'string' ? CONTRAK_SQL.trim() : '');
+  try {
+    const res = await fetch('supabase/migrations/20261207_contrak_sos_source.sql', { cache: 'no-store' });
+    if (res.ok) {
+      const text = (await res.text()).trim();
+      if (text.indexOf('ADD COLUMN IF NOT EXISTS created_by') >= 0) sql = text;
+    }
+  } catch (e) {}
+  if (!sql || sql.indexOf('ADD COLUMN IF NOT EXISTS created_by') < 0) {
+    if (typeof showToast === 'function') showToast('The ' + label + ' SQL is missing from this page.', 'error');
+    return;
   }
+  if (pre) pre.textContent = sql;
+  const done = () => { if (typeof showToast === 'function') showToast(label + ' SQL copied. Paste it into the Supabase SQL editor and click Run. Once is enough.', 'success'); };
+  const failed = () => { if (pre) pre.style.display = 'block'; done(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(sql).then(done).catch(() => {
+      if (typeof copyTextFallback === 'function' && copyTextFallback(sql)) done();
+      else failed();
+    });
+    return;
+  }
+  if (typeof copyTextFallback === 'function' && copyTextFallback(sql)) done();
+  else failed();
 }
+function copyContrakSql() { return copyContrakSosSourceSql('contrak'); }
+function copySosSql() { return copyContrakSosSourceSql('sos'); }
 
 function renderPhoneDash() {
   const samples = allSamples || [];
