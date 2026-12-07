@@ -10,9 +10,9 @@ const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_labtrak_source.sql'), 'utf8');
 
-assert.ok(sampletrack.includes("APP_BUILD = '2026.12.07-offline-numbers'"));
+assert.ok(sampletrack.includes("APP_BUILD = '2026.12.07-soil-qr-choice'"));
 assert.ok(sampletrack.includes('js/labtrak-offline-samples.js'));
-assert.ok(sampletrack.includes('js/hand-sheet-page.js?v=20261207c'));
+assert.ok(sampletrack.includes('js/hand-sheet-page.js?v=20261207d'));
 const sheetPage = fs.readFileSync(path.join(root, 'js/hand-sheet-page.js'), 'utf8');
 assert.ok(sheetPage.includes('Type the sample number. Nothing is saved until you confirm.'));
 assert.ok(sheetPage.includes('Type the Set ID. Nothing is saved until you confirm.'));

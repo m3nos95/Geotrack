@@ -1,6 +1,8 @@
 /**
  * Page wiring for handwritten sheets and the next-sample QR.
  * Photographing a sheet takes a still and fills the review. It does not scan the next-sample code.
+ * A soil sheet next-sample QR asks whether to enter sample info or photograph the sheet.
+ * Photographing opens camera or file. It does not open the sample form first.
  * A sample is created when the tech confirms.
  */
 (function () {
@@ -187,7 +189,40 @@
     sheetCameraKind = '';
   };
 
-  window.hsPhotograph = async function (kind) {
+  let photoKind = '';
+
+  function showPhotoChoice(kind) {
+    photoKind = kind;
+    const title = document.getElementById('hsPhotoChoiceTitle');
+    if (title) title.textContent = cameraTitle(kind);
+    const overlay = document.getElementById('hsPhotoChoice');
+    if (!overlay) {
+      openSheetCamera(kind);
+      return;
+    }
+    overlay.hidden = false;
+    const first = overlay.querySelector('button');
+    if (first) first.focus();
+  }
+
+  window.hsClosePhotoChoice = function () {
+    const overlay = document.getElementById('hsPhotoChoice');
+    if (overlay) overlay.hidden = true;
+    photoKind = '';
+  };
+
+  window.hsChoosePhoto = function (mode) {
+    const kind = photoKind;
+    window.hsClosePhotoChoice();
+    if (!kind) return;
+    if (mode === 'file') {
+      fileInput(kind).click();
+      return;
+    }
+    openSheetCamera(kind);
+  };
+
+  function openSheetCamera(kind) {
     sheetCameraKind = kind;
     const overlay = document.getElementById('hsCamera');
     const title = document.getElementById('hsCameraTitle');
@@ -195,14 +230,14 @@
     const canCamera = overlay && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function';
     if (!canCamera) {
       fileInput(kind).click();
-      return;
+      return Promise.resolve();
     }
-    try {
-      stopSheetCamera();
-      sheetCameraStream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: { ideal: 'environment' } }
-      });
+    stopSheetCamera();
+    return navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: 'environment' } }
+    }).then(function (stream) {
+      sheetCameraStream = stream;
       const video = document.getElementById('hsCameraVideo');
       if (video) {
         video.srcObject = sheetCameraStream;
@@ -210,11 +245,15 @@
         if (played && typeof played.catch === 'function') played.catch(function () {});
       }
       overlay.hidden = false;
-    } catch (e) {
+    }).catch(function () {
       stopSheetCamera();
       if (typeof showToast === 'function') showToast('Camera unavailable. Choose a photo of the sheet.', 'info');
       fileInput(kind).click();
-    }
+    });
+  }
+
+  window.hsPhotograph = async function (kind) {
+    showPhotoChoice(kind);
   };
 
   window.hsTakeSheetPhoto = function () {
@@ -850,6 +889,43 @@
     }
   }
 
+  let soilQrKind = '';
+  let soilQrPhotographed = null;
+
+  function showSoilQrChoice(kind, photographed) {
+    soilQrKind = kind;
+    soilQrPhotographed = photographed || null;
+    hideScanNote();
+    const overlay = document.getElementById('hsSoilQrChoice');
+    if (!overlay) {
+      openNewFieldSample(kind, photographed);
+      return;
+    }
+    overlay.hidden = false;
+    const first = overlay.querySelector('button');
+    if (first) first.focus();
+  }
+
+  window.hsCloseSoilQrChoice = function () {
+    const overlay = document.getElementById('hsSoilQrChoice');
+    if (overlay) overlay.hidden = true;
+    soilQrKind = '';
+    soilQrPhotographed = null;
+  };
+
+  window.hsSoilQrEnterInfo = function () {
+    const kind = soilQrKind;
+    const photographed = soilQrPhotographed;
+    window.hsCloseSoilQrChoice();
+    if (kind) openNewFieldSample(kind, photographed);
+  };
+
+  window.hsSoilQrPhotograph = function () {
+    const kind = soilQrKind || 'soil';
+    window.hsCloseSoilQrChoice();
+    window.hsPhotograph(kind);
+  };
+
   window.ltOpenNextSample = async function (section, reportId, kind) {
     if (!Next) return;
     void reportId;
@@ -862,6 +938,10 @@
     const photographed = read && read.kind === resolved ? read.values : null;
     if (resolved === 'concrete') {
       await openNewConcreteSample(photographed);
+      return;
+    }
+    if (resolved === 'soil') {
+      showSoilQrChoice(resolved, photographed);
       return;
     }
     await openNewFieldSample(resolved, photographed);
