@@ -194,7 +194,7 @@ assert.ok(/glossarySelectPages\('samples'/.test(html));
 assert.ok(/glossarySelectPages\('field_tests'/.test(html));
 assert.ok(/glossarySelectPages\('concrete_sets'/.test(html));
 assert.ok(/saved soil, field, and concrete reports/.test(html));
-assert.ok(/js\/hand-sheet-page\.js\?v=20261207a/.test(html));
+assert.ok(/js\/hand-sheet-page\.js\?v=20261207c/.test(html));
 assert.ok(/js\/hand-sheet\.js\?v=20261204a/.test(html));
 assert.ok(/glossarySqlSection/.test(html));
 assert.ok(/showGlossarySection/.test(html));

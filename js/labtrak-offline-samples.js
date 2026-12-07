@@ -1,9 +1,10 @@
 /**
- * Offline LabTrak sample drafts.
- * A field tech can save a new sample with no cell. The draft stays on this
- * device until a successful push to Supabase. The sample number does not
- * exist on the draft; the lab fills it in on that same id after the push.
- * Queued drafts are not the live lab list.
+ * Offline LabTrak sample and concrete drafts.
+ * A field tech can save a new sample or cylinder set with no cell. The draft
+ * stays on this device until a successful push to Supabase. The tech types the
+ * sample number or Set ID on create; that number stays on the draft. Push uses
+ * the typed number and does not invent one if they left it empty. A collision
+ * in the lab keeps the draft. Queued drafts are not the live lab list.
  */
 (function (root, factory) {
   const api = factory();
@@ -14,6 +15,8 @@
 
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const SAMPLE_NUMBER_TABLES = { samples: true, field_tests: true };
+  const SET_NUMBER_TABLES = { concrete_sets: true };
+  const CONCRETE_SET_ID_RE = /^CON-/i;
 
   function newId() {
     try {
@@ -74,7 +77,7 @@
 
   function isDraftRow(row) {
     if (!row) return false;
-    if (row._offline || row._awaiting_test_no) return true;
+    if (row._offline || row._awaiting_test_no || row._awaiting_set_no) return true;
     return false;
   }
 
@@ -82,12 +85,39 @@
     return !!SAMPLE_NUMBER_TABLES[table];
   }
 
+  function usesSetNumber(table) {
+    return !!SET_NUMBER_TABLES[table];
+  }
+
+  function hasSetNumber(row) {
+    if (!row) return false;
+    const n = row.setNo != null ? row.setNo : row.set_no;
+    if (n == null) return false;
+    return String(n).trim() !== '';
+  }
+
+  function setNumberLabel(row) {
+    if (hasSetNumber(row)) return String(row.setNo != null ? row.setNo : row.set_no).trim();
+    const id = String(row && row.id || '').trim();
+    if (CONCRETE_SET_ID_RE.test(id)) return id;
+    return '';
+  }
+
   function stripQueuedSampleNumber(payload) {
     const next = Object.assign({}, payload || {});
-    delete next.test_no;
     next._offline = true;
-    next._awaiting_test_no = true;
     return next;
+  }
+
+  function duplicateNumberError(kind, number) {
+    const n = String(number || '').trim();
+    const label = kind === 'set' ? 'Set ID' : 'Sample number';
+    const err = new Error(n
+      ? (label + ' ' + n + ' is already in the lab. This draft stayed on this device — change the number and try again.')
+      : (label + ' is already in the lab. This draft stayed on this device — change the number and try again.'));
+    err._labtrakDuplicateNumber = n;
+    err._labtrakDuplicateKind = kind === 'set' ? 'set' : 'sample';
+    return err;
   }
 
   function prepareQueuedInsert(table, payload, opts) {
@@ -96,9 +126,17 @@
     const existing = body.id;
     if (!isStableId(existing)) body.id = (opts.id || newId());
     if (usesLabSampleNumber(table)) {
-      delete body.test_no;
       body._offline = true;
-      body._awaiting_test_no = true;
+      if (hasSampleNumber(body)) body.test_no = sampleNumberLabel(body);
+      else delete body.test_no;
+    }
+    if (usesSetNumber(table)) {
+      body._offline = true;
+      if (hasSetNumber(body)) body.setNo = setNumberLabel(body);
+      else {
+        delete body.setNo;
+        delete body.set_no;
+      }
     }
     if (opts.group) body._draft_group = opts.group;
     return body;
@@ -108,6 +146,7 @@
     const body = Object.assign({}, payload || {});
     delete body._offline;
     delete body._awaiting_test_no;
+    delete body._awaiting_set_no;
     delete body._fc_table;
     delete body._fc_intent;
     delete body._draft_group;
@@ -120,14 +159,35 @@
     return body;
   }
 
+  function preparePushConcreteInsert(payload, assignedSetNo) {
+    const body = Object.assign({}, payload || {});
+    delete body._offline;
+    delete body._awaiting_test_no;
+    delete body._awaiting_set_no;
+    delete body._draft_group;
+    if (!isStableId(body.id) && !CONCRETE_SET_ID_RE.test(String(body.id || ''))) delete body.id;
+    if (assignedSetNo != null && String(assignedSetNo).trim() !== '') {
+      body.setNo = String(assignedSetNo).trim();
+    } else {
+      delete body.setNo;
+    }
+    return body;
+  }
+
   function keepIdOnPush(id) {
     return isStableId(id);
   }
 
   function isDraftInsert(op) {
     if (!op || op.op !== 'insert') return false;
-    if (!usesLabSampleNumber(op.table)) return false;
     const p = op.payload || {};
+    if (usesSetNumber(op.table)) {
+      if (p._offline || p._awaiting_set_no) return true;
+      if (isTempId(op.tempId || op.matchId || p.id)) return true;
+      if (hasSetNumber(p) || CONCRETE_SET_ID_RE.test(String(p.id || ''))) return false;
+      return true;
+    }
+    if (!usesLabSampleNumber(op.table)) return false;
     if (p._offline || p._awaiting_test_no) return true;
     if (isTempId(op.tempId || op.matchId || p.id)) return true;
     return !hasSampleNumber(p);
@@ -181,6 +241,20 @@
     else delete next.test_no;
     delete next._offline;
     delete next._awaiting_test_no;
+    delete next._awaiting_set_no;
+    return next;
+  }
+
+  function applyPushedSetNumber(localRow, pushedRow) {
+    const next = Object.assign({}, localRow || {});
+    const remote = pushedRow || {};
+    if (remote.id) next.id = remote.id;
+    if (hasSetNumber(remote)) next.setNo = setNumberLabel(remote);
+    else if (remote.setNo) next.setNo = String(remote.setNo).trim();
+    else delete next.setNo;
+    delete next._offline;
+    delete next._awaiting_set_no;
+    delete next._awaiting_test_no;
     return next;
   }
 
@@ -203,17 +277,23 @@
     shouldQueueWrite: shouldQueueWrite,
     hasSampleNumber: hasSampleNumber,
     sampleNumberLabel: sampleNumberLabel,
+    hasSetNumber: hasSetNumber,
+    setNumberLabel: setNumberLabel,
     isDraftRow: isDraftRow,
     usesLabSampleNumber: usesLabSampleNumber,
+    usesSetNumber: usesSetNumber,
     stripQueuedSampleNumber: stripQueuedSampleNumber,
+    duplicateNumberError: duplicateNumberError,
     prepareQueuedInsert: prepareQueuedInsert,
     preparePushInsert: preparePushInsert,
+    preparePushConcreteInsert: preparePushConcreteInsert,
     keepIdOnPush: keepIdOnPush,
     isDraftInsert: isDraftInsert,
     draftIdsFromQueue: draftIdsFromQueue,
     pendingLiveUpserts: pendingLiveUpserts,
     queuedDraftRows: queuedDraftRows,
     applyPushedSampleNumber: applyPushedSampleNumber,
+    applyPushedSetNumber: applyPushedSetNumber,
     numberForDraftGroup: numberForDraftGroup,
     liveListExcludesDrafts: liveListExcludesDrafts
   };
