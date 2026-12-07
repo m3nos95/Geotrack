@@ -799,8 +799,7 @@
     const offline = typeof labtrakSampleCreateIsOffline === 'function' && labtrakSampleCreateIsOffline();
     const number = offline ? '' : String(await fieldNextNumber(category));
     const values = Object.assign({}, photographed || {});
-    if (offline) values.sample_number = '';
-    else values.sample_number = number;
+    if (!offline) values.sample_number = number;
     const testInput = document.getElementById('fc_s_testno');
     if (testInput && !offline) testInput.dataset.userTouched = '1';
     if (typeof switchView === 'function') switchView('fieldcontrol');
@@ -819,7 +818,7 @@
     hideScanNote();
     if (photographed) await showFilledReview(kind, values);
     if (typeof showToast === 'function') {
-      if (offline) showToast('Sample number fills in after a successful push. Nothing is saved until you confirm.', 'info');
+      if (offline) showToast('Type the sample number. Nothing is saved until you confirm.', 'info');
       else showToast('Next ' + (category === 'aggregate' ? 'aggregate' : 'soil') + ' sample is ' + number + '. Nothing is saved until you confirm.', 'info');
     }
   }
@@ -833,8 +832,7 @@
     const nextNumber = offline ? '' : Next.nextConsecutive(sets);
     const number = offline ? '' : Next.formatConcreteNumber(sets, nextNumber);
     const values = Object.assign({}, photographed || {});
-    if (offline) values.sample_number = '';
-    else values.sample_number = number;
+    if (!offline) values.sample_number = number;
     if (typeof switchView === 'function') switchView('concrete');
     if (typeof switchConcreteTab === 'function') switchConcreteTab('intake');
     if (photographed) fillConcreteForm(values);
@@ -847,7 +845,7 @@
     hideScanNote();
     if (photographed) await showFilledReview('concrete', values);
     if (typeof showToast === 'function') {
-      if (offline) showToast('Set ID fills in after a successful push. Nothing is saved until you confirm.', 'info');
+      if (offline) showToast('Type the Set ID. Nothing is saved until you confirm.', 'info');
       else showToast('Next concrete sample is ' + number + '. Nothing is saved until you confirm.', 'info');
     }
   }

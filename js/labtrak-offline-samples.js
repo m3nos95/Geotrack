@@ -1,9 +1,10 @@
 /**
  * Offline LabTrak sample and concrete drafts.
  * A field tech can save a new sample or cylinder set with no cell. The draft
- * stays on this device until a successful push to Supabase. The sample number
- * or Set ID does not exist on the draft; the lab fills it in on that same id
- * after the push. Queued drafts are not the live lab list.
+ * stays on this device until a successful push to Supabase. The tech types the
+ * sample number or Set ID on create; that number stays on the draft. Push uses
+ * the typed number and does not invent one if they left it empty. A collision
+ * in the lab keeps the draft. Queued drafts are not the live lab list.
  */
 (function (root, factory) {
   const api = factory();
@@ -104,10 +105,19 @@
 
   function stripQueuedSampleNumber(payload) {
     const next = Object.assign({}, payload || {});
-    delete next.test_no;
     next._offline = true;
-    next._awaiting_test_no = true;
     return next;
+  }
+
+  function duplicateNumberError(kind, number) {
+    const n = String(number || '').trim();
+    const label = kind === 'set' ? 'Set ID' : 'Sample number';
+    const err = new Error(n
+      ? (label + ' ' + n + ' is already in the lab. This draft stayed on this device — change the number and try again.')
+      : (label + ' is already in the lab. This draft stayed on this device — change the number and try again.'));
+    err._labtrakDuplicateNumber = n;
+    err._labtrakDuplicateKind = kind === 'set' ? 'set' : 'sample';
+    return err;
   }
 
   function prepareQueuedInsert(table, payload, opts) {
@@ -116,15 +126,17 @@
     const existing = body.id;
     if (!isStableId(existing)) body.id = (opts.id || newId());
     if (usesLabSampleNumber(table)) {
-      delete body.test_no;
       body._offline = true;
-      body._awaiting_test_no = true;
+      if (hasSampleNumber(body)) body.test_no = sampleNumberLabel(body);
+      else delete body.test_no;
     }
     if (usesSetNumber(table)) {
-      delete body.setNo;
-      delete body.set_no;
       body._offline = true;
-      body._awaiting_set_no = true;
+      if (hasSetNumber(body)) body.setNo = setNumberLabel(body);
+      else {
+        delete body.setNo;
+        delete body.set_no;
+      }
     }
     if (opts.group) body._draft_group = opts.group;
     return body;
@@ -271,6 +283,7 @@
     usesLabSampleNumber: usesLabSampleNumber,
     usesSetNumber: usesSetNumber,
     stripQueuedSampleNumber: stripQueuedSampleNumber,
+    duplicateNumberError: duplicateNumberError,
     prepareQueuedInsert: prepareQueuedInsert,
     preparePushInsert: preparePushInsert,
     preparePushConcreteInsert: preparePushConcreteInsert,

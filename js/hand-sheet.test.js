@@ -154,7 +154,7 @@ assert.ok(/hsConfirmRead\(\)/.test(html));
 assert.ok(/js\/next-sample\.js\?v=20261207b/.test(html));
 assert.ok(/js\/labtrak-glossary\.js\?v=20261204c/.test(html));
 assert.ok(/js\/hand-sheet\.js\?v=20261204a/.test(html));
-assert.ok(/js\/hand-sheet-page\.js\?v=20261207b/.test(html));
+assert.ok(/js\/hand-sheet-page\.js\?v=20261207c/.test(html));
 assert.ok(/claude-sonnet-5-5/.test(page));
 assert.ok(!/claude-sonnet-4-20250514/.test(page + edge));
 assert.ok(/sheetReaderError/.test(page));
@@ -212,7 +212,8 @@ assert.ok(/formatConcreteNumber/.test(nextOpen));
 assert.ok(!/fcResumeSessionById|openConcreteSet|nextAfter/.test(nextOpen));
 assert.ok(!/startFC_Session|submitConcreteIntake|submitFieldSample/.test(nextOpen));
 assert.ok(/Nothing is saved until you confirm/.test(page));
-assert.ok(/Set ID fills in after a successful push/.test(page));
+assert.ok(/Type the Set ID\. Nothing is saved until you confirm/.test(page));
+assert.ok(/Type the sample number\. Nothing is saved until you confirm/.test(page));
 assert.ok(/labtrakSampleCreateIsOffline/.test(nextOpen));
 assert.ok(/params\.get\('kind'\)/.test(html));
 
