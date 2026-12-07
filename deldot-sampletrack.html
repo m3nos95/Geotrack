@@ -5712,7 +5712,11 @@ NOTIFY pgrst, 'reload schema';</pre>
         A LabTrak administrator can open GeoTrak until their line is set to No GeoTrak.
         Field control stays on No GeoTrak.
         GeoTrak opens only after a LabTrak sign-in. The GeoTrak address by itself does not open the map.
-        Statewide reference data stays in the shared Google Drive folder. A GeoTrak admin pastes that folder link and the Google client ID once in GeoTrak settings. Every login with GeoTrak access gets them. A login without that access does not. The files are not part of LabTrak and they are not published with this site.
+        Statewide reference layers stay in the shared Google Drive folder. Map points live in the lab database.
+        One-time: copy the GeoTrak SQL and run it in the Supabase SQL editor. That is the only copy of map points. The browser is only a cache. If the database is unreachable, GeoTrak shows an error instead of using this device's list.
+        Office Drive client ID and folder link already live on geotrak_office.
+        A GeoTrak admin pastes that folder link and the Google client ID once in GeoTrak settings. Every login with GeoTrak access gets them. A login without that access does not. The ~4GB reference files are not part of LabTrak and they are not published with this site.
+        The file is <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supabase/migrations/20261207_geotrak_source.sql</code>.
       </p>
       <div id="geotrakAccessList"></div>
       <p id="geotrakAccessNote" style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:10px 0 0;line-height:1.5;"></p>
@@ -22555,110 +22559,88 @@ function openConTrak() {
 }
 
 const GEOTRAK_ACCESS_KEY = 'labtrak_geotrak_access';
-const GEOTRAK_SQL = `-- GeoTrak access. Run once.
--- geotrak_role: none | user | admin
--- Statewide reference data is not stored here. It stays in the local
--- GeoTrak project folder (refs/ and db.json).
-CREATE TABLE IF NOT EXISTS public.geotrak_access (
-  user_id TEXT PRIMARY KEY,
-  geotrak_role TEXT NOT NULL DEFAULT 'none',
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+const GEOTRAK_SQL = `-- GeoTrak map points source of truth. Run once in the Supabase SQL editor.
+-- Map points (borings, pavement cores, and job metadata) live here. This is
+-- the only copy that counts for every device and every LabTrak login.
+-- Browser storage is only a cache. If this database is unreachable, GeoTrak
+-- shows an error instead of treating the device cache as the working list.
+-- Adds created_by / updated_by / updated_at.
+-- Auth stays LabTrak: labtrak_sb_url / labtrak_sb_anon_key.
+-- RLS uses geotrak_office_grant() so only a GeoTrak login can read or write.
+-- geotrak_office already holds the office Drive client_id and folder_url.
+-- ~4GB reference layers are not stored here. They stay on Google Drive.
+-- Safe to run again. Existing rows are kept.
+
+CREATE TABLE IF NOT EXISTS public.geotrak_map_points (
+  id          TEXT PRIMARY KEY,
+  kind        TEXT NOT NULL DEFAULT 'boring',
+  job         TEXT NOT NULL DEFAULT '',
+  boring_no   TEXT NOT NULL DEFAULT '',
+  lat         DOUBLE PRECISION,
+  lon         DOUBLE PRECISION,
+  payload     JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_by  TEXT NOT NULL DEFAULT '',
+  updated_by  TEXT NOT NULL DEFAULT '',
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  deleted_at  TIMESTAMPTZ
 );
 
-ALTER TABLE public.geotrak_access ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.geotrak_map_points
+  ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.geotrak_map_points
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.geotrak_map_points
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+ALTER TABLE public.geotrak_map_points
+  ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+ALTER TABLE public.geotrak_map_points
+  ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'boring';
+ALTER TABLE public.geotrak_map_points
+  ADD COLUMN IF NOT EXISTS job TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.geotrak_map_points
+  ADD COLUMN IF NOT EXISTS boring_no TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.geotrak_map_points
+  ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;
+ALTER TABLE public.geotrak_map_points
+  ADD COLUMN IF NOT EXISTS lon DOUBLE PRECISION;
+ALTER TABLE public.geotrak_map_points
+  ADD COLUMN IF NOT EXISTS payload JSONB NOT NULL DEFAULT '{}'::jsonb;
 
-CREATE OR REPLACE FUNCTION public.geotrak_can_read_user(target TEXT)
-RETURNS BOOLEAN
-LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public
-AS $$
-  SELECT public.st_is_admin()
-    OR (target IS NOT NULL AND target = public.st_app_user_id())
-    OR EXISTS (
-      SELECT 1 FROM public.geotrak_access AS a
-      WHERE a.user_id = public.st_app_user_id()
-        AND a.geotrak_role = 'admin'
-    )
-$$;
+CREATE INDEX IF NOT EXISTS idx_geotrak_map_points_kind
+  ON public.geotrak_map_points (kind) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_geotrak_map_points_job
+  ON public.geotrak_map_points (job) WHERE deleted_at IS NULL;
 
-CREATE OR REPLACE FUNCTION public.geotrak_can_write_access()
-RETURNS BOOLEAN
-LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public
-AS $$
-  SELECT public.st_is_admin()
-    OR EXISTS (
-      SELECT 1 FROM public.geotrak_access AS a
-      WHERE a.user_id = public.st_app_user_id()
-        AND a.geotrak_role = 'admin'
-    )
-$$;
+DO $$
+BEGIN
+  IF to_regprocedure('public.set_updated_at()') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS trg_geotrak_map_points_updated_at ON public.geotrak_map_points';
+    EXECUTE 'CREATE TRIGGER trg_geotrak_map_points_updated_at BEFORE UPDATE ON public.geotrak_map_points FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()';
+  END IF;
+END $$;
 
-DROP POLICY IF EXISTS "geotrak_access_all" ON public.geotrak_access;
-DROP POLICY IF EXISTS "geotrak_access read" ON public.geotrak_access;
-DROP POLICY IF EXISTS "geotrak_access write" ON public.geotrak_access;
-CREATE POLICY "geotrak_access read" ON public.geotrak_access
-  FOR SELECT TO authenticated USING (public.geotrak_can_read_user(user_id));
-CREATE POLICY "geotrak_access write" ON public.geotrak_access
-  FOR ALL TO authenticated
-  USING (public.geotrak_can_write_access())
-  WITH CHECK (public.geotrak_can_write_access());
+ALTER TABLE public.geotrak_map_points ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON TABLE public.geotrak_access FROM anon;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.geotrak_access TO authenticated;
-GRANT EXECUTE ON FUNCTION public.geotrak_can_read_user(TEXT) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.geotrak_can_write_access() TO authenticated;
-
-NOTIFY pgrst, 'reload schema';
-
--- Office Drive settings. One client id and one folder URL.
--- No client secret. Read requires a GeoTrak grant. Write requires a GeoTrak admin.
-CREATE TABLE IF NOT EXISTS public.geotrak_office (
-  id TEXT PRIMARY KEY DEFAULT 'office',
-  client_id TEXT NOT NULL DEFAULT '',
-  folder_url TEXT NOT NULL DEFAULT '',
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT geotrak_office_singleton CHECK (id = 'office')
-);
-
-ALTER TABLE public.geotrak_office ENABLE ROW LEVEL SECURITY;
-
-CREATE OR REPLACE FUNCTION public.geotrak_office_grant()
-RETURNS TEXT
-LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public
-AS $$
-  SELECT CASE
-    WHEN EXISTS (
-      SELECT 1 FROM public.geotrak_access AS a
-      WHERE a.user_id = public.st_app_user_id()
-        AND a.geotrak_role = 'none'
-    ) THEN NULL
-    WHEN EXISTS (
-      SELECT 1 FROM public.geotrak_access AS a
-      WHERE a.user_id = public.st_app_user_id()
-        AND a.geotrak_role = 'admin'
-    ) THEN 'admin'
-    WHEN EXISTS (
-      SELECT 1 FROM public.geotrak_access AS a
-      WHERE a.user_id = public.st_app_user_id()
-        AND a.geotrak_role = 'user'
-    ) THEN 'user'
-    WHEN public.st_current_role() = 'admin' THEN 'admin'
-    ELSE NULL
-  END
-$$;
-
-DROP POLICY IF EXISTS "geotrak_office read" ON public.geotrak_office;
-DROP POLICY IF EXISTS "geotrak_office write" ON public.geotrak_office;
-CREATE POLICY "geotrak_office read" ON public.geotrak_office
+DROP POLICY IF EXISTS "geotrak_map_points read" ON public.geotrak_map_points;
+DROP POLICY IF EXISTS "geotrak_map_points write" ON public.geotrak_map_points;
+DROP POLICY IF EXISTS "geotrak_map_points update" ON public.geotrak_map_points;
+DROP POLICY IF EXISTS "geotrak_map_points no hard delete" ON public.geotrak_map_points;
+CREATE POLICY "geotrak_map_points read" ON public.geotrak_map_points
   FOR SELECT TO authenticated
   USING (public.geotrak_office_grant() IN ('user', 'admin'));
-CREATE POLICY "geotrak_office write" ON public.geotrak_office
-  FOR ALL TO authenticated
-  USING (public.geotrak_office_grant() = 'admin')
-  WITH CHECK (public.geotrak_office_grant() = 'admin');
+CREATE POLICY "geotrak_map_points write" ON public.geotrak_map_points
+  FOR INSERT TO authenticated
+  WITH CHECK (public.geotrak_office_grant() IN ('user', 'admin'));
+CREATE POLICY "geotrak_map_points update" ON public.geotrak_map_points
+  FOR UPDATE TO authenticated
+  USING (public.geotrak_office_grant() IN ('user', 'admin'))
+  WITH CHECK (public.geotrak_office_grant() IN ('user', 'admin'));
+CREATE POLICY "geotrak_map_points no hard delete" ON public.geotrak_map_points
+  FOR DELETE TO authenticated USING (FALSE);
 
-REVOKE ALL ON TABLE public.geotrak_office FROM anon;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.geotrak_office TO authenticated;
-GRANT EXECUTE ON FUNCTION public.geotrak_office_grant() TO authenticated;
+REVOKE ALL ON TABLE public.geotrak_map_points FROM anon;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.geotrak_map_points TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
 `;
@@ -23265,19 +23247,26 @@ window.glossaryRefreshFromLabTrak = glossaryRefreshFromLabTrak;
 window.renderGlossaryList = renderGlossaryList;
 window.showGlossarySection = showGlossarySection;
 
-function copyGeoTrakSql() {
+async function copyGeoTrakSql() {
   const pre = document.getElementById('geotrakSql');
-  if (pre) pre.textContent = GEOTRAK_SQL;
-  const done = () => { if (typeof showToast === 'function') showToast('GeoTrak SQL copied', 'success'); };
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(GEOTRAK_SQL).then(done).catch(() => {
-      if (pre) { pre.style.display = 'block'; }
-      done();
-    });
-  } else if (pre) {
-    pre.style.display = 'block';
-    done();
+  let sql = (pre && pre.textContent || '').trim() || (typeof GEOTRAK_SQL === 'string' ? GEOTRAK_SQL.trim() : '');
+  try {
+    const res = await fetch('supabase/migrations/20261207_geotrak_source.sql', { cache: 'no-store' });
+    if (res.ok) {
+      const text = (await res.text()).trim();
+      if (text.indexOf('ADD COLUMN IF NOT EXISTS created_by') >= 0) sql = text;
+    }
+  } catch (e) {}
+  if (!sql || sql.indexOf('ADD COLUMN IF NOT EXISTS created_by') < 0) {
+    if (typeof showToast === 'function') showToast('The GeoTrak SQL is missing from this page.', 'error');
+    return;
   }
+  copySqlText(
+    sql,
+    'GeoTrak SQL copied. Paste it into the Supabase SQL editor and click Run. Once is enough.',
+    'The GeoTrak SQL is missing from this page.',
+    pre
+  );
 }
 
 function filterHomeApps(q) {
