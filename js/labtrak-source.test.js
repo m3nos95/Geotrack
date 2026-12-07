@@ -1,0 +1,130 @@
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = path.join(__dirname, '..');
+const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
+const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_labtrak_source.sql'), 'utf8');
+
+assert.ok(sampletrack.includes("APP_BUILD = '2026.12.07-source'"));
+assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.06-source'"), 'do not regress BoreLog cache bust');
+assert.ok(sampletrack.includes('supabase/migrations/20261207_labtrak_source.sql'));
+assert.ok(sampletrack.includes('Copy LabTrak SQL'));
+assert.ok(sampletrack.includes('copyLabtrakSourceSql'));
+assert.ok(sampletrack.includes('labtrak_sb_url'));
+assert.ok(sampletrack.includes('labtrak_sb_anon_key'));
+assert.ok(sql.includes('created_by'));
+assert.ok(sql.includes('updated_by'));
+assert.ok(sql.includes('updated_at'));
+assert.ok(sql.includes('st_current_role()'));
+assert.ok(sql.includes('public.samples'));
+assert.ok(sql.includes('public.field_tests'));
+assert.ok(sql.includes('public.core_drills'));
+assert.ok(sql.includes('public.concrete_sets'));
+assert.ok(sql.includes('public.concrete_cylinders'));
+assert.ok(sql.includes('public.projects'));
+assert.ok(sql.includes('public.mix_designs'));
+assert.ok(sql.includes('public.supplier_profiles'));
+assert.ok(/GeoTrak/i.test(sql) && /Google Drive/i.test(sql));
+assert.ok(!sql.includes('borelog_projects'), 'do not redo BoreLog SQL');
+assert.strictEqual(borelog.includes('fetchAllLabtrakRows'), false, 'do not edit BoreLog');
+assert.ok(sampletrack.includes('LabTrak will not use this device'));
+assert.ok(sampletrack.includes('buildLabtrakWorkingList'));
+assert.ok(sampletrack.includes('setLabtrakSourceUnreachable'));
+assert.ok(sampletrack.includes('pushLeftoverProjects'));
+assert.ok(sampletrack.includes('pushLeftoverMixDesigns'));
+assert.ok(sampletrack.includes('pushLeftoverSupplierProfiles'));
+assert.ok(!/if \(!allSamples \|\| !allSamples.length\) offlineLoadCached\(\)/.test(sampletrack),
+  'must not silently fill samples from this device after a cloud error');
+assert.ok(sampletrack.includes("labelEl.textContent = 'UNREACHABLE'"));
+
+const fnStart = sampletrack.indexOf('async function fetchAllLabtrakRows');
+const fnEnd = sampletrack.indexOf('function buildLabtrakWorkingList');
+assert.ok(fnStart > 0 && fnEnd > fnStart, 'fetchAllLabtrakRows block not found');
+const pageCtx = {};
+vm.createContext(pageCtx);
+vm.runInContext(
+  "const LABTRAK_PAGE = 1000; const LABTRAK_PAGE_MIN = 20;\n" +
+  "function labtrakRangeNotAllowed(err) { const msg = String((err && (err.message || err.details || err.code || err)) || ''); return /PGRST103|416|not satisfiable|max.rows|requested range|range header/i.test(msg); }\n" +
+  sampletrack.slice(fnStart, fnEnd) +
+  '\nthis.fetchAllLabtrakRows = fetchAllLabtrakRows;',
+  pageCtx
+);
+
+const buildStart = sampletrack.indexOf('function buildLabtrakWorkingList');
+const buildEnd = sampletrack.indexOf('async function labtrakUpsertRow');
+assert.ok(buildStart > 0 && buildEnd > buildStart, 'working-list builder not found');
+const buildCtx = {};
+vm.createContext(buildCtx);
+vm.runInContext(sampletrack.slice(buildStart, buildEnd) + '\nthis.buildLabtrakWorkingList = buildLabtrakWorkingList;', buildCtx);
+
+function silentMaxRows(allRows, maxRows) {
+  return function makeQuery() {
+    const q = {
+      order: function () { return q; },
+      range: async function (from, to) {
+        const want = Math.max(0, to - from + 1);
+        return { data: allRows.slice(from, from + Math.min(want, maxRows)), error: null };
+      }
+    };
+    return q;
+  };
+}
+
+(async function run() {
+  const soil = Array.from({ length: 40 }, (_, i) => ({ id: 's' + String(i).padStart(3, '0') }));
+  const projects = Array.from({ length: 55 }, (_, i) => ({ id: 'p' + String(i).padStart(3, '0') }));
+  const mixes = Array.from({ length: 37 }, (_, i) => ({ id: 'm' + String(i).padStart(3, '0') }));
+  const suppliers = Array.from({ length: 21 }, (_, i) => ({ plant_key: 'sup_' + String(i).padStart(3, '0') }));
+
+  const gotSoil = await pageCtx.fetchAllLabtrakRows(silentMaxRows(soil, 30));
+  assert.strictEqual(gotSoil.length, 40, 'soil past a 30-row cap');
+
+  const gotProjects = await pageCtx.fetchAllLabtrakRows(silentMaxRows(projects, 30));
+  assert.strictEqual(gotProjects.length, 55, 'projects past a 30-row cap');
+
+  const gotMix = await pageCtx.fetchAllLabtrakRows(silentMaxRows(mixes, 30));
+  assert.strictEqual(gotMix.length, 37, 'mix designs past a 30-row cap');
+
+  const gotSup = await pageCtx.fetchAllLabtrakRows(silentMaxRows(suppliers, 30), null, 'plant_key');
+  assert.strictEqual(gotSup.length, 21, 'supplier profiles past a 30-row cap');
+
+  const cloud = [
+    { id: 'keep', name: 'Cloud sample', updated_at: '2026-12-01T00:00:00Z' }
+  ];
+  const working = buildCtx.buildLabtrakWorkingList(
+    cloud,
+    { keep: { id: 'keep', name: 'Stale local', updated_at: '2026-11-01T00:00:00Z' } },
+    new Set()
+  );
+  assert.strictEqual(working[0].name, 'Cloud sample', 'cloud is the working copy when it is newer');
+
+  const leftoverOut = buildCtx.buildLabtrakWorkingList(
+    cloud,
+    {},
+    new Set()
+  );
+  assert.ok(!leftoverOut.some(r => r.id === 'onlyLocal'), 'local-only leftovers are not the working list');
+
+  const pendingNewer = buildCtx.buildLabtrakWorkingList(
+    cloud,
+    { keep: { id: 'keep', name: 'Just saved', updated_at: '2026-12-07T12:00:00Z' } },
+    new Set()
+  );
+  assert.strictEqual(pendingNewer[0].name, 'Just saved', 'in-flight save overlays cloud');
+
+  const deleted = buildCtx.buildLabtrakWorkingList(
+    cloud,
+    {},
+    new Set(['keep'])
+  );
+  assert.strictEqual(deleted.length, 0, 'pending deletes stay off the working list');
+
+  console.log('labtrak-source.test.js: cloud working list, leftover not shown, paging past 30-row cap');
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
