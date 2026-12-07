@@ -409,8 +409,13 @@
   function harvestNested(rows, blob) {
     if (!blob || typeof blob !== 'object') return;
     harvestTechs(rows, blob);
-    addSeed(rows, 'source', blob.source);
-    addSeed(rows, 'material', blob.material_type || blob.agg_type);
+    addSeed(rows, 'contract', blob.contract);
+    addSeed(rows, 'project', blob.fa_project || blob.fa);
+    addSeed(rows, 'contractor', blob.contractor);
+    addSeed(rows, 'road', blob.road);
+    addSeed(rows, 'location', blob.location || blob.station);
+    addSeed(rows, 'source', blob.material_source || blob.source);
+    addSeed(rows, 'material', blob.material_type || blob.agg_type || blob.material);
   }
 
   function harvestProject(rows, p) {

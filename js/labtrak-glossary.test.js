@@ -138,6 +138,21 @@ assert.ok(termsOf('contractor', fromField).indexOf('Allan Myers') >= 0);
 assert.ok(termsOf('technician', fromField).indexOf('Garcia') >= 0);
 assert.ok(termsOf('technician', fromField).indexOf('Jones') >= 0);
 
+const fromFieldJson = glossary.collectFromLabTrak({
+  projects: [],
+  fieldTests: [{
+    contract: 'NCC-24-10',
+    sampled_by: 'Garcia',
+    density_data: { fa_project: 'NH-FA-9', contractor: 'Diamond Materials', tested_by: 'Jones', material_source: 'York - Principio' },
+    nuclear_data: { fa: 'NH-FA-9', operator: 'Mills', road: 'SR 1' }
+  }]
+});
+assert.ok(termsOf('project', fromFieldJson).indexOf('NH-FA-9') >= 0);
+assert.ok(termsOf('contractor', fromFieldJson).indexOf('Diamond Materials') >= 0);
+assert.ok(termsOf('source', fromFieldJson).indexOf('York - Principio') >= 0);
+assert.ok(termsOf('road', fromFieldJson).indexOf('SR 1') >= 0);
+assert.ok(termsOf('technician', fromFieldJson).indexOf('Mills') >= 0);
+
 const fromConcrete = glossary.collectFromLabTrak({
   projects: [],
   concreteSets: [{
@@ -219,6 +234,14 @@ assert.ok(/FROM public\.core_drills/.test(sql));
 assert.ok(/FROM public\.concrete_cylinders/.test(sql));
 assert.ok(/lab_data->>'agg_type'/.test(sql));
 assert.ok(/section_techs/.test(sql));
+assert.ok(/labtrak_glossary_pick/.test(sql));
+assert.ok(/labtrak_glossary_has_col/.test(sql));
+assert.ok(/information_schema\.columns/.test(sql));
+assert.ok(/density_data->>'fa_project'/.test(sql));
+assert.ok(/nuclear_data->>'fa'/.test(sql));
+assert.ok(/CREATE OR REPLACE FUNCTION public\.labtrak_glossary_refresh/.test(sql));
+assert.ok(/ON CONFLICT \(kind, term_norm\) DO NOTHING/.test(sql));
+assert.ok(!/SELECT contract, fa_project, contractor, road, location, material_type, sampled_by/.test(sql));
 assert.ok(!/borelog_/i.test(sql));
 assert.ok(!/geotrak_/i.test(sql));
 assert.ok(!/sos_letters/.test(sql));
@@ -239,13 +262,14 @@ assert.ok(/id="gl_term"/.test(html));
 assert.ok(/id="gl_kind"/.test(html));
 assert.ok(/glossaryAddTerm\(\)/.test(html));
 assert.ok(/glossaryRefreshFromLabTrak\(\)/.test(html));
-assert.ok(/js\/labtrak-glossary\.js\?v=20261208b/.test(html));
+assert.ok(/js\/labtrak-glossary\.js\?v=20261208c/.test(html));
 assert.ok(/glossaryFetchReportStores/.test(html));
 assert.ok(/glossarySelectPages\('samples'/.test(html));
 assert.ok(/glossarySelectPages\('field_tests'/.test(html));
 assert.ok(/glossarySelectPages\('concrete_sets'/.test(html));
+assert.ok(/glossaryStripMissingColumn/.test(html));
 assert.ok(/saved soil, field, and concrete reports/.test(html));
-assert.ok(/js\/hand-sheet-page\.js\?v=20261208a/.test(html));
+assert.ok(/js\/hand-sheet-page\.js\?v=20261208b/.test(html));
 assert.ok(/js\/hand-sheet\.js\?v=20261204a/.test(html));
 assert.ok(/glossarySqlSection/.test(html));
 assert.ok(/showGlossarySection/.test(html));
@@ -254,6 +278,7 @@ assert.ok(/LabTrakGlossary/.test(page));
 assert.ok(/applyToValues/.test(page));
 assert.ok(/scoreAgainstGlossary/.test(page));
 assert.ok(/collectRecentForTech/.test(page));
+assert.ok(/stripMissingColumn/.test(page));
 assert.ok(/techNamesFrom/.test(page));
 assert.ok(/currentUser/.test(page));
 assert.ok(/hs-field-note/.test(page));

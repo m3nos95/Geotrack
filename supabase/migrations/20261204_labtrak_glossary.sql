@@ -3,7 +3,11 @@
 -- contractors, technician names, and other known report terms.
 -- Photo-to-text scores sloppy handwriting against this list on the
 -- confirm-before-save review. Nothing is saved until Confirm.
--- Safe to run again. Existing rows are kept.
+-- Safe to run again. Existing rows are kept. CREATE OR REPLACE and
+-- ON CONFLICT DO NOTHING make a second run after a partial failure safe.
+-- Selects only columns that exist on the live tables. Live field_tests
+-- has no fa_project column; F.A. project is density_data->>'fa_project'
+-- and nuclear_data->>'fa' (the keys LabTrak writes on save).
 
 CREATE OR REPLACE FUNCTION public.st_current_role()
 RETURNS TEXT
@@ -132,6 +136,62 @@ $$;
 GRANT EXECUTE ON FUNCTION public.labtrak_glossary_norm(TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.labtrak_glossary_put(TEXT, TEXT, TEXT, TEXT) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.labtrak_glossary_has_col(p_table TEXT, p_column TEXT)
+RETURNS BOOLEAN
+LANGUAGE SQL STABLE
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = p_table
+      AND column_name = p_column
+  )
+$$;
+
+CREATE OR REPLACE FUNCTION public.labtrak_glossary_col(p_table TEXT, p_spec TEXT)
+RETURNS TEXT
+LANGUAGE plpgsql
+STABLE
+SET search_path = public
+AS $$
+DECLARE
+  v_col TEXT;
+  v_type TEXT := 'text';
+BEGIN
+  v_col := split_part(p_spec, ':', 1);
+  IF position(':' in coalesce(p_spec, '')) > 0 THEN
+    v_type := lower(split_part(p_spec, ':', 2));
+  END IF;
+  IF v_type NOT IN ('text', 'jsonb', 'boolean', 'integer', 'timestamptz', 'date', 'time', 'numeric') THEN
+    v_type := 'text';
+  END IF;
+  IF v_col IS NULL OR v_col !~ '^[a-z_][a-z0-9_]*$' THEN
+    RETURN 'NULL::text AS _invalid';
+  END IF;
+  IF public.labtrak_glossary_has_col(p_table, v_col) THEN
+    RETURN quote_ident(v_col);
+  END IF;
+  RETURN format('NULL::%s AS %I', v_type, v_col);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.labtrak_glossary_pick(p_table TEXT, VARIADIC p_cols TEXT[])
+RETURNS TEXT
+LANGUAGE SQL STABLE
+SET search_path = public
+AS $$
+  SELECT coalesce(
+    string_agg(public.labtrak_glossary_col(p_table, c), ', ' ORDER BY ordinality),
+    'NULL::text AS _none'
+  )
+  FROM unnest(p_cols) WITH ORDINALITY AS t(c, ordinality)
+$$;
+
+REVOKE ALL ON FUNCTION public.labtrak_glossary_has_col(TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.labtrak_glossary_col(TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.labtrak_glossary_pick(TEXT, TEXT[]) FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION public.labtrak_glossary_refresh(p_updated_by TEXT DEFAULT '')
 RETURNS INTEGER
 LANGUAGE plpgsql
@@ -143,6 +203,7 @@ DECLARE
   r RECORD;
   t TEXT;
   v_role TEXT;
+  v_sql TEXT;
 BEGIN
   IF auth.uid() IS NOT NULL THEN
     v_role := public.st_current_role();
@@ -169,11 +230,17 @@ BEGIN
   PERFORM public.labtrak_glossary_put('material', 'CBF Light', 'seeded', p_updated_by);
 
   IF to_regclass('public.projects') IS NOT NULL THEN
-    FOR r IN
-      SELECT contract, fa_project, contractor, road, description, material_type,
-             reported_by, reviewed_by, qa_supervisor, geo_engineer
-      FROM public.projects
-      WHERE deleted_at IS NULL
+    v_sql := format(
+      'SELECT %s FROM public.projects%s',
+      public.labtrak_glossary_pick(
+        'projects',
+        'contract', 'fa_project', 'contractor', 'road', 'description', 'material_type',
+        'reported_by', 'reviewed_by', 'qa_supervisor', 'geo_engineer'
+      ),
+      CASE WHEN public.labtrak_glossary_has_col('projects', 'deleted_at')
+        THEN ' WHERE deleted_at IS NULL' ELSE '' END
+    );
+    FOR r IN EXECUTE v_sql
     LOOP
       PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('project', r.fa_project, 'seeded', p_updated_by);
@@ -189,20 +256,30 @@ BEGIN
   END IF;
 
   IF to_regclass('public.samples') IS NOT NULL THEN
-    FOR r IN
-      SELECT contract, fa_project, contractor, road, location, source, material_type,
-             sampled_by, supplied_by, reported_by, reviewed_by, qa_supervisor,
-             ia_supervisor, geo_engineer, sample_type, lab_data, nuclear_data, density_data
-      FROM public.samples
-      WHERE deleted_at IS NULL
-      LIMIT 8000
+    v_sql := format(
+      'SELECT %s FROM public.samples%s LIMIT 8000',
+      public.labtrak_glossary_pick(
+        'samples',
+        'contract', 'fa_project', 'contractor', 'road', 'location', 'source', 'material_type',
+        'sampled_by', 'supplied_by', 'reported_by', 'reviewed_by', 'qa_supervisor',
+        'ia_supervisor', 'geo_engineer', 'sample_type', 'lab_data:jsonb', 'nuclear_data:jsonb',
+        'density_data:jsonb'
+      ),
+      CASE WHEN public.labtrak_glossary_has_col('samples', 'deleted_at')
+        THEN ' WHERE deleted_at IS NULL' ELSE '' END
+    );
+    FOR r IN EXECUTE v_sql
     LOOP
       PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('project', r.fa_project, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.density_data->>'fa_project', 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.nuclear_data->>'fa', 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('contractor', r.contractor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('contractor', r.density_data->>'contractor', 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('location', r.location, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('source', r.source, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('source', r.density_data->>'material_source', 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('technician', r.reported_by, 'seeded', p_updated_by);
@@ -234,18 +311,31 @@ BEGIN
   END IF;
 
   IF to_regclass('public.field_tests') IS NOT NULL THEN
-    FOR r IN
-      SELECT contract, fa_project, contractor, road, location, material_type, sampled_by,
-             nuclear_data, density_data
-      FROM public.field_tests
-      LIMIT 4000
+    v_sql := format(
+      'SELECT %s FROM public.field_tests LIMIT 4000',
+      public.labtrak_glossary_pick(
+        'field_tests',
+        'contract', 'fa_project', 'contractor', 'road', 'location', 'material_type',
+        'sampled_by', 'nuclear_data:jsonb', 'density_data:jsonb'
+      )
+    );
+    FOR r IN EXECUTE v_sql
     LOOP
       PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('contract', r.nuclear_data->>'contract', 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('project', r.fa_project, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.density_data->>'fa_project', 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.nuclear_data->>'fa', 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('contractor', r.contractor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('contractor', r.density_data->>'contractor', 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('road', r.nuclear_data->>'road', 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('location', r.location, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('location', r.nuclear_data->>'station', 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('source', r.density_data->>'material_source', 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('material', r.density_data->>'material_type', 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('material', r.nuclear_data->>'material', 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
       IF r.nuclear_data IS NOT NULL THEN
         PERFORM public.labtrak_glossary_put('technician', r.nuclear_data->>'operator', 'seeded', p_updated_by);
@@ -258,10 +348,14 @@ BEGIN
   END IF;
 
   IF to_regclass('public.core_drills') IS NOT NULL THEN
-    FOR r IN
-      SELECT contract, road, location, station, layer_type, sampled_by
-      FROM public.core_drills
-      LIMIT 4000
+    v_sql := format(
+      'SELECT %s FROM public.core_drills LIMIT 4000',
+      public.labtrak_glossary_pick(
+        'core_drills',
+        'contract', 'road', 'location', 'station', 'layer_type', 'sampled_by'
+      )
+    );
+    FOR r IN EXECUTE v_sql
     LOOP
       PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
@@ -273,30 +367,48 @@ BEGIN
   END IF;
 
   IF to_regclass('public.approved_sources') IS NOT NULL THEN
-    FOR r IN SELECT stockpile_location, material_type FROM public.approved_sources LOOP
+    v_sql := format(
+      'SELECT %s FROM public.approved_sources',
+      public.labtrak_glossary_pick('approved_sources', 'stockpile_location', 'material_type')
+    );
+    FOR r IN EXECUTE v_sql LOOP
       PERFORM public.labtrak_glossary_put('source', r.stockpile_location, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
     END LOOP;
   END IF;
 
   IF to_regclass('public.st_users') IS NOT NULL THEN
-    FOR r IN SELECT name FROM public.st_users LOOP
+    v_sql := format(
+      'SELECT %s FROM public.st_users',
+      public.labtrak_glossary_pick('st_users', 'name')
+    );
+    FOR r IN EXECUTE v_sql LOOP
       PERFORM public.labtrak_glossary_put('technician', r.name, 'seeded', p_updated_by);
     END LOOP;
   END IF;
 
   IF to_regclass('public.st_user_profiles') IS NOT NULL THEN
-    FOR r IN SELECT display_name FROM public.st_user_profiles WHERE active = TRUE LOOP
+    v_sql := format(
+      'SELECT %s FROM public.st_user_profiles%s',
+      public.labtrak_glossary_pick('st_user_profiles', 'display_name'),
+      CASE WHEN public.labtrak_glossary_has_col('st_user_profiles', 'active')
+        THEN ' WHERE active = TRUE' ELSE '' END
+    );
+    FOR r IN EXECUTE v_sql LOOP
       PERFORM public.labtrak_glossary_put('technician', r.display_name, 'seeded', p_updated_by);
     END LOOP;
   END IF;
 
   IF to_regclass('public.concrete_sets') IS NOT NULL THEN
-    FOR r IN
-      SELECT contract, fa_project, contractor, subcontractor, supplier, mix_design,
-             pour_location, sampled_by, concrete_class, county, plant, materials
-      FROM public.concrete_sets
-      LIMIT 4000
+    v_sql := format(
+      'SELECT %s FROM public.concrete_sets LIMIT 4000',
+      public.labtrak_glossary_pick(
+        'concrete_sets',
+        'contract', 'fa_project', 'contractor', 'subcontractor', 'supplier', 'mix_design',
+        'pour_location', 'sampled_by', 'concrete_class', 'county', 'plant', 'materials:jsonb'
+      )
+    );
+    FOR r IN EXECUTE v_sql
     LOOP
       PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('project', r.fa_project, 'seeded', p_updated_by);
@@ -323,13 +435,21 @@ BEGIN
   END IF;
 
   IF to_regclass('public.concrete_cylinders') IS NOT NULL THEN
-    FOR r IN SELECT tech_break FROM public.concrete_cylinders LIMIT 8000 LOOP
+    v_sql := format(
+      'SELECT %s FROM public.concrete_cylinders LIMIT 8000',
+      public.labtrak_glossary_pick('concrete_cylinders', 'tech_break')
+    );
+    FOR r IN EXECUTE v_sql LOOP
       PERFORM public.labtrak_glossary_put('technician', r.tech_break, 'seeded', p_updated_by);
     END LOOP;
   END IF;
 
   IF to_regclass('public.mix_designs') IS NOT NULL THEN
-    FOR r IN SELECT name, supplier, concrete_class, plant FROM public.mix_designs LOOP
+    v_sql := format(
+      'SELECT %s FROM public.mix_designs',
+      public.labtrak_glossary_pick('mix_designs', 'name', 'supplier', 'concrete_class', 'plant')
+    );
+    FOR r IN EXECUTE v_sql LOOP
       PERFORM public.labtrak_glossary_put('mix', r.name, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('supplier', r.supplier, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('class', r.concrete_class, 'seeded', p_updated_by);
