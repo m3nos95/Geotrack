@@ -10179,7 +10179,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.07-soil-qr-choice';
+const APP_BUILD = '2026.12.07-soil-qr-speed';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -24016,12 +24016,35 @@ function showQR(sample) {
 // ══════════════════════════════════════════════
 // QR SCANNER
 // ══════════════════════════════════════════════
+// Keep the live canvas small. html5-qrcode's jsQR path copies the whole
+// camera frame, then decodes it again mirrored (disableFlip default false).
+// Phone cameras at 1080p+ make that 35–45s of decode backlog after the
+// code is already in view. BarcodeDetector, when the browser has it, is
+// the fast path; jsQR then only sees a 640×480 frame, once.
+function labtrakQrScanConfig(limitSize) {
+  const cfg = {
+    fps: 8,
+    qrbox: { width: 220, height: 220 },
+    disableFlip: true,
+    experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+  };
+  if (limitSize !== false) {
+    cfg.videoConstraints = {
+      facingMode: { ideal: 'environment' },
+      width: { ideal: 640 },
+      height: { ideal: 480 }
+    };
+  }
+  return cfg;
+}
+
 function initScanner() {
   const readerEl = document.getElementById('reader');
   if (!readerEl) return;
 
   // If already running cleanly, skip
   if (qrScanner && qrScanner._isScanning) return;
+  window._qrScanHandled = false;
 
   // Reset any stale instance
   if (qrScanner) {
@@ -24049,63 +24072,62 @@ function initScanner() {
     return;
   }
 
+  if (typeof Html5Qrcode === 'undefined') {
+    readerEl.innerHTML =
+      '<p style="color:var(--muted);font-family:var(--mono);font-size:11px;padding:20px;text-align:center;">' +
+      'QR library still loading. Use manual entry below, or retry in a moment.</p>';
+    return;
+  }
+
   readerEl.innerHTML =
     '<p style="color:var(--muted);font-family:var(--mono);font-size:11px;padding:16px;text-align:center;">⏳ Requesting camera…</p>';
 
-  // Request permission explicitly so the browser prompt actually fires
-  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-    .then(stream => {
-      // Stop the probe stream — Html5Qrcode will open its own
-      stream.getTracks().forEach(t => t.stop());
+  function showCameraError(err) {
+    const denied = err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
+    readerEl.innerHTML =
+      '<div style="font-family:var(--mono);font-size:11px;padding:20px;text-align:center;">' +
+      (denied
+        ? '<span style="color:#ef4444;">Camera permission denied.</span><br><br>' +
+          'To fix: tap the 🔒 or ⓘ icon in your browser address bar<br>' +
+          'and allow camera access for this site, then tap<br>' +
+          '<button onclick="qrScanner=null;initScanner();" style="margin-top:8px;background:var(--accent);border:none;color:#fff;padding:6px 16px;border-radius:6px;cursor:pointer;font-family:var(--mono);font-size:11px;">↻ Retry Camera</button>'
+        : '<span style="color:var(--muted);">Camera unavailable: ' + ((err && err.message) || err) + '</span>') +
+      '<br><br>Or use the manual entry below.</div>';
+    qrScanner = null;
+  }
 
-      qrScanner = new Html5Qrcode('reader');
-      // Try rear camera first, fall back to any camera
-      qrScanner.start(
-        { facingMode: { ideal: 'environment' } },
-        { fps: 10, qrbox: { width: 250, height: 250 } },
-        onScanSuccess,
-        () => {}
-      ).catch(() => {
-        // Fallback: try any available camera
-        Html5Qrcode.getCameras().then(cameras => {
-          if (!cameras || cameras.length === 0) {
-            readerEl.innerHTML =
-              '<p style="color:var(--muted);font-family:var(--mono);font-size:11px;padding:20px;text-align:center;">' +
-              'No cameras found.<br>Use manual entry below.</p>';
-            return;
-          }
-          qrScanner = new Html5Qrcode('reader');
-          qrScanner.start(
-            cameras[cameras.length - 1].id,   // last camera is usually rear
-            { fps: 10, qrbox: { width: 250, height: 250 } },
-            onScanSuccess,
-            () => {}
-          ).catch(err => {
-            readerEl.innerHTML =
-              '<p style="color:var(--muted);font-family:var(--mono);font-size:11px;padding:20px;text-align:center;">' +
-              'Camera error: ' + (err.message || err) + '<br>Use manual entry below.</p>';
-            qrScanner = null;
-          });
-        });
-      });
-    })
-    .catch(err => {
-      const denied = err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError';
-      readerEl.innerHTML =
-        '<div style="font-family:var(--mono);font-size:11px;padding:20px;text-align:center;">' +
-        (denied
-          ? '<span style="color:#ef4444;">Camera permission denied.</span><br><br>' +
-            'To fix: tap the 🔒 or ⓘ icon in your browser address bar<br>' +
-            'and allow camera access for this site, then tap<br>' +
-            '<button onclick="qrScanner=null;initScanner();" style="margin-top:8px;background:var(--accent);border:none;color:#fff;padding:6px 16px;border-radius:6px;cursor:pointer;font-family:var(--mono);font-size:11px;">↻ Retry Camera</button>'
-          : '<span style="color:var(--muted);">Camera unavailable: ' + (err.message || err) + '</span>') +
-        '<br><br>Or use manual entry below.</div>';
+  function startOn(camera, config) {
+    if (qrScanner) {
+      qrScanner.stop().catch(()=>{});
       qrScanner = null;
+    }
+    qrScanner = new Html5Qrcode('reader');
+    return qrScanner.start(camera, config, onScanSuccess, () => {});
+  }
+
+  // Do not open a probe getUserMedia stream. Html5Qrcode opens the camera
+  // itself; a probe-then-stop-then-reopen added seconds before the first frame.
+  startOn({ facingMode: { ideal: 'environment' } }, labtrakQrScanConfig(true)).catch(() => {
+    startOn({ facingMode: { ideal: 'environment' } }, labtrakQrScanConfig(false)).catch(() => {
+      Html5Qrcode.getCameras().then(cameras => {
+        if (!cameras || cameras.length === 0) {
+          readerEl.innerHTML =
+            '<p style="color:var(--muted);font-family:var(--mono);font-size:11px;padding:20px;text-align:center;">' +
+            'No cameras found.<br>Use manual entry below.</p>';
+          return;
+        }
+        startOn(cameras[cameras.length - 1].id, labtrakQrScanConfig(false)).catch(showCameraError);
+      }).catch(showCameraError);
     });
+  });
 }
 
 async function onScanSuccess(text) {
-  if (qrScanner) { qrScanner.stop().catch(()=>{}); qrScanner = null; }
+  if (window._qrScanHandled) return;
+  window._qrScanHandled = true;
+  const scanner = qrScanner;
+  qrScanner = null;
+  if (scanner) scanner.stop().catch(()=>{});
   if (window.ltHandleScanText && await ltHandleScanText(text)) return;
   let sampleId = text;
   try {
@@ -28672,8 +28694,20 @@ async function slUndoDelete() {
 // Hands off to openSample() so completed samples open the report
 // (not the overwrite-warning entry form) and density-only tests
 // resume the FC session.
+// A next-sample soil sheet QR only needs the enter-info vs photograph
+// choice. Do not wait for window 'load' (html2pdf/jspdf/fonts) or for
+// connectSupabase to finish samples/projects/concrete/borelog — that
+// wait was 200 × 200ms = 40s after the code had already been scanned.
 // ══════════════════════════════════════════════
-window.addEventListener('load', async () => {
+async function waitForLabtrakBoot() {
+  for (let i = 0; i < 200; i++) {
+    if (window._labtrakBootDone) return true;
+    await new Promise(r => setTimeout(r, 200));
+  }
+  return !!window._labtrakBootDone;
+}
+
+async function handleLabtrakQrFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const sampleId = params.get('sample');
   const equipId = params.get('equip');
@@ -28681,15 +28715,17 @@ window.addEventListener('load', async () => {
   const isThis = params.get('ltreport') === '1';
   if (!sampleId && !equipId && !isNext && !isThis) return;
   if (isThis || isNext) {
-    for (let i = 0; i < 200; i++) {
-      if (window._labtrakBootDone) break;
-      await new Promise(r => setTimeout(r, 200));
-    }
+    if (isThis) await waitForLabtrakBoot();
     try {
       if (isThis && typeof ltOpenThisSample === 'function') {
         await ltOpenThisSample(params.get('section'), params.get('report') || '');
-      } else if (typeof ltOpenNextSample === 'function') {
-        await ltOpenNextSample(params.get('section'), params.get('report') || '', params.get('kind') || '');
+      } else {
+        for (let i = 0; i < 40 && typeof ltOpenNextSample !== 'function'; i++) {
+          await new Promise(r => setTimeout(r, 50));
+        }
+        if (typeof ltOpenNextSample === 'function') {
+          await ltOpenNextSample(params.get('section'), params.get('report') || '', params.get('kind') || '');
+        }
       }
     } catch (e) {
       console.warn('report QR failed:', e);
@@ -28709,10 +28745,7 @@ window.addEventListener('load', async () => {
   }
   // Sign-in flushes queues before the shell is ready. Give that path
   // time to finish so a real QR id is not looked up as an anonymous miss.
-  for (let i = 0; i < 200; i++) {
-    if (window._labtrakBootDone) break;
-    await new Promise(r => setTimeout(r, 200));
-  }
+  await waitForLabtrakBoot();
   if (!db || !window._labtrakBootDone) return;
   if (sampleId) {
     try {
@@ -28730,7 +28763,13 @@ window.addEventListener('load', async () => {
     }
     clearQueryParam('equip');
   }
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', handleLabtrakQrFromUrl);
+} else {
+  handleLabtrakQrFromUrl();
+}
 
 
 // ══════════════════════════════════════════════════════════════

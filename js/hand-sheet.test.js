@@ -239,6 +239,24 @@ assert.ok(/Type the sample number\. Nothing is saved until you confirm/.test(pag
 assert.ok(/labtrakSampleCreateIsOffline/.test(nextOpen));
 assert.ok(/params\.get\('kind'\)/.test(html));
 
+const qrFromUrl = html.slice(html.indexOf('function waitForLabtrakBoot'), html.indexOf('LOADING SKELETONS'));
+assert.ok(/handleLabtrakQrFromUrl/.test(qrFromUrl));
+assert.ok(/DOMContentLoaded/.test(qrFromUrl));
+assert.ok(/if \(isThis\) await waitForLabtrakBoot\(\)/.test(qrFromUrl));
+assert.ok(!/if \(isThis \|\| isNext\) \{[\s\S]{0,80}for \(let i = 0; i < 200/.test(qrFromUrl));
+assert.ok(/200 × 200ms = 40s/.test(html) || /200 × 200ms = 40s/.test(qrFromUrl) || /40s after the code had already been scanned/.test(html));
+
+const scanFn = html.slice(html.indexOf('function labtrakQrScanConfig'), html.indexOf('async function loadByTestNo'));
+assert.ok(/disableFlip: true/.test(scanFn));
+assert.ok(/useBarCodeDetectorIfSupported: true/.test(scanFn));
+assert.ok(/width: \{ ideal: 640 \}/.test(scanFn));
+assert.ok(/height: \{ ideal: 480 \}/.test(scanFn));
+assert.ok(/window\._qrScanHandled/.test(scanFn));
+assert.ok(!/Stop the probe stream/.test(scanFn));
+assert.ok(/Do not open a probe getUserMedia stream/.test(scanFn));
+assert.ok(scanFn.indexOf('function initScanner') < scanFn.indexOf('getUserMedia') || !/getUserMedia\(\{ video: \{ facingMode: 'environment' \} \}\)/.test(scanFn));
+assert.ok(!/getUserMedia\(\{ video: \{ facingMode: 'environment' \} \}\)/.test(scanFn));
+
 assert.ok(/ANTHROPIC_API_KEY/.test(edge));
 assert.ok(/4096/.test(edge));
 assert.ok(/x-labtrak-ai-key/.test(edge));
