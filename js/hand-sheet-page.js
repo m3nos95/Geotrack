@@ -796,11 +796,13 @@
       return;
     }
     const category = kind === 'aggregate' ? 'aggregate' : 'soil';
-    const number = String(await fieldNextNumber(category));
+    const offline = typeof labtrakSampleCreateIsOffline === 'function' && labtrakSampleCreateIsOffline();
+    const number = offline ? '' : String(await fieldNextNumber(category));
     const values = Object.assign({}, photographed || {});
-    values.sample_number = number;
+    if (offline) values.sample_number = '';
+    else values.sample_number = number;
     const testInput = document.getElementById('fc_s_testno');
-    if (testInput) testInput.dataset.userTouched = '1';
+    if (testInput && !offline) testInput.dataset.userTouched = '1';
     if (typeof switchView === 'function') switchView('fieldcontrol');
     if (typeof fcSetModuleMode === 'function') fcSetModuleMode('event');
     const startEl = document.getElementById('fc_start_state');
@@ -811,12 +813,14 @@
     if (photographed) fillFieldForm(values, kind);
     else {
       setInput('fc_s_category', category);
-      setInput('fc_s_testno', number);
+      if (!offline) setInput('fc_s_testno', number);
     }
+    if (typeof syncLabtrakOfflineSampleNumberFields === 'function') syncLabtrakOfflineSampleNumberFields();
     hideScanNote();
     if (photographed) await showFilledReview(kind, values);
     if (typeof showToast === 'function') {
-      showToast('Next ' + (category === 'aggregate' ? 'aggregate' : 'soil') + ' sample is ' + number + '. Nothing is saved until you confirm.', 'info');
+      if (offline) showToast('Sample number fills in after a successful push. Nothing is saved until you confirm.', 'info');
+      else showToast('Next ' + (category === 'aggregate' ? 'aggregate' : 'soil') + ' sample is ' + number + '. Nothing is saved until you confirm.', 'info');
     }
   }
 

@@ -754,29 +754,45 @@ nav:not(#r18-nav), .nav-top-row { display: none !important; }
 /* ── Offline Sync System ── */
 #offlineBanner {
   display: none; position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
-  z-index: 8000; background: #1e293b; border: 1px solid rgba(245,158,11,0.5);
-  border-radius: 10px; padding: 10px 18px; display: none;
-  align-items: center; gap: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.5);
-  font-family: var(--mono); font-size: 11px; color: #f59e0b; white-space: nowrap;
+  z-index: 8000; background: #071e3a; border: 1px solid #1e4a78;
+  border-radius: 0; padding: 10px 18px; display: none;
+  align-items: center; gap: 10px; box-shadow: none;
+  font-family: var(--mono); font-size: 11px; color: #eef3f8; white-space: nowrap;
 }
 #offlineBanner.visible { display: flex; }
 #offlineSyncBtn {
-  background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.4);
-  color: #f59e0b; font-family: var(--mono); font-size: 10px; font-weight: 700;
-  padding: 3px 10px; border-radius: 4px; cursor: pointer;
+  background: #0b2748; border: 1px solid #1e4a78;
+  color: #ffb15a; font-family: var(--mono); font-size: 10px; font-weight: 700;
+  padding: 3px 10px; border-radius: 0; cursor: pointer;
 }
-#offlineSyncBtn:hover { background: rgba(245,158,11,0.3); }
+#offlineSyncBtn:hover { background: #0b2748; border-color: #ffb15a; }
 #labtrakSourceBanner {
   display: none; position: fixed; bottom: 64px; left: 50%; transform: translateX(-50%);
-  z-index: 8001; background: #1e293b; border: 1px solid rgba(239,68,68,0.55);
-  border-radius: 10px; padding: 10px 18px; max-width: min(640px, calc(100vw - 24px));
-  align-items: center; gap: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.5);
-  font-family: var(--mono); font-size: 11px; color: #fca5a5; line-height: 1.45;
+  z-index: 8001; background: #071e3a; border: 1px solid #1e4a78;
+  border-radius: 0; padding: 10px 18px; max-width: min(640px, calc(100vw - 24px));
+  align-items: center; gap: 10px; box-shadow: none;
+  font-family: var(--mono); font-size: 11px; color: #eef3f8; line-height: 1.45;
   white-space: normal;
 }
 #labtrakSourceBanner.visible { display: flex; }
-.offline-dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b;
+.offline-dot { width: 8px; height: 8px; border-radius: 50%; background: #ffb15a;
   animation: pulse-amber 1.4s infinite; flex-shrink: 0; }
+.lt-drafts-card {
+  background: #0b2748; border: 1px solid #1e4a78; border-radius: 0;
+  padding: 12px 14px; margin: 0 0 14px; color: #eef3f8;
+}
+.lt-drafts-card h3 {
+  font-family: var(--mono); font-size: 9px; letter-spacing: 1.5px; color: #8ea0b5;
+  font-weight: 600; text-transform: uppercase; margin: 0 0 8px;
+}
+.lt-drafts-card p { font-size: 12px; color: #8ea0b5; line-height: 1.45; margin: 0 0 10px; }
+.lt-draft-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  padding: 8px 0; border-top: 1px solid #1e4a78; font-size: 12px;
+}
+.lt-draft-row .lt-draft-no { font-family: var(--mono); color: #ffb15a; letter-spacing: 0.4px; }
+.lt-draft-row .lt-draft-meta { color: #eef3f8; flex: 1; min-width: 0; }
+.lt-draft-row .lt-draft-meta span { color: #8ea0b5; }
 @keyframes pulse-amber {
   0%,100% { opacity:1; } 50% { opacity:0.3; }
 }
@@ -7631,8 +7647,14 @@ NOTIFY pgrst, 'reload schema';
           </div>
         </div>
 
+        <div class="lt-drafts-card" id="fc_offline_drafts" hidden>
+          <h3>Waiting to push</h3>
+          <p>Saved on this device only. Other logins do not see these until they land in the lab database. Sample number fills in after a successful push.</p>
+          <div id="fc_offline_drafts_list"></div>
+        </div>
+
         <!-- ── START NEW TEST — Intent Picker + Header (Option B) ── -->
-        <div class="card" style="border:1px solid rgba(196,124,42,0.3);background:linear-gradient(135deg,rgba(196,124,42,0.06),rgba(196,124,42,0.02));">
+        <div class="card" style="border:1px solid var(--border);background:var(--panel);">
           <div class="card-title" style="color:var(--accent2);">⚡ Start New Field Event</div>
 
           <!-- STEP 1: Intent -->
@@ -7674,9 +7696,10 @@ NOTIFY pgrst, 'reload schema';
             <div class="form-group">
               <label>Test No. <span style="color:var(--accent2);font-size:9px;" id="fc_s_testno_hint">(suggested: loading…)</span></label>
               <input type="text" id="fc_s_testno" class="form-input" inputmode="numeric" autocomplete="off"
-                      style="border-color:rgba(196,124,42,0.5);"
+                      style="border-color:var(--border);"
                       oninput="this.dataset.userTouched='1'"
                       placeholder="loading…">
+              <div id="fc_s_testno_offline" style="display:none;font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:6px;line-height:1.4;">Assigned after push — the lab number fills in when this device is connected.</div>
             </div>
           </div>
 
@@ -9118,6 +9141,11 @@ NOTIFY pgrst, 'reload schema';
             <div id="sl-reader" style="width:100%;border-radius:6px;overflow:hidden;"></div>
           </div>
         </div>
+        <div class="lt-drafts-card" id="sl_offline_drafts" hidden>
+          <h3>Waiting to push</h3>
+          <p>On this device only. Not the live lab list. Sample number fills in after a successful push.</p>
+          <div id="sl_offline_drafts_list"></div>
+        </div>
 
         <div class="sl-filters">
           <div class="sl-filter-row">
@@ -9395,7 +9423,7 @@ NOTIFY pgrst, 'reload schema';
   <div class="edit-overlay" id="slNewSampleOverlay">
     <div class="edit-panel" style="max-width:700px;">
       <h2>New sample</h2>
-      <p style="margin-bottom:14px;">Create a sample directly from the lab. It will appear in the queue immediately.</p>
+      <p style="margin-bottom:14px;">Create a sample for the lab. If this device is offline, it saves as a local draft and the sample number fills in after a successful push.</p>
 
       <!-- Category toggle -->
       <div style="display:flex;gap:8px;margin-bottom:18px;">
@@ -9430,6 +9458,7 @@ NOTIFY pgrst, 'reload schema';
         <div class="mf">
           <label>Test No. <span id="sl_ns_testno_hint" style="font-size:9px;color:var(--muted);font-weight:400;"></span></label>
           <input type="text" id="sl_ns_testno" placeholder="Auto-assigned" style="font-family:var(--mono);">
+          <div id="sl_ns_testno_offline" style="display:none;font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:6px;line-height:1.4;">Assigned after push.</div>
         </div>
         <div class="mf">
           <label>Date Sampled</label>
@@ -10144,7 +10173,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.07-source';
+const APP_BUILD = '2026.12.07-offline';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -20233,25 +20262,34 @@ function sampleLabIsDirty() {
   return !!(typeof slDirtySections !== 'undefined' && slDirtySections && slDirtySections.size && slCurrentSample && slCurrentSample.id);
 }
 
+function labtrakOfflineApi() {
+  return (typeof LabTrakOfflineSamples === 'object' && LabTrakOfflineSamples) || null;
+}
+
 function pendingSampleUpserts() {
   const map = {};
   try {
-    (typeof offlineQueueGet === 'function' ? offlineQueueGet() : []).forEach(op => {
-      if (!op || op.table !== 'samples' || op.op === 'delete' || !op.payload) return;
-      const id = op.payload.id || op.matchId;
-      if (id && String(id).indexOf('OFFLINE_') !== 0) map[id] = op.payload;
-    });
+    const ops = (typeof offlineQueueGet === 'function' ? offlineQueueGet() : []);
+    const Offline = labtrakOfflineApi();
+    const live = Offline && typeof Offline.pendingLiveUpserts === 'function'
+      ? Offline.pendingLiveUpserts(ops, 'samples')
+      : {};
+    Object.keys(live).forEach(id => { map[id] = live[id]; });
   } catch (e) {}
   if (sampleLabIsDirty() && slCurrentSample && slCurrentSample.id) {
-    map[slCurrentSample.id] = slCurrentSample;
+    const Offline = labtrakOfflineApi();
+    if (!(Offline && Offline.isDraftRow(slCurrentSample))) {
+      map[slCurrentSample.id] = slCurrentSample;
+    }
   }
   return map;
 }
 
 function applyCloudSamples(incoming) {
   const gone = typeof queuedDeletedSampleIds === 'function' ? queuedDeletedSampleIds() : new Set();
+  const Offline = labtrakOfflineApi();
   const next = sortLabtrakCreatedDesc(buildLabtrakWorkingList(incoming, pendingSampleUpserts(), gone));
-  allSamples = next;
+  allSamples = (Offline && Offline.liveListExcludesDrafts) ? Offline.liveListExcludesDrafts(next) : next;
   cacheLabtrakSamples(allSamples);
   _samplesCloudComplete = true;
   setLabtrakSourceState('ok');
@@ -20286,6 +20324,7 @@ async function pushLeftoverCachedSamples() {
   try { cached = JSON.parse(localStorage.getItem('labtrak_cached_samples') || '[]'); } catch (e) { return; }
   for (const row of cached || []) {
     if (!row || !row.id || !row._offline) continue;
+    if (row._awaiting_test_no) continue;
     if (String(row.id).indexOf('OFFLINE_') === 0) continue;
     try {
       const body = Object.assign({}, row);
@@ -20499,6 +20538,8 @@ async function ensureSamplesLoaded() {
 /** True when a row belongs in Soil Lab queue / lab pending counts (excludes FC density stubs). */
 function isSoilLabSample(s) {
   if (!s || s.deleted_at) return false;
+  const Offline = labtrakOfflineApi();
+  if (Offline && Offline.isDraftRow(s)) return false;
   if (s.record_kind === 'density_test') return false;
   if (s.sample_type === 'nuclear_placeholder' || s.sample_type === 'aggregate_placeholder' || s.sample_type === 'density_test') return false;
   if (s.status === 'density') return false;
@@ -20639,7 +20680,11 @@ function sampleRegistryCategory(row) {
 }
 
 function registryRows(samples) {
+  const Offline = labtrakOfflineApi();
   let rows = (samples || []).concat(sampleRegistryExtras || []);
+  if (Offline && typeof Offline.liveListExcludesDrafts === 'function') {
+    rows = Offline.liveListExcludesDrafts(rows);
+  }
   if (currentProjectFilter) {
     const key = String(currentProjectFilter).toLowerCase();
     rows = rows.filter(s => (s.contract || '').toLowerCase() === key);
@@ -32055,13 +32100,18 @@ function slOpenNewSample() {
     techEl.value = currentUser.initials || currentUser.name || '';
   }
 
-  // Suggest next test number
-  getNextTestNumber('soil').then(n => {
-    const el = document.getElementById('sl_ns_testno');
-    const hint = document.getElementById('sl_ns_testno_hint');
-    if (el && !el.dataset.userTouched) el.value = n != null ? String(n) : '';
-    if (hint) hint.textContent = n != null ? `(suggested: ${n})` : '';
-  });
+  // Suggest next test number only when the lab can assign one now.
+  if (typeof labtrakSampleCreateIsOffline === 'function' && labtrakSampleCreateIsOffline()) {
+    syncLabtrakOfflineSampleNumberFields();
+  } else {
+    getNextTestNumber('soil').then(n => {
+      const el = document.getElementById('sl_ns_testno');
+      const hint = document.getElementById('sl_ns_testno_hint');
+      if (el && !el.dataset.userTouched) el.value = n != null ? String(n) : '';
+      if (hint) hint.textContent = n != null ? `(suggested: ${n})` : '';
+      if (typeof syncLabtrakOfflineSampleNumberFields === 'function') syncLabtrakOfflineSampleNumberFields();
+    });
+  }
 
   document.getElementById('slNewSampleOverlay').classList.add('open');
 }
@@ -32081,6 +32131,11 @@ function slNsSwitchCat(cat) {
   if (aggFld)  aggFld.style.display  = cat === 'aggregate' ? '' : 'none';
   if (aggRow)  aggRow.style.display  = cat === 'aggregate' ? '' : 'none';
 
+  if (typeof labtrakSampleCreateIsOffline === 'function' && labtrakSampleCreateIsOffline()) {
+    if (hint) hint.textContent = '(assigned after push)';
+    if (typeof syncLabtrakOfflineSampleNumberFields === 'function') syncLabtrakOfflineSampleNumberFields();
+    return;
+  }
   // Re-suggest test number for the chosen category
   getNextTestNumber(cat).then(n => {
     const el = document.getElementById('sl_ns_testno');
@@ -32106,14 +32161,14 @@ function slNsAutoFillProject(contract) {
 }
 
 async function slCreateNewSample() {
-  if (!db) { showToast('Not connected to database', 'error'); return; }
   const errEl = document.getElementById('sl_ns_err');
   if (errEl) errEl.textContent = '';
 
   const isAgg  = _slNsCat === 'aggregate';
   const today  = new Date().toISOString().slice(0, 10);
   const gv     = id => (document.getElementById(id)?.value?.trim() || null);
-  const reqNo  = gv('sl_ns_testno');
+  const offlineCreate = typeof labtrakSampleCreateIsOffline === 'function' && labtrakSampleCreateIsOffline();
+  const reqNo  = offlineCreate ? null : gv('sl_ns_testno');
   const dateSampled = document.getElementById('sl_ns_date_sampled')?.value || today;
 
   // Build record
@@ -32175,24 +32230,30 @@ async function slCreateNewSample() {
   const btn = document.getElementById('sl_ns_submit_btn');
   if (btn) { btn.textContent = 'Creating…'; btn.disabled = true; }
 
-  // Attempt insert with retry on test_no conflict (same pattern as startFC_Session)
-  let inserted = null, lastError = null;
+  // Attempt insert with retry on test_no conflict (same pattern as startFC_Session).
+  // Offline drafts keep a stable id and no sample number until a successful push.
+  let inserted = null, lastError = null, queued = false;
+  const draftGroup = labtrakDraftGroup();
   for (let attempt = 0; attempt < 3; attempt++) {
     const row = { ...record };
-    if (attempt === 0 && reqNo) {
-      row.test_no = reqNo;
-    } else if (attempt > 0) {
-      const next = await getNextTestNumber(_slNsCat);
-      if (next != null) row.test_no = String(next);
+    if (!offlineCreate) {
+      if (attempt === 0 && reqNo) row.test_no = reqNo;
+      else if (attempt > 0) {
+        const next = await getNextTestNumber(_slNsCat);
+        if (next != null) row.test_no = String(next);
+      }
     }
-    const { data, error } = await db.from('samples').insert(row).select().single();
-    if (!error) { inserted = data; break; }
-    lastError = error;
-    const msg = (error.message || '').toLowerCase();
+    const result = await dbWrite('samples', 'insert', row, null, { group: draftGroup });
+    if (!result.error) { inserted = result.data; queued = !!result.queued; break; }
+    lastError = result.error;
+    const msg = (result.error.message || '').toLowerCase();
     if (!msg.includes('duplicate') && !msg.includes('unique') && !msg.includes('conflict')) break;
   }
 
-  if (btn) { btn.textContent = '＋ CREATE SAMPLE'; btn.disabled = false; }
+  if (btn) {
+    btn.textContent = offlineCreate ? 'SAVE DRAFT' : '＋ CREATE SAMPLE';
+    btn.disabled = false;
+  }
 
   if (!inserted) {
     const msg = lastError?.message || 'unknown error';
@@ -32201,16 +32262,18 @@ async function slCreateNewSample() {
     return;
   }
 
-  logSampleHistory({ sampleId: inserted.id, testNo: inserted.test_no, action: 'created', details: { test_category: inserted.test_category || _slNsCat } });
+  logSampleHistory({ sampleId: inserted.id, testNo: inserted.test_no || null, action: 'created', details: { test_category: inserted.test_category || _slNsCat, queued: !!queued } });
 
-  // Add to local cache and re-render queue
+  document.getElementById('slNewSampleOverlay').classList.remove('open');
+  if (queued) {
+    if (typeof renderLabtrakOfflineDrafts === 'function') renderLabtrakOfflineDrafts();
+    showToast('Saved on this device. Sample number fills in after a successful push.', 'info');
+    return;
+  }
+
   allSamples.unshift(inserted);
   slRenderQueue();
   loadSamples();
-
-  // Close overlay and load the new sample
-  document.getElementById('slNewSampleOverlay').classList.remove('open');
-  // Small delay so queue renders before we try to load
   setTimeout(() => slLoadSample(inserted.id), 150);
   showToast(`Sample ${inserted.test_no} created and loaded ✓`, 'success');
 }
@@ -34735,14 +34798,15 @@ window.allFieldTests = window.allFieldTests || [];
 window.allCoreDrills = window.allCoreDrills || [];
 
 function fcCacheRecord(table, id, patch) {
+  const skipLive = fcRowIsDraft(patch) || (typeof labtrakFindDraftRow === 'function' && !!labtrakFindDraftRow(id));
   if (table === 'field_tests') {
     const idx = (allFieldTests || []).findIndex(r => r.id === id);
     if (idx >= 0) allFieldTests[idx] = { ...allFieldTests[idx], ...patch };
-    else if (patch.id) allFieldTests.unshift(patch);
+    else if (patch.id && !skipLive) allFieldTests.unshift(patch);
   } else {
     const idx = (allSamples || []).findIndex(r => r.id === id);
     if (idx >= 0) allSamples[idx] = { ...allSamples[idx], ...patch };
-    else if (patch.id) allSamples.unshift(patch);
+    else if (patch.id && !skipLive) allSamples.unshift(patch);
   }
 }
 
@@ -34750,10 +34814,12 @@ async function fcFetchRecord(id, table) {
   if (!id) return null;
   const tbl = table || 'samples';
   if (tbl === 'field_tests') {
-    const cached = (allFieldTests || []).find(r => r.id === id);
+    const cached = (allFieldTests || []).find(r => r.id === id)
+      || (typeof labtrakFindDraftRow === 'function' ? labtrakFindDraftRow(id) : null);
     if (cached) return { ...cached, _fc_table: 'field_tests' };
   } else {
-    const cached = (allSamples || []).find(r => r.id === id);
+    const cached = (allSamples || []).find(r => r.id === id)
+      || (typeof labtrakFindDraftRow === 'function' ? labtrakFindDraftRow(id) : null);
     if (cached) return { ...cached, _fc_table: 'samples' };
   }
   if (!db) return null;
@@ -34770,15 +34836,15 @@ async function fcFetchRecord(id, table) {
 
 function fcGetCachedDensityRecord() {
   if (activeFC_table === 'field_tests' && activeFC_sessionId) {
-    const r = (allFieldTests || []).find(x => x.id === activeFC_sessionId);
+    const r = (allFieldTests || []).find(x => x.id === activeFC_sessionId) || labtrakFindDraftRow(activeFC_sessionId);
     if (r) return { ...r, _fc_table: 'field_tests' };
   }
   if (activeFC_fieldTestId) {
-    const r = (allFieldTests || []).find(x => x.id === activeFC_fieldTestId);
+    const r = (allFieldTests || []).find(x => x.id === activeFC_fieldTestId) || labtrakFindDraftRow(activeFC_fieldTestId);
     if (r) return { ...r, _fc_table: 'field_tests' };
   }
   if (activeFC_table === 'samples' && activeFC_sessionId) {
-    const s = (allSamples || []).find(x => x.id === activeFC_sessionId);
+    const s = (allSamples || []).find(x => x.id === activeFC_sessionId) || labtrakFindDraftRow(activeFC_sessionId);
     if (s && (s.record_kind === 'density_test' || s.record_kind === 'linked' || s.nuclear_data || s.density_data || s.sample_type === 'density_test')) {
       return { ...s, _fc_table: 'samples' };
     }
@@ -34787,14 +34853,20 @@ function fcGetCachedDensityRecord() {
 }
 
 function fcGetCachedLinkedSample() {
+  const fromDraft = (id) => {
+    const row = typeof labtrakFindDraftRow === 'function' ? labtrakFindDraftRow(id) : null;
+    if (!row) return null;
+    if (row.sample_type || row.record_kind || row.test_category) return row;
+    return row;
+  };
   if (activeFC_linkedSampleId) {
-    return (allSamples || []).find(s => s.id === activeFC_linkedSampleId) || null;
+    return (allSamples || []).find(s => s.id === activeFC_linkedSampleId) || fromDraft(activeFC_linkedSampleId);
   }
   if (activeFC_table === 'samples' && activeFC_sessionId) {
-    return (allSamples || []).find(s => s.id === activeFC_sessionId) || null;
+    return (allSamples || []).find(s => s.id === activeFC_sessionId) || fromDraft(activeFC_sessionId);
   }
   const ft = fcGetCachedDensityRecord();
-  if (ft?.sample_id) return (allSamples || []).find(s => s.id === ft.sample_id) || null;
+  if (ft?.sample_id) return (allSamples || []).find(s => s.id === ft.sample_id) || fromDraft(ft.sample_id);
   return null;
 }
 
@@ -34847,19 +34919,22 @@ function fcUpdateTabStatusIndicators() {
   if (nuke) nuke.style.display = fcHasNuclearData(densityRec) ? '' : 'none';
 }
 
-async function fcTryInsert(table, record, requestedTestNo, category) {
+async function fcTryInsert(table, record, requestedTestNo, category, writeOpts) {
   let inserted = null;
   let lastError = null;
   let workingRecord = { ...record };
+  const offlineCreate = typeof labtrakSampleCreateIsOffline === 'function' && labtrakSampleCreateIsOffline();
   for (let attempt = 0; attempt < 5; attempt++) {
     const rec = { ...workingRecord };
-    if (attempt === 0 && requestedTestNo) rec.test_no = requestedTestNo;
-    else if (attempt > 0) {
-      const next = await getNextTestNumber(category);
-      if (next != null) rec.test_no = String(next);
+    if (!offlineCreate) {
+      if (attempt === 0 && requestedTestNo) rec.test_no = requestedTestNo;
+      else if (attempt > 0) {
+        const next = await getNextTestNumber(category);
+        if (next != null) rec.test_no = String(next);
+      }
     }
-    const { data, error, queued } = await dbWrite(table, 'insert', rec);
-    if (!error) { inserted = data; if (queued) showToast('Offline — session queued locally', 'info'); break; }
+    const { data, error, queued } = await dbWrite(table, 'insert', rec, null, writeOpts);
+    if (!error) { inserted = data; if (queued) inserted._offline = true; break; }
     lastError = error;
     const msg = (error.message || '').toLowerCase();
     if (fcIsSchemaCacheColumnError(error.message)) {
@@ -34890,11 +34965,16 @@ function fcGetCoreSessionDisplayNo() {
   return activeFC_coreNo || activeFC_testNo || '—';
 }
 
+function fcRowIsDraft(row) {
+  const Offline = labtrakOfflineApi();
+  return !!(Offline && Offline.isDraftRow(row));
+}
+
 function fcActivateSession({ intent, category, primary, table, linkedSample, fieldTest, coreNo }) {
   primary._fc_intent = intent;
   primary._fc_table = table;
   activeFC_sessionId = primary.id;
-  activeFC_testNo = primary.test_no;
+  activeFC_testNo = primary.test_no || '';
   activeFC_coreNo = intent === 'core'
     ? (coreNo || primary.core_no || primary.test_no || null)
     : null;
@@ -34902,15 +34982,16 @@ function fcActivateSession({ intent, category, primary, table, linkedSample, fie
   activeFC_linkedSampleId = linkedSample?.id || null;
   activeFC_fieldTestId = fieldTest?.id || (table === 'field_tests' ? primary.id : null);
   _fcIntent = intent;
+  const keepOffLiveList = (row) => fcRowIsDraft(row);
   if (table === 'samples') {
-    if (!(allSamples || []).find(s => s.id === primary.id)) allSamples.unshift(primary);
-  } else if (!(allFieldTests || []).find(r => r.id === primary.id)) {
+    if (!keepOffLiveList(primary) && !(allSamples || []).find(s => s.id === primary.id)) allSamples.unshift(primary);
+  } else if (!keepOffLiveList(primary) && !(allFieldTests || []).find(r => r.id === primary.id)) {
     allFieldTests.unshift(primary);
   }
-  if (linkedSample && !(allSamples || []).find(s => s.id === linkedSample.id)) {
+  if (linkedSample && !keepOffLiveList(linkedSample) && !(allSamples || []).find(s => s.id === linkedSample.id)) {
     allSamples.unshift(linkedSample);
   }
-  if (fieldTest && fieldTest.id !== primary.id && !(allFieldTests || []).find(r => r.id === fieldTest.id)) {
+  if (fieldTest && fieldTest.id !== primary.id && !keepOffLiveList(fieldTest) && !(allFieldTests || []).find(r => r.id === fieldTest.id)) {
     allFieldTests.unshift(fieldTest);
   }
   if (intent === 'core') fcLoadSessionCores(primary.id);
@@ -34944,16 +35025,20 @@ function updateFCSessionBanner() {
   const label  = document.getElementById('fc_session_testno');
   const meta   = document.getElementById('fc_session_meta');
   if (!banner || !label) return;
-  if (!activeFC_testNo) {
+  const header = fcGetCachedHeaderRecord();
+  const densityRec = fcGetCachedDensityRecord();
+  const linkedSample = fcGetCachedLinkedSample();
+  const draftOpen = fcRowIsDraft(header) || fcRowIsDraft(densityRec) || fcRowIsDraft(linkedSample);
+  if (!activeFC_sessionId && !activeFC_testNo) {
     banner.style.display = 'none';
     return;
   }
   banner.style.display = 'flex';
-  const header = fcGetCachedHeaderRecord();
-  const densityRec = fcGetCachedDensityRecord();
-  const linkedSample = fcGetCachedLinkedSample();
   const intent = _fcIntent || header?._fc_intent || fcIntentFromRecord(linkedSample || densityRec || header);
-  label.textContent = intent === 'core' ? ('Core #' + fcGetCoreSessionDisplayNo()) : activeFC_testNo;
+  if (intent === 'core') label.textContent = 'Core #' + fcGetCoreSessionDisplayNo();
+  else if (activeFC_testNo) label.textContent = activeFC_testNo;
+  else if (draftOpen) label.textContent = 'Assigned after push';
+  else label.textContent = '—';
 
   if (meta && header) {
     meta.innerHTML = [
@@ -35132,8 +35217,6 @@ function fcSetIntent(intent, fromRestore = false) {
 
 // ── Start a new field event (Option B) ───────────────────────
 async function startFC_Session() {
-  if (!db) { showToast('Not connected to database', 'error'); return; }
-
   const intent = (document.getElementById('fc_s_intent')?.value || _fcIntent || '').trim();
   if (!intent) { showToast('Select what you are doing (Density / Lab / Both)', 'error'); return; }
   if (intent === 'core' || fcCoreSessionOpen()) {
@@ -35144,8 +35227,11 @@ async function startFC_Session() {
 
   const category = (document.getElementById('fc_s_category')?.value || 'soil');
   const _tnEl    = document.getElementById('fc_s_testno');
-  const requestedTestNo = (_tnEl?.value || _tnEl?.placeholder || '').trim();
+  const offlineCreate = typeof labtrakSampleCreateIsOffline === 'function' && labtrakSampleCreateIsOffline();
+  const requestedTestNo = offlineCreate ? '' : (_tnEl?.value || _tnEl?.placeholder || '').trim();
   const today    = new Date().toISOString().slice(0,10);
+  const draftGroup = labtrakDraftGroup();
+  const writeOpts = { group: draftGroup };
 
   const headerData = {
     test_category: category,
@@ -35172,7 +35258,7 @@ async function startFC_Session() {
         ...headerData,
         field_workflow: intent === 'both' ? 'linked' : 'density_only',
         test_date: headerData.date_sampled,
-      }, requestedTestNo, category);
+      }, requestedTestNo, category, writeOpts);
     }
 
     if (intent === 'lab' || intent === 'both') {
@@ -35186,7 +35272,7 @@ async function startFC_Session() {
           : 'FC linked field event — density + lab bag.',
       };
       if (fieldTestRow?.id) samplePayload.field_test_id = fieldTestRow.id;
-      sampleRow = await fcTryInsert('samples', samplePayload, requestedTestNo, category);
+      sampleRow = await fcTryInsert('samples', samplePayload, requestedTestNo, category, writeOpts);
     }
 
     if (intent === 'density' && !fieldTestRow) {
@@ -35196,11 +35282,11 @@ async function startFC_Session() {
         status: 'pending',
         record_kind: 'density_test',
         remarks: 'FC density-only field event — not queued for lab.',
-      }, requestedTestNo, category);
+      }, requestedTestNo, category, writeOpts);
     }
 
     if (intent === 'both' && fieldTestRow && sampleRow) {
-      const { error } = await dbWrite('field_tests', 'update', { sample_id: sampleRow.id }, fieldTestRow.id);
+      const { error } = await dbWrite('field_tests', 'update', { sample_id: sampleRow.id }, fieldTestRow.id, writeOpts);
       if (!error) {
         fieldTestRow.sample_id = sampleRow.id;
         sampleRow.field_test_id = fieldTestRow.id;
@@ -35241,7 +35327,13 @@ async function startFC_Session() {
     fieldTest: fieldTestRow,
   });
 
-  showToast(`Test No. ${primary.test_no} started — ${intent === 'density' ? 'Density only' : intent === 'lab' ? 'Lab sample only' : 'Density + lab'} (${category})`, 'success');
+  const queuedPrimary = fcRowIsDraft(primary) || fcRowIsDraft(sampleRow) || fcRowIsDraft(fieldTestRow);
+  if (queuedPrimary) {
+    showToast('Saved on this device. Sample number fills in after a successful push.', 'info');
+    if (typeof renderLabtrakOfflineDrafts === 'function') renderLabtrakOfflineDrafts();
+  } else {
+    showToast(`Test No. ${primary.test_no} started — ${intent === 'density' ? 'Density only' : intent === 'lab' ? 'Lab sample only' : 'Density + lab'} (${category})`, 'success');
+  }
   if (typeof fieldGuideAdvanceTo === 'function') {
     if (intent === 'lab') fieldGuideAdvanceTo('lab-toggle');
     else fieldGuideAdvanceTo('lb68');
@@ -35597,6 +35689,10 @@ async function fcOnCategoryChange() {
   const input = document.getElementById('fc_s_testno');
   const hint  = document.getElementById('fc_s_testno_hint');
   if (!input) return;
+  if (typeof labtrakSampleCreateIsOffline === 'function' && labtrakSampleCreateIsOffline()) {
+    if (typeof syncLabtrakOfflineSampleNumberFields === 'function') syncLabtrakOfflineSampleNumberFields();
+    return;
+  }
   const next = await getNextTestNumber(cat);
   const suggested = next != null ? String(next) : '1';
   // Always update placeholder and hint with the suggested number
@@ -37054,19 +37150,116 @@ function offlineUpdateBanner() {
   } else {
     banner.classList.remove('visible');
   }
+  if (typeof renderLabtrakOfflineDrafts === 'function') renderLabtrakOfflineDrafts();
   updateSyncStatusChip();
+}
+
+function labtrakWriteIsOnline() {
+  return !!(navigator.onLine && db);
+}
+
+function labtrakDraftGroup(ops) {
+  return (ops && ops.group) || ('draft_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7));
+}
+
+function labtrakQueueSampleCreate(table, payload, opts) {
+  const Offline = labtrakOfflineApi();
+  const group = (opts && opts.group) || labtrakDraftGroup(opts);
+  const prepared = Offline
+    ? Offline.prepareQueuedInsert(table, payload, { group: group, id: opts && opts.id })
+    : { ...payload, id: (opts && opts.id) || ('OFFLINE_' + Date.now()), _offline: true, _awaiting_test_no: true };
+  prepared._draft_group = group;
+  return { table, payload: prepared, group };
+}
+
+function labtrakFindDraftRow(id) {
+  if (!id) return null;
+  const Offline = labtrakOfflineApi();
+  const ops = typeof offlineQueueGet === 'function' ? offlineQueueGet() : [];
+  const samples = Offline ? Offline.queuedDraftRows(ops, 'samples') : [];
+  const tests = Offline ? Offline.queuedDraftRows(ops, 'field_tests') : [];
+  return samples.concat(tests).find(r => String(r.id) === String(id)) || null;
+}
+
+function labtrakDraftNumberLabel(row) {
+  const Offline = labtrakOfflineApi();
+  if (Offline && Offline.hasSampleNumber(row)) return Offline.sampleNumberLabel(row);
+  return 'Assigned after push';
+}
+
+function renderLabtrakOfflineDrafts() {
+  const Offline = labtrakOfflineApi();
+  const ops = typeof offlineQueueGet === 'function' ? offlineQueueGet() : [];
+  const samples = Offline ? Offline.queuedDraftRows(ops, 'samples') : [];
+  const tests = Offline ? Offline.queuedDraftRows(ops, 'field_tests') : [];
+  const rows = samples.concat(tests).filter((row, idx, all) => all.findIndex(r => r.id === row.id) === idx);
+  const html = rows.length
+    ? rows.map(row => {
+        const where = [row.contract, row.location, row.material_type, row.sampled_by].filter(Boolean).join(' · ') || 'Field sample';
+        const cat = row.test_category === 'aggregate' ? 'Agg' : 'Soil';
+        return `<div class="lt-draft-row">
+          <div class="lt-draft-no">${labtrakDraftNumberLabel(row)}</div>
+          <div class="lt-draft-meta">${where} <span>${cat}</span></div>
+        </div>`;
+      }).join('')
+    : '';
+  [['fc_offline_drafts', 'fc_offline_drafts_list'], ['sl_offline_drafts', 'sl_offline_drafts_list']].forEach(([wrapId, listId]) => {
+    const wrap = document.getElementById(wrapId);
+    const list = document.getElementById(listId);
+    if (!wrap || !list) return;
+    if (!rows.length) { wrap.hidden = true; list.innerHTML = ''; return; }
+    wrap.hidden = false;
+    list.innerHTML = html;
+  });
+  syncLabtrakOfflineSampleNumberFields();
+}
+
+function labtrakSampleCreateIsOffline() {
+  return !labtrakWriteIsOnline() || _labtrakSourceState === 'error';
+}
+
+function syncLabtrakOfflineSampleNumberFields() {
+  const offline = labtrakSampleCreateIsOffline();
+  const fcInput = document.getElementById('fc_s_testno');
+  const fcHint = document.getElementById('fc_s_testno_hint');
+  const fcNote = document.getElementById('fc_s_testno_offline');
+  if (fcInput) {
+    fcInput.disabled = offline;
+    if (offline) {
+      fcInput.value = '';
+      fcInput.placeholder = 'Assigned after push';
+      delete fcInput.dataset.userTouched;
+    }
+  }
+  if (fcHint) fcHint.textContent = offline ? '(assigned after push)' : fcHint.textContent;
+  if (fcNote) fcNote.style.display = offline ? '' : 'none';
+  const slInput = document.getElementById('sl_ns_testno');
+  const slHint = document.getElementById('sl_ns_testno_hint');
+  const slNote = document.getElementById('sl_ns_testno_offline');
+  if (slInput) {
+    slInput.disabled = offline;
+    if (offline) {
+      slInput.value = '';
+      slInput.placeholder = 'Assigned after push';
+    }
+  }
+  if (slHint && offline) slHint.textContent = '(assigned after push)';
+  if (slNote) slNote.style.display = offline ? '' : 'none';
+  const slBtn = document.getElementById('sl_ns_submit_btn');
+  if (slBtn && !slBtn.disabled) slBtn.textContent = offline ? 'SAVE DRAFT' : '＋ CREATE SAMPLE';
 }
 
 // ── Offline-aware DB wrapper ────────────────────────────────────
 // Returns { data, error, queued } — queued=true means saved locally
-async function dbWrite(table, op, payload, matchId) {
+async function dbWrite(table, op, payload, matchId, writeOpts) {
   let body = payload;
   if (table === 'core_drills') body = fcSanitizeCoreDrillPayload(payload);
   else if (table === 'field_tests' && op === 'insert') body = fcSanitizeFieldTestInsertPayload(payload);
   else if (table === 'samples') body = fcSanitizeSampleInsertPayload(payload);
   body = labtrakStampRow(body, op === 'insert');
+  const Offline = labtrakOfflineApi();
   const sel = table === 'core_drills' ? FC_CORE_DRILL_SELECT : '*';
-  if (navigator.onLine && db) {
+  if (labtrakWriteIsOnline()) {
     try {
       let result;
       if (op === 'insert') {
@@ -37086,11 +37279,20 @@ async function dbWrite(table, op, payload, matchId) {
       // Network failure — fall through to queue
     }
   }
-  // Offline or network error — queue it
-  const tempId = matchId || ('OFFLINE_' + Date.now() + '_' + Math.random().toString(36).slice(2,7));
-  offlineQueueAdd({ table, op, payload: body, matchId: matchId || tempId, tempId });
-  // Return a fake success with a temp object so the UI can continue
-  const fakeData = { ...body, id: tempId, _offline: true };
+  // Offline or network error — queue it. Sample numbers wait for a successful push.
+  if (op === 'insert' && Offline && Offline.usesLabSampleNumber(table)) {
+    const prepared = labtrakQueueSampleCreate(table, body, writeOpts);
+    body = prepared.payload;
+    writeOpts = Object.assign({}, writeOpts || {}, { group: prepared.group });
+  } else if (op === 'insert' && Offline && !body.id) {
+    body.id = Offline.newId();
+  }
+  const stableId = (body && body.id) || matchId || (Offline ? Offline.newId() : ('OFFLINE_' + Date.now()));
+  offlineQueueAdd({
+    table, op, payload: body, matchId: matchId || stableId, tempId: stableId,
+    group: writeOpts && writeOpts.group
+  });
+  const fakeData = { ...body, id: stableId, _offline: true };
   offlineUpdateBanner();
   return { data: fakeData, error: null, queued: true };
 }
@@ -37115,6 +37317,69 @@ window.addEventListener('offline', () => {
   showToast('Gone offline — changes will queue locally', 'info');
 });
 
+async function labtrakAssignNumberForPush(op, assignedByGroup) {
+  const Offline = labtrakOfflineApi();
+  const payload = op.payload || {};
+  const group = op.group || payload._draft_group;
+  if (group && assignedByGroup[group]) return assignedByGroup[group];
+  if (Offline && Offline.hasSampleNumber(payload)) return Offline.sampleNumberLabel(payload);
+  const category = payload.test_category || 'soil';
+  let next = null;
+  if (typeof getNextTestNumber === 'function') {
+    try { next = await getNextTestNumber(category); } catch (e) { next = null; }
+  }
+  const n = next == null ? '' : String(next);
+  if (group && n) assignedByGroup[group] = n;
+  return n;
+}
+
+function labtrakIsDuplicateNumberError(error) {
+  const msg = String((error && (error.message || error.details || error.code)) || '').toLowerCase();
+  return msg.includes('duplicate') || msg.includes('unique') || msg.includes('conflict');
+}
+
+async function labtrakPushQueuedInsert(op, assignedByGroup) {
+  const Offline = labtrakOfflineApi();
+  let payload = op.table === 'core_drills'
+    ? fcSanitizeCoreDrillPayload(op.payload)
+    : (op.table === 'field_tests')
+      ? fcSanitizeFieldTestInsertPayload(op.payload)
+      : (op.table === 'samples')
+        ? fcSanitizeSampleInsertPayload(op.payload)
+        : { ...op.payload };
+  payload = labtrakStampRow(payload, true);
+  const sel = op.table === 'core_drills' ? FC_CORE_DRILL_SELECT : '*';
+  const needsNumber = Offline && Offline.usesLabSampleNumber(op.table);
+  let lastError = null;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    let assigned = '';
+    if (needsNumber) {
+      if (attempt === 0) assigned = await labtrakAssignNumberForPush(op, assignedByGroup);
+      else {
+        const category = (op.payload && op.payload.test_category) || 'soil';
+        const next = typeof getNextTestNumber === 'function' ? await getNextTestNumber(category) : null;
+        assigned = next == null ? '' : String(Number(next) + (attempt - 1));
+        const group = op.group || (op.payload && op.payload._draft_group);
+        if (group) assignedByGroup[group] = assigned;
+      }
+      payload = Offline.preparePushInsert(payload, assigned);
+    } else {
+      payload = Offline ? Offline.preparePushInsert(payload, payload.test_no) : payload;
+      delete payload._offline;
+    }
+    let result = await db.from(op.table).insert(payload).select(sel).single();
+    if (result.error && labtrakActorColumnMissing(result.error)) {
+      payload = labtrakStripActorCols(payload);
+      result = await db.from(op.table).insert(payload).select(sel).single();
+    }
+    if (!result.error) return { data: result.data, error: null };
+    lastError = result.error;
+    if (needsNumber && labtrakIsDuplicateNumberError(result.error)) continue;
+    return { data: null, error: result.error };
+  }
+  return { data: null, error: lastError };
+}
+
 async function offlineSync() {
   if (!navigator.onLine || !db) {
     showToast('Still offline — will retry when connected', 'error');
@@ -37128,6 +37393,8 @@ async function offlineSync() {
   let synced = 0, failed = 0;
   const remaining = [];
   const idMap = {}; // tempId → real Supabase id
+  const assignedByGroup = {};
+  const Offline = labtrakOfflineApi();
 
   // Sort: inserts before updates so temp IDs can be resolved
   const inserts = q.filter(op => op.op === 'insert');
@@ -37150,18 +37417,19 @@ async function offlineSync() {
 
       let result;
       if (op.op === 'insert') {
-        // Remove temp id from payload — Supabase generates real one
-        delete payload.id;
-        delete payload._offline;
-        result = await db.from(op.table).insert(payload).select(sel).single();
+        result = await labtrakPushQueuedInsert(op, assignedByGroup);
       } else {
-        if (!realMatchId || (typeof realMatchId === 'string' && realMatchId.startsWith('OFFLINE_'))) {
-          // Can't update without a real ID — skip for now
+        if (!realMatchId || (typeof realMatchId === 'string' && (realMatchId.startsWith('OFFLINE_') || (Offline && Offline.isTempId(realMatchId))))) {
           remaining.push(op);
           continue;
         }
         delete payload._offline;
+        delete payload._awaiting_test_no;
         result = await db.from(op.table).update(payload).eq('id', realMatchId).select(sel).single();
+        if (result.error && labtrakActorColumnMissing(result.error)) {
+          payload = labtrakStripActorCols(payload);
+          result = await db.from(op.table).update(payload).eq('id', realMatchId).select(sel).single();
+        }
       }
 
       if (result.error) {
@@ -37170,17 +37438,23 @@ async function offlineSync() {
         remaining.push(op);
       } else {
         synced++;
-        // If this was an insert, map temp id → real id for subsequent ops
-        if (op.op === 'insert' && op.tempId && result.data?.id) {
-          idMap[op.tempId] = result.data.id;
-          if (activeFC_sessionId === op.tempId) activeFC_sessionId = result.data.id;
-          if (activeFC_linkedSampleId === op.tempId) activeFC_linkedSampleId = result.data.id;
-          if (activeFC_fieldTestId === op.tempId) activeFC_fieldTestId = result.data.id;
-          if (op.table === 'field_tests') {
-            allFieldTests = (allFieldTests || []).map(r => r.id === op.tempId ? result.data : r);
-          } else if (op.table === 'samples') {
-            allSamples = (allSamples || []).map(s => s.id === op.tempId ? result.data : s);
+        const live = result.data || {};
+        const localId = op.tempId || (op.payload && op.payload.id) || op.matchId;
+        if (op.op === 'insert' && localId && live.id) {
+          idMap[localId] = live.id;
+          if (activeFC_sessionId === localId) activeFC_sessionId = live.id;
+          if (activeFC_linkedSampleId === localId) activeFC_linkedSampleId = live.id;
+          if (activeFC_fieldTestId === localId) activeFC_fieldTestId = live.id;
+          if (typeof activeFC_testNo !== 'undefined' && (live.test_no || live.test_no === '')) {
+            activeFC_testNo = live.test_no || activeFC_testNo;
           }
+        }
+        if (op.table === 'field_tests' && live.id) {
+          const idx = (allFieldTests || []).findIndex(r => r.id === localId || r.id === live.id);
+          if (idx >= 0) allFieldTests[idx] = live;
+        } else if (op.table === 'samples' && live.id) {
+          const idx = (allSamples || []).findIndex(s => s.id === localId || s.id === live.id);
+          if (idx >= 0) allSamples[idx] = live;
         }
       }
     } catch (e) {
@@ -37193,10 +37467,12 @@ async function offlineSync() {
   offlineQueueSave(remaining);
 
   if (synced > 0 && failed === 0) {
-    showToast(`✅ Synced ${synced} record${synced>1?'s':''} to server`, 'success');
-    // Reload data to get server state
+    const numbers = Object.values(assignedByGroup).filter(Boolean);
+    const numberNote = numbers.length === 1 ? ` Sample number ${numbers[0]} is on that record.` : '';
+    showToast(`✅ Synced ${synced} record${synced>1?'s':''} to server.${numberNote}`, 'success');
     if (typeof loadSamples === 'function') loadSamples();
     if (typeof pullAndMergeConcreteSets === 'function') pullAndMergeConcreteSets();
+    if (typeof updateFCSessionBanner === 'function') updateFCSessionBanner();
   } else if (synced > 0 && failed > 0) {
     showToast(`Synced ${synced}, failed ${failed} — will retry`, 'info');
   } else if (failed > 0) {
@@ -56224,9 +56500,10 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   </div>
 </div>
 <script src="js/labtrak-glossary.js?v=20261204c"></script>
+<script src="js/labtrak-offline-samples.js?v=20261207a"></script>
 <script src="js/next-sample.js?v=20261123b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
-<script src="js/hand-sheet-page.js?v=20261204c"></script>
+<script src="js/hand-sheet-page.js?v=20261207a"></script>
 <script>
 (function () {
   function paintLabTrakLockup() {

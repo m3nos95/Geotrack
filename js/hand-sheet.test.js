@@ -152,7 +152,7 @@ assert.ok(/hsConfirmRead\(\)/.test(html));
 assert.ok(/js\/next-sample\.js\?v=20261123b/.test(html));
 assert.ok(/js\/labtrak-glossary\.js\?v=20261204c/.test(html));
 assert.ok(/js\/hand-sheet\.js\?v=20261204a/.test(html));
-assert.ok(/js\/hand-sheet-page\.js\?v=20261204c/.test(html));
+assert.ok(/js\/hand-sheet-page\.js\?v=20261207a/.test(html));
 assert.ok(/claude-sonnet-5-5/.test(page));
 assert.ok(!/claude-sonnet-4-20250514/.test(page + edge));
 assert.ok(/sheetReaderError/.test(page));
