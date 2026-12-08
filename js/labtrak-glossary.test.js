@@ -239,7 +239,7 @@ assert.ok(/id="gl_term"/.test(html));
 assert.ok(/id="gl_kind"/.test(html));
 assert.ok(/glossaryAddTerm\(\)/.test(html));
 assert.ok(/glossaryRefreshFromLabTrak\(\)/.test(html));
-assert.ok(/js\/labtrak-glossary\.js\?v=20261208a/.test(html));
+assert.ok(/js\/labtrak-glossary\.js\?v=20261208b/.test(html));
 assert.ok(/glossaryFetchReportStores/.test(html));
 assert.ok(/glossarySelectPages\('samples'/.test(html));
 assert.ok(/glossarySelectPages\('field_tests'/.test(html));
