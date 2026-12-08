@@ -89,6 +89,8 @@ seeds.forEach(function (row) {
 assert.ok(kinds.contract.indexOf('T202270302') >= 0);
 assert.ok(kinds.contractor.indexOf('Allan Myers') >= 0);
 assert.ok(kinds.project.indexOf('NH-2024-1') >= 0);
+assert.ok(kinds.road.indexOf('SR 1') >= 0);
+assert.ok(kinds.project.indexOf('SR 1') >= 0);
 assert.ok(kinds.technician.indexOf('John Smith') >= 0);
 assert.ok(kinds.technician.indexOf('Maria Garcia') >= 0);
 assert.ok(kinds.source.indexOf('York - Principio') >= 0);
@@ -156,10 +158,53 @@ assert.ok(termsOf('technician', fromConcrete).indexOf('Chen') >= 0);
 assert.ok(termsOf('material', fromConcrete).indexOf('Riverside') >= 0);
 assert.ok(termsOf('material', fromConcrete).indexOf('ESSG York Sand') >= 0);
 
+const fromProject = glossary.collectFromProject({
+  contract: 'T201709502',
+  road: 'Proposed Willow Grove Road',
+  contractor: 'Allan Myers',
+  fa_project: 'ESTP-K029(07)',
+  description: 'Willow Grove widening',
+  material_type: 'GABC',
+  location: 'should-not-exist-on-projects',
+  project_manager: 'pm-user-id-not-a-term',
+  email_distribution: 'jsmith@deldot.gov',
+  reported_by: 'Wieczorek'
+});
+assert.ok(termsOf('contract', fromProject).indexOf('T201709502') >= 0);
+assert.ok(termsOf('road', fromProject).indexOf('Proposed Willow Grove Road') >= 0);
+assert.ok(termsOf('project', fromProject).indexOf('Proposed Willow Grove Road') >= 0);
+assert.ok(termsOf('contractor', fromProject).indexOf('Allan Myers') >= 0);
+assert.ok(termsOf('project', fromProject).indexOf('ESTP-K029(07)') >= 0);
+assert.ok(termsOf('project', fromProject).indexOf('Willow Grove widening') >= 0);
+assert.ok(termsOf('material', fromProject).indexOf('GABC') >= 0);
+assert.ok(termsOf('location', fromProject).length === 0);
+assert.ok(termsOf('technician', fromProject).indexOf('Wieczorek') >= 0);
+assert.ok(termsOf('technician', fromProject).indexOf('pm-user-id-not-a-term') < 0);
+assert.ok(fromProject.every(function (row) { return row.term !== 'jsmith@deldot.gov'; }));
+assert.deepStrictEqual(glossary.collectFromProject({ deleted_at: '2026-12-08', contract: 'T201709502' }), []);
+assert.strictEqual(glossary.CLOSE, 0.78);
+assert.strictEqual(glossary.SUGGEST, 0.62);
+assert.strictEqual(glossary.RECENT_BOOST, 0.12);
+
 const preSql = html.split('<pre id="glossarySql"')[1].split('</pre>')[0].replace(/^[^>]*>/, '');
 assert.ok(preSql.indexOf('CREATE TABLE IF NOT EXISTS public.labtrak_glossary') >= 0);
 assert.ok(preSql.indexOf('labtrak_glossary_refresh') >= 0);
 assert.strictEqual(preSql.replace(/\s+/g, ' ').trim(), sql.replace(/\s+/g, ' ').trim());
+
+const projectSql = fs.readFileSync(path.join(root, 'supabase/migrations/20261208_labtrak_glossary_project.sql'), 'utf8');
+const preProjectSql = html.split('<pre id="glossaryProjectSql"')[1].split('</pre>')[0].replace(/^[^>]*>/, '');
+assert.strictEqual(preProjectSql.replace(/\s+/g, ' ').trim(), projectSql.replace(/\s+/g, ' ').trim());
+assert.ok(/labtrak_glossary_from_project/.test(projectSql));
+assert.ok(/trg_labtrak_glossary_project/.test(projectSql));
+assert.ok(/NEW\.contract/.test(projectSql));
+assert.ok(/NEW\.road/.test(projectSql));
+assert.ok(/NEW\.contractor/.test(projectSql));
+assert.ok(/NEW\.fa_project/.test(projectSql));
+assert.ok(!/NEW\.location/.test(projectSql));
+assert.ok(!/NEW\.project_manager/.test(projectSql));
+assert.ok(!/NEW\.email_distribution/.test(projectSql));
+assert.ok(!/borelog_/i.test(projectSql));
+assert.ok(!/field_tests/.test(projectSql));
 
 assert.ok(/CREATE TABLE IF NOT EXISTS public\.labtrak_glossary/.test(sql));
 assert.ok(/st_current_role\(\)/.test(sql));
@@ -182,7 +227,13 @@ assert.ok(/id="glossarySqlSection"/.test(html));
 assert.ok(/Copy Glossary SQL/.test(html));
 assert.ok(/copyGlossarySql\(\)/.test(html));
 assert.ok(/20261204_labtrak_glossary\.sql/.test(html));
+assert.ok(/20261208_labtrak_glossary_project\.sql/.test(html));
 assert.ok(/id="glossarySql"/.test(html));
+assert.ok(/id="glossaryProjectSql"/.test(html));
+assert.ok(/fetchGlossarySqlPart/.test(html));
+assert.ok(/glossaryRememberProject/.test(html));
+assert.ok(/await glossaryRememberProject\(data\)/.test(html));
+assert.ok(/available from the jump/.test(html));
 assert.ok(/id="glossaryTermList"/.test(html));
 assert.ok(/id="gl_term"/.test(html));
 assert.ok(/id="gl_kind"/.test(html));

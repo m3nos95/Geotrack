@@ -413,6 +413,26 @@
     addSeed(rows, 'material', blob.material_type || blob.agg_type);
   }
 
+  function harvestProject(rows, p) {
+    if (!p || p.deleted_at) return;
+    addSeed(rows, 'contract', p.contract);
+    addSeed(rows, 'road', p.road);
+    addSeed(rows, 'project', p.road);
+    addSeed(rows, 'contractor', p.contractor);
+    addSeed(rows, 'project', p.fa_project);
+    addSeed(rows, 'project', p.description);
+    addSeed(rows, 'material', p.material_type);
+    harvestTechs(rows, p);
+  }
+
+  function collectFromProject(p) {
+    const rows = [];
+    rows._seen = {};
+    harvestProject(rows, p);
+    delete rows._seen;
+    return rows;
+  }
+
   function harvestSample(rows, s) {
     if (!s || s.deleted_at) return;
     addSeed(rows, 'contract', s.contract);
@@ -493,16 +513,7 @@
     ['209B', '209C', 'GABC', 'Crushed Concrete', 'Millings', '#3', '#8', '#57', 'CBF', 'CBF Light'].forEach(function (t) {
       addSeed(rows, 'material', t);
     });
-    (src.projects || []).forEach(function (p) {
-      if (!p || p.deleted_at) return;
-      addSeed(rows, 'contract', p.contract);
-      addSeed(rows, 'project', p.fa_project);
-      addSeed(rows, 'project', p.description);
-      addSeed(rows, 'contractor', p.contractor);
-      addSeed(rows, 'road', p.road);
-      addSeed(rows, 'material', p.material_type);
-      harvestTechs(rows, p);
-    });
+    (src.projects || []).forEach(function (p) { harvestProject(rows, p); });
     (src.samples || []).forEach(function (s) { harvestSample(rows, s); });
     (src.fieldTests || []).forEach(function (t) { harvestFieldTest(rows, t); });
     (src.cores || src.coreDrills || []).forEach(function (c) { harvestCore(rows, c); });
@@ -687,7 +698,9 @@
     matchField: matchField,
     applyToValues: applyToValues,
     collectFromLabTrak: collectFromLabTrak,
+    collectFromProject: collectFromProject,
     collectFromReports: collectFromReports,
+    mergeTermRows: mergeTermRows,
     collectRecentForTech: collectRecentForTech,
     recentReportsForTech: recentReportsForTech,
     techNamesFrom: techNamesFrom,
