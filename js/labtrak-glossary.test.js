@@ -188,13 +188,13 @@ assert.ok(/id="gl_term"/.test(html));
 assert.ok(/id="gl_kind"/.test(html));
 assert.ok(/glossaryAddTerm\(\)/.test(html));
 assert.ok(/glossaryRefreshFromLabTrak\(\)/.test(html));
-assert.ok(/js\/labtrak-glossary\.js\?v=20261204c/.test(html));
+assert.ok(/js\/labtrak-glossary\.js\?v=20261208a/.test(html));
 assert.ok(/glossaryFetchReportStores/.test(html));
 assert.ok(/glossarySelectPages\('samples'/.test(html));
 assert.ok(/glossarySelectPages\('field_tests'/.test(html));
 assert.ok(/glossarySelectPages\('concrete_sets'/.test(html));
 assert.ok(/saved soil, field, and concrete reports/.test(html));
-assert.ok(/js\/hand-sheet-page\.js\?v=20261207d/.test(html));
+assert.ok(/js\/hand-sheet-page\.js\?v=20261208a/.test(html));
 assert.ok(/js\/hand-sheet\.js\?v=20261204a/.test(html));
 assert.ok(/glossarySqlSection/.test(html));
 assert.ok(/showGlossarySection/.test(html));
@@ -295,7 +295,62 @@ const emptyGlossaryStillScores = glossary.applyToValues(sheets.fieldsOf(soil), {
 assert.strictEqual(emptyGlossaryStillScores.values.contract, 'T201512101');
 assert.ok(emptyGlossaryStillScores.matches.contract.recent);
 
-assert.ok(/Every field is scored against the shared glossary/.test(page));
+assert.ok(/more likely than not/.test(page));
+assert.ok(/If the handwritten read is clear, it is kept/.test(page));
+assert.ok(/Recent samples do not override a clear read/.test(page));
+assert.ok(/more likely than not/.test(html));
+assert.ok(/A clear handwritten read is kept/.test(html));
 assert.ok(/window\.glossaryStoresFromPage/.test(html));
+
+assert.strictEqual(glossary.MAJORITY, 0.5);
+assert.ok(glossary.ocrEquivalent('T2O227O3O2', 'T202270302'));
+assert.ok(glossary.ocrEquivalent('T2015121O1', 'T201512101'));
+assert.ok(!glossary.ocrEquivalent('T201709502', 'T201609002'));
+assert.ok(glossary.isClearRead('T201709502', 'T201609002'));
+assert.ok(!glossary.isClearRead('T2O227O3O2', 'T202270302'));
+assert.ok(!glossary.isClearRead('T20227030', 'T202270302'));
+assert.ok(glossary.isClearRead('209F', '209C'));
+assert.ok(!glossary.glossaryMoreLikelyThanNot('T201709502', 'T201609002', 0.8));
+assert.ok(glossary.glossaryMoreLikelyThanNot('T20227030', 'T202270302', 0.9));
+assert.ok(!glossary.glossaryMoreLikelyThanNot('T20227030', 'T202270302', 0.5));
+
+const shelineClear = glossary.matchField('T201709502', ['T201609002', 'T201709502']);
+assert.strictEqual(shelineClear.term, 'T201709502');
+assert.strictEqual(shelineClear.used, false);
+assert.strictEqual(shelineClear.status, 'exact');
+
+const shelineRecent = glossary.matchField('T201709502', ['T201609002'], ['T201609002']);
+assert.strictEqual(shelineRecent.term, 'T201609002');
+assert.strictEqual(shelineRecent.recent, true);
+assert.ok(shelineRecent.score > glossary.MAJORITY);
+assert.ok(shelineRecent.score + glossary.RECENT_BOOST > 0.9);
+assert.notStrictEqual(shelineRecent.status, 'close');
+assert.strictEqual(shelineRecent.used, false, 'recent-sample boost must not override a clear contract read');
+
+const shelineSoil = glossary.applyToValues(sheets.fieldsOf(soil), {
+  contract: 'T201709502',
+  technician: 'Sheline',
+  material: '209F'
+}, [
+  { kind: 'contract', term: 'T201609002', active: true },
+  { kind: 'contract', term: 'T201709501', active: true },
+  { kind: 'material', term: '209C', active: true },
+  { kind: 'technician', term: 'Sheline', active: true }
+], {
+  recentRows: [
+    { kind: 'contract', term: 'T201609002', active: true },
+    { kind: 'material', term: '209C', active: true },
+    { kind: 'technician', term: 'Sheline', active: true }
+  ]
+});
+assert.strictEqual(shelineSoil.values.contract, 'T201709502');
+assert.strictEqual(shelineSoil.matches.contract.used, false);
+assert.ok(glossary.noteForMatch(shelineSoil.matches.contract).indexOf('used T201609002') < 0);
+assert.strictEqual(shelineSoil.values.material, '209F');
+assert.strictEqual(shelineSoil.matches.material.used, false);
+
+const ocrStillFolds = glossary.matchField('T2O227O3O2', ['T202270302'], ['T201609002']);
+assert.strictEqual(ocrStillFolds.term, 'T202270302');
+assert.ok(ocrStillFolds.used);
 
 console.log('labtrak-glossary tests passed');

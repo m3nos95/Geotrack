@@ -2,6 +2,10 @@
  * Shared LabTrak report glossary: known contract numbers, sources,
  * contractors, technician names, project names, and similar terms.
  * Photo-to-text scores a raw read against terms for that field kind.
+ * A glossary term replaces a field only when it is more likely than not
+ * (strictly above 50%). A clear handwritten read is kept. Recent-sample
+ * boost ranks glossary terms; it does not override a clear read. OCR 0/O
+ * and 1/I still fold.
  */
 (function (root, factory) {
   const api = factory();
@@ -68,6 +72,7 @@
 
   const CLOSE = 0.78;
   const SUGGEST = 0.62;
+  const MAJORITY = 0.5;
   const RECENT_BOOST = 0.12;
   const RECENT_LIMIT = 40;
   const SKIP = { 'n/a': 1, na: 1, none: 1, tbd: 1, '-': 1, '—': 1, '--': 1, '.': 1 };
@@ -168,14 +173,43 @@
     return n.charAt(0) || '';
   }
 
-  function closeEnoughToUse(raw, term, score) {
-    if (score >= 0.999) return true;
+  function ocrEquivalent(raw, term) {
     const oRaw = ocrFold(raw);
     const oTerm = ocrFold(term);
     if (oRaw && oTerm && oRaw === oTerm) return true;
     const cRaw = compact(raw);
     const cTerm = compact(term);
-    if (cRaw && cTerm && cRaw === cTerm) return true;
+    return !!(cRaw && cTerm && cRaw === cTerm);
+  }
+
+  function digitCount(value) {
+    return (compact(value).match(/[0-9]/g) || []).length;
+  }
+
+  function isClearRead(raw, term) {
+    if (ocrEquivalent(raw, term)) return false;
+    if (digitCount(raw) < 3 || digitCount(term) < 3) return false;
+    const cRaw = compact(raw);
+    const cTerm = compact(term);
+    const oRaw = ocrFold(raw);
+    const oTerm = ocrFold(term);
+    if (!cRaw || !cTerm) return true;
+    if (cRaw.length !== cTerm.length && (!oRaw || !oTerm || oRaw.length !== oTerm.length)) {
+      return false;
+    }
+    return true;
+  }
+
+  function glossaryMoreLikelyThanNot(raw, term, score) {
+    const glossaryMass = score;
+    const keepMass = isClearRead(raw, term) ? 1 : 0;
+    return glossaryMass > keepMass && glossaryMass > MAJORITY;
+  }
+
+  function closeEnoughToUse(raw, term, score) {
+    if (score >= 0.999) return true;
+    if (ocrEquivalent(raw, term)) return true;
+    if (!glossaryMoreLikelyThanNot(raw, term, score)) return false;
     return score >= CLOSE && leadChar(raw) === leadChar(term);
   }
 
@@ -255,13 +289,14 @@
       const term = pool[i];
       const score = scorePair(text, term);
       const recent = !!pref[normalize(term)];
+      // Boost ranks glossary terms only. Replacement uses unboosted `score`.
       const effective = score + (recent ? RECENT_BOOST : 0);
       const candidate = matchCandidate(text, term, score, recent);
       if (effective > bestAnyEff) {
         bestAny = candidate;
         bestAnyEff = effective;
       }
-      if (closeEnoughToUse(text, term, score) || score >= 0.999) {
+      if (closeEnoughToUse(text, term, score)) {
         if (effective > bestUsableEff) {
           bestUsable = candidate;
           bestUsableEff = effective;
@@ -639,11 +674,15 @@
     FIELD_KIND: FIELD_KIND,
     CLOSE: CLOSE,
     SUGGEST: SUGGEST,
+    MAJORITY: MAJORITY,
     RECENT_BOOST: RECENT_BOOST,
     RECENT_LIMIT: RECENT_LIMIT,
     kindForField: kindForField,
     normalize: normalize,
     ocrFold: ocrFold,
+    ocrEquivalent: ocrEquivalent,
+    isClearRead: isClearRead,
+    glossaryMoreLikelyThanNot: glossaryMoreLikelyThanNot,
     scorePair: scorePair,
     matchField: matchField,
     applyToValues: applyToValues,
