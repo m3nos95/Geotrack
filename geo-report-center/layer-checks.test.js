@@ -93,6 +93,48 @@ check('a drive row follows the saved set, and an unsaved browser follows what is
   assert.strictEqual(Layers.catalogChecked(['soils'], 'soils_2.geojson', false), true);
 });
 
+check('restore plan loads small checked files first and leaves statewide GeoJSON on Drive', () => {
+  const catalog = [
+    { id: 's1', name: 'soils.geojson', size: 2000000000 },
+    { id: 's2', name: 'soils_2.geojson', size: 2000000000 },
+    { id: 'f', name: 'flood.geojson', size: 900000000 },
+    { id: 'w', name: 'dgir_wells.json', size: 4000 },
+    { id: 'b', name: 'deldot_bridges.json', size: 800000 },
+    { id: 'm', name: 'nrcs_de_by_mukey.json', size: 20 * 1024 * 1024 }
+  ];
+  const plan = Layers.restorePlan(catalog, ['soils', 'flood', 'dgir_wells', 'deldot_bridges', 'nrcs_de_by_mukey']);
+  assert.deepStrictEqual(plan.now.map(f => f.id), ['w', 'b']);
+  assert.deepStrictEqual(plan.later.map(f => f.id), ['m']);
+  assert.ok(plan.tooLarge.some(f => f.id === 's1'));
+  assert.ok(plan.tooLarge.some(f => f.id === 's2'));
+  assert.ok(plan.tooLarge.some(f => f.id === 'f'));
+  assert.strictEqual(Layers.shouldAutoLoad(catalog[0]), false);
+  assert.strictEqual(Layers.shouldAutoLoad(catalog[3]), true);
+  assert.strictEqual(Layers.canDrawInBrowser(catalog[0]), false);
+  assert.strictEqual(Layers.canDrawInBrowser(catalog[5]), true);
+  assert.deepStrictEqual(Layers.restorePlan(catalog, null), { now: [], later: [], tooLarge: [] });
+  assert.deepStrictEqual(Layers.filesToLoad(catalog, ['soils']).map(f => f.id), ['s1', 's2']);
+});
+
+check('runPool keeps a concurrency cap and still finishes every item', async () => {
+  let active = 0;
+  let peak = 0;
+  const seen = [];
+  await Layers.runPool([1, 2, 3, 4, 5], 2, async (n) => {
+    active += 1;
+    if (active > peak) peak = active;
+    await new Promise(r => setTimeout(r, 20));
+    seen.push(n);
+    active -= 1;
+    return n * 10;
+  }).then((results) => {
+    assert.deepStrictEqual(results, [10, 20, 30, 40, 50]);
+  });
+  assert.ok(peak <= 2, 'peak concurrency was ' + peak);
+  assert.deepStrictEqual(seen.slice().sort(), [1, 2, 3, 4, 5]);
+  assert.deepStrictEqual(await Layers.runPool([], 3, async () => 1), []);
+});
+
 (async () => {
   let failed = 0;
   for (const t of tests) {
