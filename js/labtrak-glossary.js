@@ -213,9 +213,21 @@
     return score >= CLOSE && leadChar(raw) === leadChar(term);
   }
 
+  function looksLikeStation(term) {
+    const t = String(term == null ? '' : term).replace(/\s+/g, ' ').trim();
+    if (!t) return false;
+    // Highway station: 129+88, 12+50.25, STA 129+88
+    if (/\d+\s*\+\s*\d{2}(?:\.\d+)?/.test(t)) return true;
+    // Offset plus left/right of centerline: 2' RCL, 4 ft LT of CL, 2' R of C.L.
+    if (/\d+(?:\.\d+)?\s*(?:['′]|ft|feet|in|inch(?:es)?)\s*(?:[lr]\s*c\.?\s*l\.?|[lr]cl|[lr]t\b|[lr]\b|left|right)/i.test(t)) return true;
+    if (/\b(?:[lr]\s*c\.?\s*l\.?|[lr]cl)\b/i.test(t)) return true;
+    if (/\b(?:left|right|lt|rt|[lr])\s+(?:of\s+)?(?:c\.?\s*l\.?|center\s*line|centre\s*line)\b/i.test(t)) return true;
+    return false;
+  }
+
   function usableTerm(term) {
     const n = normalize(term);
-    return n.length >= 2 && n.length <= 160 && !SKIP[n];
+    return n.length >= 2 && n.length <= 160 && !SKIP[n] && !looksLikeStation(term);
   }
 
   function rowId(kind, term) {
@@ -413,7 +425,7 @@
     addSeed(rows, 'project', blob.fa_project || blob.fa);
     addSeed(rows, 'contractor', blob.contractor);
     addSeed(rows, 'road', blob.road);
-    addSeed(rows, 'location', blob.location || blob.station);
+    addSeed(rows, 'location', blob.location);
     addSeed(rows, 'source', blob.material_source || blob.source);
     addSeed(rows, 'material', blob.material_type || blob.agg_type || blob.material);
   }
@@ -472,7 +484,7 @@
     if (!c) return;
     addSeed(rows, 'contract', c.contract);
     addSeed(rows, 'road', c.road);
-    addSeed(rows, 'location', c.location || c.station);
+    addSeed(rows, 'location', c.location);
     addSeed(rows, 'material', c.layer_type);
     harvestTechs(rows, c);
   }
@@ -713,6 +725,7 @@
     nameMatches: nameMatches,
     makeRow: makeRow,
     rowId: rowId,
+    looksLikeStation: looksLikeStation,
     usableTerm: usableTerm,
     formatScore: formatScore,
     noteForMatch: noteForMatch
