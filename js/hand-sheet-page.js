@@ -530,7 +530,7 @@
     const lead = document.getElementById('hsReviewLead');
     const confirmBtn = document.getElementById('hsConfirmBtn');
     const noun = sheet.id === 'concrete' ? 'set' : 'sample';
-    if (lead) lead.textContent = 'Check every box. Every field is scored against the shared glossary. When the technician is known, a close match from their recent soil, field, and concrete samples wins over a looser glossary match. Nothing becomes a ' + noun + ' until you confirm.';
+    if (lead) lead.textContent = 'Check every box. Glossary may replace a field only when that term is more likely than not. If the handwritten read is clear, it is kept. Recent samples do not override a clear read. Nothing becomes a ' + noun + ' until you confirm.';
     if (confirmBtn) confirmBtn.textContent = 'Confirm and create ' + noun;
     const notes = matches || (pending && pending.matches) || {};
     body.innerHTML = Sheets.fieldsOf(sheet).map(function (field) {

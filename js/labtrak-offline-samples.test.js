@@ -12,7 +12,7 @@ const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_labtra
 
 assert.ok(sampletrack.includes("APP_BUILD = '2026.12.07-soil-qr-speed'"));
 assert.ok(sampletrack.includes('js/labtrak-offline-samples.js'));
-assert.ok(sampletrack.includes('js/hand-sheet-page.js?v=20261207d'));
+assert.ok(sampletrack.includes('js/hand-sheet-page.js?v=20261208a'));
 const sheetPage = fs.readFileSync(path.join(root, 'js/hand-sheet-page.js'), 'utf8');
 assert.ok(sheetPage.includes('Type the sample number. Nothing is saved until you confirm.'));
 assert.ok(sheetPage.includes('Type the Set ID. Nothing is saved until you confirm.'));
