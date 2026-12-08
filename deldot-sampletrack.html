@@ -6060,7 +6060,9 @@ NOTIFY pgrst, 'reload schema';
 -- every device and every LabTrak login. Browser storage is only a cache.
 -- If this database is unreachable, LabTrak shows an error instead of treating
 -- the device cache as the working list.
--- Adds created_by / updated_by / updated_at where they were missing.
+-- Creates public.supplier_profiles if it is missing (the company-profile
+-- columns LabTrak already uses), then adds created_by / updated_by /
+-- updated_at where they were missing.
 -- Auth and RLS stay LabTrak: labtrak_sb_url / labtrak_sb_anon_key, st_current_role().
 -- BoreLog tables are not changed here. GeoTrak ~4GB reference layers stay on Google Drive.
 -- Safe to run again. Existing rows are kept.
@@ -6124,6 +6126,52 @@ ALTER TABLE public.mix_designs
   ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.mix_designs
   ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+CREATE TABLE IF NOT EXISTS public.supplier_profiles (
+  plant_key        TEXT PRIMARY KEY,
+  company_name     TEXT NOT NULL,
+  address          TEXT NOT NULL,
+  phone            TEXT NOT NULL,
+  email            TEXT NOT NULL,
+  contact_name     TEXT NOT NULL,
+  logo_data        TEXT NOT NULL,
+  years_in_service INTEGER,
+  note             TEXT NOT NULL DEFAULT '',
+  updated_by       TEXT NOT NULL DEFAULT '',
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT supplier_profiles_plant_key_check CHECK (
+    plant_key = btrim(plant_key)
+    AND length(plant_key) BETWEEN 1 AND 80
+  ),
+  CONSTRAINT supplier_profiles_company_check CHECK (
+    length(btrim(company_name)) BETWEEN 1 AND 120
+  ),
+  CONSTRAINT supplier_profiles_address_check CHECK (
+    length(btrim(address)) BETWEEN 1 AND 300
+  ),
+  CONSTRAINT supplier_profiles_phone_check CHECK (
+    length(regexp_replace(phone, '[^0-9]', '', 'g')) BETWEEN 7 AND 20
+    AND length(phone) <= 40
+  ),
+  CONSTRAINT supplier_profiles_email_check CHECK (
+    email = btrim(email)
+    AND length(email) <= 200
+    AND email ~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
+  ),
+  CONSTRAINT supplier_profiles_contact_check CHECK (
+    length(btrim(contact_name)) BETWEEN 1 AND 80
+  ),
+  CONSTRAINT supplier_profiles_logo_check CHECK (
+    logo_data ~ '^data:image/(png|jpeg);base64,[A-Za-z0-9+/=]+$'
+    AND length(logo_data) BETWEEN 32 AND 700000
+  ),
+  CONSTRAINT supplier_profiles_years_check CHECK (
+    years_in_service IS NULL
+    OR (years_in_service >= 0 AND years_in_service <= 200)
+  ),
+  CONSTRAINT supplier_profiles_note_check CHECK (length(note) <= 500)
+);
 
 ALTER TABLE public.supplier_profiles
   ADD COLUMN IF NOT EXISTS created_by TEXT NOT NULL DEFAULT '';
@@ -10237,7 +10285,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.07-soil-qr-speed';
+const APP_BUILD = '2026.12.08-supplier-sql';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -22967,14 +23015,17 @@ function showLabtrakSourceSqlSection() {
 async function copyLabtrakSourceSql() {
   const pre = document.getElementById('labtrakSourceSql');
   let sql = (pre && pre.textContent || '').trim();
+  const isLabtrakSourceSql = (text) =>
+    text.indexOf('CREATE TABLE IF NOT EXISTS public.supplier_profiles') >= 0
+    && text.indexOf('ADD COLUMN IF NOT EXISTS created_by') >= 0;
   try {
     const res = await fetch('supabase/migrations/20261207_labtrak_source.sql', { cache: 'no-store' });
     if (res.ok) {
       const text = (await res.text()).trim();
-      if (text.indexOf('ADD COLUMN IF NOT EXISTS created_by') >= 0) sql = text;
+      if (isLabtrakSourceSql(text)) sql = text;
     }
   } catch (e) {}
-  if (!sql || sql.indexOf('ADD COLUMN IF NOT EXISTS created_by') < 0) {
+  if (!sql || !isLabtrakSourceSql(sql)) {
     if (typeof showToast === 'function') showToast('The LabTrak SQL is missing from this page.', 'error');
     return;
   }

@@ -9,7 +9,7 @@ const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_labtrak_source.sql'), 'utf8');
 
-assert.ok(sampletrack.includes("APP_BUILD = '2026.12.07-soil-qr-speed'"));
+assert.ok(sampletrack.includes("APP_BUILD = '2026.12.08-supplier-sql'"));
 assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.06-source'"), 'do not regress BoreLog cache bust');
 assert.ok(sampletrack.includes('supabase/migrations/20261207_labtrak_source.sql'));
 assert.ok(sampletrack.includes('Copy LabTrak SQL'));
@@ -27,7 +27,24 @@ assert.ok(sql.includes('public.concrete_sets'));
 assert.ok(sql.includes('public.concrete_cylinders'));
 assert.ok(sql.includes('public.projects'));
 assert.ok(sql.includes('public.mix_designs'));
+assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS public.supplier_profiles'));
+assert.ok(
+  sql.indexOf('CREATE TABLE IF NOT EXISTS public.supplier_profiles')
+    < sql.indexOf('ALTER TABLE public.supplier_profiles'),
+  'create supplier_profiles before ALTER'
+);
+assert.ok(sql.includes('ADD COLUMN IF NOT EXISTS created_by'));
 assert.ok(sql.includes('public.supplier_profiles'));
+const preStart = sampletrack.indexOf('id="labtrakSourceSql"');
+const preEnd = sampletrack.indexOf('</pre>', preStart);
+assert.ok(preStart > 0 && preEnd > preStart, 'Copy LabTrak SQL pre not found');
+const preSql = sampletrack.slice(preStart, preEnd);
+assert.ok(preSql.includes('CREATE TABLE IF NOT EXISTS public.supplier_profiles'));
+assert.ok(
+  preSql.indexOf('CREATE TABLE IF NOT EXISTS public.supplier_profiles')
+    < preSql.indexOf('ALTER TABLE public.supplier_profiles'),
+  'inlined Copy LabTrak SQL creates supplier_profiles before ALTER'
+);
 assert.ok(/GeoTrak/i.test(sql) && /Google Drive/i.test(sql));
 assert.ok(!sql.includes('borelog_projects'), 'do not redo BoreLog SQL');
 assert.strictEqual(borelog.includes('fetchAllLabtrakRows'), false, 'do not edit BoreLog');
