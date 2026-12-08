@@ -9,7 +9,7 @@ const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_labtrak_source.sql'), 'utf8');
 
-assert.ok(sampletrack.includes("APP_BUILD = '2026.12.08-supplier-sql'"));
+assert.ok(sampletrack.includes("APP_BUILD = '2026.12.08-supplier-rls'"));
 assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.06-source'"), 'do not regress BoreLog cache bust');
 assert.ok(sampletrack.includes('supabase/migrations/20261207_labtrak_source.sql'));
 assert.ok(sampletrack.includes('Copy LabTrak SQL'));
@@ -33,6 +33,10 @@ assert.ok(
     < sql.indexOf('ALTER TABLE public.supplier_profiles'),
   'create supplier_profiles before ALTER'
 );
+assert.ok(sql.includes('ALTER TABLE public.supplier_profiles ENABLE ROW LEVEL SECURITY'));
+assert.ok(sql.includes('supplier_profiles_supplier_read'));
+assert.ok(sql.includes('supplier_profiles_mix_reader'));
+assert.ok(sql.includes('st_app_user_id()'));
 assert.ok(sql.includes('ADD COLUMN IF NOT EXISTS created_by'));
 assert.ok(sql.includes('public.supplier_profiles'));
 const preStart = sampletrack.indexOf('id="labtrakSourceSql"');
@@ -40,10 +44,12 @@ const preEnd = sampletrack.indexOf('</pre>', preStart);
 assert.ok(preStart > 0 && preEnd > preStart, 'Copy LabTrak SQL pre not found');
 const preSql = sampletrack.slice(preStart, preEnd);
 assert.ok(preSql.includes('CREATE TABLE IF NOT EXISTS public.supplier_profiles'));
+assert.ok(preSql.includes('ALTER TABLE public.supplier_profiles ENABLE ROW LEVEL SECURITY'));
+assert.ok(preSql.includes('supplier_profiles_supplier_read'));
 assert.ok(
   preSql.indexOf('CREATE TABLE IF NOT EXISTS public.supplier_profiles')
-    < preSql.indexOf('ALTER TABLE public.supplier_profiles'),
-  'inlined Copy LabTrak SQL creates supplier_profiles before ALTER'
+    < preSql.indexOf('ALTER TABLE public.supplier_profiles ENABLE ROW LEVEL SECURITY'),
+  'inlined Copy LabTrak SQL creates supplier_profiles before ENABLE RLS'
 );
 assert.ok(/GeoTrak/i.test(sql) && /Google Drive/i.test(sql));
 assert.ok(!sql.includes('borelog_projects'), 'do not redo BoreLog SQL');
