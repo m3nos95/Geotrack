@@ -4671,9 +4671,12 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
       <div class="setup-collapse-body">
       <p style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:0 0 12px;line-height:1.6;">
         One shared list of known report terms for every LabTrak login: contract numbers, project names, sources, contractors, technician names, materials, and similar fields.
-        One-time: copy the glossary SQL and run it in the Supabase SQL editor. The file is
-        <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supabase/migrations/20261204_labtrak_glossary.sql</code>.
-        <strong style="color:var(--text);">Refresh from LabTrak data</strong> reads saved soil, aggregate, field, and concrete reports — not only the projects list.
+        One-time: copy the glossary SQL and run it in the Supabase SQL editor. That copy includes
+        <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supabase/migrations/20261204_labtrak_glossary.sql</code>
+        and the project-create trigger in
+        <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supabase/migrations/20261208_labtrak_glossary_project.sql</code>.
+        Saving a project in LabTrak Projects writes contract number, contract name / road, contractor, and F.A. project into this list immediately — those terms are available from the jump, not only after later reports.
+        <strong style="color:var(--text);">Refresh from LabTrak data</strong> still reads saved soil, aggregate, field, and concrete reports.
         Photo-to-text scores every field against this list on the confirm-before-save review. A glossary term replaces a field only when it is more likely than not. A clear handwritten read is kept; recent samples do not override it. OCR 0/O and 1/I still fold. When the technician is known, terms from their recent soil, field, and concrete samples score first among unclear reads. Nothing is saved until Confirm.
       </p>
       <button type="button" onclick="copyGlossarySql()"
@@ -5059,6 +5062,61 @@ $$;
 GRANT EXECUTE ON FUNCTION public.labtrak_glossary_refresh(TEXT) TO authenticated;
 
 SELECT public.labtrak_glossary_refresh('');
+
+NOTIFY pgrst, 'reload schema';
+</pre>
+      <pre id="glossaryProjectSql" style="display:none;">-- Seed the shared report glossary as soon as a LabTrak project is saved.
+-- Copy Glossary SQL concatenates this after 20261204_labtrak_glossary.sql.
+-- Safe to run again. Existing glossary rows are kept (ON CONFLICT DO NOTHING).
+--
+-- Live public.projects columns inspected 2026-12-08: contract, fa_project,
+-- contractor, road, description, material_type, examined_for, reported_by,
+-- reviewed_by, qa_supervisor, geo_engineer, project_manager,
+-- email_distribution, track_sources. There is no projects.location.
+-- Contract Name / Road is stored in road. F.A. Project is fa_project.
+-- Photo-to-text scoring and confirm-before-save are unchanged.
+
+CREATE OR REPLACE FUNCTION public.labtrak_glossary_from_project()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.deleted_at IS NOT NULL THEN
+    RETURN NEW;
+  END IF;
+  IF to_regprocedure('public.labtrak_glossary_put(text,text,text,text)') IS NULL THEN
+    RETURN NEW;
+  END IF;
+  PERFORM public.labtrak_glossary_put('contract', NEW.contract, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('road', NEW.road, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('project', NEW.road, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('contractor', NEW.contractor, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('project', NEW.fa_project, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('project', NEW.description, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('material', NEW.material_type, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('technician', NEW.reported_by, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('technician', NEW.reviewed_by, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('technician', NEW.qa_supervisor, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('technician', NEW.geo_engineer, 'seeded', '');
+  RETURN NEW;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.labtrak_glossary_from_project() TO authenticated;
+
+DO $$
+BEGIN
+  IF to_regclass('public.projects') IS NULL THEN
+    RETURN;
+  END IF;
+  DROP TRIGGER IF EXISTS trg_labtrak_glossary_project ON public.projects;
+  CREATE TRIGGER trg_labtrak_glossary_project
+    AFTER INSERT OR UPDATE ON public.projects
+    FOR EACH ROW
+    EXECUTE FUNCTION public.labtrak_glossary_from_project();
+END $$;
 
 NOTIFY pgrst, 'reload schema';
 </pre>
@@ -14782,6 +14840,9 @@ async function saveProject() {
   }
   document.getElementById('projectOverlay').classList.remove('open');
   showToast(id ? 'Project updated ✓' : 'Project created ✓', 'success');
+  try {
+    if (typeof glossaryRememberProject === 'function') await glossaryRememberProject(data);
+  } catch (e) {}
   loadProjects();
 }
 
@@ -22968,20 +23029,36 @@ function copySqlText(sql, okMsg, missingMsg, pre) {
   else failed();
 }
 
-async function copyGlossarySql() {
-  const pre = document.getElementById('glossarySql');
-  let sql = (pre && pre.textContent || '').trim();
+async function fetchGlossarySqlPart(path, marker, fallback) {
   try {
-    const res = await fetch('supabase/migrations/20261204_labtrak_glossary.sql', { cache: 'no-store' });
+    const res = await fetch(path, { cache: 'no-store' });
     if (res.ok) {
       const text = (await res.text()).trim();
-      if (text.indexOf('CREATE TABLE IF NOT EXISTS public.labtrak_glossary') >= 0) sql = text;
+      if (marker && text.indexOf(marker) >= 0) return text;
+      if (!marker && text) return text;
     }
   } catch (e) {}
-  if (!sql || sql.indexOf('CREATE TABLE IF NOT EXISTS public.labtrak_glossary') < 0) {
+  return (fallback || '').trim();
+}
+
+async function copyGlossarySql() {
+  const pre = document.getElementById('glossarySql');
+  const preProject = document.getElementById('glossaryProjectSql');
+  const tableSql = await fetchGlossarySqlPart(
+    'supabase/migrations/20261204_labtrak_glossary.sql',
+    'CREATE TABLE IF NOT EXISTS public.labtrak_glossary',
+    pre && pre.textContent
+  );
+  const projectSql = await fetchGlossarySqlPart(
+    'supabase/migrations/20261208_labtrak_glossary_project.sql',
+    'labtrak_glossary_from_project',
+    preProject && preProject.textContent
+  );
+  if (!tableSql || tableSql.indexOf('CREATE TABLE IF NOT EXISTS public.labtrak_glossary') < 0) {
     if (typeof showToast === 'function') showToast('The glossary SQL is missing from this page.', 'error');
     return;
   }
+  const sql = projectSql ? (tableSql.replace(/\s+$/, '') + '\n\n' + projectSql) : tableSql;
   copySqlText(
     sql,
     'Glossary SQL copied. Paste it into the Supabase SQL editor and click Run. Once is enough.',
@@ -23286,6 +23363,22 @@ window.glossaryRememberReport = async function (values) {
     }
   });
   if (!rows.length) return;
+  await glossaryUpsertRows(rows, { ignoreDuplicates: true });
+  await pullLabTrakGlossary();
+};
+
+window.glossaryRememberProject = async function (project) {
+  const G = window.LabTrakGlossary;
+  if (!G || !G.collectFromProject || !project) return;
+  const rows = G.collectFromProject(project).map(function (row) {
+    const copy = Object.assign({}, row);
+    copy.updated_by = glossaryWho();
+    copy.origin = copy.origin || 'seeded';
+    return copy;
+  });
+  if (!rows.length) return;
+  if (G.mergeTermRows) window.LabTrakGlossaryRows = G.mergeTermRows(window.LabTrakGlossaryRows || [], rows);
+  else window.LabTrakGlossaryRows = (window.LabTrakGlossaryRows || []).concat(rows);
   await glossaryUpsertRows(rows, { ignoreDuplicates: true });
   await pullLabTrakGlossary();
 };
@@ -56804,7 +56897,7 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
     </div>
   </div>
 </div>
-<script src="js/labtrak-glossary.js?v=20261208a"></script>
+<script src="js/labtrak-glossary.js?v=20261208b"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
