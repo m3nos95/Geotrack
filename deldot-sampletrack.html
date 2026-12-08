@@ -10522,7 +10522,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.08-labtrak-copy';
+const APP_BUILD = '2026.12.08-login-speed';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -18831,13 +18831,34 @@ async function saveSupabaseConfig() {
 function revealAppShell() {
   const app = document.getElementById('app');
   if (!app) return;
-  // Paint the launcher first. Sign-in still flushes queues before it
-  // picks a role home, and the sample registry used to show during that wait.
+  // Paint the launcher first. Welcome + GeoTrak/ConTrak tiles come from
+  // finishLabtrakHomeAuth(), which must not wait on samples/glossary/borelog.
   app.style.display = 'grid';
   if (typeof currentView === 'undefined' || currentView === 'home') {
     if (typeof setActiveView === 'function') setActiveView('home');
     if (typeof renderDashboard === 'function') renderDashboard();
   }
+}
+
+async function finishLabtrakHomeAuth() {
+  const authSess = _supabaseAuthSession || (db?.auth ? await restoreSupabaseAuthSession().catch(() => null) : null);
+  if (isAuthRequired()) {
+    if (authSess) {
+      await completeAuthLogin();
+      await ensureAuthUserLoaded();
+    } else {
+      showUserLogin(window._authLinkError || '');
+    }
+  } else {
+    const sess = sessionStorage.getItem('st_current_user');
+    if (sess) {
+      try { loginUser(JSON.parse(sess), true); }
+      catch (ex) { showUserLogin(); }
+    } else {
+      showUserLogin(window._authLinkError || '');
+    }
+  }
+  markLabtrakBootDone();
 }
 
 async function connectSupabase(silent = false) {
@@ -18925,6 +18946,10 @@ async function connectSupabase(silent = false) {
     if (typeof loadMixDesigns === 'function') loadMixDesigns().catch(() => {});
     if (typeof loadSupplierProfiles === 'function') loadSupplierProfiles().catch(() => {});
     refreshAuthProvisionUI();
+    // Welcome toast and GeoTrak/ConTrak tiles need currentUser + applyRoleUI.
+    // Do that before leftover uploads, glossary/office sync, and full-table pulls.
+    await finishLabtrakHomeAuth();
+
     offlineQueuePruneDeadOps();
     await flushSampleHistoryQueue();
     if (typeof pushLeftoverLabtrakLocalRows === 'function') {
@@ -18945,24 +18970,6 @@ async function connectSupabase(silent = false) {
     if (typeof startLabtrakSampleLive === 'function') startLabtrakSampleLive();
     if (document.getElementById('setupOverlay')?.style.display !== 'none' && currentUser?.role === 'admin') {
       showDataMaintenancePanel(true);
-    }
-
-    const authSess = _supabaseAuthSession || await restoreSupabaseAuthSession();
-    if (isAuthRequired()) {
-      if (authSess) {
-        await completeAuthLogin();
-        await ensureAuthUserLoaded();
-      } else {
-        showUserLogin(window._authLinkError || '');
-      }
-    } else {
-      const sess = sessionStorage.getItem('st_current_user');
-      if (sess) {
-        try { loginUser(JSON.parse(sess), true); }
-        catch(ex) { showUserLogin(); }
-      } else {
-        showUserLogin(window._authLinkError || '');
-      }
     }
   } catch (e) {
     // ── Network failure during connect — launch offline ──
@@ -29934,7 +29941,10 @@ function loginUser(user, silent = false) {
   if (typeof loadRequestTags === 'function') loadRequestTags().catch(() => {});
   if (typeof loadMixDesigns === 'function') loadMixDesigns().catch(() => {});
   if (typeof loadSupplierProfiles === 'function') loadSupplierProfiles().catch(() => {});
-  if (typeof pullGeoTrakAccess === 'function') pullGeoTrakAccess();
+  const grantPulls = [];
+  if (typeof pullGeoTrakAccess === 'function') grantPulls.push(pullGeoTrakAccess());
+  if (typeof pullContrakAccess === 'function') grantPulls.push(pullContrakAccess());
+  if (grantPulls.length) Promise.all(grantPulls).catch(() => {});
   setTimeout(refreshApprovalBadge, 800);
   setTimeout(refreshApprovalBadge, 2500);
 }
