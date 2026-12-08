@@ -405,16 +405,36 @@
     return parts.join(',');
   }
 
+  function stripMissingColumn(error, columns) {
+    const msg = String((error && error.message) || '');
+    const m = msg.match(/'([a-z_][a-z0-9_]*)'\s+column/i)
+      || msg.match(/column\s+"([a-z_][a-z0-9_]*)"/i)
+      || msg.match(/column\s+'([a-z_][a-z0-9_]*)'/i);
+    if (!m) return '';
+    const col = m[1];
+    const list = String(columns || '').split(',').map(function (c) { return c.trim(); }).filter(Boolean);
+    if (list.indexOf(col) < 0) return '';
+    return list.filter(function (c) { return c !== col; }).join(',');
+  }
+
   async function fetchRecentTable(table, columns, names, nameCols) {
     const client = database();
     if (!client || !client.from) return [];
     const filt = techOrFilter(names, nameCols);
+    let cols = columns;
     async function run(orderCol) {
-      let q = client.from(table).select(columns).limit(60);
+      let q = client.from(table).select(cols).limit(60);
       if (orderCol) q = q.order(orderCol, { ascending: false });
       if (filt) q = q.or(filt);
       const res = await q;
-      if (res.error) return null;
+      if (res.error) {
+        const next = stripMissingColumn(res.error, cols);
+        if (next && next !== cols) {
+          cols = next;
+          return run(orderCol);
+        }
+        return null;
+      }
       return res.data || [];
     }
     try {
