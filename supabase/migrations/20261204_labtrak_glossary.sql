@@ -1,6 +1,8 @@
 -- Shared LabTrak report glossary. Run once in the Supabase SQL editor.
 -- One copy for every login: contract numbers, project names, sources,
 -- contractors, technician names, and other known report terms.
+-- Station point locations (129+88, 2' RCL, offset L/R of CL) are not
+-- stored and are deactivated if they were already seeded.
 -- Photo-to-text scores sloppy handwriting against this list on the
 -- confirm-before-save review. Nothing is saved until Confirm.
 -- Safe to run again. Existing rows are kept. CREATE OR REPLACE and
@@ -97,6 +99,20 @@ AS $$
   SELECT lower(btrim(regexp_replace(coalesce(p_term, ''), '\s+', ' ', 'g')))
 $$;
 
+CREATE OR REPLACE FUNCTION public.labtrak_glossary_is_station(p_term TEXT)
+RETURNS BOOLEAN
+LANGUAGE SQL IMMUTABLE
+AS $$
+  SELECT CASE
+    WHEN btrim(coalesce(p_term, '')) = '' THEN FALSE
+    WHEN btrim(p_term) ~ '\d+\s*\+\s*\d{2}(\.\d+)?' THEN TRUE
+    WHEN btrim(p_term) ~* '\d+(\.\d+)?\s*([''′]|ft|feet|in|inch(es)?)\s*([lr]\s*c\.?\s*l\.?|[lr]cl|[lr]t\y|[lr]\y|left|right)' THEN TRUE
+    WHEN btrim(p_term) ~* '\y([lr]\s*c\.?\s*l\.?|[lr]cl)\y' THEN TRUE
+    WHEN btrim(p_term) ~* '\y(left|right|lt|rt|[lr])\s+(of\s+)?(c\.?\s*l\.?|center\s*line|centre\s*line)\y' THEN TRUE
+    ELSE FALSE
+  END
+$$;
+
 CREATE OR REPLACE FUNCTION public.labtrak_glossary_put(
   p_kind TEXT,
   p_term TEXT,
@@ -126,6 +142,9 @@ BEGIN
   IF v_norm = '' OR v_norm = ANY (v_skip) THEN
     RETURN FALSE;
   END IF;
+  IF public.labtrak_glossary_is_station(v_term) THEN
+    RETURN FALSE;
+  END IF;
   INSERT INTO public.labtrak_glossary (id, kind, term, term_norm, origin, updated_by)
   VALUES (p_kind || ':' || v_norm, p_kind, v_term, v_norm, coalesce(nullif(p_origin, ''), 'seeded'), coalesce(p_updated_by, ''))
   ON CONFLICT (kind, term_norm) DO NOTHING;
@@ -134,6 +153,7 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.labtrak_glossary_norm(TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.labtrak_glossary_is_station(TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.labtrak_glossary_put(TEXT, TEXT, TEXT, TEXT) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.labtrak_glossary_has_col(p_table TEXT, p_column TEXT)
@@ -331,7 +351,6 @@ BEGIN
       PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('road', r.nuclear_data->>'road', 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('location', r.location, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('location', r.nuclear_data->>'station', 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('source', r.density_data->>'material_source', 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('material', r.density_data->>'material_type', 'seeded', p_updated_by);
@@ -352,7 +371,7 @@ BEGIN
       'SELECT %s FROM public.core_drills LIMIT 4000',
       public.labtrak_glossary_pick(
         'core_drills',
-        'contract', 'road', 'location', 'station', 'layer_type', 'sampled_by'
+        'contract', 'road', 'location', 'layer_type', 'sampled_by'
       )
     );
     FOR r IN EXECUTE v_sql
@@ -360,7 +379,6 @@ BEGIN
       PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('location', r.location, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('location', r.station, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('material', r.layer_type, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
     END LOOP;
@@ -456,6 +474,13 @@ BEGIN
       PERFORM public.labtrak_glossary_put('supplier', r.plant, 'seeded', p_updated_by);
     END LOOP;
   END IF;
+
+  UPDATE public.labtrak_glossary
+     SET active = FALSE,
+         updated_at = NOW(),
+         updated_by = coalesce(p_updated_by, updated_by)
+   WHERE active = TRUE
+     AND public.labtrak_glossary_is_station(term);
 
   SELECT count(*)::INTEGER INTO n FROM public.labtrak_glossary WHERE active = TRUE;
   RETURN n;

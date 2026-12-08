@@ -201,6 +201,54 @@ assert.strictEqual(glossary.CLOSE, 0.78);
 assert.strictEqual(glossary.SUGGEST, 0.62);
 assert.strictEqual(glossary.RECENT_BOOST, 0.12);
 
+assert.ok(glossary.looksLikeStation("129+88 2' RCL"));
+assert.ok(glossary.looksLikeStation('129+88'));
+assert.ok(glossary.looksLikeStation("2' RCL"));
+assert.ok(glossary.looksLikeStation('12+50.5 4 ft LT of CL'));
+assert.ok(glossary.looksLikeStation('STA 10+00'));
+assert.ok(glossary.looksLikeStation('RCL'));
+assert.ok(!glossary.looksLikeStation('SR 1 north of Dover'));
+assert.ok(!glossary.looksLikeStation('T202270302'));
+assert.ok(!glossary.looksLikeStation('Allan Myers - Cedar Hill'));
+assert.ok(!glossary.looksLikeStation('Proposed Willow Grove Road'));
+assert.ok(!glossary.looksLikeStation('B-4500'));
+assert.ok(!glossary.usableTerm("129+88 2' RCL"));
+assert.strictEqual(glossary.makeRow('location', "129+88 2' RCL"), null);
+
+const fromStations = glossary.collectFromLabTrak({
+  samples: [{ location: "129+88 2' RCL", contract: 'T201900111', source: 'York - Principio' }],
+  fieldTests: [{
+    location: '129+88',
+    contract: 'NCC-24-09',
+    nuclear_data: { station: "12+50 2' LCL", road: 'SR 1' }
+  }],
+  cores: [{ station: "129+88 2' RCL", location: 'SR 1 north of Dover', contract: 'T201900111' }]
+});
+assert.ok(termsOf('location', fromStations).indexOf("129+88 2' RCL") < 0);
+assert.ok(termsOf('location', fromStations).indexOf('129+88') < 0);
+assert.ok(termsOf('location', fromStations).indexOf("12+50 2' LCL") < 0);
+assert.ok(termsOf('location', fromStations).indexOf('SR 1 north of Dover') >= 0);
+assert.ok(termsOf('road', fromStations).indexOf('SR 1') >= 0);
+assert.ok(termsOf('contract', fromStations).indexOf('T201900111') >= 0);
+assert.ok(termsOf('source', fromStations).indexOf('York - Principio') >= 0);
+
+const existingStation = glossary.matchField("129+88 2' RCL", ["129+88 2' RCL", 'SR 1 north of Dover']);
+assert.strictEqual(existingStation.status, 'none');
+assert.strictEqual(existingStation.used, false);
+assert.strictEqual(existingStation.term, "129+88 2' RCL");
+
+const stationKept = glossary.applyToValues(sheets.fieldsOf(soil), {
+  location: "129+88 2' RCL",
+  contract: 'T201900111'
+}, [
+  { kind: 'location', term: "129+88 2' RCL", active: true },
+  { kind: 'location', term: 'SR 1 north of Dover', active: true },
+  { kind: 'contract', term: 'T201900111', active: true }
+]);
+assert.strictEqual(stationKept.values.location, "129+88 2' RCL");
+assert.ok(!stationKept.matches.location);
+assert.strictEqual(stationKept.values.contract, 'T201900111');
+
 const preSql = html.split('<pre id="glossarySql"')[1].split('</pre>')[0].replace(/^[^>]*>/, '');
 assert.ok(preSql.indexOf('CREATE TABLE IF NOT EXISTS public.labtrak_glossary') >= 0);
 assert.ok(preSql.indexOf('labtrak_glossary_refresh') >= 0);
@@ -241,6 +289,10 @@ assert.ok(/density_data->>'fa_project'/.test(sql));
 assert.ok(/nuclear_data->>'fa'/.test(sql));
 assert.ok(/CREATE OR REPLACE FUNCTION public\.labtrak_glossary_refresh/.test(sql));
 assert.ok(/ON CONFLICT \(kind, term_norm\) DO NOTHING/.test(sql));
+assert.ok(/labtrak_glossary_is_station/.test(sql));
+assert.ok(/Station point locations/.test(sql));
+assert.ok(!/labtrak_glossary_put\('location', r\.station/.test(sql));
+assert.ok(!/nuclear_data->>'station'/.test(sql));
 assert.ok(!/SELECT contract, fa_project, contractor, road, location, material_type, sampled_by/.test(sql));
 assert.ok(!/borelog_/i.test(sql));
 assert.ok(!/geotrak_/i.test(sql));
@@ -262,14 +314,16 @@ assert.ok(/id="gl_term"/.test(html));
 assert.ok(/id="gl_kind"/.test(html));
 assert.ok(/glossaryAddTerm\(\)/.test(html));
 assert.ok(/glossaryRefreshFromLabTrak\(\)/.test(html));
-assert.ok(/js\/labtrak-glossary\.js\?v=20261208c/.test(html));
+assert.ok(/js\/labtrak-glossary\.js\?v=20261208d/.test(html));
+assert.ok(/looksLikeStation/.test(html));
+assert.ok(/Station point locations are not glossary terms/.test(html));
 assert.ok(/glossaryFetchReportStores/.test(html));
 assert.ok(/glossarySelectPages\('samples'/.test(html));
 assert.ok(/glossarySelectPages\('field_tests'/.test(html));
 assert.ok(/glossarySelectPages\('concrete_sets'/.test(html));
 assert.ok(/glossaryStripMissingColumn/.test(html));
 assert.ok(/saved soil, field, and concrete reports/.test(html));
-assert.ok(/js\/hand-sheet-page\.js\?v=20261208b/.test(html));
+assert.ok(/js\/hand-sheet-page\.js\?v=20261208c/.test(html));
 assert.ok(/js\/hand-sheet\.js\?v=20261204a/.test(html));
 assert.ok(/glossarySqlSection/.test(html));
 assert.ok(/showGlossarySection/.test(html));

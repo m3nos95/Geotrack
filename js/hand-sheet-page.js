@@ -357,8 +357,11 @@
     try {
       const res = await client.from('labtrak_glossary').select('id,kind,term,term_norm,origin,active').eq('active', true);
       if (res.error || !res.data) return [];
-      window.LabTrakGlossaryRows = res.data;
-      return res.data;
+      const rows = res.data.filter(function (row) {
+        return !Glossary || !Glossary.looksLikeStation || !Glossary.looksLikeStation(row && row.term);
+      });
+      window.LabTrakGlossaryRows = rows;
+      return rows;
     } catch (e) {
       return [];
     }

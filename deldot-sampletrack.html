@@ -6061,6 +6061,7 @@ NOTIFY pgrst, 'reload schema';
         <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supabase/migrations/20261208_labtrak_glossary_project.sql</code>.
         Saving a project in LabTrak Projects writes contract number, contract name / road, contractor, and F.A. project into this list immediately — those terms are available from the jump, not only after later reports.
         <strong style="color:var(--text);">Refresh from LabTrak data</strong> still reads saved soil, aggregate, field, and concrete reports.
+        Station point locations such as 129+88 2' RCL are not glossary terms.
         Photo-to-text scores every field against this list on the confirm-before-save review. A glossary term replaces a field only when it is more likely than not. A clear handwritten read is kept; recent samples do not override it. OCR 0/O and 1/I still fold. When the technician is known, terms from their recent soil, field, and concrete samples score first among unclear reads. Nothing is saved until Confirm.
       </p>
       <button type="button" onclick="copyGlossarySql()"
@@ -6102,6 +6103,8 @@ NOTIFY pgrst, 'reload schema';
       <pre id="glossarySql" style="display:none;">-- Shared LabTrak report glossary. Run once in the Supabase SQL editor.
 -- One copy for every login: contract numbers, project names, sources,
 -- contractors, technician names, and other known report terms.
+-- Station point locations (129+88, 2' RCL, offset L/R of CL) are not
+-- stored and are deactivated if they were already seeded.
 -- Photo-to-text scores sloppy handwriting against this list on the
 -- confirm-before-save review. Nothing is saved until Confirm.
 -- Safe to run again. Existing rows are kept. CREATE OR REPLACE and
@@ -6198,6 +6201,20 @@ AS $$
   SELECT lower(btrim(regexp_replace(coalesce(p_term, ''), '\s+', ' ', 'g')))
 $$;
 
+CREATE OR REPLACE FUNCTION public.labtrak_glossary_is_station(p_term TEXT)
+RETURNS BOOLEAN
+LANGUAGE SQL IMMUTABLE
+AS $$
+  SELECT CASE
+    WHEN btrim(coalesce(p_term, '')) = '' THEN FALSE
+    WHEN btrim(p_term) ~ '\d+\s*\+\s*\d{2}(\.\d+)?' THEN TRUE
+    WHEN btrim(p_term) ~* '\d+(\.\d+)?\s*([''′]|ft|feet|in|inch(es)?)\s*([lr]\s*c\.?\s*l\.?|[lr]cl|[lr]t\y|[lr]\y|left|right)' THEN TRUE
+    WHEN btrim(p_term) ~* '\y([lr]\s*c\.?\s*l\.?|[lr]cl)\y' THEN TRUE
+    WHEN btrim(p_term) ~* '\y(left|right|lt|rt|[lr])\s+(of\s+)?(c\.?\s*l\.?|center\s*line|centre\s*line)\y' THEN TRUE
+    ELSE FALSE
+  END
+$$;
+
 CREATE OR REPLACE FUNCTION public.labtrak_glossary_put(
   p_kind TEXT,
   p_term TEXT,
@@ -6227,6 +6244,9 @@ BEGIN
   IF v_norm = '' OR v_norm = ANY (v_skip) THEN
     RETURN FALSE;
   END IF;
+  IF public.labtrak_glossary_is_station(v_term) THEN
+    RETURN FALSE;
+  END IF;
   INSERT INTO public.labtrak_glossary (id, kind, term, term_norm, origin, updated_by)
   VALUES (p_kind || ':' || v_norm, p_kind, v_term, v_norm, coalesce(nullif(p_origin, ''), 'seeded'), coalesce(p_updated_by, ''))
   ON CONFLICT (kind, term_norm) DO NOTHING;
@@ -6235,6 +6255,7 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.labtrak_glossary_norm(TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.labtrak_glossary_is_station(TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.labtrak_glossary_put(TEXT, TEXT, TEXT, TEXT) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.labtrak_glossary_has_col(p_table TEXT, p_column TEXT)
@@ -6432,7 +6453,6 @@ BEGIN
       PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('road', r.nuclear_data->>'road', 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('location', r.location, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('location', r.nuclear_data->>'station', 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('source', r.density_data->>'material_source', 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('material', r.density_data->>'material_type', 'seeded', p_updated_by);
@@ -6453,7 +6473,7 @@ BEGIN
       'SELECT %s FROM public.core_drills LIMIT 4000',
       public.labtrak_glossary_pick(
         'core_drills',
-        'contract', 'road', 'location', 'station', 'layer_type', 'sampled_by'
+        'contract', 'road', 'location', 'layer_type', 'sampled_by'
       )
     );
     FOR r IN EXECUTE v_sql
@@ -6461,7 +6481,6 @@ BEGIN
       PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('location', r.location, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('location', r.station, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('material', r.layer_type, 'seeded', p_updated_by);
       PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
     END LOOP;
@@ -6557,6 +6576,13 @@ BEGIN
       PERFORM public.labtrak_glossary_put('supplier', r.plant, 'seeded', p_updated_by);
     END LOOP;
   END IF;
+
+  UPDATE public.labtrak_glossary
+     SET active = FALSE,
+         updated_at = NOW(),
+         updated_by = coalesce(p_updated_by, updated_by)
+   WHERE active = TRUE
+     AND public.labtrak_glossary_is_station(term);
 
   SELECT count(*)::INTEGER INTO n FROM public.labtrak_glossary WHERE active = TRUE;
   RETURN n;
@@ -23407,7 +23433,10 @@ async function pullLabTrakGlossary() {
       return window.LabTrakGlossaryRows || [];
     }
     window.__glossarySqlNeeded = false;
-    window.LabTrakGlossaryRows = res.data || [];
+    window.LabTrakGlossaryRows = (res.data || []).filter(function (row) {
+      const G = window.LabTrakGlossary;
+      return !G || !G.looksLikeStation || !G.looksLikeStation(row && row.term);
+    });
     const note = document.getElementById('glossarySqlNote');
     if (note) {
       const n = window.LabTrakGlossaryRows.length;
@@ -23426,8 +23455,10 @@ function renderGlossaryList() {
   const el = document.getElementById('glossaryTermList');
   if (!el) return;
   const q = String((document.getElementById('gl_filter') || {}).value || '').trim().toLowerCase();
+  const G = window.LabTrakGlossary;
   const rows = (window.LabTrakGlossaryRows || []).filter(function (row) {
     if (!row || row.active === false) return false;
+    if (G && G.looksLikeStation && G.looksLikeStation(row.term)) return false;
     if (!q) return true;
     return String(row.term || '').toLowerCase().indexOf(q) >= 0
       || String(row.kind || '').toLowerCase().indexOf(q) >= 0
@@ -23450,8 +23481,13 @@ function renderGlossaryList() {
 }
 
 async function glossaryUpsertRows(rows, opts) {
-  if (typeof db === 'undefined' || !db || !rows || !rows.length) return { ok: false, error: 'not connected' };
-  const payload = rows.map(function (row) {
+  const G = window.LabTrakGlossary;
+  const keep = (rows || []).filter(function (row) {
+    return row && !(G && G.looksLikeStation && G.looksLikeStation(row.term));
+  });
+  if (!keep.length) return { ok: true };
+  if (typeof db === 'undefined' || !db) return { ok: false, error: 'not connected' };
+  const payload = keep.map(function (row) {
     return {
       id: row.id,
       kind: row.kind,
@@ -23481,6 +23517,10 @@ async function glossaryAddTerm() {
   const termEl = document.getElementById('gl_term');
   const kind = kindEl && kindEl.value;
   const term = termEl && termEl.value;
+  if (G && G.looksLikeStation && G.looksLikeStation(term)) {
+    if (typeof showToast === 'function') showToast('Station point locations are not glossary terms.', 'error');
+    return;
+  }
   const row = G && G.makeRow ? G.makeRow(kind, term, 'manual') : null;
   if (!row) {
     if (typeof showToast === 'function') showToast('Enter a known term of at least two characters.', 'error');
@@ -23505,6 +23545,10 @@ async function glossaryEditTerm(id) {
   const next = window.prompt('Edit glossary term', row.term);
   if (next == null) return;
   const G = window.LabTrakGlossary;
+  if (G && G.looksLikeStation && G.looksLikeStation(next)) {
+    if (typeof showToast === 'function') showToast('Station point locations are not glossary terms.', 'error');
+    return;
+  }
   const updated = G && G.makeRow ? G.makeRow(row.kind, next, row.origin === 'seeded' ? 'manual' : (row.origin || 'manual')) : null;
   if (!updated) {
     if (typeof showToast === 'function') showToast('That term is too short.', 'error');
@@ -57270,11 +57314,11 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
     </div>
   </div>
 </div>
-<script src="js/labtrak-glossary.js?v=20261208c"></script>
+<script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
-<script src="js/hand-sheet-page.js?v=20261208b"></script>
+<script src="js/hand-sheet-page.js?v=20261208c"></script>
 <script>
 (function () {
   function paintLabTrakLockup() {
