@@ -1262,6 +1262,53 @@ nav:not(#r18-nav), .nav-top-row { display: none !important; }
 .gl-term-kind { font-family: var(--mono); font-size: 9px; color: var(--muted); letter-spacing: 0.6px; text-transform: uppercase; width: 88px; flex-shrink: 0; }
 .gl-term-text { flex: 1; min-width: 0; font-size: 12px; color: var(--text); }
 .gl-term-origin { font-family: var(--mono); font-size: 9px; color: var(--muted); }
+.glossary-open-btn {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: #0b2748; border: 1px solid #1e4a78; color: #eef6ff;
+  border-radius: var(--radius); padding: 12px 14px; cursor: pointer; text-align: left;
+}
+.glossary-open-btn:hover { border-color: #f77706; }
+.glossary-open-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.glossary-open-title { font-family: var(--sans); font-size: 13px; font-weight: 700; color: var(--gold); }
+.glossary-open-sub { font-family: var(--sans); font-size: 12px; color: var(--muted); line-height: 1.4; }
+.glossary-open-go { font-family: var(--sans); font-size: 12px; font-weight: 650; color: var(--accent2); flex-shrink: 0; }
+#glossaryOverlay {
+  display: none; position: fixed; inset: 0; z-index: 10050;
+  background: #041428; color: var(--text);
+}
+#glossaryOverlay.open { display: flex; }
+.glossary-screen {
+  display: flex; flex-direction: column; width: 100%; height: 100%;
+  background: #041428; min-height: 0;
+}
+.glossary-screen-head {
+  display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+  padding: 10px 16px calc(10px + env(safe-area-inset-top, 0px));
+  border-bottom: 1px solid #1e4a78; background: #041428;
+}
+.glossary-screen-back {
+  width: 40px; height: 40px; border: none; background: transparent; color: #eef6ff;
+  font-size: 32px; line-height: 1; cursor: pointer; padding: 0; flex-shrink: 0;
+}
+.glossary-screen-brand { flex-shrink: 0; }
+.glossary-screen-titles { min-width: 0; }
+.glossary-screen-titles h2 { margin: 0; font-size: 18px; font-weight: 700; color: #eef6ff; }
+.glossary-screen-titles p { margin: 2px 0 0; font-size: 12px; color: #8ea4c2; }
+.glossary-screen-body {
+  flex: 1; min-height: 0; overflow: auto;
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  max-width: 820px; width: 100%; margin: 0 auto; box-sizing: border-box;
+}
+.glossary-term-list { min-height: 40vh; margin-top: 4px; }
+@media (max-width: 820px) {
+  #glossaryOverlay .um-add-form { grid-template-columns: 1fr !important; }
+  #glossaryOverlay .gl-term-row { flex-wrap: wrap; }
+  #glossaryOverlay .gl-term-kind { width: auto; min-width: 72px; }
+}
+@media (min-width: 821px) {
+  .glossary-screen-head { padding: 14px 24px; }
+  .glossary-screen-body { padding: 18px 24px 24px; }
+}
 #hsCameraVideo { width: 100%; max-height: 48vh; background: #041428; border-radius: 8px; object-fit: contain; }
 .hs-next-note { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: var(--panel); font-size: 14px; }
 @media (min-width: 760px) {
@@ -1420,6 +1467,7 @@ nav:not(#r18-nav), .nav-top-row { display: none !important; }
   body { background: white !important; background-image: none !important; }
   html, #app, #report-view, #report-view > div { background: white !important; }
   #topbar, #navRail, nav, #phoneTabBar, #phoneModuleBar, #mobileNav, #offlineBanner,
+  #setupOverlay, #glossaryOverlay, #userOverlay,
   #field-view, #dashboard-view, #scan-view, #lab-view,
   .report-toolbar, .toast, .lab-mode-tabs, #csub-intake, #csub-log,
   #csub-schedule, #csub-break, #rpt-approved-notice, #rpt-pending-notice { display: none !important; }
@@ -3364,7 +3412,7 @@ h2 { font-family: var(--display); font-size: 20px; font-weight: 700; color: var(
 .toast.info    { border-left-color: var(--blue2); }
 
 /* ── Overlays / modals ── */
-.project-overlay, [id$="Overlay"]:not(#setupOverlay):not(#userOverlay):not(#calNoteModal):not(#tourOverlay) {
+.project-overlay, [id$="Overlay"]:not(#setupOverlay):not(#userOverlay):not(#calNoteModal):not(#tourOverlay):not(#glossaryOverlay) {
   backdrop-filter: blur(4px);
 }
 .overlay-card {
@@ -4663,584 +4711,14 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
       </div>
     </div>
 
-    <div class="user-mgmt-section setup-collapse" id="glossarySqlSection" data-setup-open="false" style="display:none;">
-      <button type="button" class="setup-collapse-hdr" onclick="toggleSetupSection(this)" aria-expanded="false">
-        <span class="setup-collapse-title">Report glossary</span>
-        <span class="setup-collapse-chevron" aria-hidden="true">▾</span>
+    <div class="user-mgmt-section" id="glossarySqlSection" style="display:none;">
+      <button type="button" class="glossary-open-btn" id="btnOpenGlossary" onclick="openGlossaryScreen()" aria-haspopup="dialog" aria-controls="glossaryOverlay">
+        <span class="glossary-open-copy">
+          <span class="glossary-open-title">Report glossary</span>
+          <span class="glossary-open-sub">Shared known terms for every LabTrak login</span>
+        </span>
+        <span class="glossary-open-go">Open</span>
       </button>
-      <div class="setup-collapse-body">
-      <p style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:0 0 12px;line-height:1.6;">
-        One shared list of known report terms for every LabTrak login: contract numbers, project names, sources, contractors, technician names, materials, and similar fields.
-        One-time: copy the glossary SQL and run it in the Supabase SQL editor. That copy includes
-        <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supabase/migrations/20261204_labtrak_glossary.sql</code>
-        and the project-create trigger in
-        <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supabase/migrations/20261208_labtrak_glossary_project.sql</code>.
-        Saving a project in LabTrak Projects writes contract number, contract name / road, contractor, and F.A. project into this list immediately — those terms are available from the jump, not only after later reports.
-        <strong style="color:var(--text);">Refresh from LabTrak data</strong> still reads saved soil, aggregate, field, and concrete reports.
-        Photo-to-text scores every field against this list on the confirm-before-save review. A glossary term replaces a field only when it is more likely than not. A clear handwritten read is kept; recent samples do not override it. OCR 0/O and 1/I still fold. When the technician is known, terms from their recent soil, field, and concrete samples score first among unclear reads. Nothing is saved until Confirm.
-      </p>
-      <button type="button" onclick="copyGlossarySql()"
-        style="margin-top:8px;width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);
-               padding:10px;font-family:var(--mono);font-size:10px;letter-spacing:1px;
-               border-radius:var(--radius);cursor:pointer;">
-        Copy Glossary SQL
-      </button>
-      <button type="button" onclick="glossaryRefreshFromLabTrak()"
-        style="margin-top:8px;width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);
-               padding:10px;font-family:var(--mono);font-size:10px;letter-spacing:1px;
-               border-radius:var(--radius);cursor:pointer;">
-        Refresh from LabTrak data
-      </button>
-      <p id="glossarySqlNote" style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:10px 0 0;line-height:1.5;"></p>
-      <div class="um-add-form" style="grid-template-columns:120px 1fr auto;margin-top:14px;">
-        <select id="gl_kind" aria-label="Glossary kind">
-          <option value="contract">Contract</option>
-          <option value="project">Project</option>
-          <option value="contractor">Contractor</option>
-          <option value="technician">Technician</option>
-          <option value="source">Source</option>
-          <option value="material">Material</option>
-          <option value="supplier">Supplier</option>
-          <option value="mix">Mix design</option>
-          <option value="road">Road</option>
-          <option value="location">Location</option>
-          <option value="county">County</option>
-          <option value="sample_type">Sample type</option>
-          <option value="class">Class</option>
-        </select>
-        <input type="text" id="gl_term" placeholder="Known term" maxlength="160" autocomplete="off">
-        <button type="button" class="btn-um-add" onclick="glossaryAddTerm()" style="grid-column:auto;padding:9px 12px;">Add</button>
-      </div>
-      <input type="search" id="gl_filter" placeholder="Filter glossary" oninput="renderGlossaryList()"
-        style="width:100%;box-sizing:border-box;background:var(--bg);border:1px solid var(--border);color:var(--text);
-               padding:8px 10px;border-radius:var(--radius-sm);font-family:var(--mono);font-size:11px;margin:10px 0 8px;">
-      <div id="glossaryTermList" style="max-height:280px;overflow:auto;"></div>
-      <pre id="glossarySql" style="display:none;">-- Shared LabTrak report glossary. Run once in the Supabase SQL editor.
--- One copy for every login: contract numbers, project names, sources,
--- contractors, technician names, and other known report terms.
--- Photo-to-text scores sloppy handwriting against this list on the
--- confirm-before-save review. Nothing is saved until Confirm.
--- Safe to run again. Existing rows are kept. CREATE OR REPLACE and
--- ON CONFLICT DO NOTHING make a second run after a partial failure safe.
--- Selects only columns that exist on the live tables. Live field_tests
--- has no fa_project column; F.A. project is density_data->>'fa_project'
--- and nuclear_data->>'fa' (the keys LabTrak writes on save).
-
-CREATE OR REPLACE FUNCTION public.st_current_role()
-RETURNS TEXT
-LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public
-AS $$
-  SELECT role FROM public.st_user_profiles
-  WHERE auth_user_id = auth.uid() AND active = TRUE
-  LIMIT 1
-$$;
-
-GRANT EXECUTE ON FUNCTION public.st_current_role() TO authenticated;
-
-CREATE TABLE IF NOT EXISTS public.labtrak_glossary (
-  id          TEXT PRIMARY KEY,
-  kind        TEXT NOT NULL,
-  term        TEXT NOT NULL,
-  term_norm   TEXT NOT NULL,
-  origin      TEXT NOT NULL DEFAULT 'seeded',
-  active      BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_by  TEXT NOT NULL DEFAULT '',
-  CONSTRAINT labtrak_glossary_kind_check
-    CHECK (kind IN (
-      'contract', 'project', 'contractor', 'technician', 'source',
-      'material', 'supplier', 'mix', 'road', 'location', 'county',
-      'sample_type', 'class'
-    )),
-  CONSTRAINT labtrak_glossary_origin_check
-    CHECK (origin IN ('seeded', 'manual', 'report')),
-  CONSTRAINT labtrak_glossary_term_len
-    CHECK (char_length(btrim(term)) BETWEEN 2 AND 160)
-);
-
-ALTER TABLE public.labtrak_glossary
-  ADD COLUMN IF NOT EXISTS term_norm TEXT;
-ALTER TABLE public.labtrak_glossary
-  ADD COLUMN IF NOT EXISTS origin TEXT NOT NULL DEFAULT 'seeded';
-ALTER TABLE public.labtrak_glossary
-  ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE;
-ALTER TABLE public.labtrak_glossary
-  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
-
-CREATE UNIQUE INDEX IF NOT EXISTS labtrak_glossary_kind_term_norm
-  ON public.labtrak_glossary (kind, term_norm);
-
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conname = 'labtrak_glossary_kind_term_norm_key'
-  ) THEN
-    ALTER TABLE public.labtrak_glossary
-      ADD CONSTRAINT labtrak_glossary_kind_term_norm_key UNIQUE USING INDEX labtrak_glossary_kind_term_norm;
-  END IF;
-EXCEPTION
-  WHEN duplicate_object THEN NULL;
-END $$;
-
-CREATE INDEX IF NOT EXISTS labtrak_glossary_kind_active
-  ON public.labtrak_glossary (kind) WHERE active = TRUE;
-
-ALTER TABLE public.labtrak_glossary ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "labtrak_glossary staff read" ON public.labtrak_glossary;
-DROP POLICY IF EXISTS "labtrak_glossary staff write" ON public.labtrak_glossary;
-DROP POLICY IF EXISTS "labtrak_glossary staff all" ON public.labtrak_glossary;
-
-CREATE POLICY "labtrak_glossary staff all" ON public.labtrak_glossary
-  FOR ALL TO authenticated
-  USING (
-    public.st_current_role() IS NOT NULL
-    AND public.st_current_role() NOT IN ('pm', 'supplier')
-  )
-  WITH CHECK (
-    public.st_current_role() IS NOT NULL
-    AND public.st_current_role() NOT IN ('pm', 'supplier')
-  );
-
-REVOKE ALL ON TABLE public.labtrak_glossary FROM anon;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.labtrak_glossary TO authenticated;
-
-CREATE OR REPLACE FUNCTION public.labtrak_glossary_norm(p_term TEXT)
-RETURNS TEXT
-LANGUAGE SQL IMMUTABLE
-AS $$
-  SELECT lower(btrim(regexp_replace(coalesce(p_term, ''), '\s+', ' ', 'g')))
-$$;
-
-CREATE OR REPLACE FUNCTION public.labtrak_glossary_put(
-  p_kind TEXT,
-  p_term TEXT,
-  p_origin TEXT DEFAULT 'seeded',
-  p_updated_by TEXT DEFAULT ''
-) RETURNS BOOLEAN
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  v_term TEXT := btrim(coalesce(p_term, ''));
-  v_norm TEXT;
-  v_role TEXT;
-  v_skip TEXT[] := ARRAY['n/a', 'na', 'none', 'tbd', '-', '—', '--', '.'];
-BEGIN
-  IF auth.uid() IS NOT NULL THEN
-    v_role := public.st_current_role();
-    IF v_role IS NULL OR v_role IN ('pm', 'supplier') THEN
-      RAISE EXCEPTION 'not allowed';
-    END IF;
-  END IF;
-  IF p_kind IS NULL OR v_term = '' OR char_length(v_term) < 2 OR char_length(v_term) > 160 THEN
-    RETURN FALSE;
-  END IF;
-  v_norm := public.labtrak_glossary_norm(v_term);
-  IF v_norm = '' OR v_norm = ANY (v_skip) THEN
-    RETURN FALSE;
-  END IF;
-  INSERT INTO public.labtrak_glossary (id, kind, term, term_norm, origin, updated_by)
-  VALUES (p_kind || ':' || v_norm, p_kind, v_term, v_norm, coalesce(nullif(p_origin, ''), 'seeded'), coalesce(p_updated_by, ''))
-  ON CONFLICT (kind, term_norm) DO NOTHING;
-  RETURN TRUE;
-END;
-$$;
-
-GRANT EXECUTE ON FUNCTION public.labtrak_glossary_norm(TEXT) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.labtrak_glossary_put(TEXT, TEXT, TEXT, TEXT) TO authenticated;
-
-CREATE OR REPLACE FUNCTION public.labtrak_glossary_has_col(p_table TEXT, p_column TEXT)
-RETURNS BOOLEAN
-LANGUAGE SQL STABLE
-SET search_path = public
-AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public'
-      AND table_name = p_table
-      AND column_name = p_column
-  )
-$$;
-
-CREATE OR REPLACE FUNCTION public.labtrak_glossary_col(p_table TEXT, p_spec TEXT)
-RETURNS TEXT
-LANGUAGE plpgsql
-STABLE
-SET search_path = public
-AS $$
-DECLARE
-  v_col TEXT;
-  v_type TEXT := 'text';
-BEGIN
-  v_col := split_part(p_spec, ':', 1);
-  IF position(':' in coalesce(p_spec, '')) > 0 THEN
-    v_type := lower(split_part(p_spec, ':', 2));
-  END IF;
-  IF v_type NOT IN ('text', 'jsonb', 'boolean', 'integer', 'timestamptz', 'date', 'time', 'numeric') THEN
-    v_type := 'text';
-  END IF;
-  IF v_col IS NULL OR v_col !~ '^[a-z_][a-z0-9_]*$' THEN
-    RETURN 'NULL::text AS _invalid';
-  END IF;
-  IF public.labtrak_glossary_has_col(p_table, v_col) THEN
-    RETURN quote_ident(v_col);
-  END IF;
-  RETURN format('NULL::%s AS %I', v_type, v_col);
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.labtrak_glossary_pick(p_table TEXT, VARIADIC p_cols TEXT[])
-RETURNS TEXT
-LANGUAGE SQL STABLE
-SET search_path = public
-AS $$
-  SELECT coalesce(
-    string_agg(public.labtrak_glossary_col(p_table, c), ', ' ORDER BY ordinality),
-    'NULL::text AS _none'
-  )
-  FROM unnest(p_cols) WITH ORDINALITY AS t(c, ordinality)
-$$;
-
-REVOKE ALL ON FUNCTION public.labtrak_glossary_has_col(TEXT, TEXT) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.labtrak_glossary_col(TEXT, TEXT) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.labtrak_glossary_pick(TEXT, TEXT[]) FROM PUBLIC;
-
-CREATE OR REPLACE FUNCTION public.labtrak_glossary_refresh(p_updated_by TEXT DEFAULT '')
-RETURNS INTEGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  n INTEGER := 0;
-  r RECORD;
-  t TEXT;
-  v_role TEXT;
-  v_sql TEXT;
-BEGIN
-  IF auth.uid() IS NOT NULL THEN
-    v_role := public.st_current_role();
-    IF v_role IS NULL OR v_role IN ('pm', 'supplier') THEN
-      RAISE EXCEPTION 'not allowed';
-    END IF;
-  END IF;
-  PERFORM public.labtrak_glossary_put('sample_type', 'Field Control', 'seeded', p_updated_by);
-  PERFORM public.labtrak_glossary_put('sample_type', 'Acceptance', 'seeded', p_updated_by);
-  PERFORM public.labtrak_glossary_put('sample_type', 'Verification', 'seeded', p_updated_by);
-  PERFORM public.labtrak_glossary_put('sample_type', 'Informational', 'seeded', p_updated_by);
-  PERFORM public.labtrak_glossary_put('county', 'New Castle', 'seeded', p_updated_by);
-  PERFORM public.labtrak_glossary_put('county', 'Kent', 'seeded', p_updated_by);
-  PERFORM public.labtrak_glossary_put('county', 'Sussex', 'seeded', p_updated_by);
-  PERFORM public.labtrak_glossary_put('material', '209B', 'seeded', p_updated_by);
-  PERFORM public.labtrak_glossary_put('material', '209C', 'seeded', p_updated_by);
-  PERFORM public.labtrak_glossary_put('material', 'GABC', 'seeded', p_updated_by);
-  PERFORM public.labtrak_glossary_put('material', 'Crushed Concrete', 'seeded', p_updated_by);
-  PERFORM public.labtrak_glossary_put('material', 'Millings', 'seeded', p_updated_by);
-  PERFORM public.labtrak_glossary_put('material', '#3', 'seeded', p_updated_by);
-  PERFORM public.labtrak_glossary_put('material', '#8', 'seeded', p_updated_by);
-  PERFORM public.labtrak_glossary_put('material', '#57', 'seeded', p_updated_by);
-  PERFORM public.labtrak_glossary_put('material', 'CBF', 'seeded', p_updated_by);
-  PERFORM public.labtrak_glossary_put('material', 'CBF Light', 'seeded', p_updated_by);
-
-  IF to_regclass('public.projects') IS NOT NULL THEN
-    v_sql := format(
-      'SELECT %s FROM public.projects%s',
-      public.labtrak_glossary_pick(
-        'projects',
-        'contract', 'fa_project', 'contractor', 'road', 'description', 'material_type',
-        'reported_by', 'reviewed_by', 'qa_supervisor', 'geo_engineer'
-      ),
-      CASE WHEN public.labtrak_glossary_has_col('projects', 'deleted_at')
-        THEN ' WHERE deleted_at IS NULL' ELSE '' END
-    );
-    FOR r IN EXECUTE v_sql
-    LOOP
-      PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('project', r.fa_project, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('project', r.description, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('contractor', r.contractor, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('technician', r.reported_by, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('technician', r.reviewed_by, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('technician', r.qa_supervisor, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('technician', r.geo_engineer, 'seeded', p_updated_by);
-    END LOOP;
-  END IF;
-
-  IF to_regclass('public.samples') IS NOT NULL THEN
-    v_sql := format(
-      'SELECT %s FROM public.samples%s LIMIT 8000',
-      public.labtrak_glossary_pick(
-        'samples',
-        'contract', 'fa_project', 'contractor', 'road', 'location', 'source', 'material_type',
-        'sampled_by', 'supplied_by', 'reported_by', 'reviewed_by', 'qa_supervisor',
-        'ia_supervisor', 'geo_engineer', 'sample_type', 'lab_data:jsonb', 'nuclear_data:jsonb',
-        'density_data:jsonb'
-      ),
-      CASE WHEN public.labtrak_glossary_has_col('samples', 'deleted_at')
-        THEN ' WHERE deleted_at IS NULL' ELSE '' END
-    );
-    FOR r IN EXECUTE v_sql
-    LOOP
-      PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('project', r.fa_project, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('project', r.density_data->>'fa_project', 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('project', r.nuclear_data->>'fa', 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('contractor', r.contractor, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('contractor', r.density_data->>'contractor', 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('location', r.location, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('source', r.source, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('source', r.density_data->>'material_source', 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('technician', r.reported_by, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('technician', r.reviewed_by, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('technician', r.qa_supervisor, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('technician', r.ia_supervisor, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('technician', r.geo_engineer, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('supplier', r.supplied_by, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('sample_type', r.sample_type, 'seeded', p_updated_by);
-      IF r.lab_data IS NOT NULL THEN
-        PERFORM public.labtrak_glossary_put('material', r.lab_data->>'agg_type', 'seeded', p_updated_by);
-        PERFORM public.labtrak_glossary_put('technician', r.lab_data->>'reported_by', 'seeded', p_updated_by);
-        FOR t IN
-          SELECT jsonb_array_elements_text(e.value)
-          FROM jsonb_each(COALESCE(r.lab_data->'section_techs', '{}'::jsonb)) AS e
-          WHERE jsonb_typeof(e.value) = 'array'
-        LOOP
-          PERFORM public.labtrak_glossary_put('technician', t, 'seeded', p_updated_by);
-        END LOOP;
-      END IF;
-      IF r.nuclear_data IS NOT NULL THEN
-        PERFORM public.labtrak_glossary_put('technician', r.nuclear_data->>'operator', 'seeded', p_updated_by);
-      END IF;
-      IF r.density_data IS NOT NULL THEN
-        PERFORM public.labtrak_glossary_put('technician', r.density_data->>'tested_by', 'seeded', p_updated_by);
-        PERFORM public.labtrak_glossary_put('technician', r.density_data->>'reviewed_by', 'seeded', p_updated_by);
-      END IF;
-    END LOOP;
-  END IF;
-
-  IF to_regclass('public.field_tests') IS NOT NULL THEN
-    v_sql := format(
-      'SELECT %s FROM public.field_tests LIMIT 4000',
-      public.labtrak_glossary_pick(
-        'field_tests',
-        'contract', 'fa_project', 'contractor', 'road', 'location', 'material_type',
-        'sampled_by', 'nuclear_data:jsonb', 'density_data:jsonb'
-      )
-    );
-    FOR r IN EXECUTE v_sql
-    LOOP
-      PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('contract', r.nuclear_data->>'contract', 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('project', r.fa_project, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('project', r.density_data->>'fa_project', 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('project', r.nuclear_data->>'fa', 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('contractor', r.contractor, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('contractor', r.density_data->>'contractor', 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('road', r.nuclear_data->>'road', 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('location', r.location, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('location', r.nuclear_data->>'station', 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('source', r.density_data->>'material_source', 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('material', r.density_data->>'material_type', 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('material', r.nuclear_data->>'material', 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
-      IF r.nuclear_data IS NOT NULL THEN
-        PERFORM public.labtrak_glossary_put('technician', r.nuclear_data->>'operator', 'seeded', p_updated_by);
-      END IF;
-      IF r.density_data IS NOT NULL THEN
-        PERFORM public.labtrak_glossary_put('technician', r.density_data->>'tested_by', 'seeded', p_updated_by);
-        PERFORM public.labtrak_glossary_put('technician', r.density_data->>'reviewed_by', 'seeded', p_updated_by);
-      END IF;
-    END LOOP;
-  END IF;
-
-  IF to_regclass('public.core_drills') IS NOT NULL THEN
-    v_sql := format(
-      'SELECT %s FROM public.core_drills LIMIT 4000',
-      public.labtrak_glossary_pick(
-        'core_drills',
-        'contract', 'road', 'location', 'station', 'layer_type', 'sampled_by'
-      )
-    );
-    FOR r IN EXECUTE v_sql
-    LOOP
-      PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('location', r.location, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('location', r.station, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('material', r.layer_type, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
-    END LOOP;
-  END IF;
-
-  IF to_regclass('public.approved_sources') IS NOT NULL THEN
-    v_sql := format(
-      'SELECT %s FROM public.approved_sources',
-      public.labtrak_glossary_pick('approved_sources', 'stockpile_location', 'material_type')
-    );
-    FOR r IN EXECUTE v_sql LOOP
-      PERFORM public.labtrak_glossary_put('source', r.stockpile_location, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
-    END LOOP;
-  END IF;
-
-  IF to_regclass('public.st_users') IS NOT NULL THEN
-    v_sql := format(
-      'SELECT %s FROM public.st_users',
-      public.labtrak_glossary_pick('st_users', 'name')
-    );
-    FOR r IN EXECUTE v_sql LOOP
-      PERFORM public.labtrak_glossary_put('technician', r.name, 'seeded', p_updated_by);
-    END LOOP;
-  END IF;
-
-  IF to_regclass('public.st_user_profiles') IS NOT NULL THEN
-    v_sql := format(
-      'SELECT %s FROM public.st_user_profiles%s',
-      public.labtrak_glossary_pick('st_user_profiles', 'display_name'),
-      CASE WHEN public.labtrak_glossary_has_col('st_user_profiles', 'active')
-        THEN ' WHERE active = TRUE' ELSE '' END
-    );
-    FOR r IN EXECUTE v_sql LOOP
-      PERFORM public.labtrak_glossary_put('technician', r.display_name, 'seeded', p_updated_by);
-    END LOOP;
-  END IF;
-
-  IF to_regclass('public.concrete_sets') IS NOT NULL THEN
-    v_sql := format(
-      'SELECT %s FROM public.concrete_sets LIMIT 4000',
-      public.labtrak_glossary_pick(
-        'concrete_sets',
-        'contract', 'fa_project', 'contractor', 'subcontractor', 'supplier', 'mix_design',
-        'pour_location', 'sampled_by', 'concrete_class', 'county', 'plant', 'materials:jsonb'
-      )
-    );
-    FOR r IN EXECUTE v_sql
-    LOOP
-      PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('project', r.fa_project, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('contractor', r.contractor, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('contractor', r.subcontractor, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('supplier', r.supplier, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('mix', r.mix_design, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('location', r.pour_location, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('class', r.concrete_class, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('county', r.county, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('supplier', r.plant, 'seeded', p_updated_by);
-      IF r.materials IS NOT NULL THEN
-        PERFORM public.labtrak_glossary_put('material', r.materials->>'cement1', 'seeded', p_updated_by);
-        PERFORM public.labtrak_glossary_put('material', r.materials->>'cement2', 'seeded', p_updated_by);
-        PERFORM public.labtrak_glossary_put('material', r.materials->>'cement3', 'seeded', p_updated_by);
-        PERFORM public.labtrak_glossary_put('material', r.materials->>'admix1', 'seeded', p_updated_by);
-        PERFORM public.labtrak_glossary_put('material', r.materials->>'aea', 'seeded', p_updated_by);
-        PERFORM public.labtrak_glossary_put('material', COALESCE(r.materials->>'fineAgg', r.materials->>'fine_agg'), 'seeded', p_updated_by);
-        PERFORM public.labtrak_glossary_put('material', COALESCE(r.materials->>'coarseAgg', r.materials->>'coarse_agg'), 'seeded', p_updated_by);
-        PERFORM public.labtrak_glossary_put('source', r.materials->>'water', 'seeded', p_updated_by);
-      END IF;
-    END LOOP;
-  END IF;
-
-  IF to_regclass('public.concrete_cylinders') IS NOT NULL THEN
-    v_sql := format(
-      'SELECT %s FROM public.concrete_cylinders LIMIT 8000',
-      public.labtrak_glossary_pick('concrete_cylinders', 'tech_break')
-    );
-    FOR r IN EXECUTE v_sql LOOP
-      PERFORM public.labtrak_glossary_put('technician', r.tech_break, 'seeded', p_updated_by);
-    END LOOP;
-  END IF;
-
-  IF to_regclass('public.mix_designs') IS NOT NULL THEN
-    v_sql := format(
-      'SELECT %s FROM public.mix_designs',
-      public.labtrak_glossary_pick('mix_designs', 'name', 'supplier', 'concrete_class', 'plant')
-    );
-    FOR r IN EXECUTE v_sql LOOP
-      PERFORM public.labtrak_glossary_put('mix', r.name, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('supplier', r.supplier, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('class', r.concrete_class, 'seeded', p_updated_by);
-      PERFORM public.labtrak_glossary_put('supplier', r.plant, 'seeded', p_updated_by);
-    END LOOP;
-  END IF;
-
-  SELECT count(*)::INTEGER INTO n FROM public.labtrak_glossary WHERE active = TRUE;
-  RETURN n;
-END;
-$$;
-
-GRANT EXECUTE ON FUNCTION public.labtrak_glossary_refresh(TEXT) TO authenticated;
-
-SELECT public.labtrak_glossary_refresh('');
-
-NOTIFY pgrst, 'reload schema';
-</pre>
-      <pre id="glossaryProjectSql" style="display:none;">-- Seed the shared report glossary as soon as a LabTrak project is saved.
--- Copy Glossary SQL concatenates this after 20261204_labtrak_glossary.sql.
--- Safe to run again. Existing glossary rows are kept (ON CONFLICT DO NOTHING).
---
--- Live public.projects columns inspected 2026-12-08: contract, fa_project,
--- contractor, road, description, material_type, examined_for, reported_by,
--- reviewed_by, qa_supervisor, geo_engineer, project_manager,
--- email_distribution, track_sources. There is no projects.location.
--- Contract Name / Road is stored in road. F.A. Project is fa_project.
--- Photo-to-text scoring and confirm-before-save are unchanged.
-
-CREATE OR REPLACE FUNCTION public.labtrak_glossary_from_project()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-  IF NEW.deleted_at IS NOT NULL THEN
-    RETURN NEW;
-  END IF;
-  IF to_regprocedure('public.labtrak_glossary_put(text,text,text,text)') IS NULL THEN
-    RETURN NEW;
-  END IF;
-  PERFORM public.labtrak_glossary_put('contract', NEW.contract, 'seeded', '');
-  PERFORM public.labtrak_glossary_put('road', NEW.road, 'seeded', '');
-  PERFORM public.labtrak_glossary_put('project', NEW.road, 'seeded', '');
-  PERFORM public.labtrak_glossary_put('contractor', NEW.contractor, 'seeded', '');
-  PERFORM public.labtrak_glossary_put('project', NEW.fa_project, 'seeded', '');
-  PERFORM public.labtrak_glossary_put('project', NEW.description, 'seeded', '');
-  PERFORM public.labtrak_glossary_put('material', NEW.material_type, 'seeded', '');
-  PERFORM public.labtrak_glossary_put('technician', NEW.reported_by, 'seeded', '');
-  PERFORM public.labtrak_glossary_put('technician', NEW.reviewed_by, 'seeded', '');
-  PERFORM public.labtrak_glossary_put('technician', NEW.qa_supervisor, 'seeded', '');
-  PERFORM public.labtrak_glossary_put('technician', NEW.geo_engineer, 'seeded', '');
-  RETURN NEW;
-END;
-$$;
-
-GRANT EXECUTE ON FUNCTION public.labtrak_glossary_from_project() TO authenticated;
-
-DO $$
-BEGIN
-  IF to_regclass('public.projects') IS NULL THEN
-    RETURN;
-  END IF;
-  DROP TRIGGER IF EXISTS trg_labtrak_glossary_project ON public.projects;
-  CREATE TRIGGER trg_labtrak_glossary_project
-    AFTER INSERT OR UPDATE ON public.projects
-    FOR EACH ROW
-    EXECUTE FUNCTION public.labtrak_glossary_from_project();
-END $$;
-
-NOTIFY pgrst, 'reload schema';
-</pre>
-      </div>
     </div>
 
     <div class="setup-collapse" id="setupAuthSection" data-setup-open="false">
@@ -6549,7 +6027,7 @@ NOTIFY pgrst, 'reload schema';
     <!-- Close / Cancel button — always visible at bottom -->
     <div id="appBuildStamp" style="margin-top:20px;font-family:var(--mono);font-size:9px;color:var(--muted);text-align:center;letter-spacing:0.5px;"></div>
     <div style="margin-top:12px;padding-top:18px;border-top:1px solid var(--border);text-align:center;">
-      <button onclick="document.getElementById('setupOverlay').style.display='none';"
+      <button type="button" onclick="hideSetup()"
         style="background:transparent;border:1px solid var(--border);color:var(--muted);
                font-family:var(--mono);font-size:10px;letter-spacing:1.5px;
                padding:10px 32px;border-radius:var(--radius);cursor:pointer;
@@ -6560,6 +6038,593 @@ NOTIFY pgrst, 'reload schema';
       </button>
     </div>
 
+  </div>
+</div>
+
+<!-- ── REPORT GLOSSARY SCREEN ── -->
+<div id="glossaryOverlay" aria-hidden="true">
+  <div class="glossary-screen" role="dialog" aria-modal="true" aria-labelledby="glossaryScreenTitle">
+    <header class="glossary-screen-head">
+      <button type="button" class="glossary-screen-back" onclick="closeGlossaryScreen()" aria-label="Back to Settings">‹</button>
+      <div class="glossary-screen-brand"><img class="labtrak-lockup" alt="DelDOT"></div>
+      <div class="glossary-screen-titles">
+        <h2 id="glossaryScreenTitle">Report glossary</h2>
+        <p>Known terms for every LabTrak login</p>
+      </div>
+    </header>
+    <div class="glossary-screen-body">
+<p style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:0 0 12px;line-height:1.6;">
+        One shared list of known report terms for every LabTrak login: contract numbers, project names, sources, contractors, technician names, materials, and similar fields.
+        One-time: copy the glossary SQL and run it in the Supabase SQL editor. That copy includes
+        <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supabase/migrations/20261204_labtrak_glossary.sql</code>
+        and the project-create trigger in
+        <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supabase/migrations/20261208_labtrak_glossary_project.sql</code>.
+        Saving a project in LabTrak Projects writes contract number, contract name / road, contractor, and F.A. project into this list immediately — those terms are available from the jump, not only after later reports.
+        <strong style="color:var(--text);">Refresh from LabTrak data</strong> still reads saved soil, aggregate, field, and concrete reports.
+        Photo-to-text scores every field against this list on the confirm-before-save review. A glossary term replaces a field only when it is more likely than not. A clear handwritten read is kept; recent samples do not override it. OCR 0/O and 1/I still fold. When the technician is known, terms from their recent soil, field, and concrete samples score first among unclear reads. Nothing is saved until Confirm.
+      </p>
+      <button type="button" onclick="copyGlossarySql()"
+        style="margin-top:8px;width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);
+               padding:10px;font-family:var(--mono);font-size:10px;letter-spacing:1px;
+               border-radius:var(--radius);cursor:pointer;">
+        Copy Glossary SQL
+      </button>
+      <button type="button" onclick="glossaryRefreshFromLabTrak()"
+        style="margin-top:8px;width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);
+               padding:10px;font-family:var(--mono);font-size:10px;letter-spacing:1px;
+               border-radius:var(--radius);cursor:pointer;">
+        Refresh from LabTrak data
+      </button>
+      <p id="glossarySqlNote" style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:10px 0 0;line-height:1.5;"></p>
+      <div class="um-add-form" style="grid-template-columns:120px 1fr auto;margin-top:14px;">
+        <select id="gl_kind" aria-label="Glossary kind">
+          <option value="contract">Contract</option>
+          <option value="project">Project</option>
+          <option value="contractor">Contractor</option>
+          <option value="technician">Technician</option>
+          <option value="source">Source</option>
+          <option value="material">Material</option>
+          <option value="supplier">Supplier</option>
+          <option value="mix">Mix design</option>
+          <option value="road">Road</option>
+          <option value="location">Location</option>
+          <option value="county">County</option>
+          <option value="sample_type">Sample type</option>
+          <option value="class">Class</option>
+        </select>
+        <input type="text" id="gl_term" placeholder="Known term" maxlength="160" autocomplete="off">
+        <button type="button" class="btn-um-add" onclick="glossaryAddTerm()" style="grid-column:auto;padding:9px 12px;">Add</button>
+      </div>
+      <input type="search" id="gl_filter" placeholder="Filter glossary" oninput="renderGlossaryList()"
+        style="width:100%;box-sizing:border-box;background:var(--bg);border:1px solid var(--border);color:var(--text);
+               padding:8px 10px;border-radius:var(--radius-sm);font-family:var(--mono);font-size:11px;margin:10px 0 8px;">
+      <div id="glossaryTermList" class="glossary-term-list"></div>
+      <pre id="glossarySql" style="display:none;">-- Shared LabTrak report glossary. Run once in the Supabase SQL editor.
+-- One copy for every login: contract numbers, project names, sources,
+-- contractors, technician names, and other known report terms.
+-- Photo-to-text scores sloppy handwriting against this list on the
+-- confirm-before-save review. Nothing is saved until Confirm.
+-- Safe to run again. Existing rows are kept. CREATE OR REPLACE and
+-- ON CONFLICT DO NOTHING make a second run after a partial failure safe.
+-- Selects only columns that exist on the live tables. Live field_tests
+-- has no fa_project column; F.A. project is density_data->>'fa_project'
+-- and nuclear_data->>'fa' (the keys LabTrak writes on save).
+
+CREATE OR REPLACE FUNCTION public.st_current_role()
+RETURNS TEXT
+LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public
+AS $$
+  SELECT role FROM public.st_user_profiles
+  WHERE auth_user_id = auth.uid() AND active = TRUE
+  LIMIT 1
+$$;
+
+GRANT EXECUTE ON FUNCTION public.st_current_role() TO authenticated;
+
+CREATE TABLE IF NOT EXISTS public.labtrak_glossary (
+  id          TEXT PRIMARY KEY,
+  kind        TEXT NOT NULL,
+  term        TEXT NOT NULL,
+  term_norm   TEXT NOT NULL,
+  origin      TEXT NOT NULL DEFAULT 'seeded',
+  active      BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_by  TEXT NOT NULL DEFAULT '',
+  CONSTRAINT labtrak_glossary_kind_check
+    CHECK (kind IN (
+      'contract', 'project', 'contractor', 'technician', 'source',
+      'material', 'supplier', 'mix', 'road', 'location', 'county',
+      'sample_type', 'class'
+    )),
+  CONSTRAINT labtrak_glossary_origin_check
+    CHECK (origin IN ('seeded', 'manual', 'report')),
+  CONSTRAINT labtrak_glossary_term_len
+    CHECK (char_length(btrim(term)) BETWEEN 2 AND 160)
+);
+
+ALTER TABLE public.labtrak_glossary
+  ADD COLUMN IF NOT EXISTS term_norm TEXT;
+ALTER TABLE public.labtrak_glossary
+  ADD COLUMN IF NOT EXISTS origin TEXT NOT NULL DEFAULT 'seeded';
+ALTER TABLE public.labtrak_glossary
+  ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.labtrak_glossary
+  ADD COLUMN IF NOT EXISTS updated_by TEXT NOT NULL DEFAULT '';
+
+CREATE UNIQUE INDEX IF NOT EXISTS labtrak_glossary_kind_term_norm
+  ON public.labtrak_glossary (kind, term_norm);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'labtrak_glossary_kind_term_norm_key'
+  ) THEN
+    ALTER TABLE public.labtrak_glossary
+      ADD CONSTRAINT labtrak_glossary_kind_term_norm_key UNIQUE USING INDEX labtrak_glossary_kind_term_norm;
+  END IF;
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END $$;
+
+CREATE INDEX IF NOT EXISTS labtrak_glossary_kind_active
+  ON public.labtrak_glossary (kind) WHERE active = TRUE;
+
+ALTER TABLE public.labtrak_glossary ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "labtrak_glossary staff read" ON public.labtrak_glossary;
+DROP POLICY IF EXISTS "labtrak_glossary staff write" ON public.labtrak_glossary;
+DROP POLICY IF EXISTS "labtrak_glossary staff all" ON public.labtrak_glossary;
+
+CREATE POLICY "labtrak_glossary staff all" ON public.labtrak_glossary
+  FOR ALL TO authenticated
+  USING (
+    public.st_current_role() IS NOT NULL
+    AND public.st_current_role() NOT IN ('pm', 'supplier')
+  )
+  WITH CHECK (
+    public.st_current_role() IS NOT NULL
+    AND public.st_current_role() NOT IN ('pm', 'supplier')
+  );
+
+REVOKE ALL ON TABLE public.labtrak_glossary FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.labtrak_glossary TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.labtrak_glossary_norm(p_term TEXT)
+RETURNS TEXT
+LANGUAGE SQL IMMUTABLE
+AS $$
+  SELECT lower(btrim(regexp_replace(coalesce(p_term, ''), '\s+', ' ', 'g')))
+$$;
+
+CREATE OR REPLACE FUNCTION public.labtrak_glossary_put(
+  p_kind TEXT,
+  p_term TEXT,
+  p_origin TEXT DEFAULT 'seeded',
+  p_updated_by TEXT DEFAULT ''
+) RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_term TEXT := btrim(coalesce(p_term, ''));
+  v_norm TEXT;
+  v_role TEXT;
+  v_skip TEXT[] := ARRAY['n/a', 'na', 'none', 'tbd', '-', '—', '--', '.'];
+BEGIN
+  IF auth.uid() IS NOT NULL THEN
+    v_role := public.st_current_role();
+    IF v_role IS NULL OR v_role IN ('pm', 'supplier') THEN
+      RAISE EXCEPTION 'not allowed';
+    END IF;
+  END IF;
+  IF p_kind IS NULL OR v_term = '' OR char_length(v_term) < 2 OR char_length(v_term) > 160 THEN
+    RETURN FALSE;
+  END IF;
+  v_norm := public.labtrak_glossary_norm(v_term);
+  IF v_norm = '' OR v_norm = ANY (v_skip) THEN
+    RETURN FALSE;
+  END IF;
+  INSERT INTO public.labtrak_glossary (id, kind, term, term_norm, origin, updated_by)
+  VALUES (p_kind || ':' || v_norm, p_kind, v_term, v_norm, coalesce(nullif(p_origin, ''), 'seeded'), coalesce(p_updated_by, ''))
+  ON CONFLICT (kind, term_norm) DO NOTHING;
+  RETURN TRUE;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.labtrak_glossary_norm(TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.labtrak_glossary_put(TEXT, TEXT, TEXT, TEXT) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.labtrak_glossary_has_col(p_table TEXT, p_column TEXT)
+RETURNS BOOLEAN
+LANGUAGE SQL STABLE
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = p_table
+      AND column_name = p_column
+  )
+$$;
+
+CREATE OR REPLACE FUNCTION public.labtrak_glossary_col(p_table TEXT, p_spec TEXT)
+RETURNS TEXT
+LANGUAGE plpgsql
+STABLE
+SET search_path = public
+AS $$
+DECLARE
+  v_col TEXT;
+  v_type TEXT := 'text';
+BEGIN
+  v_col := split_part(p_spec, ':', 1);
+  IF position(':' in coalesce(p_spec, '')) > 0 THEN
+    v_type := lower(split_part(p_spec, ':', 2));
+  END IF;
+  IF v_type NOT IN ('text', 'jsonb', 'boolean', 'integer', 'timestamptz', 'date', 'time', 'numeric') THEN
+    v_type := 'text';
+  END IF;
+  IF v_col IS NULL OR v_col !~ '^[a-z_][a-z0-9_]*$' THEN
+    RETURN 'NULL::text AS _invalid';
+  END IF;
+  IF public.labtrak_glossary_has_col(p_table, v_col) THEN
+    RETURN quote_ident(v_col);
+  END IF;
+  RETURN format('NULL::%s AS %I', v_type, v_col);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.labtrak_glossary_pick(p_table TEXT, VARIADIC p_cols TEXT[])
+RETURNS TEXT
+LANGUAGE SQL STABLE
+SET search_path = public
+AS $$
+  SELECT coalesce(
+    string_agg(public.labtrak_glossary_col(p_table, c), ', ' ORDER BY ordinality),
+    'NULL::text AS _none'
+  )
+  FROM unnest(p_cols) WITH ORDINALITY AS t(c, ordinality)
+$$;
+
+REVOKE ALL ON FUNCTION public.labtrak_glossary_has_col(TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.labtrak_glossary_col(TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.labtrak_glossary_pick(TEXT, TEXT[]) FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION public.labtrak_glossary_refresh(p_updated_by TEXT DEFAULT '')
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  n INTEGER := 0;
+  r RECORD;
+  t TEXT;
+  v_role TEXT;
+  v_sql TEXT;
+BEGIN
+  IF auth.uid() IS NOT NULL THEN
+    v_role := public.st_current_role();
+    IF v_role IS NULL OR v_role IN ('pm', 'supplier') THEN
+      RAISE EXCEPTION 'not allowed';
+    END IF;
+  END IF;
+  PERFORM public.labtrak_glossary_put('sample_type', 'Field Control', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('sample_type', 'Acceptance', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('sample_type', 'Verification', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('sample_type', 'Informational', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('county', 'New Castle', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('county', 'Kent', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('county', 'Sussex', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', '209B', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', '209C', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', 'GABC', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', 'Crushed Concrete', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', 'Millings', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', '#3', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', '#8', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', '#57', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', 'CBF', 'seeded', p_updated_by);
+  PERFORM public.labtrak_glossary_put('material', 'CBF Light', 'seeded', p_updated_by);
+
+  IF to_regclass('public.projects') IS NOT NULL THEN
+    v_sql := format(
+      'SELECT %s FROM public.projects%s',
+      public.labtrak_glossary_pick(
+        'projects',
+        'contract', 'fa_project', 'contractor', 'road', 'description', 'material_type',
+        'reported_by', 'reviewed_by', 'qa_supervisor', 'geo_engineer'
+      ),
+      CASE WHEN public.labtrak_glossary_has_col('projects', 'deleted_at')
+        THEN ' WHERE deleted_at IS NULL' ELSE '' END
+    );
+    FOR r IN EXECUTE v_sql
+    LOOP
+      PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.fa_project, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.description, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('contractor', r.contractor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.reported_by, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.reviewed_by, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.qa_supervisor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.geo_engineer, 'seeded', p_updated_by);
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.samples') IS NOT NULL THEN
+    v_sql := format(
+      'SELECT %s FROM public.samples%s LIMIT 8000',
+      public.labtrak_glossary_pick(
+        'samples',
+        'contract', 'fa_project', 'contractor', 'road', 'location', 'source', 'material_type',
+        'sampled_by', 'supplied_by', 'reported_by', 'reviewed_by', 'qa_supervisor',
+        'ia_supervisor', 'geo_engineer', 'sample_type', 'lab_data:jsonb', 'nuclear_data:jsonb',
+        'density_data:jsonb'
+      ),
+      CASE WHEN public.labtrak_glossary_has_col('samples', 'deleted_at')
+        THEN ' WHERE deleted_at IS NULL' ELSE '' END
+    );
+    FOR r IN EXECUTE v_sql
+    LOOP
+      PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.fa_project, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.density_data->>'fa_project', 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.nuclear_data->>'fa', 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('contractor', r.contractor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('contractor', r.density_data->>'contractor', 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('location', r.location, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('source', r.source, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('source', r.density_data->>'material_source', 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.reported_by, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.reviewed_by, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.qa_supervisor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.ia_supervisor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.geo_engineer, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('supplier', r.supplied_by, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('sample_type', r.sample_type, 'seeded', p_updated_by);
+      IF r.lab_data IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('material', r.lab_data->>'agg_type', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('technician', r.lab_data->>'reported_by', 'seeded', p_updated_by);
+        FOR t IN
+          SELECT jsonb_array_elements_text(e.value)
+          FROM jsonb_each(COALESCE(r.lab_data->'section_techs', '{}'::jsonb)) AS e
+          WHERE jsonb_typeof(e.value) = 'array'
+        LOOP
+          PERFORM public.labtrak_glossary_put('technician', t, 'seeded', p_updated_by);
+        END LOOP;
+      END IF;
+      IF r.nuclear_data IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('technician', r.nuclear_data->>'operator', 'seeded', p_updated_by);
+      END IF;
+      IF r.density_data IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('technician', r.density_data->>'tested_by', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('technician', r.density_data->>'reviewed_by', 'seeded', p_updated_by);
+      END IF;
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.field_tests') IS NOT NULL THEN
+    v_sql := format(
+      'SELECT %s FROM public.field_tests LIMIT 4000',
+      public.labtrak_glossary_pick(
+        'field_tests',
+        'contract', 'fa_project', 'contractor', 'road', 'location', 'material_type',
+        'sampled_by', 'nuclear_data:jsonb', 'density_data:jsonb'
+      )
+    );
+    FOR r IN EXECUTE v_sql
+    LOOP
+      PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('contract', r.nuclear_data->>'contract', 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.fa_project, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.density_data->>'fa_project', 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.nuclear_data->>'fa', 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('contractor', r.contractor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('contractor', r.density_data->>'contractor', 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('road', r.nuclear_data->>'road', 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('location', r.location, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('location', r.nuclear_data->>'station', 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('source', r.density_data->>'material_source', 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('material', r.density_data->>'material_type', 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('material', r.nuclear_data->>'material', 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
+      IF r.nuclear_data IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('technician', r.nuclear_data->>'operator', 'seeded', p_updated_by);
+      END IF;
+      IF r.density_data IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('technician', r.density_data->>'tested_by', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('technician', r.density_data->>'reviewed_by', 'seeded', p_updated_by);
+      END IF;
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.core_drills') IS NOT NULL THEN
+    v_sql := format(
+      'SELECT %s FROM public.core_drills LIMIT 4000',
+      public.labtrak_glossary_pick(
+        'core_drills',
+        'contract', 'road', 'location', 'station', 'layer_type', 'sampled_by'
+      )
+    );
+    FOR r IN EXECUTE v_sql
+    LOOP
+      PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('road', r.road, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('location', r.location, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('location', r.station, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('material', r.layer_type, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.approved_sources') IS NOT NULL THEN
+    v_sql := format(
+      'SELECT %s FROM public.approved_sources',
+      public.labtrak_glossary_pick('approved_sources', 'stockpile_location', 'material_type')
+    );
+    FOR r IN EXECUTE v_sql LOOP
+      PERFORM public.labtrak_glossary_put('source', r.stockpile_location, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('material', r.material_type, 'seeded', p_updated_by);
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.st_users') IS NOT NULL THEN
+    v_sql := format(
+      'SELECT %s FROM public.st_users',
+      public.labtrak_glossary_pick('st_users', 'name')
+    );
+    FOR r IN EXECUTE v_sql LOOP
+      PERFORM public.labtrak_glossary_put('technician', r.name, 'seeded', p_updated_by);
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.st_user_profiles') IS NOT NULL THEN
+    v_sql := format(
+      'SELECT %s FROM public.st_user_profiles%s',
+      public.labtrak_glossary_pick('st_user_profiles', 'display_name'),
+      CASE WHEN public.labtrak_glossary_has_col('st_user_profiles', 'active')
+        THEN ' WHERE active = TRUE' ELSE '' END
+    );
+    FOR r IN EXECUTE v_sql LOOP
+      PERFORM public.labtrak_glossary_put('technician', r.display_name, 'seeded', p_updated_by);
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.concrete_sets') IS NOT NULL THEN
+    v_sql := format(
+      'SELECT %s FROM public.concrete_sets LIMIT 4000',
+      public.labtrak_glossary_pick(
+        'concrete_sets',
+        'contract', 'fa_project', 'contractor', 'subcontractor', 'supplier', 'mix_design',
+        'pour_location', 'sampled_by', 'concrete_class', 'county', 'plant', 'materials:jsonb'
+      )
+    );
+    FOR r IN EXECUTE v_sql
+    LOOP
+      PERFORM public.labtrak_glossary_put('contract', r.contract, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('project', r.fa_project, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('contractor', r.contractor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('contractor', r.subcontractor, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('supplier', r.supplier, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('mix', r.mix_design, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('location', r.pour_location, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('technician', r.sampled_by, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('class', r.concrete_class, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('county', r.county, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('supplier', r.plant, 'seeded', p_updated_by);
+      IF r.materials IS NOT NULL THEN
+        PERFORM public.labtrak_glossary_put('material', r.materials->>'cement1', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', r.materials->>'cement2', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', r.materials->>'cement3', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', r.materials->>'admix1', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', r.materials->>'aea', 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', COALESCE(r.materials->>'fineAgg', r.materials->>'fine_agg'), 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('material', COALESCE(r.materials->>'coarseAgg', r.materials->>'coarse_agg'), 'seeded', p_updated_by);
+        PERFORM public.labtrak_glossary_put('source', r.materials->>'water', 'seeded', p_updated_by);
+      END IF;
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.concrete_cylinders') IS NOT NULL THEN
+    v_sql := format(
+      'SELECT %s FROM public.concrete_cylinders LIMIT 8000',
+      public.labtrak_glossary_pick('concrete_cylinders', 'tech_break')
+    );
+    FOR r IN EXECUTE v_sql LOOP
+      PERFORM public.labtrak_glossary_put('technician', r.tech_break, 'seeded', p_updated_by);
+    END LOOP;
+  END IF;
+
+  IF to_regclass('public.mix_designs') IS NOT NULL THEN
+    v_sql := format(
+      'SELECT %s FROM public.mix_designs',
+      public.labtrak_glossary_pick('mix_designs', 'name', 'supplier', 'concrete_class', 'plant')
+    );
+    FOR r IN EXECUTE v_sql LOOP
+      PERFORM public.labtrak_glossary_put('mix', r.name, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('supplier', r.supplier, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('class', r.concrete_class, 'seeded', p_updated_by);
+      PERFORM public.labtrak_glossary_put('supplier', r.plant, 'seeded', p_updated_by);
+    END LOOP;
+  END IF;
+
+  SELECT count(*)::INTEGER INTO n FROM public.labtrak_glossary WHERE active = TRUE;
+  RETURN n;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.labtrak_glossary_refresh(TEXT) TO authenticated;
+
+SELECT public.labtrak_glossary_refresh('');
+
+NOTIFY pgrst, 'reload schema';
+</pre>
+      <pre id="glossaryProjectSql" style="display:none;">-- Seed the shared report glossary as soon as a LabTrak project is saved.
+-- Copy Glossary SQL concatenates this after 20261204_labtrak_glossary.sql.
+-- Safe to run again. Existing glossary rows are kept (ON CONFLICT DO NOTHING).
+--
+-- Live public.projects columns inspected 2026-12-08: contract, fa_project,
+-- contractor, road, description, material_type, examined_for, reported_by,
+-- reviewed_by, qa_supervisor, geo_engineer, project_manager,
+-- email_distribution, track_sources. There is no projects.location.
+-- Contract Name / Road is stored in road. F.A. Project is fa_project.
+-- Photo-to-text scoring and confirm-before-save are unchanged.
+
+CREATE OR REPLACE FUNCTION public.labtrak_glossary_from_project()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.deleted_at IS NOT NULL THEN
+    RETURN NEW;
+  END IF;
+  IF to_regprocedure('public.labtrak_glossary_put(text,text,text,text)') IS NULL THEN
+    RETURN NEW;
+  END IF;
+  PERFORM public.labtrak_glossary_put('contract', NEW.contract, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('road', NEW.road, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('project', NEW.road, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('contractor', NEW.contractor, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('project', NEW.fa_project, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('project', NEW.description, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('material', NEW.material_type, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('technician', NEW.reported_by, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('technician', NEW.reviewed_by, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('technician', NEW.qa_supervisor, 'seeded', '');
+  PERFORM public.labtrak_glossary_put('technician', NEW.geo_engineer, 'seeded', '');
+  RETURN NEW;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.labtrak_glossary_from_project() TO authenticated;
+
+DO $$
+BEGIN
+  IF to_regclass('public.projects') IS NULL THEN
+    RETURN;
+  END IF;
+  DROP TRIGGER IF EXISTS trg_labtrak_glossary_project ON public.projects;
+  CREATE TRIGGER trg_labtrak_glossary_project
+    AFTER INSERT OR UPDATE ON public.projects
+    FOR EACH ROW
+    EXECUTE FUNCTION public.labtrak_glossary_from_project();
+END $$;
+
+NOTIFY pgrst, 'reload schema';
+</pre>
+    </div>
   </div>
 </div>
 
@@ -23219,14 +23284,49 @@ function glossaryKindLabel(id) {
   return id || '';
 }
 
+function hideSetup() {
+  closeGlossaryScreen();
+  const el = document.getElementById('setupOverlay');
+  if (el) el.style.display = 'none';
+  if (typeof navUpdateBackButton === 'function') navUpdateBackButton();
+}
+
+function isGlossaryScreenOpen() {
+  return !!document.getElementById('glossaryOverlay')?.classList.contains('open');
+}
+
+function openGlossaryScreen() {
+  const ov = document.getElementById('glossaryOverlay');
+  if (!ov) return;
+  ov.classList.add('open');
+  ov.setAttribute('aria-hidden', 'false');
+  pullLabTrakGlossary().then(function () { renderGlossaryList(); });
+  const back = ov.querySelector('.glossary-screen-back');
+  if (back) back.focus();
+  if (typeof navUpdateBackButton === 'function') navUpdateBackButton();
+}
+
+function closeGlossaryScreen() {
+  const ov = document.getElementById('glossaryOverlay');
+  if (!ov) return;
+  ov.classList.remove('open');
+  ov.setAttribute('aria-hidden', 'true');
+  if (typeof navUpdateBackButton === 'function') navUpdateBackButton();
+}
+
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && isGlossaryScreenOpen()) {
+    e.preventDefault();
+    closeGlossaryScreen();
+  }
+});
+
 function showGlossarySection() {
   const sect = document.getElementById('glossarySqlSection');
   if (!sect) return;
   const show = !!(currentUser && currentUser.role === 'admin');
   sect.style.display = show ? 'block' : 'none';
-  if (show) {
-    pullLabTrakGlossary().then(function () { renderGlossaryList(); });
-  }
+  if (!show) closeGlossaryScreen();
 }
 
 function copySqlText(sql, okMsg, missingMsg, pre) {
@@ -23632,6 +23732,9 @@ window.glossaryDeleteTerm = glossaryDeleteTerm;
 window.glossaryRefreshFromLabTrak = glossaryRefreshFromLabTrak;
 window.renderGlossaryList = renderGlossaryList;
 window.showGlossarySection = showGlossarySection;
+window.openGlossaryScreen = openGlossaryScreen;
+window.closeGlossaryScreen = closeGlossaryScreen;
+window.hideSetup = hideSetup;
 
 async function copyGeoTrakSql() {
   const pre = document.getElementById('geotrakSql');
@@ -29156,7 +29259,8 @@ const NAV_HISTORY_MAX = 40;
 const NAV_OVERLAY_IDS = [
   'mobileMoreSheet', 'mapOverlay', 'projectOverlay', 'userOverlay',
   'slRejectModal', 'editSampleOverlay', 'editOverlay', 'nuclearOverlay',
-  'densityOverlay', 'slSpecMgmtOverlay', 'calNoteModal', 'sampleHub'
+  'densityOverlay', 'slSpecMgmtOverlay', 'calNoteModal', 'sampleHub',
+  'glossaryOverlay'
 ];
 
 function navCaptureState() {
@@ -29204,13 +29308,14 @@ function navCloseTopOverlay() {
     const el = document.getElementById(id);
     if (el?.classList.contains('open')) {
       if (id === 'sampleHub') closeSampleHub();
+      else if (id === 'glossaryOverlay') closeGlossaryScreen();
       else el.classList.remove('open');
       return true;
     }
   }
   const setup = document.getElementById('setupOverlay');
   if (setup && setup.style.display !== 'none') {
-    setup.style.display = 'none';
+    hideSetup();
     return true;
   }
   return false;
@@ -29445,6 +29550,10 @@ function phoneOpenSettings() {
 
 function phoneModuleBack() {
   if (currentUser?.role === 'supplier' || currentUser?.role === 'pm' || currentUser?.role === 'ccrl') return;
+  if (typeof isGlossaryScreenOpen === 'function' && isGlossaryScreenOpen()) {
+    closeGlossaryScreen();
+    return;
+  }
   if (document.getElementById('sampleHub')?.classList.contains('open')) {
     closeSampleHub();
     return;
@@ -56203,6 +56312,7 @@ html:not([data-skin="retro"]) body,
 html:not([data-skin="retro"]) #app,
 html:not([data-skin="retro"]) #userOverlay,
 html:not([data-skin="retro"]) #setupOverlay,
+html:not([data-skin="retro"]) #glossaryOverlay,
 html:not([data-skin="retro"]) #mapOverlay,
 html:not([data-skin="retro"]) #cmdPalette {
   --display: 'Inter', 'DM Sans', sans-serif;
@@ -56223,6 +56333,7 @@ html:not([data-skin="retro"]) #app :not(
 ),
 html:not([data-skin="retro"]) #userOverlay :not(kbd, img),
 html:not([data-skin="retro"]) #setupOverlay :not(kbd, img),
+html:not([data-skin="retro"]) #glossaryOverlay :not(kbd, img),
 html:not([data-skin="retro"]) #mapOverlay :not(.mapboxgl-ctrl, .mapboxgl-ctrl *, .mapboxgl-popup, .mapboxgl-popup *, .leaflet-control, .leaflet-control *, .leaflet-popup, .leaflet-popup *),
 html:not([data-skin="retro"]) #cmdPalette :not(kbd) {
   font-family: var(--sans) !important;
@@ -56234,7 +56345,9 @@ html:not([data-skin="retro"]) #app [style*="text-transform: uppercase"]:not(.dd-
 html:not([data-skin="retro"]) #userOverlay [style*="text-transform:uppercase"],
 html:not([data-skin="retro"]) #userOverlay [style*="text-transform: uppercase"],
 html:not([data-skin="retro"]) #setupOverlay [style*="text-transform:uppercase"],
-html:not([data-skin="retro"]) #setupOverlay [style*="text-transform: uppercase"] {
+html:not([data-skin="retro"]) #setupOverlay [style*="text-transform: uppercase"],
+html:not([data-skin="retro"]) #glossaryOverlay [style*="text-transform:uppercase"],
+html:not([data-skin="retro"]) #glossaryOverlay [style*="text-transform: uppercase"] {
   text-transform: none !important;
 }
 html:not([data-skin="retro"]) #app :is(
@@ -56285,6 +56398,7 @@ html:not([data-skin="retro"]) #app button:not(
 ),
 html:not([data-skin="retro"]) #userOverlay button,
 html:not([data-skin="retro"]) #setupOverlay button,
+html:not([data-skin="retro"]) #glossaryOverlay button,
 html:not([data-skin="retro"]) #mapOverlay button,
 html:not([data-skin="retro"]) #cmdPalette button {
   font-weight: 600;
@@ -56317,6 +56431,14 @@ html:not([data-skin="retro"]) #cmdPalette button {
 .sample-hub-panel,
 #phoneModuleBar { background: var(--bg); }
 .sample-hub-rows button { border-bottom-color: var(--border); }
+@media print {
+  #phoneTabBar,
+  #phoneModuleBar,
+  #app.on-home #phoneTabBar,
+  #setupOverlay,
+  #glossaryOverlay,
+  #userOverlay { display: none !important; }
+}
 @media (max-width: 820px) {
   #phoneTabBar { background: var(--bg); border-top-color: var(--border); }
   .phone-tab { color: var(--muted); }
@@ -56389,6 +56511,7 @@ html:not([data-skin="retro"]) #cmdPalette button {
 }
 #userOverlay .labtrak-lockup,
 #setupOverlay .labtrak-lockup { height: 64px; margin: 0 auto; }
+#glossaryOverlay .labtrak-lockup { height: 40px; }
 #app.on-home #home-app-dash {
   background: #0b2748;
   border-color: #1e4a78;
