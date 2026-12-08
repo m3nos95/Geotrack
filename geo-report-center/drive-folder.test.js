@@ -101,6 +101,25 @@ check('list does not download, and a file is fetched once', async () => {
   await assert.rejects(() => handle.getFileHandle('missing.json', { create: true }), /read-only/);
 });
 
+check('a large file is not kept in the text cache', async () => {
+  let downloads = 0;
+  const body = 'x'.repeat(Drive.TEXT_CACHE_MAX_BYTES + 1);
+  const client = Drive.createClient({
+    fetch: async (url) => {
+      if (url.indexOf('alt=media') !== -1) {
+        downloads += 1;
+        return jsonRes(body);
+      }
+      return jsonRes({ files: [] });
+    },
+    getToken: async () => 'token-1'
+  });
+  assert.strictEqual(await client.downloadText('huge'), body);
+  assert.strictEqual(await client.downloadText('huge'), body);
+  assert.strictEqual(downloads, 2);
+  assert.ok(Drive.TEXT_CACHE_MAX_BYTES < 12 * 1024 * 1024);
+});
+
 check('a 401 refreshes the token once and retries', async () => {
   let token = 'stale';
   let downloads = 0;

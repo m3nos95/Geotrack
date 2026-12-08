@@ -13,9 +13,9 @@ const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_geotra
 const deploy = fs.readFileSync(path.join(root, '.github/workflows/deploy-pages.yml'), 'utf8');
 
 assert.ok(html.includes('map-points.js'));
-assert.ok(html.includes("GEOTRAK_BUILD = '2026.12.07-source'"));
-assert.ok(html.includes('geotrak-version" content="0.99.65"'));
-assert.ok(html.includes('badge">v0.99.65'));
+assert.ok(html.includes("GEOTRAK_BUILD = '2026.12.08-layers'"));
+assert.ok(html.includes('geotrak-version" content="0.99.66"'));
+assert.ok(html.includes('badge">v0.99.66'));
 assert.ok(sampletrack.includes('supabase/migrations/20261207_geotrak_source.sql'));
 assert.ok(sampletrack.includes('Copy GeoTrak SQL') || sampletrack.includes('COPY GEOTRAK SQL'));
 assert.ok(sampletrack.includes('copyGeoTrakSql'));

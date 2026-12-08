@@ -18,6 +18,7 @@
   var FOLDER_ID_KEY = 'geotrak_drive_folder_id';
   var FOLDER_NAME_KEY = 'geotrak_drive_folder_name';
   var SOURCE_KEY = 'geotrak_project_source';
+  var TEXT_CACHE_MAX_BYTES = 4 * 1024 * 1024;
 
   function parseFolderId(input) {
     var s = String(input || '').trim();
@@ -218,7 +219,7 @@
       var res = await authFetch(url);
       if (!res.ok) throw new Error(await errorMessage(res));
       var text = await res.text();
-      textCache[id] = text;
+      if (text.length <= TEXT_CACHE_MAX_BYTES) textCache[id] = text;
       return text;
     }
 
@@ -356,6 +357,7 @@
     FOLDER_ID_KEY: FOLDER_ID_KEY,
     FOLDER_NAME_KEY: FOLDER_NAME_KEY,
     SOURCE_KEY: SOURCE_KEY,
+    TEXT_CACHE_MAX_BYTES: TEXT_CACHE_MAX_BYTES,
     parseFolderId: parseFolderId,
     escapeQuery: escapeQuery,
     childrenQuery: childrenQuery,
