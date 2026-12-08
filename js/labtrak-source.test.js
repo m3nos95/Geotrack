@@ -9,11 +9,17 @@ const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_labtrak_source.sql'), 'utf8');
 
-assert.ok(sampletrack.includes("APP_BUILD = '2026.12.08-supplier-rls'"));
+assert.ok(sampletrack.includes("APP_BUILD = '2026.12.08-labtrak-copy'"));
 assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.06-source'"), 'do not regress BoreLog cache bust');
-assert.ok(sampletrack.includes('supabase/migrations/20261207_labtrak_source.sql'));
 assert.ok(sampletrack.includes('Copy LabTrak SQL'));
 assert.ok(sampletrack.includes('copyLabtrakSourceSql'));
+const copyFnStart = sampletrack.indexOf('async function copyLabtrakSourceSql');
+const copyFnEnd = sampletrack.indexOf('window.LabTrakGlossaryRows', copyFnStart);
+assert.ok(copyFnStart > 0 && copyFnEnd > copyFnStart, 'copyLabtrakSourceSql not found');
+const copyFn = sampletrack.slice(copyFnStart, copyFnEnd);
+assert.ok(!copyFn.includes('fetch('), 'Settings copy must use the inlined SQL, not a fetch of a stale sql file');
+assert.ok(copyFn.includes('labtrakSourceSql'));
+assert.ok(copyFn.includes('CREATE TABLE IF NOT EXISTS public.supplier_profiles'));
 assert.ok(sampletrack.includes('labtrak_sb_url'));
 assert.ok(sampletrack.includes('labtrak_sb_anon_key'));
 assert.ok(sql.includes('created_by'));
@@ -46,6 +52,12 @@ const preSql = sampletrack.slice(preStart, preEnd);
 assert.ok(preSql.includes('CREATE TABLE IF NOT EXISTS public.supplier_profiles'));
 assert.ok(preSql.includes('ALTER TABLE public.supplier_profiles ENABLE ROW LEVEL SECURITY'));
 assert.ok(preSql.includes('supplier_profiles_supplier_read'));
+assert.ok(preSql.includes('ADD COLUMN IF NOT EXISTS created_by'));
+assert.ok(
+  preSql.indexOf('CREATE TABLE IF NOT EXISTS public.supplier_profiles')
+    < preSql.indexOf('ALTER TABLE public.supplier_profiles\n  ADD COLUMN IF NOT EXISTS created_by'),
+  'Settings copy creates supplier_profiles before ADD COLUMN'
+);
 assert.ok(
   preSql.indexOf('CREATE TABLE IF NOT EXISTS public.supplier_profiles')
     < preSql.indexOf('ALTER TABLE public.supplier_profiles ENABLE ROW LEVEL SECURITY'),
