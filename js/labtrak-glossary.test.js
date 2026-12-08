@@ -332,7 +332,7 @@ assert.ok(/id="btnOpenGlossary"/.test(html));
 assert.ok(/openGlossaryScreen\(\)/.test(html));
 assert.ok(/closeGlossaryScreen\(\)/.test(html));
 
-const setupChunk = html.split('id="setupOverlay"')[1].split('id="glossaryOverlay"')[0];
+const setupChunk = html.split('id="setupOverlay"')[1].split('id="settingsGroupOverlay"')[0];
 const glossaryChunk = html.split('id="glossaryOverlay"')[1].split('id="userOverlay"')[0];
 assert.ok(/id="btnOpenGlossary"/.test(setupChunk), 'Settings has a control that opens glossary');
 assert.ok(!/id="glossaryTermList"/.test(setupChunk), 'Settings must not embed the glossary list');
