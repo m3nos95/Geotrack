@@ -10657,7 +10657,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.08-login-speed';
+const APP_BUILD = '2026.12.09-all-samples';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -20665,8 +20665,9 @@ function labtrakRangeNotAllowed(err) {
    PostgREST silently truncates to db-max-rows (often 30). Asking for 1000 and
    getting 30 used to stop the loop, so a phone showed ~30 soil, aggregate,
    field, core, concrete, project, mix, or supplier rows while the shared table
-   still held the rest. */
-async function fetchAllLabtrakRows(makeQuery, pageSize, orderCol) {
+   still held the rest. onPage (optional) sees the rows so far after each
+   non-empty page so All Samples can paint before the rest of the table arrives. */
+async function fetchAllLabtrakRows(makeQuery, pageSize, orderCol, onPage) {
   let size = pageSize || LABTRAK_PAGE;
   const col = orderCol || 'id';
   const rows = [];
@@ -20706,6 +20707,7 @@ async function fetchAllLabtrakRows(makeQuery, pageSize, orderCol) {
       rows.push(...batch);
     }
     from += batch.length;
+    if (typeof onPage === 'function') await onPage(rows.slice());
   }
   return rows;
 }
@@ -20780,13 +20782,14 @@ function pendingSampleUpserts() {
   return map;
 }
 
-function applyCloudSamples(incoming) {
+function applyCloudSamples(incoming, opts) {
   const gone = typeof queuedDeletedSampleIds === 'function' ? queuedDeletedSampleIds() : new Set();
   const Offline = labtrakOfflineApi();
   const next = sortLabtrakCreatedDesc(buildLabtrakWorkingList(incoming, pendingSampleUpserts(), gone));
   allSamples = (Offline && Offline.liveListExcludesDrafts) ? Offline.liveListExcludesDrafts(next) : next;
-  cacheLabtrakSamples(allSamples);
-  _samplesCloudComplete = true;
+  const partial = !!(opts && opts.partial);
+  _samplesCloudComplete = !partial;
+  if (!partial) cacheLabtrakSamples(allSamples);
   setLabtrakSourceState('ok');
 }
 
@@ -21187,22 +21190,40 @@ function registryRows(samples) {
   return rows;
 }
 
-async function loadSampleRegistryExtras() {
-  const rows = [];
-  for (const source of SAMPLE_REGISTRY_SOURCES) {
-    try {
-      const part = await source.load();
-      if (Array.isArray(part)) rows.push(...part);
-    } catch (e) {
-      console.warn('sample registry ' + source.id, e);
-    }
-  }
-  sampleRegistryExtras = rows.filter(row => {
+function filterRegistryExtraRows(rows) {
+  return (rows || []).filter(row => {
     if (!row) return false;
     if (row._registrySource === 'core' && registryIdHidden('core', row._sourceId)) return false;
     if (row._registrySource === 'field_test' && registryIdHidden('field_test', row._sourceId)) return false;
     return true;
   });
+}
+
+function commitRegistryExtras(bySource) {
+  const rows = [];
+  SAMPLE_REGISTRY_SOURCES.forEach(source => {
+    const part = bySource[source.id];
+    if (Array.isArray(part)) rows.push.apply(rows, part);
+  });
+  sampleRegistryExtras = filterRegistryExtraRows(rows);
+  return sampleRegistryExtras;
+}
+
+async function loadSampleRegistryExtras(onPart) {
+  const bySource = {};
+  await Promise.all(SAMPLE_REGISTRY_SOURCES.map(async (source) => {
+    try {
+      const part = await source.load();
+      bySource[source.id] = Array.isArray(part) ? part : [];
+    } catch (e) {
+      console.warn('sample registry ' + source.id, e);
+      bySource[source.id] = [];
+    }
+    commitRegistryExtras(bySource);
+    if (typeof onPart === 'function') {
+      try { onPart(source.id); } catch (e2) {}
+    }
+  }));
   return sampleRegistryExtras;
 }
 
@@ -21271,13 +21292,13 @@ async function loadCloudDeletedBorelogIds() {
   if (typeof db === 'undefined' || !db) return out;
   try {
     const [sDel, bDel, pDel] = await Promise.all([
-      db.from('borelog_samples').select('id').not('deleted_at', 'is', null),
-      db.from('borelog_borings').select('id').not('deleted_at', 'is', null),
-      db.from('borelog_projects').select('id').not('deleted_at', 'is', null),
+      fetchAllLabtrakRows(() => db.from('borelog_samples').select('id').not('deleted_at', 'is', null)),
+      fetchAllLabtrakRows(() => db.from('borelog_borings').select('id').not('deleted_at', 'is', null)),
+      fetchAllLabtrakRows(() => db.from('borelog_projects').select('id').not('deleted_at', 'is', null)),
     ]);
-    if (sDel && !sDel.error) (sDel.data || []).forEach(r => { if (r && r.id) out.samples.add(r.id); });
-    if (bDel && !bDel.error) (bDel.data || []).forEach(r => { if (r && r.id) out.borings.add(r.id); });
-    if (pDel && !pDel.error) (pDel.data || []).forEach(r => { if (r && r.id) out.projects.add(r.id); });
+    (sDel || []).forEach(r => { if (r && r.id) out.samples.add(r.id); });
+    (bDel || []).forEach(r => { if (r && r.id) out.borings.add(r.id); });
+    (pDel || []).forEach(r => { if (r && r.id) out.projects.add(r.id); });
   } catch (e) {}
   return out;
 }
@@ -21390,20 +21411,18 @@ async function loadBorelogRegistryRows() {
   if (typeof db !== 'undefined' && db) {
     try {
       const [sRes, pRes, bRes] = await Promise.all([
-        db.from('borelog_samples').select('id,boring_id,project_id,sample_no,created_at,deleted_at').is('deleted_at', null).order('created_at', { ascending: false }).limit(500),
-        db.from('borelog_projects').select('id,contract,name,location,logged_by,driller').is('deleted_at', null),
-        db.from('borelog_borings').select('id,project_id,boring_no').is('deleted_at', null),
+        fetchAllLabtrakRows(() => db.from('borelog_samples').select('id,boring_id,project_id,sample_no,created_at,deleted_at').is('deleted_at', null)),
+        fetchAllLabtrakRows(() => db.from('borelog_projects').select('id,contract,name,location,logged_by,driller').is('deleted_at', null)),
+        fetchAllLabtrakRows(() => db.from('borelog_borings').select('id,project_id,boring_no').is('deleted_at', null)),
       ]);
-      if (sRes && !sRes.error && pRes && !pRes.error && bRes && !bRes.error) {
-        const cloudProjects = {};
-        (pRes.data || []).forEach(p => { if (p && p.id) cloudProjects[p.id] = p; });
-        const cloudBorings = {};
-        (bRes.data || []).forEach(b => { if (b && b.id) cloudBorings[b.id] = b; });
-        (sRes.data || []).forEach(s => {
-          if (borelogSampleIsDeleted(s, pending, cloudDeleted)) return;
-          add(s, cloudProjects[s.project_id], cloudBorings[s.boring_id]);
-        });
-      }
+      const cloudProjects = {};
+      (pRes || []).forEach(p => { if (p && p.id) cloudProjects[p.id] = p; });
+      const cloudBorings = {};
+      (bRes || []).forEach(b => { if (b && b.id) cloudBorings[b.id] = b; });
+      (sRes || []).forEach(s => {
+        if (borelogSampleIsDeleted(s, pending, cloudDeleted)) return;
+        add(s, cloudProjects[s.project_id], cloudBorings[s.boring_id]);
+      });
     } catch (e) {}
   }
   return [...byId.values()];
@@ -21450,27 +21469,7 @@ async function loadSamples() {
   return _samplesLoadPromise;
 }
 
-async function _loadSamplesImpl() {
-  if (!samplesReadAllowed()) return;
-  showTableSkeleton('sampleTableBody', 9, 6);
-  if (!db) {
-    setLabtrakSourceUnreachable('The lab database is not configured.');
-    allSamples = [];
-  } else {
-    try {
-      const data = await fetchAllLabtrakRows(() => {
-        let q = db.from('samples').select('*').is('deleted_at', null);
-        if (!showingArchived) q = q.or('archived.is.null,archived.eq.false');
-        else q = q.eq('archived', true);
-        return q;
-      });
-      applyCloudSamples(data);
-    } catch (error) {
-      setLabtrakSourceUnreachable(error);
-      allSamples = [];
-    }
-  }
-  await loadSampleRegistryExtras();
+function paintAllSamplesViews() {
   if (currentProjectFilter) {
     const _bc2 = document.getElementById('projectBreadcrumb');
     const _bc2n = document.getElementById('breadcrumbProjectName');
@@ -21481,8 +21480,56 @@ async function _loadSamplesImpl() {
   const homeView = document.getElementById('home-view');
   if (homeView) renderDashboard();
   updateTopbarStatus();
-  refreshApprovalBadge();
+  if (typeof refreshApprovalBadge === 'function') refreshApprovalBadge();
   refreshSampleDependentViews();
+}
+
+async function _loadSamplesImpl() {
+  if (!samplesReadAllowed()) return;
+  showTableSkeleton('sampleTableBody', 9, 6);
+  _samplesCloudComplete = false;
+  let painted = false;
+  let extrasStarted = false;
+  let extrasPromise = Promise.resolve();
+  const startExtras = () => {
+    if (extrasStarted) return extrasPromise;
+    extrasStarted = true;
+    extrasPromise = loadSampleRegistryExtras(() => {
+      if (painted) paintNow();
+    });
+    return extrasPromise;
+  };
+  const paintNow = () => {
+    paintAllSamplesViews();
+    painted = true;
+    startExtras();
+  };
+  if (!db) {
+    setLabtrakSourceUnreachable('The lab database is not configured.');
+    allSamples = [];
+    paintNow();
+    await extrasPromise;
+    return;
+  }
+  try {
+    const data = await fetchAllLabtrakRows(() => {
+      let q = db.from('samples').select('*').is('deleted_at', null);
+      if (!showingArchived) q = q.or('archived.is.null,archived.eq.false');
+      else q = q.eq('archived', true);
+      return q;
+    }, null, null, function onSamplePage(soFar) {
+      applyCloudSamples(soFar, { partial: true });
+      paintNow();
+    });
+    applyCloudSamples(data);
+    paintNow();
+  } catch (error) {
+    setLabtrakSourceUnreachable(error);
+    allSamples = [];
+    paintNow();
+  }
+  await extrasPromise;
+  paintNow();
 }
 
 function updateTopbarStatus() {
