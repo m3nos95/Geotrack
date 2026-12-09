@@ -12,8 +12,8 @@ const sosApp = fs.readFileSync(path.join(root, 'sos/sos-app.js'), 'utf8');
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_contrak_sos_source.sql'), 'utf8');
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 
-assert.ok(html.includes('psa-app.js?v=20261209-psa-pick'));
-assert.ok(html.includes('psa-manager.js?v=20261209-psa-pick'));
+assert.ok(html.includes('psa-app.js?v=20261209-open'));
+assert.ok(html.includes('psa-manager.js?v=20261209-open'));
 assert.ok(sampletrack.includes('supabase/migrations/20261207_contrak_sos_source.sql'));
 assert.ok(sampletrack.includes('Copy SoS SQL'));
 assert.ok(sampletrack.includes('copySosSql'));

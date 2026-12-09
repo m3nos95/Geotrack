@@ -642,18 +642,28 @@
   </style>
 </head>
 <body>
-  <div class="app" id="app"></div>
+  <div class="app" id="app">
+    <header class="top no-print">
+      <div class="topbar-logo" title="Delaware Department of Transportation"><img src="assets/deldot-logo.png" alt="DelDOT"></div>
+      <a class="labtrak-back" href="../deldot-sampletrack.html">← LabTrak</a>
+      <div class="brand"><span class="brand-title"><b>DelDOT</b> ConTrak</span><small>DelDOT Materials &amp; Research · pick an agreement</small></div>
+    </header>
+    <div class="setup-wrap psa-pick">
+      <h2>Professional services agreements</h2>
+      <p class="muted">Reading agreements from LabTrak…</p>
+    </div>
+  </div>
   <div class="toast" id="toast"></div>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
   <script src="psa-engine.js?v=20261207-source"></script>
   <script src="psa-catalog.js"></script>
   <script src="psa-templates.js"></script>
   <script src="psa-seed.js"></script>
   <script src="psa-analyzer.js?v=analyzer-labor"></script>
   <script src="psa-pdf.js?v=qp20-font"></script>
-  <script src="psa-manager.js?v=20261209-psa-pick"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <script src="psa-app.js?v=20261209-psa-pick"></script>
+  <script src="psa-manager.js?v=20261209-open"></script>
+  <script src="psa-app.js?v=20261209-open"></script>
+  <script id="contrak-supabase" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" async></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" async></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js" async></script>
 </body>
 </html>
