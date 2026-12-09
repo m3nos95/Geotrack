@@ -1,0 +1,144 @@
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+
+const M = require('./r18-methods.js');
+const root = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261209_r18_methods.sql'), 'utf8');
+
+assert.strictEqual(M.normalizeCode('T-88'), 'T-88');
+assert.strictEqual(M.normalizeCode('T 88'), 'T-88');
+assert.strictEqual(M.normalizeCode('AASHTO T 88'), 'T-88');
+assert.strictEqual(M.normalizeCode('AASHTO T-27'), 'T-27');
+assert.strictEqual(M.normalizeCode('R 75'), 'R-75');
+assert.strictEqual(M.normalizeCode('t99'), 'T-99');
+assert.deepStrictEqual(M.codesInText('AASHTO T 99, T 180, R 75'), ['T-99', 'T-180', 'R-75']);
+assert.deepStrictEqual(M.codesInText('T-11 / T-27'), ['T-11', 'T-27']);
+
+const labId = 'lab-1';
+const methods = M.seedRecords(labId);
+assert.ok(methods.some(m => m.code === 'T-88'));
+assert.ok(methods.some(m => m.code === 'T-27'));
+assert.ok(methods.find(m => m.code === 'T-88').reportKeys.indexOf('lb44') >= 0);
+assert.ok(methods.find(m => m.code === 'T-27').reportKeys.indexOf('car') >= 0);
+
+const t88 = methods.find(m => m.code === 'T-88');
+const t27 = methods.find(m => m.code === 'T-27');
+const t11 = methods.find(m => m.code === 'T-11');
+const today = '2026-12-09';
+
+const missing = M.methodStatus(t88, [], today);
+assert.strictEqual(missing.status, 'missing');
+
+const current = M.methodStatus(t88, [{
+  methodId: t88.id,
+  testMethod: 'AASHTO T 88',
+  kind: 'evaluation',
+  completedDate: '2026-01-15',
+  expiresDate: '2027-01-15'
+}], today);
+assert.strictEqual(current.status, 'current');
+
+const expired = M.methodStatus(t88, [{
+  testMethod: 'T-88',
+  kind: 'training',
+  completedDate: '2024-01-15',
+  expiresDate: '2025-01-15'
+}], today);
+assert.strictEqual(expired.status, 'expired');
+
+const freeTextCoversT27 = M.methodStatus(t27, [{
+  testMethod: 'AASHTO T 99, T 27, R 75',
+  completedDate: '2026-02-01',
+  expiresDate: '2027-02-01'
+}], today);
+assert.strictEqual(freeTextCoversT27.status, 'current');
+
+const noDateIsCurrent = M.methodStatus(t88, [{
+  methodId: t88.id,
+  testMethod: 'T-88',
+  kind: 'training',
+  completedDate: '2026-01-01',
+  expiresDate: null
+}], today);
+assert.strictEqual(noDateIsCurrent.status, 'current');
+
+const evalBeatsExpiredTraining = M.methodStatus(t88, [
+  { methodId: t88.id, kind: 'training', completedDate: '2024-01-01', expiresDate: '2025-01-01' },
+  { methodId: t88.id, kind: 'evaluation', completedDate: '2026-06-01', expiresDate: '2027-06-01', result: 'pass' }
+], today);
+assert.strictEqual(evalBeatsExpiredTraining.status, 'current');
+assert.strictEqual(evalBeatsExpiredTraining.evaluation.result, 'pass');
+
+const carRows = M.certRows({
+  methods,
+  trainings: [{
+    methodId: t27.id,
+    testMethod: 'AASHTO T 27',
+    kind: 'evaluation',
+    completedDate: '2026-01-01',
+    expiresDate: '2027-01-01'
+  }],
+  report: 'car',
+  today
+});
+const carCodes = carRows.map(r => r.code);
+assert.ok(carCodes.indexOf('T-27') >= 0);
+assert.ok(carCodes.indexOf('T-11') >= 0);
+assert.ok(carCodes.indexOf('T-88') < 0, 'soil methods stay off a CAR T-11/T-27 cert');
+assert.strictEqual(carRows.find(r => r.code === 'T-27').statusKey, 'current');
+assert.strictEqual(carRows.find(r => r.code === 'T-11').statusKey, 'missing');
+const carSum = M.certSummary(carRows);
+assert.ok(carSum.missing >= 1);
+assert.strictEqual(carSum.expired, 0);
+
+const lb44Rows = M.certRows({
+  methods,
+  trainings: [{ testMethod: 'T-88', expiresDate: '2025-01-01' }],
+  report: 'lb44',
+  today
+});
+assert.strictEqual(lb44Rows.find(r => r.code === 'T-88').statusKey, 'expired');
+assert.strictEqual(lb44Rows.find(r => r.code === 'T-89').statusKey, 'missing');
+assert.ok(lb44Rows.every(r => r.code !== 'T-22'));
+
+const extra = M.unmatchedTrainings(methods, [
+  { testMethod: 'T-88' },
+  { testMethod: 'Internal safety course' }
+]);
+assert.strictEqual(extra.length, 1);
+assert.strictEqual(extra[0].testMethod, 'Internal safety course');
+
+assert.ok(/CREATE TABLE IF NOT EXISTS public\.r18_test_methods/.test(sql));
+assert.ok(/ALTER TABLE public\.r18_trainings/.test(sql));
+assert.ok(/ADD COLUMN IF NOT EXISTS method_id TEXT/.test(sql));
+assert.ok(/ADD COLUMN IF NOT EXISTS kind TEXT/.test(sql));
+assert.ok(/ADD COLUMN IF NOT EXISTS result TEXT/.test(sql));
+assert.ok(/st_current_role\(\)/.test(sql));
+assert.ok(/NOTIFY pgrst, 'reload schema'/.test(sql));
+assert.ok(!/r18_roster_lastname|last-name/.test(sql));
+
+assert.ok(/id="r18SqlSection"/.test(html));
+assert.ok(/Copy R-18 SQL/.test(html));
+assert.ok(/copyR18Sql\(\)/.test(html));
+assert.ok(/20261209_r18_methods\.sql/.test(html));
+assert.ok(/id="r18Sql"/.test(html));
+assert.ok(/js\/r18-methods\.js/.test(html));
+assert.ok(/showR18SqlSection/.test(html));
+
+const pre = html.match(/<pre id="r18Sql"[^>]*>([\s\S]*?)<\/pre>/);
+assert.ok(pre, 'Settings inlines Copy R-18 SQL');
+assert.strictEqual(pre[1].replace(/\s+/g, ' ').trim(), sql.replace(/\s+/g, ' ').trim());
+
+assert.ok(/r18_openMethodCatalog/.test(html) || /Accredited methods/.test(html));
+assert.ok(/id="t-method-id"/.test(html) || /t-method-id/.test(html));
+assert.ok(!/placeholder="e\.g\. AASHTO T 99, T 180, R 75"/.test(html), 'new trainings pick from the catalog, not free text');
+assert.ok(/report: 'car'/.test(html) || /report: "car"/.test(html) || /report:'car'/.test(html));
+assert.ok(/report: 'lb44'/.test(html) || /report: "lb44"/.test(html) || /report:'lb44'/.test(html));
+assert.ok(/Missing/.test(html));
+assert.ok(/r18-cert missing/.test(html) || /r18-cert\.missing/.test(html));
+assert.ok(/kind: document\.getElementById\('t-kind'\)/.test(html) || /id="t-kind"/.test(html));
+
+console.log('OK r18 accredited methods + training/evals + cert status');
