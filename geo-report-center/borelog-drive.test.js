@@ -2,6 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const Drive = require('./drive-folder.js');
 const Overlay = require('./borelog-drive.js');
 const root = path.join(__dirname, '..');
@@ -95,9 +96,126 @@ check('BoreLog schedules a Drive overlay write and does not pull GeoTrak paging 
   assert.ok(borelog.includes('connectBorelogDrive'));
   assert.ok(borelog.includes('geo-report-center/borelog-drive.js'));
   assert.ok(borelog.includes('blDriveChip'));
+  assert.ok(borelog.includes('warmBorelogDrive'));
   assert.strictEqual(borelog.includes('fetchAllGeotrakRows'), false);
   assert.strictEqual(borelog.includes('buildGeotrakWorkingDb'), false);
   assert.strictEqual(borelog.includes('restoreCheckedDriveLayers'), false);
+});
+
+check('DRIVE tap is not an async click handler and does not await office or GIS first', () => {
+  const start = borelog.indexOf('function connectBorelogDrive()');
+  const end = borelog.indexOf('async function pushBorelogRowsToGeotrakCloud');
+  assert.ok(start > 0 && end > start);
+  const fn = borelog.slice(start, end);
+  assert.ok(!fn.includes('async function connectBorelogDrive'), 'await before GIS popup spends the click');
+  assert.ok(fn.includes('requestBorelogDriveToken('));
+  assert.ok(!/await loadBorelogDriveOffice/.test(fn));
+  assert.ok(!/await loadBorelogGis/.test(fn));
+  assert.ok(!/await borelogDriveGetToken/.test(fn));
+  assert.ok(fn.includes('borelogDriveReadyForPopup'));
+});
+
+check('background Drive writes never open a Google popup, and Drive errors do not mark the lab UNREACHABLE', () => {
+  const start = borelog.indexOf('/* ---------- GEOTRAK DRIVE OVERLAY ----------');
+  const end = borelog.indexOf('/* ---------- SUPABASE SYNC ---------- */');
+  const fn = borelog.slice(start, end);
+  assert.ok(fn.includes('Tap DRIVE to sign in with Google'));
+  assert.ok(!fn.includes('borelogDriveGetToken'));
+  assert.ok(!fn.includes('setBorelogSourceState'));
+  assert.ok(!/lab database is unreachable/i.test(fn));
+  assert.ok(!fn.includes("updateBlDriveChip('err', 'UNREACHABLE'"));
+  assert.ok(!fn.includes("updateBlSyncChip('err', 'UNREACHABLE'"));
+  assert.ok(fn.includes('borelogDriveErrorText'));
+});
+
+check('popup-blocked and office fetch failures are not a false Drive UNREACHABLE', () => {
+  const start = borelog.indexOf('function borelogDriveErrorText(err)');
+  const end = borelog.indexOf('function clearBorelogDriveToken()');
+  assert.ok(start > 0 && end > start);
+  const ctx = { String };
+  vm.createContext(ctx);
+  vm.runInContext(borelog.slice(start, end) + '\nthis.borelogDriveErrorText = borelogDriveErrorText;', ctx);
+  const popup = ctx.borelogDriveErrorText({ error: 'popup_failed_to_open', error_description: 'The popup has been blocked' });
+  assert.ok(/tap DRIVE again/i.test(popup));
+  assert.ok(!/unreachable/i.test(popup));
+  const officeNet = ctx.borelogDriveErrorText(new Error('Failed to fetch'));
+  assert.ok(/office Drive settings/i.test(officeNet));
+  assert.ok(!/unreachable/i.test(officeNet));
+  const driveNet = ctx.borelogDriveErrorText(new Error('Google Drive HTTP Failed to fetch'));
+  assert.ok(/could not be reached/i.test(driveNet));
+  assert.ok(!/UNREACHABLE/.test(driveNet));
+});
+
+check('a warmed DRIVE tap opens GIS on the click without fetching office settings first', async () => {
+  const calls = [];
+  let officeFetches = 0;
+  const tokenClient = {
+    _clientId: '',
+    requestAccessToken(opts) {
+      calls.push({ prompt: opts && opts.prompt });
+      this.callback({ access_token: 'tok', expires_in: 3600 });
+    }
+  };
+  const ctx = {
+    window: {},
+    google: { accounts: { oauth2: {
+      initTokenClient(opts) {
+        tokenClient._clientId = opts.client_id;
+        return tokenClient;
+      }
+    } } },
+    sessionStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+    GeoDrive: Drive,
+    BorelogDrive: Overlay,
+    console,
+    Date, Number, String, Math, JSON, Promise, setTimeout, clearTimeout, Error,
+    toast() {},
+    store: { getProject() { return null; }, getSamples() { return []; }, getBoring() { return null; } },
+    getBorelogSupabaseClient() {
+      officeFetches += 1;
+      return {
+        from() {
+          return {
+            select() { return this; },
+            eq() { return this; },
+            maybeSingle: async () => ({
+              data: {
+                client_id: 'cid.apps.googleusercontent.com',
+                folder_url: 'https://drive.google.com/drive/folders/ABCDEFGHIJ0123456789'
+              },
+              error: null
+            })
+          };
+        }
+      };
+    },
+    $: function (id) {
+      if (!ctx._els[id]) ctx._els[id] = { className: '', textContent: '', title: '' };
+      return ctx._els[id];
+    },
+    _els: {}
+  };
+  ctx.window = ctx;
+  ctx.window.google = ctx.google;
+  ctx.window.fetch = async function () {
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ id: 'ABCDEFGHIJ0123456789', name: 'office', mimeType: Drive.FOLDER_MIME }),
+      text: async () => '{}'
+    };
+  };
+  ctx.document = { createElement() { return {}; }, head: { appendChild() {} } };
+  const start = borelog.indexOf('const BORELOG_DRIVE_TOKEN_KEY');
+  const end = borelog.indexOf('/* ---------- SUPABASE SYNC ---------- */');
+  vm.createContext(ctx);
+  vm.runInContext(borelog.slice(start, end), ctx);
+  await ctx.warmBorelogDrive();
+  const fetchesAfterWarm = officeFetches;
+  assert.ok(fetchesAfterWarm > 0, 'warm-up reads office settings before the tap');
+  ctx.connectBorelogDrive();
+  assert.strictEqual(calls.length, 1, 'GIS requestAccessToken must run on the click');
+  assert.strictEqual(officeFetches, fetchesAfterWarm, 'ready click must not await geotrak_office');
 });
 
 check('GeoTrak reads the BoreLog overlay in the leftover background path', () => {

@@ -9,7 +9,7 @@ const html = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'ut
 const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261206_borelog_source.sql'), 'utf8');
 
-assert.ok(html.includes("BORELOG_BUILD = '2026.12.09-drive'"));
+assert.ok(html.includes("BORELOG_BUILD = '2026.12.09-drive-fix'"));
 assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.09-drive'"));
 assert.ok(sampletrack.includes('supabase/migrations/20261206_borelog_source.sql'));
 assert.ok(sql.includes('created_by'));
