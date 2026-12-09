@@ -10657,7 +10657,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.09-all-samples';
+const APP_BUILD = '2026.12.09-tile-load';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -17426,23 +17426,33 @@ function updateSyncStatusChip() {
   updateSupabaseStatus();
 }
 
-function runBackgroundSync() {
-  if (!navigator.onLine || !window._dbConnected || !db) return Promise.resolve();
-  setSyncInProgress(true);
+function kickoffLabtrakLiveLists() {
+  if (samplesReadAllowed()) loadSamples();
+  if (typeof loadProjects === 'function') loadProjects();
+  if (typeof loadDensityRecords === 'function') loadDensityRecords();
+  if (typeof startLabtrakSampleLive === 'function') startLabtrakSampleLive();
+}
+
+function runPostAuthBackgroundSync() {
+  if (!navigator.onLine || !db) return Promise.resolve();
   return Promise.resolve()
     .then(() => offlineQueuePruneDeadOps())
-    .then(() => offlineSync())
+    .then(() => (typeof offlineSync === 'function' ? offlineSync() : null))
     .then(() => flushSampleHistoryQueue())
-    .then(() => flushConcreteSyncQueue())
-    .then(() => (typeof pushLeftoverConcreteSets === 'function' ? pushLeftoverConcreteSets() : null))
+    .then(() => (typeof pushLeftoverLabtrakLocalRows === 'function' ? pushLeftoverLabtrakLocalRows() : flushConcreteSyncQueue()))
     .then(() => pullAndMergeConcreteSets())
-    .then(() => (samplesReadAllowed() ? loadSamples() : null))
-    .then(() => (typeof loadDensityRecords === 'function' ? loadDensityRecords() : null))
+    .then(() => flushConcreteSyncQueue())
     .then(() => flushBorelogSyncQueueFromLabtrak().catch(e => console.warn('borelog flush:', e)))
     .then(() => pullAndMergeBorelogCloud().catch(e => console.warn('borelog pull:', e)))
     .then(() => flushBorelogSyncQueueFromLabtrak().catch(e => console.warn('borelog flush:', e)))
-    .then(() => loadProjects())
-    .then(() => { if (typeof startLabtrakSampleLive === 'function') startLabtrakSampleLive(); })
+    .catch(e => console.warn('post-auth background sync:', e));
+}
+
+function runBackgroundSync() {
+  if (!navigator.onLine || !window._dbConnected || !db) return Promise.resolve();
+  setSyncInProgress(true);
+  kickoffLabtrakLiveLists();
+  return runPostAuthBackgroundSync()
     .finally(() => {
       setSyncInProgress(false);
       offlineUpdateBanner();
@@ -19084,25 +19094,11 @@ async function connectSupabase(silent = false) {
     // Welcome toast and GeoTrak/ConTrak tiles need currentUser + applyRoleUI.
     // Do that before leftover uploads, glossary/office sync, and full-table pulls.
     await finishLabtrakHomeAuth();
-
-    offlineQueuePruneDeadOps();
-    await flushSampleHistoryQueue();
-    if (typeof pushLeftoverLabtrakLocalRows === 'function') {
-      await pushLeftoverLabtrakLocalRows();
-    } else {
-      await flushConcreteSyncQueue();
-    }
-    await pullAndMergeConcreteSets();
-    await flushConcreteSyncQueue();
-    await flushBorelogSyncQueueFromLabtrak().catch(e => console.warn('borelog flush:', e));
-    await pullAndMergeBorelogCloud().catch(e => console.warn('borelog pull:', e));
-    await flushBorelogSyncQueueFromLabtrak().catch(e => console.warn('borelog flush:', e));
-
+    // Home, Soil Lab queue, and other tiles read live lists. Leftover uploads
+    // and BoreLog IndexedDB must not hold those screens on "Loading…" until a click.
+    kickoffLabtrakLiveLists();
     umRenderUsers();
-    if (samplesReadAllowed()) await loadSamples();
-    await loadProjects();
-    if (typeof loadDensityRecords === 'function') await loadDensityRecords();
-    if (typeof startLabtrakSampleLive === 'function') startLabtrakSampleLive();
+    void runPostAuthBackgroundSync();
     if (document.getElementById('setupOverlay')?.style.display !== 'none' && currentUser?.role === 'admin') {
       showDataMaintenancePanel(true);
     }
@@ -20559,6 +20555,7 @@ window.addEventListener('resize', _tourOnResize);
 // ══════════════════════════════════════════════
 let allSamples = [];
 let _samplesLoadPromise = null;
+let _samplesListPromise = null;
 
 function signInOverlayOpen() {
   const overlay = document.getElementById('userOverlay');
@@ -21023,14 +21020,17 @@ function onLabtrakSampleLiveTick() {
 }
 
 async function ensureSamplesLoaded() {
-  if (_samplesLoadPromise) return _samplesLoadPromise;
-  if (_samplesCloudComplete && labtrakSourceIsReady() && (allSamples || []).length > 0) return allSamples;
+  if (_samplesCloudComplete && labtrakSourceIsReady()) return allSamples;
+  if (_labtrakSourceState === 'error' && !_samplesLoadPromise) return allSamples || [];
   if (!db) {
     setLabtrakSourceUnreachable('The lab database is not configured.');
     allSamples = [];
     return allSamples;
   }
-  return loadSamples();
+  if (!samplesReadAllowed()) return allSamples || [];
+  if (!_samplesLoadPromise) loadSamples();
+  if (_samplesListPromise) return _samplesListPromise;
+  return _samplesLoadPromise || Promise.resolve(allSamples);
 }
 
 /** True when a row belongs in Soil Lab queue / lab pending counts (excludes FC density stubs). */
@@ -21485,7 +21485,18 @@ function paintAllSamplesViews() {
 }
 
 async function _loadSamplesImpl() {
-  if (!samplesReadAllowed()) return;
+  let resolveList;
+  _samplesListPromise = new Promise(r => { resolveList = r; });
+  const finishSamplesList = () => {
+    if (!resolveList) return;
+    const done = resolveList;
+    resolveList = null;
+    done(allSamples);
+  };
+  if (!samplesReadAllowed()) {
+    finishSamplesList();
+    return;
+  }
   showTableSkeleton('sampleTableBody', 9, 6);
   _samplesCloudComplete = false;
   let painted = false;
@@ -21503,6 +21514,7 @@ async function _loadSamplesImpl() {
     paintAllSamplesViews();
     painted = true;
     startExtras();
+    finishSamplesList();
   };
   if (!db) {
     setLabtrakSourceUnreachable('The lab database is not configured.');
@@ -21528,6 +21540,7 @@ async function _loadSamplesImpl() {
     allSamples = [];
     paintNow();
   }
+  finishSamplesList();
   await extrasPromise;
   paintNow();
 }
@@ -21618,7 +21631,6 @@ function initModuleCardImages() {
 
 function renderDashboard() {
   initModuleCardImages();
-  if (db && typeof loadDensityRecords === 'function') loadDensityRecords();
   const labSamples = filterSoilLabSamples(allSamples || []);
   const now = new Date();
   const hour = now.getHours();
@@ -30215,16 +30227,14 @@ function loginUser(user, silent = false) {
     if (g) _renderDashCal();
   });
   if (!silent) showToast(`Welcome, ${user.name} ✓`, 'success');
-  if (samplesReadAllowed()) loadSamples();
+  if (typeof kickoffLabtrakLiveLists === 'function') kickoffLabtrakLiveLists();
+  else if (samplesReadAllowed()) loadSamples();
   refreshProjectAdminUI();
   if (db && typeof pullAndMergeConcreteSets === 'function') {
     Promise.resolve()
       .then(() => (typeof pushLeftoverLabtrakLocalRows === 'function' ? pushLeftoverLabtrakLocalRows() : flushConcreteSyncQueue()))
       .then(() => pullAndMergeConcreteSets())
-      .then(() => { if (typeof startLabtrakSampleLive === 'function') startLabtrakSampleLive(); })
       .catch(e => console.warn('concrete login sync:', e));
-  } else if (typeof startLabtrakSampleLive === 'function') {
-    startLabtrakSampleLive();
   }
   // Refresh approval badge after the path and samples have loaded
   ensureApprovalRoutes().then(() => refreshApprovalBadge()).catch(() => {});
@@ -37054,6 +37064,7 @@ async function loadDensityRecords() {
   try {
     window.allFieldTests = await loadAllFieldTestsFromCloud(true);
     renderDensityRecords();
+    if (typeof refreshSampleDependentViews === 'function') refreshSampleDependentViews();
   } catch(e) {
     window.allFieldTests = [];
     setLabtrakSourceUnreachable(e);

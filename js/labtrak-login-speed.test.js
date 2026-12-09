@@ -7,7 +7,7 @@ const root = path.join(__dirname, '..');
 const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 
-assert.ok(sampletrack.includes("APP_BUILD = '2026.12.09-all-samples'"));
+assert.ok(sampletrack.includes("APP_BUILD = '2026.12.09-tile-load'"));
 assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.09-drive'"), 'do not regress BoreLog cache bust');
 assert.strictEqual(borelog.includes('finishLabtrakHomeAuth'), false, 'do not edit BoreLog');
 
@@ -21,6 +21,10 @@ const online = connect.slice(onlineTry);
 
 const authAt = online.indexOf('await finishLabtrakHomeAuth()');
 assert.ok(authAt > 0, 'connect must finish home auth before data sync');
+const kickAt = online.indexOf('kickoffLabtrakLiveLists()');
+assert.ok(kickAt > authAt, 'live lists start after welcome / tiles');
+const bgAt = online.indexOf('runPostAuthBackgroundSync()');
+assert.ok(bgAt > kickAt, 'leftover / BoreLog stay off the welcome path');
 
 const blockers = [
   'pushLeftoverLabtrakLocalRows',
@@ -38,6 +42,8 @@ for (const name of blockers) {
   if (at < 0) continue;
   assert.ok(at > authAt, name + ' must not block welcome / module tiles');
 }
+assert.ok(!/await loadSamples\(/.test(online));
+assert.ok(!/await pullAndMergeBorelogCloud/.test(online));
 
 const helperStart = sampletrack.indexOf('async function finishLabtrakHomeAuth');
 const helperEnd = sampletrack.indexOf('async function connectSupabase', helperStart);
