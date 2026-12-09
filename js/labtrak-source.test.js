@@ -9,7 +9,7 @@ const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_labtrak_source.sql'), 'utf8');
 
-assert.ok(sampletrack.includes("APP_BUILD = '2026.12.09-supplier-read'"));
+assert.ok(sampletrack.includes("APP_BUILD = '2026.12.10-sets-rls'"));
 assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.09-drive'"), 'do not regress BoreLog cache bust');
 assert.ok(sampletrack.includes('Copy LabTrak SQL'));
 assert.ok(sampletrack.includes('copyLabtrakSourceSql'));
@@ -44,7 +44,18 @@ assert.ok(sql.includes('supplier_profiles_supplier_read'));
 assert.ok(sql.includes('supplier_profiles_mix_reader'));
 assert.ok(sql.includes('st_app_user_id()'));
 assert.ok(sql.includes('ADD COLUMN IF NOT EXISTS created_by'));
+assert.ok(sql.includes('ADD COLUMN IF NOT EXISTS owner_id'));
+assert.ok(sql.includes('concrete_sets supplier read'));
+assert.ok(sql.includes('concrete_cylinders supplier read'));
+assert.ok(sql.includes("public.st_current_role() != 'supplier'"));
+assert.ok(sql.includes('owner_id = public.st_app_user_id()'));
 assert.ok(sql.includes('public.supplier_profiles'));
+const patch = fs.readFileSync(path.join(root, 'supabase/migrations/20261210_concrete_sets_supplier_read.sql'), 'utf8');
+assert.ok(patch.includes('concrete_sets supplier read'));
+assert.ok(patch.includes('concrete_cylinders supplier read'));
+assert.ok(patch.includes('ADD COLUMN IF NOT EXISTS owner_id'));
+assert.ok(sql.includes('DROP POLICY IF EXISTS "concrete_sets supplier read"'));
+assert.ok(sql.includes('DROP POLICY IF EXISTS "concrete_cylinders supplier read"'));
 const preStart = sampletrack.indexOf('id="labtrakSourceSql"');
 const preEnd = sampletrack.indexOf('</pre>', preStart);
 assert.ok(preStart > 0 && preEnd > preStart, 'Copy LabTrak SQL pre not found');
@@ -53,6 +64,11 @@ assert.ok(preSql.includes('CREATE TABLE IF NOT EXISTS public.supplier_profiles')
 assert.ok(preSql.includes('ALTER TABLE public.supplier_profiles ENABLE ROW LEVEL SECURITY'));
 assert.ok(preSql.includes('supplier_profiles_supplier_read'));
 assert.ok(preSql.includes('ADD COLUMN IF NOT EXISTS created_by'));
+assert.ok(preSql.includes('ADD COLUMN IF NOT EXISTS owner_id'));
+assert.ok(preSql.includes('concrete_sets supplier read'));
+assert.ok(preSql.includes('concrete_cylinders supplier read'));
+assert.ok(preSql.includes('owner_id = public.st_app_user_id()'));
+assert.ok(sampletrack.includes('limits a supplier login to that plant'));
 assert.ok(
   preSql.indexOf('CREATE TABLE IF NOT EXISTS public.supplier_profiles')
     < preSql.indexOf('ALTER TABLE public.supplier_profiles\n  ADD COLUMN IF NOT EXISTS created_by'),

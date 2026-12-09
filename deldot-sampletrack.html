@@ -5836,7 +5836,7 @@ NOTIFY pgrst, 'reload schema';
         A save on one computer shows up for every LabTrak login. The browser is only a cache.
         If the database is unreachable, LabTrak shows an error instead of using this device's list.
         BoreLog has its own SQL. GeoTrak reference layers are not in this database. They stay on Google Drive.
-        Copy LabTrak SQL creates <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supplier_profiles</code> if it is missing, then adds the audit columns. Safe to run again.
+        Copy LabTrak SQL creates <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supplier_profiles</code> if it is missing, then adds the audit columns, and limits a supplier login to that plant's concrete sets. Safe to run again.
       </p>
       <button type="button" onclick="copyLabtrakSourceSql()"
         style="margin-top:8px;width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);
@@ -5854,6 +5854,9 @@ NOTIFY pgrst, 'reload schema';
 -- columns LabTrak already uses), ENABLE ROW LEVEL SECURITY and the same
 -- authenticated / st_current_role() policies as mix designs, then adds
 -- created_by / updated_by / updated_at where they were missing.
+-- Concrete sets get owner_id (the same plant key as mix_designs.owner_id).
+-- A supplier login can read only that plant's sets and cylinders. Staff keep
+-- full read. Suppliers still cannot write sets or cylinders.
 -- Auth and RLS stay LabTrak: labtrak_sb_url / labtrak_sb_anon_key, st_current_role().
 -- BoreLog tables are not changed here. GeoTrak ~4GB reference layers stay on Google Drive.
 -- Safe to run again. Existing rows are kept.
@@ -6043,6 +6046,72 @@ BEGIN
     EXECUTE 'CREATE TRIGGER trg_supplier_profiles_updated_at BEFORE UPDATE ON public.supplier_profiles FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()';
   END IF;
 END $$;
+
+-- A supplier login may read only its plant's concrete sets (owner_id =
+-- mix_designs.owner_id = supplierPlantKey / st_app_user_id()). Staff keep
+-- full read. Suppliers still cannot write sets or cylinders.
+
+ALTER TABLE public.concrete_sets
+  ADD COLUMN IF NOT EXISTS owner_id TEXT NOT NULL DEFAULT '';
+
+CREATE INDEX IF NOT EXISTS idx_concrete_sets_owner ON public.concrete_sets (owner_id);
+
+DO $$
+BEGIN
+  IF to_regclass('public.mix_designs') IS NULL THEN
+    RETURN;
+  END IF;
+  UPDATE public.concrete_sets AS s
+  SET owner_id = md.owner_id
+  FROM public.mix_designs AS md
+  WHERE COALESCE(btrim(s.owner_id), '') = ''
+    AND COALESCE(btrim(md.owner_id), '') != ''
+    AND md.id = NULLIF(s.materials #>> '{_labtrak,mixDesignId}', '');
+END $$;
+
+ALTER TABLE public.concrete_sets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.concrete_cylinders ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "labtrak_concrete_sets_all" ON public.concrete_sets;
+DROP POLICY IF EXISTS "labtrak_concrete_cylinders_all" ON public.concrete_cylinders;
+DROP POLICY IF EXISTS "concrete_sets authenticated read" ON public.concrete_sets;
+CREATE POLICY "concrete_sets authenticated read" ON public.concrete_sets
+  FOR SELECT TO authenticated
+  USING (
+    public.st_current_role() IS NOT NULL
+    AND public.st_current_role() != 'supplier'
+  );
+
+DROP POLICY IF EXISTS "concrete_sets supplier read" ON public.concrete_sets;
+CREATE POLICY "concrete_sets supplier read" ON public.concrete_sets
+  FOR SELECT TO authenticated
+  USING (
+    public.st_current_role() = 'supplier'
+    AND owner_id != ''
+    AND owner_id = public.st_app_user_id()
+  );
+
+DROP POLICY IF EXISTS "concrete_cylinders authenticated read" ON public.concrete_cylinders;
+CREATE POLICY "concrete_cylinders authenticated read" ON public.concrete_cylinders
+  FOR SELECT TO authenticated
+  USING (
+    public.st_current_role() IS NOT NULL
+    AND public.st_current_role() != 'supplier'
+  );
+
+DROP POLICY IF EXISTS "concrete_cylinders supplier read" ON public.concrete_cylinders;
+CREATE POLICY "concrete_cylinders supplier read" ON public.concrete_cylinders
+  FOR SELECT TO authenticated
+  USING (
+    public.st_current_role() = 'supplier'
+    AND EXISTS (
+      SELECT 1
+      FROM public.concrete_sets AS s
+      WHERE s.id = concrete_cylinders.set_id
+        AND s.owner_id != ''
+        AND s.owner_id = public.st_app_user_id()
+    )
+  );
 
 NOTIFY pgrst, 'reload schema';
 </pre>
@@ -10754,7 +10823,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.09-supplier-read';
+const APP_BUILD = '2026.12.10-sets-rls';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -39316,6 +39385,25 @@ function replaceLocalConcreteSet(oldId, nextSet) {
 
 // The live concrete_sets table is one column per pour field, and cylinders
 // live in concrete_cylinders. There is no data/archived/updated_at column.
+// owner_id is the plant key (mix_designs.owner_id / supplierPlantKey).
+function concreteSetOwnerId(set) {
+  const explicit = String((set && (set.ownerId || set.owner_id)) || '').trim();
+  if (explicit) return explicit;
+  const mixId = String((set && set.mixDesignId) || '').trim();
+  if (!mixId || typeof mixDesigns !== 'function') return '';
+  const designs = mixDesigns() || [];
+  for (let i = 0; i < designs.length; i++) {
+    const d = designs[i];
+    if (d && d.id === mixId && d.ownerId) return String(d.ownerId);
+  }
+  return '';
+}
+
+function labtrakOwnerColumnMissing(err) {
+  const msg = String((err && (err.message || err.details || err.code || err)) || '');
+  return /owner_id/i.test(msg) && /42703|PGRST204|schema cache|column/i.test(msg);
+}
+
 function concreteSetToRow(set) {
   if (!set || !set.id) return null;
   const fresh = set.fresh || {};
@@ -39363,6 +39451,7 @@ function concreteSetToRow(set) {
     required_fc: concreteNum(set.requiredFc),
     remarks: concreteText(set.remarks),
     materials,
+    owner_id: concreteSetOwnerId(set),
     created_by: set.createdBy || set.created_by || '',
     updated_by: set.updatedBy || set.updated_by || '',
     updated_at: set.updatedAt || set.createdAt || new Date().toISOString()
@@ -39455,6 +39544,7 @@ function concreteRowToSet(row, cylinders) {
     archived: !!meta.archived,
     approval: meta.approval && typeof meta.approval === 'object' ? meta.approval : null,
     mixDesignId: meta.mixDesignId || '',
+    ownerId: row.owner_id || '',
     createdAt: row.created_at || meta.updatedAt || '',
     updatedAt: meta.updatedAt || row.created_at || ''
   };
@@ -39625,9 +39715,16 @@ async function adoptConcreteSetIdIfNeeded(set) {
 async function writeConcreteSetToCloud(set) {
   const row = concreteSetToRow(set);
   if (!row) return { ok: false, error: null, set };
-  let { error } = await db.from('concrete_sets').upsert(row, { onConflict: 'id' });
+  let payload = row;
+  let { error } = await db.from('concrete_sets').upsert(payload, { onConflict: 'id' });
   if (error && labtrakActorColumnMissing(error)) {
-    ({ error } = await db.from('concrete_sets').upsert(labtrakStripActorCols(row), { onConflict: 'id' }));
+    payload = labtrakStripActorCols(payload);
+    ({ error } = await db.from('concrete_sets').upsert(payload, { onConflict: 'id' }));
+  }
+  if (error && labtrakOwnerColumnMissing(error)) {
+    payload = Object.assign({}, payload);
+    delete payload.owner_id;
+    ({ error } = await db.from('concrete_sets').upsert(payload, { onConflict: 'id' }));
   }
   if (error) throw error;
   const cylRows = concreteCylindersToRows(set);
@@ -41348,6 +41445,7 @@ async function submitConcreteIntake() {
   });
   if (cylinders.length === 0) { showToast('Add at least one cylinder', 'error'); return; }
 
+  const pickedMix = mixDesigns().find(d => d.id === gv('ci_mix_pick') && d.status === 'approved') || {};
   const newSet = {
     id: setId,
     setNo: offlineCreate ? typedSetNo : '',
@@ -41359,7 +41457,8 @@ async function submitConcreteIntake() {
     subcontractor: gv('ci_subcontractor'),
     supplier: gv('ci_supplier'),
     mixDesign: gv('ci_mix_design'),
-    mixDesignId: (mixDesigns().find(d => d.id === gv('ci_mix_pick') && d.status === 'approved') || {}).id || '',
+    mixDesignId: pickedMix.id || '',
+    ownerId: pickedMix.ownerId || '',
     pourLocation: gv('ci_pour_location'),
     castDate,
     castTime: gv('ci_cast_time'),
