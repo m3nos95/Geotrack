@@ -198,4 +198,61 @@ assert.ok(/LABTRAK_TESTS/.test(html));
 assert.ok(M.UNMAPPED.some(u => u.id === 'core_drill'));
 assert.ok(M.UNMAPPED.some(u => u.id === 'hotmix'));
 
+assert.deepStrictEqual(M.equipmentKindsForCode('T-88'), ['sieve_shaker', 'soil_sieve_nest']);
+assert.deepStrictEqual(M.equipmentKindLabelsForCode('T-88'), ['Sieve shakers', 'Soil sieve nest']);
+assert.deepStrictEqual(M.equipmentKindsForCode('T-89'), ['grooving_tool']);
+assert.ok(M.LABTRAK_TESTS.every(t => t.methods.every(c => Object.prototype.hasOwnProperty.call(M.METHOD_EQUIPMENT, c))),
+  'every mapped LabTrak method has an equipment link list');
+
+const shakerA = { id: 'eq-1', name: 'Soil Shakers', refId: '25579' };
+const shakerB = { id: 'eq-2', name: 'Soil Shakers', refId: '10995' };
+const nest = { id: 'eq-3', name: 'Soil Sieve Nest', refId: 'AMRL' };
+const oven = { id: 'eq-4', name: 'Oven', refId: '750F' };
+const shakerDupId = { id: 'eq-1', name: 'Soil Shakers', refId: '25579' };
+const shakerDupKey = { id: 'eq-9', name: 'Soil Shakers', refId: '25579', labId: 'other-lab' };
+const assigned = [shakerA, shakerDupId, shakerB, nest, oven, shakerDupKey];
+
+assert.strictEqual(M.uniqueEquipment(assigned).length, 4, 'same id and same name+serial collapse; two shakers with different serials stay');
+assert.deepStrictEqual(M.uniqueEquipment(assigned).map(e => e.id), ['eq-1', 'eq-2', 'eq-3', 'eq-4']);
+
+const t88Gear = M.filterEquipmentForMethods(assigned, ['T-88']);
+assert.deepStrictEqual(t88Gear.map(e => e.id), ['eq-1', 'eq-2', 'eq-3']);
+assert.ok(t88Gear.every(e => e.id !== 'eq-4'), 'T-88 report does not list the oven');
+
+const t89Gear = M.filterEquipmentForMethods([
+  { id: 'g', name: 'Grooving Tool', refId: 'AMRL' },
+  shakerA, oven
+], ['T-89']);
+assert.deepStrictEqual(t89Gear.map(e => e.name), ['Grooving Tool']);
+
+const sieveOnlyCert = M.certRows({
+  methods,
+  trainings: [
+    { testMethod: 'T-88', expiresDate: '2027-01-01' },
+    { testMethod: 'T-89', expiresDate: '2027-01-01' },
+    { testMethod: 'T-265', expiresDate: '2027-01-01' }
+  ],
+  record: { lab_data: { sieves: { no200: 81.1 }, total_sample_wt: 1026.7 } },
+  report: 'lb44',
+  today
+});
+assert.deepStrictEqual(sieveOnlyCert.map(r => r.code), ['T-88'], 'LB-44 with only sieve data does not list every soil method');
+
+const emptyRecord = M.certRows({
+  methods,
+  trainings: [{ testMethod: 'T-88', expiresDate: '2027-01-01' }],
+  record: { lab_data: {} },
+  report: 'lb44',
+  today
+});
+assert.deepStrictEqual(emptyRecord.map(r => r.code), [], 'a report with no detected tests does not dump the whole catalog');
+
+assert.ok(/equipmentKindLabelsForCode/.test(html));
+assert.ok(/filterEquipmentForMethods/.test(html));
+assert.ok(/uniqueEquipment/.test(html));
+assert.ok(/Sieve shakers/.test(html) || /equipmentKindLabelsForCode/.test(html));
+assert.ok(/Each piece is listed once for this lab/.test(html));
+assert.ok(/repo\.query\('equipment', 'labId'/.test(html));
+assert.ok(!/if \(!\(state\.allEquipment \|\| \[\]\)\.length/.test(html), 'assign-equipment UI does not load every lab');
+
 console.log('OK r18 accredited methods + LabTrak test assignment');
