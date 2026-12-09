@@ -28,6 +28,8 @@ check('parseFolderId reads a Drive folder link, an open link, and a raw id', () 
 
 check('scope is Drive readonly', () => {
   assert.strictEqual(Drive.DRIVE_SCOPE, 'https://www.googleapis.com/auth/drive.readonly');
+  assert.ok(Drive.DRIVE_WRITE_SCOPE.indexOf('https://www.googleapis.com/auth/drive.readonly') >= 0);
+  assert.ok(Drive.DRIVE_WRITE_SCOPE.indexOf('https://www.googleapis.com/auth/drive') >= 0);
 });
 
 check('opening a project folder plans db.json only, not the ref pack', () => {
@@ -44,6 +46,7 @@ check('opening a project folder plans db.json only, not the ref pack', () => {
   ];
   const plan = Drive.catalogFor(root, refs);
   assert.deepStrictEqual(plan.downloadIds, ['db1']);
+  assert.strictEqual(plan.overlayFile, null);
   assert.strictEqual(plan.refsFolder.id, 'refs');
   const ids = plan.refFiles.map(f => f.id).sort();
   assert.deepStrictEqual(ids, ['fs', 'soils', 'wells']);

@@ -11,10 +11,10 @@ const Drive = require(path.join(root, 'geo-report-center/drive-folder.js'));
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
 
-assert.ok(html.includes("GEOTRAK_BUILD = '2026.12.08-layers'"));
-assert.ok(html.includes('geotrak-version" content="0.99.66"'));
-assert.ok(reportCenter.includes("GEOTRAK_BUILD = '2026.12.08-layers'"));
-assert.strictEqual(html.includes("GEOTRAK_BUILD = '2026.12.08-layers'"), reportCenter.includes("GEOTRAK_BUILD = '2026.12.08-layers'"));
+assert.ok(html.includes("GEOTRAK_BUILD = '2026.12.09-borelog-drive'"));
+assert.ok(html.includes('geotrak-version" content="0.99.67"'));
+assert.ok(reportCenter.includes("GEOTRAK_BUILD = '2026.12.09-borelog-drive'"));
+assert.strictEqual(html.includes("GEOTRAK_BUILD = '2026.12.09-borelog-drive'"), reportCenter.includes("GEOTRAK_BUILD = '2026.12.09-borelog-drive'"));
 
 const start = html.indexOf('async function loadDriveProject');
 const end = html.indexOf('async function tryAutoOpenDrive');
@@ -40,6 +40,8 @@ assert.ok(html.includes('plan.now') && html.includes('plan.later'));
 assert.ok(html.includes('too large to draw in the browser'));
 assert.ok(html.includes('Statewide GeoJSON stays on Drive'));
 assert.ok(html.includes('downloadLeftoverDriveDb'));
+assert.ok(html.includes('downloadLeftoverDriveOverlay'));
+assert.ok(html.includes('borelog-drive.js'));
 assert.ok(Drive.catalogFor(
   [{ id: 'db1', name: 'db.json', mimeType: 'application/json', size: '12' }],
   [{ id: 'soils', name: 'soils.geojson', mimeType: 'application/geo+json', size: String(2 * 1024 * 1024 * 1024) }]
