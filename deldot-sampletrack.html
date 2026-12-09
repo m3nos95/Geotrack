@@ -5420,6 +5420,8 @@ NOTIFY pgrst, 'reload schema';</pre>
         All M/R contracts opens every assigned book. Their contracts is that person's own book, plus anyone checked under Can open.
         Soil and concrete admins get a line when they need ConTrak. Field control stays on No ConTrak.
         A LabTrak administrator can open ConTrak until their line is set to No ConTrak.
+        A contract manager on an IDIQ is a LabTrak person, including Project Manager.
+        Assigning them in ConTrak links that person and turns on Their contracts if they had none.
         One-time: copy the ConTrak SQL and run it in the Supabase SQL editor.
         That is the only copy of each person's book. The browser is only a cache.
         If the database is unreachable, ConTrak shows an error instead of using this device's books.
@@ -24024,10 +24026,29 @@ function displayedContrakGrant(user, map) {
   return { role: 'none', scope: 'own', viewIds: [] };
 }
 
+function contrakManagedCodes(userId) {
+  const codes = [];
+  const seen = {};
+  try {
+    const books = JSON.parse(localStorage.getItem('contrak_books_v1') || '{}');
+    Object.keys(books).forEach(uid => {
+      const contracts = books[uid] && books[uid].state && books[uid].state.contracts;
+      (contracts || []).forEach(c => {
+        if (!c || String(c.managerId || '') !== String(userId || '')) return;
+        const code = c.code || c.id;
+        if (!code || seen[code]) return;
+        seen[code] = true;
+        codes.push(code);
+      });
+    });
+  } catch (e) {}
+  return codes;
+}
+
 async function renderContrakAccess() {
   const el = document.getElementById('contrakAccessList');
   if (!el) return;
-  const users = (await getUsers()).filter(u => u && u.role !== 'supplier' && u.role !== 'pm');
+  const users = (await getUsers()).filter(u => u && u.role !== 'supplier' && u.role !== 'ccrl');
   const map = readContrakAccessMap();
   if (!users.length) {
     el.innerHTML = '<div style="font-family:var(--mono);font-size:10px;color:var(--muted);">No people yet.</div>';
@@ -24036,6 +24057,7 @@ async function renderContrakAccess() {
   el.innerHTML = users.map(u => {
     const grant = displayedContrakGrant(u, map);
     const value = contrakSelectValue(grant);
+    const managed = contrakManagedCodes(u.id);
     const opts = [
       ['none', 'No ConTrak'],
       ['own', 'Their contracts'],
@@ -24044,7 +24066,8 @@ async function renderContrakAccess() {
     ].map(([v, label]) => '<option value="' + v + '"' + (v === value ? ' selected' : '') + '>' + label + '</option>').join('');
     return '<div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px;">' +
       '<div style="font-family:var(--mono);font-size:12px;font-weight:700;color:var(--accent2);">' + ctEsc(u.name || u.id) + '</div>' +
-      '<div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-bottom:8px;">' + ctEsc((ROLE_DEFS[u.role] || {}).label || u.role || '') + '</div>' +
+      '<div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-bottom:8px;">' + ctEsc((ROLE_DEFS[u.role] || {}).label || u.role || '') +
+      (managed.length ? ' · Contract manager · ' + ctEsc(managed.join(', ')) : '') + '</div>' +
       '<select data-ct-user="' + ctEsc(u.id) + '" data-ct-name="' + ctEsc(u.name || u.id) + '" data-ct-role="' + ctEsc(u.role || '') + '" onchange="contrakAccessScopeChanged()" ' +
       'style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px;font-family:var(--mono);font-size:11px;">' +
       opts + '</select>' +

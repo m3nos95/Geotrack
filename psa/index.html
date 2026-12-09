@@ -86,6 +86,30 @@
     .cbtn.hist { opacity: .9; }
     .cbtn.hist.on { background: #3a2e16; border-color: var(--accent2); color: #ffe9c4; }
     .cbtn.add { border-style: dashed; color: var(--accent2); }
+    .psa-pick h2 { margin: 14px 0 8px; font-family: var(--display); }
+    .psa-pick-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px; margin-top: 14px;
+    }
+    .psa-pick-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); display: flex; flex-direction: column;
+    }
+    .psa-pick-card.mine { border-color: var(--green2); }
+    .psa-pick-card.hist { border-color: #5a4318; }
+    .psa-pick-open {
+      text-align: left; background: transparent; border: 0;
+      padding: 14px 14px 10px; color: inherit; cursor: pointer; width: 100%;
+    }
+    .psa-pick-open:hover { background: #1a2740; }
+    .psa-pick-code { font-family: var(--mono); font-size: 16px; color: var(--accent2); font-weight: 600; }
+    .psa-pick-title { font-weight: 600; margin: 6px 0 4px; }
+    .psa-pick-who { margin-top: 10px; font-size: 12px; color: #c5e2ff; }
+    .psa-pick-mgr {
+      display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap;
+      padding: 0 14px 14px;
+    }
+    .psa-pick-mgr .f { flex: 1; min-width: 160px; }
     .who-switch {
       display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); flex-shrink: 0;
     }
@@ -628,7 +652,8 @@
   <script src="psa-seed.js"></script>
   <script src="psa-analyzer.js?v=analyzer-labor"></script>
   <script src="psa-pdf.js?v=qp20-font"></script>
+  <script src="psa-manager.js?v=20261209-psa-pick"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <script src="psa-app.js?v=20261207-source"></script>
+  <script src="psa-app.js?v=20261209-psa-pick"></script>
 </body>
 </html>
