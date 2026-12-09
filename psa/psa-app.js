@@ -4,13 +4,14 @@
   var E = window.PsaEngine;
   var T = window.ConTrakTemplates;
   var A = window.PsaAnalyzer;
+  var M = window.ConTrakManager;
   var STORE = "psatrak_v1";
 
   var ui = {
-    contractId: "2216F",
+    contractId: "",
     taskId: null,
     qpId: null,
-    view: "ledger",
+    view: "pick",
     qpTab: "info",
     invoiceId: null,
     filter: "",
@@ -68,7 +69,12 @@
     "view-bulk-closeout": 1,
     "contrak-access": 1,
     "save-contrak-access": 1,
+    "pick-home": 1,
+    "pick-agreement": 1,
   };
+
+  var sessionPicked = false;
+  var cloudLabUsers = [];
 
   var BACKUP_FILE = "contrak-backup.json";
   var FS_DB = "contrak_fs_v1";
@@ -100,7 +106,7 @@
       qpId: ui.qpId,
       qpTab: ui.qpTab,
       invoiceId: ui.invoiceId,
-      view: ui.view,
+      view: ui.view === "pick" ? "ledger" : ui.view,
     };
   }
 
@@ -112,7 +118,7 @@
     if (s.qpId) ui.qpId = s.qpId;
     if (s.qpTab) ui.qpTab = s.qpTab;
     if (s.invoiceId) ui.invoiceId = s.invoiceId;
-    if (s.view) ui.view = s.view;
+    if (sessionPicked && s.view && s.view !== "pick") ui.view = s.view;
   }
 
   function save(opts) {
@@ -541,6 +547,7 @@
       rfp: opts.rfp || "",
       contractor: opts.contractor || "",
       pm: opts.pm || "",
+      managerId: opts.managerId || "",
       cap: E.money(opts.cap || 0),
       agreementType: "IDIQ",
       term: opts.term || "Three-year term with two possible one-year extensions",
@@ -655,19 +662,157 @@
     return null;
   }
   function labUsers() {
+    var local = [];
     try {
-      return JSON.parse(localStorage.getItem("st_users") || "[]");
+      local = JSON.parse(localStorage.getItem("st_users") || "[]");
     } catch (e) {
-      return [];
+      local = [];
     }
+    if (!Array.isArray(local)) local = [];
+    var byId = {};
+    local.concat(cloudLabUsers).forEach(function (u) {
+      if (u && u.id) byId[String(u.id)] = u;
+    });
+    if (who.me && who.me.id && !byId[String(who.me.id)]) {
+      byId[String(who.me.id)] = { id: who.me.id, name: who.me.name, role: who.me.labRole || "" };
+    }
+    return Object.keys(byId).map(function (id) {
+      return byId[id];
+    });
+  }
+  function labUserById(id) {
+    return M.findLabUser(labUsers(), id);
   }
   function personName(id) {
-    var users = labUsers();
-    for (var i = 0; i < users.length; i++) {
-      if (String(users[i].id) === String(id)) return users[i].name || id;
-    }
+    var u = labUserById(id);
+    if (u) return u.name || id;
     if (who.me && who.me.id === id) return who.me.name;
     return id;
+  }
+  function managerSelectHtml(id, contract, dis) {
+    var selectedId = contract && contract.managerId ? String(contract.managerId) : String(contract || "");
+    if (contract && typeof contract === "object") selectedId = String(contract.managerId || "");
+    else selectedId = String(contract || "");
+    var savedName = contract && typeof contract === "object" ? String(contract.pm || "").trim() : "";
+    var users = M.labUserOptions(labUsers());
+    var known = users.some(function (u) {
+      return String(u.id) === selectedId;
+    });
+    var opts =
+      '<option value="">Select a LabTrak person</option>' +
+      users
+        .map(function (u) {
+          return (
+            '<option value="' +
+            esc(u.id) +
+            '"' +
+            (String(u.id) === selectedId ? " selected" : "") +
+            ">" +
+            esc(u.name || u.id) +
+            "</option>"
+          );
+        })
+        .join("");
+    if (savedName && selectedId && !known) {
+      opts +=
+        '<option value="' +
+        esc(selectedId) +
+        '" selected>' +
+        esc(savedName) +
+        " (LabTrak id " +
+        esc(selectedId) +
+        ")</option>";
+    } else if (savedName && !selectedId) {
+      opts +=
+        '<option value="" disabled selected>' +
+        esc(savedName) +
+        " (not linked in LabTrak)</option>";
+    }
+    return (
+      '<label class="f">Contract manager<select id="' +
+      esc(id) +
+      '"' +
+      (dis || "") +
+      ">" +
+      opts +
+      "</select></label>"
+    );
+  }
+  function applyManagerToContract(agr, userId) {
+    var user = labUserById(userId);
+    if (!user && userId && who.me && String(who.me.id) === String(userId)) {
+      user = { id: who.me.id, name: who.me.name, role: who.me.labRole || "" };
+    }
+    return M.attachManager(agr, user);
+  }
+  function linkManagerInLabTrak(userId) {
+    var map = M.ensureManagerGrant(readAccess(), userId);
+    writeAccess(map);
+    who.grant = grantFor(who.me, map);
+    var row = map[userId];
+    if (!row) return Promise.resolve(false);
+    var client = contrakClient();
+    if (!client) return Promise.resolve(false);
+    var now = new Date().toISOString();
+    var actor = (who.me && who.me.id) || "";
+    var payload = {
+      user_id: userId,
+      contrak_role: row.role,
+      contrak_scope: row.scope || "own",
+      view_ids: row.viewIds || [],
+      updated_at: now,
+      updated_by: actor,
+      created_by: actor,
+    };
+    return Promise.resolve(client.from("contrak_access").upsert(payload, { onConflict: "user_id" }))
+      .then(function (res) {
+        if (res && res.error && contrakActorColumnMissing(res.error)) {
+          return client.from("contrak_access").upsert(
+            {
+              user_id: payload.user_id,
+              contrak_role: payload.contrak_role,
+              contrak_scope: payload.contrak_scope,
+              view_ids: payload.view_ids,
+              updated_at: payload.updated_at,
+            },
+            { onConflict: "user_id" }
+          );
+        }
+        return res;
+      })
+      .then(function (res) {
+        return !(res && res.error);
+      })
+      .catch(function () {
+        return false;
+      });
+  }
+  function openAgreement(id) {
+    var list = (state && state.contracts) || [];
+    var found = null;
+    list.forEach(function (x) {
+      if (String(x.id) === String(id)) found = x;
+    });
+    if (!found) {
+      toast("That professional services agreement is not in this book");
+      return;
+    }
+    sessionPicked = true;
+    ui.contractId = found.id;
+    ui.taskId = found.tasks && found.tasks[0] && found.tasks[0].id;
+    ui.qpId = null;
+    ui.invoiceId = null;
+    ui.view = "ledger";
+    clearBulkUi();
+    render();
+  }
+  function showPicker() {
+    sessionPicked = false;
+    ui.view = "pick";
+    ui.qpId = null;
+    ui.invoiceId = null;
+    clearBulkUi();
+    render();
   }
   function canAssign() {
     if (!who.me) return false;
@@ -1060,6 +1205,8 @@
     who.locked = false;
     who.foreign = false;
     who.sourceState = who.sourceState || "loading";
+    sessionPicked = false;
+    ui.view = "pick";
     if (!who.me) return;
     who.viewId = who.me.id;
     who.grant = grantFor(who.me, readAccess());
@@ -1073,13 +1220,27 @@
     who.foreign = id !== who.me.id;
     var book = readBooks()[id];
     state = book && book.state ? T.migrateState(book.state) : defaultState();
+    sessionPicked = false;
+    ui.view = "pick";
     applyRestoredState();
-    ui.view = "ledger";
     render();
   }
   function pullCloud() {
     return enqueueCloud(function () {
       return pullCloudNow();
+    });
+  }
+  function pullLabUsersNow(client) {
+    if (!client) return Promise.resolve(labUsers());
+    return fetchAllContrakRows(function () {
+      return client.from("st_users").select("id,name,role");
+    }, null, "id").then(function (rows) {
+      cloudLabUsers = (rows || []).filter(function (u) {
+        return u && u.id;
+      });
+      return cloudLabUsers;
+    }).catch(function () {
+      return labUsers();
     });
   }
   function applyAccessRows(rows) {
@@ -1192,21 +1353,23 @@
         });
       }).then(function (accessRows) {
         applyAccessRows(accessRows);
-        if (who.locked) {
-          who.sourceState = "ok";
-          who.cloudNote = "";
-          render();
-          return null;
-        }
-        return fetchAllContrakRows(function () {
-          return client.from("contrak_books").select("user_id,state,updated_at,created_by,updated_by");
-        }, null, "user_id").catch(function (err) {
-          if (contrakActorColumnMissing(err)) {
-            return fetchAllContrakRows(function () {
-              return client.from("contrak_books").select("user_id,state,updated_at");
-            }, null, "user_id");
+        return pullLabUsersNow(client).then(function () {
+          if (who.locked) {
+            who.sourceState = "ok";
+            who.cloudNote = "";
+            render();
+            return null;
           }
-          throw err;
+          return fetchAllContrakRows(function () {
+            return client.from("contrak_books").select("user_id,state,updated_at,created_by,updated_by");
+          }, null, "user_id").catch(function (err) {
+            if (contrakActorColumnMissing(err)) {
+              return fetchAllContrakRows(function () {
+                return client.from("contrak_books").select("user_id,state,updated_at");
+              }, null, "user_id");
+            }
+            throw err;
+          });
         });
       }).then(function (bookRows) {
         if (!bookRows) return null;
@@ -1316,7 +1479,7 @@
     }
     return (
       '<h2>ConTrak access</h2>' +
-      '<p class="muted">ConTrak admin sees every assigned book and sets this list. All M/R contracts opens every assigned book. Their contracts is that person\'s book, plus anyone checked under Can open. Field control stays on No ConTrak.</p>' +
+      '<p class="muted">ConTrak admin sees every assigned book and sets this list. All M/R contracts opens every assigned book. Their contracts is that person\'s book, plus anyone checked under Can open. A contract manager on an IDIQ is a LabTrak person — assigning them here or on the agreement links that grant. Field control stays on No ConTrak.</p>' +
       users
         .map(function (u) {
           var row = shown(u);
@@ -1486,6 +1649,7 @@
     ui.selectedQpIds = [];
     ui.closeoutReturnLeftover = true;
     ui.bulkReturnLeftover = true;
+    if (!sessionPicked) ui.view = "pick";
     if (!state.analyzer || !Array.isArray(state.analyzer.examples)) {
       state.analyzer = { examples: (state.analyzer && state.analyzer.examples) || [] };
     }
@@ -1493,7 +1657,7 @@
     var hasContract = contracts.some(function (c) {
       return c.id === ui.contractId;
     });
-    if (!ui.contractId || !hasContract) ui.contractId = contracts[0] && contracts[0].id;
+    if (!ui.contractId || !hasContract) ui.contractId = (contracts[0] && contracts[0].id) || "";
     var c = contract();
     var tasks = (c && c.tasks) || [];
     var hasTask = tasks.some(function (t) {
@@ -1522,15 +1686,17 @@
   }
 
   function contract() {
-    return state.contracts.find(function (c) {
+    var list = (state && state.contracts) || [];
+    return list.find(function (c) {
       return c.id === ui.contractId;
-    }) || state.contracts[0];
+    }) || list[0] || null;
   }
   function task() {
     var c = contract();
+    if (!c) return null;
     return (c.tasks || []).find(function (t) {
       return t.id === ui.taskId;
-    }) || (c.tasks || [])[0];
+    }) || (c.tasks || [])[0] || null;
   }
   function qp() {
     var t = task();
@@ -1736,7 +1902,19 @@
       bind();
       return;
     }
+    if (ui.view === "pick") {
+      app.innerHTML = topChrome(contract()) + renderPicker();
+      bind();
+      return;
+    }
     var c = contract();
+    if (!c) {
+      ui.view = "pick";
+      sessionPicked = false;
+      app.innerHTML = topChrome(null) + renderPicker();
+      bind();
+      return;
+    }
     var t = task();
     var r = E.contractRollup(c);
     if (ui.view === "finance") {
@@ -1781,47 +1959,97 @@
     return '<a class="labtrak-back" href="../deldot-sampletrack.html">← LabTrak</a>';
   }
 
-  function renderHeader(c) {
-    var canDelete = isFinance() && (state.contracts || []).length > 1;
-    var btns = state.contracts
-      .map(function (x) {
-        var on = x.id === c.id ? " on" : "";
-        var hist = x.historical ? " hist" : "";
+  function renderPicker() {
+    var users = labUsers();
+    var rows = M.pickerRows((state && state.contracts) || [], users, who.me && who.me.id);
+    var cards = rows
+      .map(function (row) {
+        var agr = null;
+        ((state && state.contracts) || []).forEach(function (x) {
+          if (x.id === row.id) agr = x;
+        });
+        var managerSet = isFinance() && !who.foreign
+          ? '<div class="psa-pick-mgr">' +
+            managerSelectHtml("mgr-" + row.id, agr, "") +
+            '<button type="button" class="btn small" data-act="set-card-manager" data-id="' +
+            esc(row.id) +
+            '">Set manager</button></div>'
+          : "";
         return (
-          '<button class="cbtn' +
-          on +
-          hist +
-          '" data-act="switch-contract" data-id="' +
-          esc(x.id) +
+          '<div class="psa-pick-card' +
+          (row.mine ? " mine" : "") +
+          (row.historical ? " hist" : "") +
           '">' +
-          esc(x.code) +
-          (canDelete
-            ? '<span class="cbtn-x" data-act="delete-contract" data-id="' +
-              esc(x.id) +
-              '" title="Delete ' +
-              esc(x.code) +
-              '">×</span>'
-            : "") +
-          "</button>"
+          '<button type="button" class="psa-pick-open" data-act="pick-agreement" data-id="' +
+          esc(row.id) +
+          '">' +
+          '<div class="psa-pick-code">' +
+          esc(row.code) +
+          "</div>" +
+          '<div class="psa-pick-title">' +
+          esc(row.title || "Professional services agreement") +
+          "</div>" +
+          '<div class="muted">' +
+          esc(row.contractor || "No contractor yet") +
+          "</div>" +
+          '<div class="psa-pick-who">Contract manager · ' +
+          esc(row.managerName) +
+          (row.linked ? "" : " (not linked in LabTrak)") +
+          "</div></button>" +
+          managerSet +
+          "</div>"
         );
       })
       .join("");
-    var org = state.orgName || "DelDOT Materials & Research";
-    var payBtn = wf(c).payItems
-      ? '<button class="btn' +
-        (ui.view === "payitems" ? " on" : "") +
-        '" data-act="view" data-view="payitems">Pay items</button>'
+    return (
+      '<div class="setup-wrap psa-pick">' +
+      '<h2>Professional services agreements</h2>' +
+      '<p class="muted">Pick which agreement to look at. The contract manager is a LabTrak person. Creating an IDIQ requires one, and ConTrak turns on Their contracts for that person if they had none.</p>' +
+      (rows.length
+        ? '<div class="psa-pick-grid">' + cards + "</div>"
+        : '<div class="card"><p class="muted">No professional services agreements in this book yet.</p></div>') +
+      (isFinance() && !who.foreign
+        ? '<p style="margin-top:16px"><button class="btn primary" data-act="view" data-view="finance">+ New IDIQ</button></p>'
+        : "") +
+      "</div>"
+    );
+  }
+
+  function renderHeader(c) {
+    var picking = ui.view === "pick";
+    var managerBit = c
+      ? " · Contract manager " + M.managerLabel(c, labUsers())
       : "";
+    var currentChip = !picking && c
+      ? '<button class="cbtn on' +
+        (c.historical ? " hist" : "") +
+        '" type="button" title="' +
+        esc((c.title || "") + managerBit) +
+        '">' +
+        esc(c.code) +
+        "</button>"
+      : "";
+    var org = (state && state.orgName) || "DelDOT Materials & Research";
+    var payBtn =
+      !picking && c && wf(c).payItems
+        ? '<button class="btn' +
+          (ui.view === "payitems" ? " on" : "") +
+          '" data-act="view" data-view="payitems">Pay items</button>'
+        : "";
     return (
       '<header class="top no-print">' +
       '<div class="topbar-logo" title="Delaware Department of Transportation"><img src="assets/deldot-logo.png" alt="DelDOT"></div>' +
       labtrakHomeLink() +
       '<div class="brand"><span class="brand-title"><b>DelDOT</b> ConTrak</span><small>' +
       esc(org) +
-      " · IDIQ</small></div>" +
+      (picking ? " · pick an agreement" : managerBit) +
+      "</small></div>" +
       whoBar() +
       '<div class="contract-switch">' +
-      btns +
+      '<button class="cbtn' +
+      (picking ? " on" : "") +
+      '" data-act="pick-home">Agreements</button>' +
+      currentChip +
       (isFinance()
         ? '<button class="cbtn add" data-act="view" data-view="finance">+ IDIQ</button>'
         : "") +
@@ -4224,7 +4452,7 @@
       "<p class=\"muted\">Each agreement has its own catalog. Item No. is the Appendix number that prints on the contractor proposal (2, 5, 7…). PMs enter awarded unit prices. Finance can add or remove items.</p>" +
       '<div class="fields">' +
       field("contractor", "Contractor", c.contractor) +
-      field("pm", "Project manager", c.pm) +
+      managerSelectHtml("metaManager", c, "") +
       field("cap", "Agreement cap", c.cap) +
       "</div>" +
       '<h3 style="margin-top:16px">NTP letterhead</h3>' +
@@ -4339,7 +4567,7 @@
           "</b></td><td>" +
           esc(x.contractor || "—") +
           "</td><td>" +
-          esc(x.pm || "—") +
+          esc(M.managerLabel(x, labUsers())) +
           "</td><td>" +
           E.fmtMoney(x.cap) +
           "</td><td>" +
@@ -4369,11 +4597,11 @@
       dis +
       ">Save office name</button></div></div>" +
       '<div class="card"><h2>IDIQs in this office</h2>' +
-      '<table class="grid"><thead><tr><th>Code</th><th>Contractor</th><th>PM</th><th>Cap</th><th>Template</th><th></th></tr></thead><tbody>' +
+      '<table class="grid"><thead><tr><th>Code</th><th>Contractor</th><th>Contract manager</th><th>Cap</th><th>Template</th><th></th></tr></thead><tbody>' +
       agreementRows +
       "</tbody></table></div>" +
       '<div class="card"><h2>New IDIQ</h2>' +
-      "<p class=\"muted\">Maximum $ is the agreement cap. Term including extensions shall not exceed 5 years. The template sets unit price (pay items) or lump sum. The PM then runs " +
+      "<p class=\"muted\">Maximum $ is the agreement cap. Term including extensions shall not exceed 5 years. The template sets unit price (pay items) or lump sum. Contract manager is required and must be a LabTrak person — ConTrak links Their contracts for that person. The PM then runs " +
       esc(nouns(c)) +
       " against it.</p>" +
       '<div class="fields">' +
@@ -4386,9 +4614,7 @@
       '<label class="f">Contractor<input id="newContractor"' +
       dis +
       "></label>" +
-      '<label class="f">Project manager<input id="newPm"' +
-      dis +
-      "></label>" +
+      managerSelectHtml("newManager", "", dis) +
       '<label class="f">IDIQ maximum $<input id="newCap" placeholder="3000000"' +
       dis +
       "></label>" +
@@ -5157,6 +5383,14 @@
       saveAccessFromForm();
       return;
     }
+    if (act === "pick-home") {
+      showPicker();
+      return;
+    }
+    if (act === "pick-agreement") {
+      openAgreement(el.getAttribute("data-id"));
+      return;
+    }
     if (who.foreign && !READ_ACTS[act]) {
       toast("Read only. This is " + personName(who.viewId) + "'s ConTrak.");
       return;
@@ -5165,16 +5399,31 @@
     var t = task();
     var q = qp();
 
-    if (act === "switch-contract") {
-      ui.contractId = el.getAttribute("data-id");
-      if (ui.view !== "analyzer") {
-        ui.qpId = null;
-        ui.view = "ledger";
-        clearBulkUi();
+    if (act === "set-card-manager") {
+      if (!isFinance()) return;
+      var mgrAgrId = el.getAttribute("data-id");
+      var mgrAgr = ((state && state.contracts) || []).filter(function (x) {
+        return String(x.id) === String(mgrAgrId);
+      })[0];
+      if (!mgrAgr) return;
+      var attachedCard = applyManagerToContract(mgrAgr, val("mgr-" + mgrAgrId));
+      if (!attachedCard.ok) {
+        toast(attachedCard.error);
+        return;
       }
-      var nc = contract();
-      ui.taskId = nc.tasks[0] && nc.tasks[0].id;
-      render();
+      save();
+      linkManagerInLabTrak(mgrAgr.managerId).then(function (ok) {
+        toast(
+          ok
+            ? "Linked " + mgrAgr.pm + " in LabTrak as contract manager"
+            : "Saved " + mgrAgr.pm + " on this agreement. Run ConTrak SQL if LabTrak access did not update."
+        );
+        render();
+      });
+      return;
+    }
+    if (act === "switch-contract") {
+      openAgreement(el.getAttribute("data-id"));
       return;
     }
     if (act === "delete-contract") {
@@ -5234,9 +5483,20 @@
       return;
     }
     if (act === "view") {
-      ui.view = el.getAttribute("data-view");
+      var nextView = el.getAttribute("data-view");
+      if (nextView === "pick") {
+        showPicker();
+        return;
+      }
+      if (!sessionPicked && (nextView === "ledger" || nextView === "payitems")) {
+        showPicker();
+        toast("Pick a professional services agreement first");
+        return;
+      }
+      sessionPicked = true;
+      ui.view = nextView;
       ui.qpId = null;
-      if (ui.view === "finance") ui.editTemplateId = tpl(c).id;
+      if (ui.view === "finance" && c) ui.editTemplateId = tpl(c).id;
       render();
       return;
     }
@@ -5330,7 +5590,6 @@
         code: code,
         title: val("newTitle"),
         contractor: val("newContractor"),
-        pm: val("newPm"),
         cap: val("newCap"),
         rfp: val("newRfp"),
         agreementType: "IDIQ",
@@ -5338,14 +5597,26 @@
         funding: val("newFunding"),
         templateId: val("newTemplate") || T.UNIT_PRICE_ID,
       });
+      var attachedNew = applyManagerToContract(agr, val("newManager"));
+      if (!attachedNew.ok) {
+        toast(attachedNew.error);
+        return;
+      }
       state.contracts.push(agr);
+      sessionPicked = true;
       ui.contractId = agr.id;
       ui.taskId = agr.tasks[0].id;
       ui.qpId = null;
       ui.view = "ledger";
       save();
-      toast("Created " + agr.code);
-      render();
+      linkManagerInLabTrak(agr.managerId).then(function (ok) {
+        toast(
+          ok
+            ? "Created " + agr.code + " · " + agr.pm + " linked in LabTrak"
+            : "Created " + agr.code + ". Run ConTrak SQL if LabTrak access did not update."
+        );
+        render();
+      });
       return;
     }
     if (act === "bind-template") {
@@ -5984,7 +6255,11 @@
     }
     if (act === "save-contract-meta") {
       c.contractor = val("contractor");
-      c.pm = val("pm");
+      var attachedMeta = applyManagerToContract(c, val("metaManager"));
+      if (!attachedMeta.ok) {
+        toast(attachedMeta.error);
+        return;
+      }
       c.cap = E.money(val("cap"));
       var lh = E.ensureLetterhead(c);
       lh.contractorContact = val("lhContact");
@@ -6006,8 +6281,14 @@
         .filter(Boolean);
       c.letterhead = lh;
       save();
-      toast("Agreement header saved");
-      render();
+      linkManagerInLabTrak(c.managerId).then(function (ok) {
+        toast(
+          ok
+            ? "Agreement header saved · " + c.pm + " linked in LabTrak"
+            : "Agreement header saved. Run ConTrak SQL if LabTrak access did not update."
+        );
+        render();
+      });
       return;
     }
     if (act === "backup-choose") {
@@ -6047,9 +6328,11 @@
       localStorage.removeItem(STORE);
       state = defaultState();
       state.syncEpoch = epoch;
-      ui.contractId = "2216F";
+      ui.contractId = "";
       ui.taskId = null;
       ui.qpId = null;
+      sessionPicked = false;
+      ui.view = "pick";
       applyRestoredState();
       save();
       toast("Reset to starter data");
