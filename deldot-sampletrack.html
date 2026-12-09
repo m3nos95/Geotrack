@@ -9280,9 +9280,10 @@ NOTIFY pgrst, 'reload schema';
       <div class="mix-phone-head">
         <div>
           <div class="mix-phone-title">Company</div>
-          <div class="mix-phone-count">One profile for this plant. The logo prints on approved mix sheets.</div>
+          <div class="mix-phone-count" id="supplierCompanyLead">One profile for this plant. The logo prints on approved mix sheets.</div>
         </div>
       </div>
+      <div id="supplierProfileEditor">
       <p class="mix-phone-count" style="margin:0 2px 14px;">Company name, address, phone, email, primary contact, and a logo are required. Years in service and a note are optional.</p>
       <div id="supplierProfileSyncNote" class="mix-phone-count" style="margin:0 2px 12px;"></div>
       <form id="supplierProfileForm" onsubmit="return saveSupplierProfile(event)">
@@ -9305,6 +9306,13 @@ NOTIFY pgrst, 'reload schema';
           <button class="btn btn-success" type="submit" id="sp_save">Save company profile</button>
         </div>
       </form>
+      </div>
+      <div id="supplierProfileDirectory" style="display:none;">
+        <p class="mix-phone-count" style="margin:0 2px 14px;">Whatever the plant saved: company name, address, phone, email, primary contact, logo, years in service, and note.</p>
+        <input type="search" id="supplier-profile-search" class="mix-phone-search" placeholder="Search company, contact, phone…" oninput="paintSupplierProfileDirectory()">
+        <div id="supplierProfileList" style="margin-top:12px;"></div>
+        <div id="supplierProfileSheet" class="mix-sheet"></div>
+      </div>
     </div>
 
     <!-- ── CYLINDER LOG ── -->
@@ -10657,7 +10665,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.09-tile-load';
+const APP_BUILD = '2026.12.09-supplier-read';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -39788,6 +39796,110 @@ function renderSupplierProfileForm() {
   setSupplierActionMsg('supplierProfileMsg', '', '');
 }
 
+function supplierProfileQueryMatch(profile, query) {
+  const parts = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!parts.length) return true;
+  const hay = [
+    profile.companyName,
+    profile.contactName,
+    profile.email,
+    profile.phone,
+    profile.address,
+    profile.note
+  ].join(' ').toLowerCase();
+  return parts.every(part => hay.includes(part));
+}
+
+function supplierProfileRowButton(profile) {
+  const key = concJs(profile.plantKey);
+  const sub = [profile.contactName, profile.phone, profile.email].filter(Boolean).join(' · ');
+  return '<button type="button" class="mix-row" onclick="openSupplierProfileRow(\'' + key + '\')">' +
+    '<div class="mix-row-main">' +
+      '<div class="mix-row-name">' + mixEsc(profile.companyName || 'Company') + '</div>' +
+      (sub ? '<div class="mix-row-sub">' + mixEsc(sub) + '</div>' : '') +
+    '</div>' +
+    '<span class="mix-chevron" aria-hidden="true">›</span>' +
+  '</button>';
+}
+
+function closeSupplierProfileSheet() {
+  const sheet = document.getElementById('supplierProfileSheet');
+  if (!sheet) return;
+  sheet.classList.remove('open');
+  sheet.innerHTML = '';
+}
+
+function paintSupplierProfileDirectory() {
+  const list = document.getElementById('supplierProfileList');
+  if (!list) return;
+  if (!mixDesignCanReview()) {
+    list.innerHTML = '';
+    return;
+  }
+  if (typeof db === 'undefined' || !db) {
+    list.innerHTML = '<div class="mix-empty">Sign in to LabTrak to load company profiles.</div>';
+    return;
+  }
+  if (window._supplierProfileTableReady === false) {
+    list.innerHTML = '<div class="mix-empty">Shared company profiles need the company profile SQL. In Settings, choose Copy company profile SQL, paste it into the Supabase SQL editor, and click Run.</div>';
+    return;
+  }
+  if (typeof _labtrakSourceState !== 'undefined' && _labtrakSourceState === 'error') {
+    list.innerHTML = '<div class="mix-empty">Could not load company profiles from LabTrak.</div>';
+    return;
+  }
+  const query = document.getElementById('supplier-profile-search')?.value || '';
+  const library = supplierProfiles()
+    .slice()
+    .sort((a, b) => String(a.companyName || '').localeCompare(String(b.companyName || '')));
+  const shown = library.filter(p => supplierProfileQueryMatch(p, query));
+  if (!library.length) {
+    list.innerHTML = '<div class="mix-empty">No plant has filled in a company profile yet.</div>';
+    return;
+  }
+  if (!shown.length) {
+    list.innerHTML = '<div class="mix-empty">Nothing matches that search.</div>';
+    return;
+  }
+  list.innerHTML = shown.map(supplierProfileRowButton).join('');
+}
+
+async function renderSupplierCompanyTab() {
+  applyMixDesignChrome();
+  const supplier = currentUser?.role === 'supplier';
+  const review = mixDesignCanReview();
+  const editor = document.getElementById('supplierProfileEditor');
+  const directory = document.getElementById('supplierProfileDirectory');
+  const lead = document.getElementById('supplierCompanyLead');
+  if (editor) editor.style.display = supplier ? '' : 'none';
+  if (directory) directory.style.display = review ? '' : 'none';
+  if (lead) {
+    lead.textContent = supplier
+      ? 'One profile for this plant. The logo prints on approved mix sheets.'
+      : 'Open a plant to read the profile it saved.';
+  }
+  if (supplier) renderSupplierProfileForm();
+  if (review) {
+    try { await loadSupplierProfiles(); } catch (e) {}
+    paintSupplierProfileDirectory();
+  }
+}
+
+async function openSupplierProfileRow(plantKey) {
+  if (!mixDesignCanReview()) return;
+  try { await loadSupplierProfiles(); } catch (e) {}
+  const profile = supplierProfileByKey(plantKey);
+  const sheet = document.getElementById('supplierProfileSheet');
+  if (!sheet) return;
+  sheet.innerHTML = '<div class="mix-sheet-inner">' +
+    '<button type="button" class="mix-sheet-back" onclick="closeSupplierProfileSheet()">‹ Company</button>' +
+    '<h2 class="mix-detail-title">' + mixEsc((profile && profile.companyName) || 'Company') + '</h2>' +
+    supplierProfileReadBlock(profile) +
+    '</div>';
+  sheet.classList.add('open');
+  sheet.scrollTop = 0;
+}
+
 function supplierProfileProblems(draft) {
   const missing = [];
   if (!draft.companyName || draft.companyName.length > 120) missing.push('a company name');
@@ -39989,7 +40101,10 @@ async function loadSupplierProfiles() {
       map[profile.plantKey] = row;
     });
     writeSupplierProfileMap(map);
-    if (document.getElementById('csub-company')?.style.display !== 'none') renderSupplierProfileForm();
+    if (document.getElementById('csub-company')?.style.display !== 'none') {
+      renderSupplierProfileForm();
+      if (typeof paintSupplierProfileDirectory === 'function') paintSupplierProfileDirectory();
+    }
     setLabtrakSourceState('ok');
     return supplierProfiles();
   } catch (e) {
@@ -40162,7 +40277,7 @@ function applyMixDesignChrome() {
   const approvedTab = document.getElementById('ctab-approved');
   if (approvedTab) approvedTab.style.display = supplier ? '' : 'none';
   const companyTab = document.getElementById('ctab-company');
-  if (companyTab) companyTab.style.display = supplier ? '' : 'none';
+  if (companyTab) companyTab.style.display = (supplier || mixDesignCanReview()) ? '' : 'none';
   const guide = document.getElementById('btnConcreteGuidedTabs');
   if (guide) guide.style.display = supplier ? 'none' : '';
   const approveNow = document.getElementById('md_approve_now');
@@ -40882,12 +40997,14 @@ function printMixApproval() {
 // ══════════════════════════════════════════════════════════════
 function switchConcreteTab(tab, opts) {
   opts = opts || {};
+  if (typeof applyMixDesignChrome === 'function') applyMixDesignChrome();
   if (currentUser?.role === 'supplier' && tab !== 'approved' && tab !== 'company') tab = 'mixes';
   if (!opts.skipHistory && tab !== activeConcSubTab) navPushCurrent();
   activeConcSubTab = tab;
   closeMixApproval();
   closeMixDesignForm();
   closeMixDetail();
+  closeSupplierProfileSheet();
   closeConcreteSet();
   closeBreakSheet();
   closeReportSheet();
@@ -40906,7 +41023,7 @@ function switchConcreteTab(tab, opts) {
   if (tab === 'report')   populateReportSetSelect();
   if (tab === 'mixes')    renderMixDesignLibrary();
   if (tab === 'approved') renderApprovedMixes();
-  if (tab === 'company')  renderSupplierProfileForm();
+  if (tab === 'company')  renderSupplierCompanyTab();
   if (currentUser?.role === 'supplier') {
     const titleEl = document.getElementById('phoneModuleTitle');
     if (titleEl) {
