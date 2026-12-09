@@ -4121,7 +4121,15 @@ table.fc-borrow-tbl tr.fc-borrow-detail-row td{background:var(--surface);border-
 .r18-app .r18-cert-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .r18-app .r18-cert { border: 1px solid #bbf7d0; background: #ecfdf5; color: #166534; border-radius: 999px; padding: 4px 8px; font-size: 11px; font-weight: 650; cursor: pointer; }
 .r18-app .r18-cert.expired { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
+.r18-app .r18-cert.missing { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
 .r18-app .r18-cert-empty { font-size: 12px; color: var(--r18-ink-3); font-style: italic; background: none; border: none; padding: 0; cursor: pointer; }
+.r18-app .r18-method-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.r18-app .r18-method-table th { text-align: left; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--r18-ink-3); padding: 8px 6px; border-bottom: 1px solid var(--r18-line); }
+.r18-app .r18-method-table td { padding: 8px 6px; border-bottom: 1px solid var(--r18-line-2); vertical-align: top; }
+.r18-app .r18-method-st { font-weight: 700; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
+.r18-app .r18-method-st.current { color: #86efac; }
+.r18-app .r18-method-st.expired { color: #fda4af; }
+.r18-app .r18-method-st.missing { color: #fdba74; }
 .r18-app .r18-org { margin-top: 8px; }
 .r18-app .r18-org-tree { display: flex; justify-content: center; overflow-x: auto; padding: 8px 0 12px; }
 .r18-app .r18-org-node { display: flex; flex-direction: column; align-items: center; position: relative; padding: 18px 8px 0; }
@@ -4734,7 +4742,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
       <button type="button" class="glossary-open-btn" id="btnOpenSettings_programs" onclick="openSettingsGroup('programs')" aria-haspopup="dialog" aria-controls="settingsGroupOverlay">
         <span class="glossary-open-copy">
           <span class="glossary-open-title">Programs</span>
-          <span class="glossary-open-sub">SoS, BoreLog, and LabTrak SQL</span>
+          <span class="glossary-open-sub">SoS, BoreLog, LabTrak, and R-18 SQL</span>
         </span>
         <span class="glossary-open-go">Open</span>
       </button>
@@ -5591,7 +5599,7 @@ NOTIFY pgrst, 'reload schema';</pre>
       </div>
     </div>
     </div>
-    <div id="settingsGroup-programs" class="settings-group-panel" hidden data-settings-title="Programs" data-settings-sub="SoS, BoreLog, and LabTrak SQL">
+    <div id="settingsGroup-programs" class="settings-group-panel" hidden data-settings-title="Programs" data-settings-sub="SoS, BoreLog, LabTrak, and R-18 SQL">
 <div class="user-mgmt-section setup-collapse" id="sosSqlSection" data-setup-open="false" style="display:none;">
       <button type="button" class="setup-collapse-hdr" onclick="toggleSetupSection(this)" aria-expanded="false">
         <span class="setup-collapse-title">Source of Supply</span>
@@ -6035,6 +6043,87 @@ BEGIN
     EXECUTE 'CREATE TRIGGER trg_supplier_profiles_updated_at BEFORE UPDATE ON public.supplier_profiles FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()';
   END IF;
 END $$;
+
+NOTIFY pgrst, 'reload schema';
+</pre>
+      </div>
+    </div>
+
+<div class="user-mgmt-section setup-collapse" id="r18SqlSection" data-setup-open="false" style="display:none;">
+      <button type="button" class="setup-collapse-hdr" onclick="toggleSetupSection(this)" aria-expanded="false">
+        <span class="setup-collapse-title">R-18</span>
+        <span class="setup-collapse-chevron" aria-hidden="true">▾</span>
+      </button>
+      <div class="setup-collapse-body">
+      <p style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:0 0 12px;line-height:1.6;">
+        One-time: copy the R-18 SQL and run it in the Supabase SQL editor.
+        That is the accredited AASHTO method catalog, plus training and evaluation columns on each person.
+        R-18 certification then reads current, expired, or missing method — not a free-text notes list.
+        A save on one computer shows up for every LabTrak login.
+        The file is <code style="background:var(--panel);padding:1px 5px;border-radius:3px;">supabase/migrations/20261209_r18_methods.sql</code>.
+      </p>
+      <button type="button" onclick="copyR18Sql()"
+        style="margin-top:8px;width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);
+               padding:10px;font-family:var(--mono);font-size:10px;letter-spacing:1px;
+               border-radius:var(--radius);cursor:pointer;">
+        Copy R-18 SQL
+      </button>
+      <pre id="r18Sql" style="display:none;">-- R-18 accredited AASHTO methods, plus training / evaluation columns.
+-- Run once in the Supabase SQL editor.
+-- Training and Evals and the technician certification block on reports
+-- use this catalog (current / expired / missing), not a free-text notes list.
+-- Safe to run again. Existing rows are kept.
+-- LabTrak test assignment (soil sieve T-88, liquid limit T-89, plastic limit T-90,
+-- and the rest) lives in js/r18-methods.js as LABTRAK_TESTS. No extra table.
+
+CREATE TABLE IF NOT EXISTS public.r18_test_methods (
+  id            TEXT PRIMARY KEY,
+  lab_id        TEXT NOT NULL,
+  code          TEXT NOT NULL,
+  designation   TEXT NOT NULL,
+  title         TEXT NOT NULL DEFAULT '',
+  section       TEXT NOT NULL DEFAULT '',
+  report_keys   JSONB NOT NULL DEFAULT '[]'::jsonb,
+  active        BOOLEAN NOT NULL DEFAULT TRUE,
+  sort_order    INTEGER NOT NULL DEFAULT 0,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS r18_test_methods_lab_code
+  ON public.r18_test_methods (lab_id, code);
+
+CREATE INDEX IF NOT EXISTS r18_test_methods_lab_idx
+  ON public.r18_test_methods (lab_id) WHERE active = TRUE;
+
+ALTER TABLE public.r18_trainings
+  ADD COLUMN IF NOT EXISTS method_id TEXT;
+ALTER TABLE public.r18_trainings
+  ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'training';
+ALTER TABLE public.r18_trainings
+  ADD COLUMN IF NOT EXISTS result TEXT NOT NULL DEFAULT '';
+
+CREATE INDEX IF NOT EXISTS r18_trainings_method_idx
+  ON public.r18_trainings (method_id);
+CREATE INDEX IF NOT EXISTS r18_trainings_user_method_idx
+  ON public.r18_trainings (user_id, method_id);
+
+ALTER TABLE public.r18_test_methods ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "r18_test_methods authenticated read"  ON public.r18_test_methods;
+DROP POLICY IF EXISTS "r18_test_methods authenticated write" ON public.r18_test_methods;
+
+CREATE POLICY "r18_test_methods authenticated read" ON public.r18_test_methods
+  FOR SELECT TO authenticated
+  USING (public.st_current_role() IS NOT NULL);
+
+CREATE POLICY "r18_test_methods authenticated write" ON public.r18_test_methods
+  FOR ALL TO authenticated
+  USING (public.st_current_role() IS NOT NULL)
+  WITH CHECK (public.st_current_role() IS NOT NULL);
+
+REVOKE ALL ON TABLE public.r18_test_methods FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.r18_test_methods TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
 </pre>
@@ -7784,8 +7873,8 @@ NOTIFY pgrst, 'reload schema';
         </p>
         <div class="fc-proctor-layout">
           <div class="card fc-proctor-list" id="fcProctorList"><div class="hub-empty">No proctors yet.</div></div>
-          <div class="card" id="fcProctorEditor">
-            <div class="card-title">Proctor Entry</div>
+          <div class="card" id="fcProctorEditor" data-r18-test="field_proctor_t99">
+            <div class="card-title">Proctor Entry (T-99 / T-180)</div>
             <div class="pr-lab-grid">
               <div class="form-group"><label>Name / ID</label><input type="text" id="pr_name" placeholder="Borrow A — Station 12+50"></div>
               <div class="form-group"><label>Contract</label><input type="text" id="pr_contract" placeholder="T201109502"></div>
@@ -7903,8 +7992,8 @@ NOTIFY pgrst, 'reload schema';
         </p>
         <div class="fc-proctor-layout">
           <div class="card fc-proctor-list" id="fcFocFamilyList"><div class="hub-empty">No families yet.</div></div>
-          <div class="card" id="fcFocFamilyDetail">
-            <div class="card-title" id="fcFocDetailTitle">Select or create a family</div>
+          <div class="card" id="fcFocFamilyDetail" data-r18-test="field_foc">
+            <div class="card-title" id="fcFocDetailTitle">Select or create a family (R-75)</div>
             <div class="form-grid" id="fcFocDetailMeta" style="display:none;margin-bottom:12px;">
               <div class="form-group"><label>Family name</label><input type="text" id="foc_name" onchange="fcFocSaveMeta()"></div>
               <div class="form-group"><label>Contract</label><input type="text" id="foc_contract" onchange="fcFocSaveMeta()"></div>
@@ -8767,8 +8856,8 @@ NOTIFY pgrst, 'reload schema';
 
         <!-- MANUAL DATA ENTRY -->
         <div id="manualModePanel">
-          <div class="card" data-lab-section="limits">
-            <div class="card-title">Atterberg Limits — Liquid Limit (T-89)</div>
+          <div class="card" data-lab-section="limits" data-r18-test="soil_liquid_limit">
+            <div class="card-title" data-r18-test-title>Atterberg Limits — Liquid Limit (T-89)</div>
             <div class="manual-grid five">
               <div class="mf"><label>Bottle No.</label><input type="text" id="m_ll_bottle" placeholder="B"></div>
               <div class="mf"><label>Wt. Wet Soil &amp; Bottle</label><input type="number" step="0.01" id="m_ll_wet" placeholder="30.68"></div>
@@ -8778,8 +8867,8 @@ NOTIFY pgrst, 'reload schema';
             </div>
           </div>
 
-          <div class="card" data-lab-section="limits">
-            <div class="card-title">Atterberg Limits — Plastic Limit (T-90)</div>
+          <div class="card" data-lab-section="limits" data-r18-test="soil_plastic_limit">
+            <div class="card-title" data-r18-test-title>Atterberg Limits — Plastic Limit (T-90)</div>
             <div class="manual-grid" style="grid-template-columns:repeat(4,1fr);">
               <div class="mf"><label>Bottle No.</label><input type="text" id="m_pl_bottle" placeholder="C"></div>
               <div class="mf"><label>Wt. Wet Soil &amp; Bottle</label><input type="number" step="0.01" id="m_pl_wet" placeholder="30.00"></div>
@@ -8788,8 +8877,8 @@ NOTIFY pgrst, 'reload schema';
             </div>
           </div>
 
-          <div class="card" data-lab-section="organic">
-            <div class="card-title">Organic Content (T-267)</div>
+          <div class="card" data-lab-section="organic" data-r18-test="soil_organic">
+            <div class="card-title" data-r18-test-title>Organic Content (T-267)</div>
             <div class="manual-grid" style="grid-template-columns:repeat(4,1fr);">
               <div class="mf"><label>Dish No.</label><input type="text" id="m_org_bottle" placeholder="3"></div>
               <div class="mf"><label>Pre-Ignition (Dish+Dry)</label><input type="number" step="0.01" id="m_org_pre" placeholder="30.21"></div>
@@ -8798,8 +8887,8 @@ NOTIFY pgrst, 'reload schema';
             </div>
           </div>
 
-          <div class="card" data-lab-section="grain_size">
-            <div class="card-title">Sieve Analysis</div>
+          <div class="card" data-lab-section="grain_size" data-r18-test="soil_sieve">
+            <div class="card-title" data-r18-test-title>Grain Size — Sieve Analysis (T-88)</div>
             <div class="manual-grid two" style="margin-bottom:14px;">
               <div class="mf"><label>Wt. of Total Sample (g)</label><input type="number" step="0.1" id="m_total_wt" placeholder="1026.7"></div>
               <div class="mf"><label>Wt. of Wash Sample (g)</label><input type="number" step="0.1" id="m_wash_wt" placeholder="114.3"></div>
@@ -8827,8 +8916,8 @@ NOTIFY pgrst, 'reload schema';
 
           <!-- Aggregate manual entry -->
           <div id="aggManualPanel">
-            <div class="card" data-lab-section="grain_size">
-              <div class="card-title">Sieve Weights — Cumulative Retained</div>
+            <div class="card" data-lab-section="grain_size" data-r18-test="agg_sieve">
+              <div class="card-title" data-r18-test-title>Grain Size — Sieve Weights (T-11, T-27)</div>
               <p style="color:var(--muted);font-size:11px;font-family:var(--mono);margin-bottom:14px;">
                 Enter cumulative retained weights. PAN weight = total sample (all retained + pan catch).
               </p>
@@ -9032,20 +9121,20 @@ NOTIFY pgrst, 'reload schema';
         <!-- Fresh Properties -->
         <div class="manual-section-title" style="margin-top:6px;">Fresh concrete</div>
         <div class="concrete-pair" data-guide="intake-fresh">
-          <div class="form-group">
-            <label>Slump (in)</label>
+          <div class="form-group" data-r18-test="concrete_slump">
+            <label data-r18-test-label>Slump (in) (T-119)</label>
             <input type="number" id="ci_slump" step="0.25" min="0" max="12" placeholder="4.5">
           </div>
-          <div class="form-group">
-            <label>Air (%)</label>
+          <div class="form-group" data-r18-test="concrete_air">
+            <label data-r18-test-label>Air (%) (T-152)</label>
             <input type="number" id="ci_air" step="0.1" min="0" max="20" placeholder="6.2">
           </div>
-          <div class="form-group">
-            <label>Unit weight (pcf)</label>
+          <div class="form-group" data-r18-test="concrete_unit_weight">
+            <label data-r18-test-label>Unit Weight (pcf) (T-121)</label>
             <input type="number" id="ci_unit_wt" step="0.1" min="100" max="180" placeholder="147.8">
           </div>
-          <div class="form-group">
-            <label>Concrete temp (°F)</label>
+          <div class="form-group" data-r18-test="concrete_temp">
+            <label data-r18-test-label>Concrete Temperature (°F) (T-309)</label>
             <input type="number" id="ci_conc_temp" step="1" min="40" max="120" placeholder="72">
           </div>
           <div class="form-group">
@@ -9055,8 +9144,8 @@ NOTIFY pgrst, 'reload schema';
         </div>
 
         <!-- Cylinder Setup -->
-        <div data-guide="intake-cylinders">
-        <div class="manual-section-title">Cylinders</div>
+        <div data-guide="intake-cylinders" data-r18-test="concrete_cylinders">
+        <div class="manual-section-title" data-r18-test-title>Making Cylinders (T-23)</div>
         <div class="form-grid" style="margin-bottom:14px;">
           <div class="form-group">
             <label>Cylinder Diameter</label>
@@ -9759,8 +9848,8 @@ NOTIFY pgrst, 'reload schema';
 
               <!-- Manual data entry -->
               <div id="sl_manual_panel">
-                <div class="card" data-lab-section="moisture">
-                  <div class="card-title">Moisture Content (T-265)</div>
+                <div class="card" data-lab-section="moisture" data-r18-test="soil_moisture">
+                  <div class="card-title" data-r18-test-title>Moisture Content (T-265)</div>
                   <div class="manual-grid" style="grid-template-columns:repeat(4,1fr);">
                     <div class="mf"><label>Tin No.</label><input type="text" id="sl_moist_tin" placeholder="M"></div>
                     <div class="mf"><label>Wt. Wet Soil &amp; Tin</label><input type="number" step="0.01" id="sl_moist_wet" placeholder="42.18"></div>
@@ -9772,8 +9861,8 @@ NOTIFY pgrst, 'reload schema';
                     <span class="hint">Moisture <strong id="sl_moist_pct" style="color:var(--text);font-weight:700;">—</strong></span>
                   </div>
                 </div>
-                <div class="card" data-lab-section="limits">
-                  <div class="card-title">Atterberg Limits — Liquid Limit (T-89)</div>
+                <div class="card" data-lab-section="limits" data-r18-test="soil_liquid_limit">
+                  <div class="card-title" data-r18-test-title>Atterberg Limits — Liquid Limit (T-89)</div>
                   <div class="manual-grid five">
                     <div class="mf"><label>Bottle No.</label><input type="text" id="sl_ll_bottle" placeholder="B"></div>
                     <div class="mf"><label>Wt. Wet Soil &amp; Bottle</label><input type="number" step="0.01" id="sl_ll_wet" placeholder="30.68"></div>
@@ -9782,8 +9871,8 @@ NOTIFY pgrst, 'reload schema';
                     <div class="mf"><label>Blows for Closure</label><input type="number" id="sl_ll_blows" placeholder="25"></div>
                   </div>
                 </div>
-                <div class="card" data-lab-section="limits">
-                  <div class="card-title">Atterberg Limits — Plastic Limit (T-90)</div>
+                <div class="card" data-lab-section="limits" data-r18-test="soil_plastic_limit">
+                  <div class="card-title" data-r18-test-title>Atterberg Limits — Plastic Limit (T-90)</div>
                   <div class="manual-grid" style="grid-template-columns:repeat(4,1fr);">
                     <div class="mf"><label>Bottle No.</label><input type="text" id="sl_pl_bottle" placeholder="C"></div>
                     <div class="mf"><label>Wt. Wet Soil &amp; Bottle</label><input type="number" step="0.01" id="sl_pl_wet" placeholder="30.00"></div>
@@ -9795,8 +9884,8 @@ NOTIFY pgrst, 'reload schema';
                     <span class="hint">Saves liquid limit and plastic limit. Your name is added to Testing By.</span>
                   </div>
                 </div>
-                <div class="card" data-lab-section="organic">
-                  <div class="card-title">Organic Content (T-267)</div>
+                <div class="card" data-lab-section="organic" data-r18-test="soil_organic">
+                  <div class="card-title" data-r18-test-title>Organic Content (T-267)</div>
                   <div class="manual-grid" style="grid-template-columns:repeat(4,1fr);">
                     <div class="mf"><label>Dish No.</label><input type="text" id="sl_org_bottle" placeholder="3"></div>
                     <div class="mf"><label>Pre-Ignition (Dish+Dry)</label><input type="number" step="0.01" id="sl_org_pre" placeholder="30.21"></div>
@@ -9804,8 +9893,8 @@ NOTIFY pgrst, 'reload schema';
                     <div class="mf"><label>Dish Tare</label><input type="number" step="0.01" id="sl_org_tare" placeholder="11.22"></div>
                   </div>
                 </div>
-                <div class="card" data-lab-section="grain_size">
-                  <div class="card-title">Grain Size — Sieve Analysis</div>
+                <div class="card" data-lab-section="grain_size" data-r18-test="soil_sieve">
+                  <div class="card-title" data-r18-test-title>Grain Size — Sieve Analysis (T-88)</div>
                   <div class="manual-grid two" style="margin-bottom:14px;">
                     <div class="mf"><label>Wt. of Total Sample (g)</label><input type="number" step="0.1" id="sl_total_wt" placeholder="1026.7"></div>
                     <div class="mf"><label>Wt. of Wash Sample (g)</label><input type="number" step="0.1" id="sl_wash_wt" placeholder="114.3"></div>
@@ -9831,8 +9920,8 @@ NOTIFY pgrst, 'reload schema';
             <div id="sl_agg_entry" style="display:none;">
               <!-- Aggregate manual entry -->
               <div id="sl_agg_manual_panel">
-                <div class="card" data-lab-section="grain_size">
-                  <div class="card-title">Grain Size — Sieve Weights</div>
+                <div class="card" data-lab-section="grain_size" data-r18-test="agg_sieve">
+                  <div class="card-title" data-r18-test-title>Grain Size — Sieve Weights (T-11, T-27)</div>
                   <p style="color:var(--muted);font-size:11px;font-family:var(--mono);margin-bottom:14px;">Enter cumulative retained weights. PAN = total sample weight.</p>
                   <div id="sl_agg_sieve_container">
                     <p style="color:var(--muted);font-family:var(--mono);font-size:11px;">Select a sample with an aggregate type to see sieve inputs.</p>
@@ -11249,6 +11338,7 @@ let scannedSample = null;
 // INIT
 // ══════════════════════════════════════════════
 window.addEventListener('DOMContentLoaded', () => {
+  if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();
   initAppSkin();
   initComfortMode();
   initConcreteGuidedMode();
@@ -19285,6 +19375,7 @@ function applyPermissionUnlockUI() {
   showSosSqlSection();
   showBorelogSqlSection();
   showLabtrakSourceSqlSection();
+  showR18SqlSection();
   showGlossarySection();
 }
 
@@ -23459,6 +23550,29 @@ function showLabtrakSourceSqlSection() {
   sect.style.display = (currentUser && currentUser.role === 'admin') ? 'block' : 'none';
 }
 
+function showR18SqlSection() {
+  const sect = document.getElementById('r18SqlSection');
+  if (!sect) return;
+  sect.style.display = (currentUser && currentUser.role === 'admin') ? 'block' : 'none';
+}
+
+function copyR18Sql() {
+  const pre = document.getElementById('r18Sql');
+  const sql = (pre && pre.textContent || '').trim();
+  if (!sql || sql.indexOf('CREATE TABLE IF NOT EXISTS public.r18_test_methods') < 0) {
+    if (typeof showToast === 'function') showToast('The R-18 SQL is missing from this page.', 'error');
+    return;
+  }
+  copySqlText(
+    sql,
+    'R-18 SQL copied. Paste it into the Supabase SQL editor and click Run. Once is enough.',
+    'The R-18 SQL is missing from this page.',
+    pre
+  );
+}
+window.copyR18Sql = copyR18Sql;
+window.showR18SqlSection = showR18SqlSection;
+
 async function copyLabtrakSourceSql() {
   const pre = document.getElementById('labtrakSourceSql');
   const sql = (pre && pre.textContent || '').trim();
@@ -26308,6 +26422,18 @@ function carIcon(name) {
   };
   return `<svg class="car-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ''}</svg>`;
 }
+function r18ApplyLabTrakTestTitles() {
+  const M = window.R18Methods;
+  if (!M || !M.testTitle) return;
+  document.querySelectorAll('[data-r18-test]').forEach(el => {
+    const t = M.testById(el.getAttribute('data-r18-test'));
+    if (!t) return;
+    const titleEl = el.querySelector('[data-r18-test-title]');
+    if (titleEl) titleEl.textContent = M.testTitle(t);
+    const labelEl = el.querySelector('[data-r18-test-label]');
+    if (labelEl) labelEl.textContent = M.testTitle(t);
+  });
+}
 function r18ComplianceBlock(techName, opts) {
   opts = opts || {};
   const coarse = !!opts.coarse;
@@ -26331,10 +26457,22 @@ function r18ComplianceBlock(techName, opts) {
   }
   const certs = (pack.trainings || []).filter(t => t.userId === person.id);
   const gear = r18NormIds(person.assignedEquipment).map(id => (pack.equipment || []).find(e => String(e.id) === id)).filter(Boolean);
-  const certRows = certs.map(t => ({
+  const M = window.R18Methods;
+  const catalog = (pack.methods || []).filter(m => m && m.active !== false);
+  const methodRows = (M && catalog.length)
+    ? M.certRows({ methods: catalog, trainings: certs, report: opts.report, record: opts.record, testIds: opts.testIds, today: r18TodayKey() })
+    : [];
+  const certRows = methodRows.length ? methodRows.map(r => ({
+    name: r.name,
+    status: r.status,
+    past: r.past,
+    missing: r.missing,
+    interval: r.interval,
+  })) : certs.map(t => ({
     name: t.testMethod || 'Method',
     status: r18DayPast(t.expiresDate) ? 'OUT OF INTERVAL' : 'Current',
     past: r18DayPast(t.expiresDate),
+    missing: false,
     interval: t.expiresDate ? r18DayLabel(t.expiresDate) : 'No expiration',
   }));
   const gearRows = gear.map(eq => {
@@ -26349,9 +26487,13 @@ function r18ComplianceBlock(techName, opts) {
     return { name: label, status: 'Current', past: false, interval: r18DayLabel(next) };
   });
   const pastCount = certRows.filter(r => r.past).length + gearRows.filter(r => r.past).length;
+  const missingCount = certRows.filter(r => r.missing).length;
+  const missingNames = certRows.filter(r => r.missing).map(r => r.name).slice(0, 6).join(', ');
   let banner;
   if (pastCount) {
     banner = `<div style="font-size:9pt;font-weight:700;color:#991b1b;background:#fef2f2;border:1px solid #fecaca;padding:6px 8px;margin-bottom:8px;">OUT OF INTERVAL — ${pastCount} item${pastCount === 1 ? '' : 's'} for ${r18Esc(person.name)} past the certification or calibration date.</div>`;
+  } else if (missingCount) {
+    banner = `<div style="font-size:9pt;color:#92400e;background:#fffbeb;border:1px solid #fcd34d;padding:6px 8px;margin-bottom:8px;">MISSING METHOD — ${r18Esc(person.name)} is not certified for ${r18Esc(missingNames)}${missingCount > 6 ? '…' : ''}.</div>`;
   } else if (!certRows.length && !gearRows.length) {
     banner = `<div style="font-size:9pt;color:#92400e;background:#fffbeb;border:1px solid #fcd34d;padding:6px 8px;margin-bottom:8px;">Nothing on file for ${r18Esc(person.name)}. Add certifications in Training &amp; Evals and assign equipment on the roster.</div>`;
   } else {
@@ -26359,7 +26501,7 @@ function r18ComplianceBlock(techName, opts) {
   }
   const table = (title, rows, empty) => {
     const body = rows.length ? rows.map(r => {
-      const color = r.past ? '#991b1b' : (r.status === 'No interval' ? '#92400e' : '#166534');
+      const color = r.past ? '#991b1b' : (r.missing || r.status === 'No interval' || r.status === 'Missing' ? '#92400e' : '#166534');
       return `<tr>
         <td style="border:1px solid #ddd;padding:4px 6px;text-align:left;font-family:'DM Sans',Arial,sans-serif;">${r18Esc(r.name)}</td>
         <td style="border:1px solid #ddd;padding:4px 6px;text-align:center;font-weight:700;color:${color};">${r18Esc(r.status)}</td>
@@ -26378,7 +26520,7 @@ function r18ComplianceBlock(techName, opts) {
   };
   return wrap(
     banner + table('CERTIFICATIONS', certRows, 'No certifications on file') + table('ASSIGNED EQUIPMENT', gearRows, 'No equipment assigned'),
-    pastCount ? '#b91c1c' : '#ddd'
+    pastCount ? '#b91c1c' : (missingCount ? '#fcd34d' : '#ddd')
   );
 }
 
@@ -26487,7 +26629,7 @@ async function renderAggregateReport(sample, calc) {
         </div>
       </section>
     </div>
-    ${r18ComplianceBlock(r18SoilLabReporter(sample), { coarse: true })}
+    ${r18ComplianceBlock(r18SoilLabReporter(sample), { coarse: true, report: 'car', record: sample })}
     <div class="car-sigs"><div><i></i><b>SOILS SUPERVISOR</b></div><div><i></i><b>GEOTECHNICAL ENGINEER</b></div></div>
     <div class="car-foot"><span>AASHTO T-11 / T-27 • Section ${r18Esc(section)}</span>${typeof ltThisQrHtml === 'function' ? ltThisQrHtml('lab', sample.id) : ''}<span>Generated: ${ddRptGenerated()}</span></div>
   </div>`;
@@ -26696,6 +26838,9 @@ async function saveNuclearAndGenerate() {
   const Q2=P2>0?30*P2:0;
   const R2=Q2>0&&K2_in>0?Q2/(1+K2_in/100):0;
   if (R2 > 0) nucData.R_calc = R2.toFixed(1);
+  if (typeof R18Methods !== 'undefined' && R18Methods.detectTests) {
+    nucData.r18_tests = R18Methods.detectTests({ nuclear_data: nucData });
+  }
 
   const tbl = currentNuclearSample._fc_table || 'samples';
   const { error } = await dbWrite(tbl, 'update', { nuclear_data: nucData }, currentNuclearSample.id);
@@ -26806,7 +26951,7 @@ async function renderNuclearReport(sample, d) {
         <tr style="background:#e8f4fd;"><td class="dd-rpt-lbl" style="font-size:9pt;">W &nbsp; % of Optimum Moisture (K/T×100)</td><td class="dd-rpt-num" style="font-size:11pt;font-weight:700;">${fc(W,1)}</td></tr>
       </table>
     </div>
-    ${r18ComplianceBlock(d.operator)}
+    ${r18ComplianceBlock(d.operator, { report: 'nuclear', record: Object.assign({}, sample, { nuclear_data: d }) })}
     ${ddRptFooter(`DMF-68C (REV 5/2025) • TEST NO.: ${sample.test_no}`, typeof ltThisQrHtml === 'function' ? ltThisQrHtml('field', sample.id) : '')}
   `);
 
@@ -27068,7 +27213,7 @@ function collectDenData() {
       thick_req:       gv(`dr_thick_req_${i}`),
     });
   }
-  return {
+  const data = {
     agency:          gv('den_agency'),
     fa_project:      gv('den_fa_project'),
     contractor:      gv('den_contractor'),
@@ -27083,6 +27228,10 @@ function collectDenData() {
     reviewed_by:     gv('den_reviewed_by'),
     rows,
   };
+  if (typeof R18Methods !== 'undefined' && R18Methods.detectTests) {
+    data.r18_tests = R18Methods.detectTests({ density_data: data });
+  }
+  return data;
 }
 
 async function saveDensityAndGenerate() {
@@ -27190,7 +27339,7 @@ async function renderLB68(sample, d) {
       <div style="border-bottom:1px solid #bbb;min-height:20px;margin-bottom:6px;"></div>
       <div style="border-bottom:1px solid #bbb;min-height:20px;"></div>
     </div>
-    ${r18ComplianceBlock(d.tested_by)}
+    ${r18ComplianceBlock(d.tested_by, { report: 'density', record: Object.assign({}, sample, { density_data: d }) })}
     ${ddRptSignatures(['Construction Inspector', 'Field Control Supervisor', 'I.A. Supervisor'])}
     ${ddRptFooter(`LB-68 (6/12/2015) • TEST NO.: ${fv(sample.test_no)}`, typeof ltThisQrHtml === 'function' ? ltThisQrHtml('field', sample.id) : '')}
   `, { wide: true });
@@ -28069,7 +28218,7 @@ async function renderLB44(sample, labData, calc) {
       </div>
     </div>
     ${approvalHtml}
-    ${r18ComplianceBlock(r18SoilLabReporter(sample))}
+    ${r18ComplianceBlock(r18SoilLabReporter(sample), { report: 'lb44', record: sample })}
     <div class="lb44-sigs">
       <div class="sig-block"><div class="sig-line"></div><div class="sig-lbl">Soils Supervisor</div></div>
       <div class="sig-block"><div class="sig-line"></div><div class="sig-lbl">Geotechnical Engineer</div></div>
@@ -28386,6 +28535,9 @@ async function slPersistMergedSample(id, updates, dirtySections) {
     const fresh = read.data;
     const localLab = updates.lab_data != null ? updates.lab_data : fresh.lab_data;
     const merged = mergeLabSections(fresh.lab_data, localLab, dirtySections, techName);
+    if (typeof R18Methods !== 'undefined' && R18Methods.stampTestsOnLab) {
+      R18Methods.stampTestsOnLab(merged, { test_category: fresh.test_category });
+    }
     let body = pickSampleRowUpdates(Object.assign({}, updates, { lab_data: sanitizeForJsonb(merged) }));
     let query = db.from('samples').update(body).eq('id', id).select('*');
     const locked = attempt < 4 && !!fresh.updated_at;
@@ -33396,8 +33548,8 @@ function slClearEntry() {
   <!-- ── DMF-68C NUCLEAR DENSITY WORKSHEET OVERLAY ── -->
   <div class="edit-overlay" id="nuclearOverlay" style="background:rgba(0,0,0,0.95);">
     <div class="edit-panel" style="max-width:900px;">
-      <h2>DMF-68C — NUCLEAR DENSITY WORKSHEET</h2>
-      <p style="margin-bottom:16px;">One-Point Proctor / Nuclear Gauge Field Calculation — linked to sample <span id="nuc_testno" style="color:var(--accent2);font-weight:700;"></span></p>
+      <h2 data-r18-form="field_nuclear">DMF-68C — NUCLEAR DENSITY WORKSHEET (T-310)</h2>
+      <p style="margin-bottom:16px;">One-Point Proctor (T-272) / Nuclear Gauge (T-310) Field Calculation — linked to sample <span id="nuc_testno" style="color:var(--accent2);font-weight:700;"></span></p>
 
       <!-- Header -->
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px;">
@@ -33688,7 +33840,7 @@ function slClearEntry() {
   <!-- ── LB-68 DENSITY TEST OVERLAY ── -->
   <div class="edit-overlay" id="densityOverlay" style="background:rgba(0,0,0,0.92);">
     <div class="edit-panel" style="max-width:1100px;">
-      <h2>LB-68 — FIELD DENSITY TESTS</h2>
+      <h2 data-r18-form="field_nuclear">LB-68 — FIELD DENSITY TESTS (T-310 / T-272)</h2>
       <p>Summary of Field Density Tests — linked to sample <span id="den_testno" style="color:var(--accent2);font-weight:700;"></span></p>
 
       <!-- Header fields -->
@@ -34676,10 +34828,13 @@ function fcProctorDefaultMoldVolume(spec) {
 }
 
 function fcProctorOnSpecChange() {
-  const vol = fcProctorDefaultMoldVolume(document.getElementById('pr_spec')?.value);
+  const spec = document.getElementById('pr_spec')?.value;
+  const vol = fcProctorDefaultMoldVolume(spec);
   document.querySelectorAll('#pr_points_body .pr-vol').forEach(inp => {
     if (!inp.value) inp.value = String(vol);
   });
+  const editor = document.getElementById('fcProctorEditor');
+  if (editor) editor.setAttribute('data-r18-test', /T[\s\-]?180/i.test(spec || '') ? 'field_proctor_t180' : 'field_proctor_t99');
   fcProctorRecalc();
 }
 
@@ -35194,6 +35349,9 @@ function fcProctorSave(markComplete) {
     createdAt: row?.createdAt || now,
     updatedAt: now,
   };
+  if (typeof R18Methods !== 'undefined' && R18Methods.detectTests) {
+    payload.r18_tests = R18Methods.detectTests(payload);
+  }
   if (row) Object.assign(row, payload);
   else list.unshift(payload);
   fcSaveProctors(list);
@@ -35483,6 +35641,9 @@ function fcFocSaveMeta() {
   family.material = (document.getElementById('foc_material')?.value || '').trim();
   family.notes = (document.getElementById('foc_notes')?.value || '').trim();
   family.updatedAt = new Date().toISOString();
+  if (typeof R18Methods !== 'undefined' && R18Methods.detectTests) {
+    family.r18_tests = R18Methods.detectTests(family);
+  }
   fcSaveFamilies(families);
   fcRenderFocFamilyList();
 }
@@ -35507,6 +35668,9 @@ function fcFocAddSelectedProctor() {
     return;
   }
   fcFocLinkProctor(p.id, family.id);
+  if (typeof R18Methods !== 'undefined' && R18Methods.detectTests) {
+    family.r18_tests = R18Methods.detectTests(family);
+  }
   fcSaveFamilies(families);
   _fcFocEditId = family.id;
   fcRenderFocFamilyList();
@@ -41232,6 +41396,9 @@ async function submitConcreteIntake() {
     updatedAt: new Date().toISOString(),
     cylinders
   };
+  if (typeof R18Methods !== 'undefined' && R18Methods.detectTests) {
+    newSet.r18_tests = R18Methods.detectTests(newSet);
+  }
 
   if (offlineCreate) {
     if (!typedSetNo) delete newSet.setNo;
@@ -41603,6 +41770,9 @@ async function submitBreakEntry() {
   cyl.techBreak  = techBreak;
   cyl.brokenDate = breakDate;
   set.updatedAt = new Date().toISOString();
+  if (typeof R18Methods !== 'undefined' && R18Methods.detectTests) {
+    set.r18_tests = R18Methods.detectTests(set);
+  }
 
   saveConcreteSets(sets);
   const saved = await syncConcreteSetToCloud(set);
@@ -41849,7 +42019,7 @@ function renderDMF13(set) {
       <span><strong>Cylinder Size:</strong> ${set.cylDiam}" × ${set.cylDiam === 4 ? '8' : '12'}"</span>
     </div>
 
-    ${r18ComplianceBlock(set.sampledBy)}
+    ${r18ComplianceBlock(set.sampledBy, { report: 'concrete', record: set })}
     ${ddRptSignatures(['Sampled By', 'Contractor', 'Subcontractor', 'Job Inspector'], [set.sampledBy||'', '', '', ''])}
     ${ddRptFooter('DMF-13 (REV 12/2024) · Signature Acknowledges Test Results', typeof ltThisQrHtml === 'function' ? ltThisQrHtml('concrete', set.id) : '')}
   `, { concrete: 'dmf13' });
@@ -42079,7 +42249,7 @@ function renderDMP15(set) {
       </div>
     </div>
 
-    ${r18ComplianceBlock(set.sampledBy)}
+    ${r18ComplianceBlock(set.sampledBy, { report: 'concrete', record: set })}
     <div class="dmp15-sigs">
       <div class="sig-blk">
         <div style="font-size:7.5pt;color:#555;margin-bottom:2px;">REPORTED BY:</div>
@@ -42447,6 +42617,8 @@ function openR18() {
 
 
 
+<script src="js/r18-methods.js?v=20261209b"></script>
+<script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
 <script>
 /* ============================================================
    R-18 AASHTO COMPLIANCE MODULE — Supabase-backed
@@ -42572,7 +42744,7 @@ function procedureRowHtml(proc, opts = {}) {
    R-18 SUPABASE REPOSITORY
    Tables: r18_labs, r18_sections, r18_revisions,
            r18_equipment, r18_reports, r18_users, r18_trainings,
-           r18_procedures, r18_procedure_records, r18_form_templates
+           r18_test_methods, r18_procedures, r18_procedure_records, r18_form_templates
    ====================================================== */
 const _r18toSnake = s => s.replace(/[A-Z]/g, c => '_' + c.toLowerCase());
 const _r18toCamel = s => s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
@@ -42889,6 +43061,9 @@ const state = {
   expandedSubLabs: {},
   trainingStep: 1,
   trainingSelectedUsers: [],
+  trainingSubTab: 'people',
+  methods: [],
+  methodsColumns: null,
   rosterSection: 'all',
   rosterColumns: null,
   reportStatusFilter: 'completed',
@@ -43030,6 +43205,7 @@ async function refreshAll() {
   const allTrainings = await repo.getAll('trainings');
   const userIds = new Set(state.users.map(u => u.id));
   state.trainings = (allTrainings || []).filter(t => t && userIds.has(t.userId));
+  await loadMethodCatalog();
 
   const opts = state.labs.map(l =>
     `<option value="${l.id}" ${l.id === state.currentLabId ? 'selected' : ''}>${l.name} ${l.type === 'primary' ? '[PRIMARY]' : ''}</option>`
@@ -43272,7 +43448,7 @@ function renderManageLab(lab, root) {
     { title: 'Organizational Chart', desc: 'Each lab has its own chart, drawn from that lab’s roster. Drag people to change the structure. Remove someone here without deleting their roster card.', action: `r18_openTab('org-chart')` },
     { title: 'Equipment Procedures Admin', desc: 'Create and edit equipment procedures.', action: `r18_state.inventorySubTab='equipment_procedures';r18_openTab('inventory')` },
     { title: 'Procedure Forms', desc: 'Build the sheets techs fill in. Reuse one form on as many procedures as you need.', action: `r18_state.inventorySubTab='procedure_forms';r18_openTab('inventory')` },
-    { title: 'Test Methods & Standard Designations Admin', desc: 'Manage standard designations, test methods, and test categories for training.', action: `r18_openTab('training-evals')` },
+    { title: 'Test Methods & Standard Designations Admin', desc: 'Accredited AASHTO methods this lab is certified to run. Training and evaluations are recorded against this list.', action: `r18_state.trainingSubTab='methods';r18_openTab('training-evals')` },
     { title: 'Measurement Standards', desc: 'View measurement standards calibration.', action: `r18_state.inventorySubTab='lab_equipment';r18_openTab('inventory')` },
     { title: 'Section Roster', desc: 'Current staff by section, with years of service and the methods they are certified for.', action: `r18_openTab('roster')` },
     { title: 'Outside Evaluators', desc: 'Identify third-party personnel who conduct lab evaluations.', action: `r18_openUserModal()`, add: true },
@@ -43771,22 +43947,27 @@ function renderQmBody(row, lab) {
     const list = techs.length ? techs : people.filter(u => u.role !== 'primary_lab_manager');
     if (!list.length) return '<div class="r18-qm-body">None on file.</div>';
     return `<div class="r18-qm-cards">${list.map(u => {
-      const tests = trainings.filter(t => t.userId === u.id);
-      const methods = tests.map(t => t.testMethod).filter(Boolean);
-      return `<div class="r18-qm-card"><div class="text-sm font-semibold ink">${escapeHtml(u.name || '')}</div><div class="text-xs ink-2">${escapeHtml(qmPositionName(u))}</div><div class="text-sm" style="margin-top:6px;">${methods.length ? methods.map(m => escapeHtml(m)).join('<br>') : 'No tests assigned'}</div></div>`;
+      const rows = personMethodRows(u);
+      const line = rows.length
+        ? rows.map(r => escapeHtml(r.code) + (r.statusKey === 'current' ? '' : ' · ' + r.statusKey)).join('<br>')
+        : 'No tests assigned';
+      return `<div class="r18-qm-card"><div class="text-sm font-semibold ink">${escapeHtml(u.name || '')}</div><div class="text-xs ink-2">${escapeHtml(qmPositionName(u))}</div><div class="text-sm" style="margin-top:6px;">${line}</div></div>`;
     }).join('')}</div>`;
   }
   if (row.kind === 'training') {
     if (!people.length) return '<div class="r18-qm-body">None on file.</div>';
     return `<div class="r18-qm-cards">${people.map(u => {
-      const n = trainings.filter(t => t.userId === u.id).length;
-      return `<div class="r18-qm-card"><div class="text-sm font-semibold ink">${escapeHtml(u.name || '')}</div><div class="text-xs ink-2">${escapeHtml(roleLabel(u.role))}</div><div class="text-sm" style="margin-top:8px;"><strong>${n}</strong> ${n === 1 ? 'Training' : 'Trainings'}</div></div>`;
+      const mine = trainings.filter(t => t.userId === u.id);
+      const evals = mine.filter(t => String(t.kind || '') === 'evaluation').length;
+      const trains = mine.length - evals;
+      return `<div class="r18-qm-card"><div class="text-sm font-semibold ink">${escapeHtml(u.name || '')}</div><div class="text-xs ink-2">${escapeHtml(roleLabel(u.role))}</div><div class="text-sm" style="margin-top:8px;"><strong>${trains}</strong> training${trains === 1 ? '' : 's'} · <strong>${evals}</strong> evaluation${evals === 1 ? '' : 's'}</div></div>`;
     }).join('')}</div>`;
   }
   if (row.kind === 'certs') {
-    const n = trainings.length;
-    if (!n) return '<div class="r18-qm-body">No evaluations on file.</div>';
-    return `<div class="r18-qm-body">${n} training record${n === 1 ? '' : 's'} on file. Evaluations are kept with Training &amp; Evals.</div>`;
+    const rows = people.flatMap(u => personMethodRows(u));
+    if (!rows.length && !trainings.length) return '<div class="r18-qm-body">No evaluations on file.</div>';
+    const sum = window.R18Methods ? window.R18Methods.certSummary(rows) : { current: 0, expired: 0, missing: 0 };
+    return `<div class="r18-qm-body">${sum.current} current · ${sum.expired} expired · ${sum.missing} missing accredited method${sum.missing === 1 ? '' : 's'}. Training and evaluations are kept with Training &amp; Evals.</div>`;
   }
   if (row.kind === 'inventory') {
     const inService = equipment.filter(e => e.status !== 'out_of_service').length;
@@ -52847,6 +53028,52 @@ function rosterCertState(training) {
   return rosterDatePast(training && training.expiresDate) ? 'expired' : 'current';
 }
 
+function catalogMethods() {
+  return (state.methods || []).filter(m => m && m.active !== false)
+    .slice()
+    .sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0) || String(a.code || '').localeCompare(String(b.code || '')));
+}
+
+function personMethodRows(user) {
+  const M = window.R18Methods;
+  if (!M || !user) return [];
+  const methods = catalogMethods();
+  if (!methods.length) return [];
+  return M.certRows({
+    methods,
+    trainings: (state.trainings || []).filter(t => t.userId === user.id),
+    today: rosterTodayKey()
+  });
+}
+
+async function loadMethodCatalog() {
+  const labId = state.currentLabId;
+  if (!labId) {
+    state.methods = [];
+    return;
+  }
+  const rows = await repo.query('test_methods', 'labId', labId);
+  state.methods = (rows || []).filter(Boolean);
+  if (state.methods.length) {
+    state.methodsColumns = true;
+    return;
+  }
+  if (state.methodsColumns === false) return;
+  const seed = window.R18Methods ? window.R18Methods.seedRecords(labId) : [];
+  if (!seed.length) {
+    state.methodsColumns = false;
+    return;
+  }
+  try {
+    for (const rec of seed) await repo.put('test_methods', rec);
+    state.methods = seed;
+    state.methodsColumns = true;
+  } catch (e) {
+    state.methods = [];
+    state.methodsColumns = false;
+  }
+}
+
 function rosterDateKey(value) {
   const m = String(value || '').match(/^(\d{4}-\d{2}-\d{2})/);
   return m ? m[1] : '';
@@ -52891,7 +53118,9 @@ function rosterGearStatus(eq) {
 }
 
 function rosterPersonFlagged(user) {
-  if (state.trainings.some(t => t.userId === user.id && rosterCertState(t) === 'expired')) return true;
+  const rows = personMethodRows(user);
+  if (rows.some(r => r.statusKey === 'expired')) return true;
+  if (!rows.length && state.trainings.some(t => t.userId === user.id && rosterCertState(t) === 'expired')) return true;
   const catalog = rosterGearCatalog();
   return rosterGearIds(user).some(id => rosterGearStatus(catalog.find(e => String(e.id) === id)).out);
 }
@@ -53455,16 +53684,28 @@ function renderRoster(lab, root) {
     </div>`;
 
   const certsFor = (user) => {
-    const rows = state.trainings.filter(t => t.userId === user.id).slice().sort((a, b) => {
-      const rank = rosterCertState(a) === 'current' ? 0 : 1;
-      const rankB = rosterCertState(b) === 'current' ? 0 : 1;
-      return rank - rankB || String(a.testMethod || '').localeCompare(String(b.testMethod || ''));
+    const rows = personMethodRows(user);
+    if (rows.length) {
+      const rank = { expired: 0, missing: 1, current: 2 };
+      const ordered = rows.slice().sort((a, b) => (rank[a.statusKey] - rank[b.statusKey]) || String(a.code || '').localeCompare(String(b.code || '')));
+      const shown = ordered.slice(0, 12);
+      const more = ordered.length - shown.length;
+      return `<div class="r18-cert-row">${shown.map(r => {
+        const cls = r.statusKey === 'expired' ? ' expired' : (r.statusKey === 'missing' ? ' missing' : '');
+        const label = r.code + (r.statusKey === 'expired' ? ' · expired' : (r.statusKey === 'missing' ? ' · missing' : ''));
+        return `<button type="button" class="r18-cert${cls}" onclick="r18_openTrainingsModal('${user.id}')">${escapeHtml(label)}</button>`;
+      }).join('')}${more > 0 ? `<button type="button" class="r18-cert" onclick="r18_openTrainingsModal('${user.id}')">+${more} more</button>` : ''}</div>`;
+    }
+    const legacy = state.trainings.filter(t => t.userId === user.id).slice().sort((a, b) => {
+      const aRank = rosterCertState(a) === 'current' ? 0 : 1;
+      const bRank = rosterCertState(b) === 'current' ? 0 : 1;
+      return aRank - bRank || String(a.testMethod || '').localeCompare(String(b.testMethod || ''));
     });
-    if (!rows.length) {
+    if (!legacy.length) {
       return `<button type="button" class="r18-cert-empty" onclick="r18_openTrainingsModal('${user.id}')">No methods on file</button>`;
     }
-    const shown = rows.slice(0, 12);
-    const more = rows.length - shown.length;
+    const shown = legacy.slice(0, 12);
+    const more = legacy.length - shown.length;
     return `<div class="r18-cert-row">${shown.map(t => {
       const expired = rosterCertState(t) === 'expired';
       const label = (t.testMethod || 'Method') + (expired ? ' · expired' : '');
@@ -53528,7 +53769,7 @@ function renderRoster(lab, root) {
     <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-end;flex-wrap:wrap;">
       <div>
         <h1 class="r18-page-title">Roster</h1>
-        <p class="r18-roster-intro">Current staff for ${escapeHtml(lab.name)}. Methods come from Training &amp; Evals. Assigned equipment is checked on the report.</p>
+        <p class="r18-roster-intro">Current staff for ${escapeHtml(lab.name)}. Methods are the accredited AASHTO list from Training &amp; Evals (current, expired, or missing). Assigned equipment is checked on the report.</p>
       </div>
       ${canAdd ? `<button type="button" class="btn btn-primary" onclick="r18_openUserModal('', '${filter !== 'all' ? filter : ''}')">Add person</button>` : ''}
     </div>
@@ -53544,31 +53785,82 @@ function renderRoster(lab, root) {
 function renderTrainingEvals(lab, root) {
   const split = splitLabPeople();
   const active = split.roster;
-  const trainingsByUser = {};
-  for (const t of state.trainings) (trainingsByUser[t.userId] = trainingsByUser[t.userId] || []).push(t);
   const selected = state.trainingSelectedUsers || [];
   const step = state.trainingStep || 1;
+  const sub = state.trainingSubTab === 'methods' ? 'methods' : 'people';
+  const methodsReady = state.methodsColumns === true;
+  const sqlBanner = methodsReady ? '' : `
+    <div class="r18-roster-note">
+      Accredited methods, training, and evaluations need one SQL update. In Settings, Programs, choose Copy R-18 SQL, paste it into the Supabase SQL editor, and click Run. Once is enough.
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+        <button type="button" class="btn btn-primary" onclick="copyR18Sql()">Copy R-18 SQL</button>
+        <button type="button" class="btn btn-ghost" onclick="r18_recheckMethods()">Check again</button>
+      </div>
+    </div>`;
+  const tabs = `
+    <div class="border-b border-line mb-6 flex gap-1 flex-wrap">
+      <button class="px-4 py-2 text-sm font-medium border-b-2 ${sub === 'people' ? 'tab-active' : 'border-transparent ink-2'}" onclick="r18_setTrainingSubTab('people')">People</button>
+      <button class="px-4 py-2 text-sm font-medium border-b-2 ${sub === 'methods' ? 'tab-active' : 'border-transparent ink-2'}" onclick="r18_setTrainingSubTab('methods')">Accredited methods</button>
+    </div>`;
+
+  if (sub === 'methods') {
+    const all = (state.methods || []).slice().sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0) || String(a.code || '').localeCompare(String(b.code || '')));
+    const sections = (window.R18Methods && window.R18Methods.SECTIONS) || [];
+    root.innerHTML = `
+      <h1 class="r18-page-title mb-2">Training & Evaluations</h1>
+      <p class="r18-roster-intro">AASHTO methods this lab is accredited for. Training and evaluations on People use this list. Certification on reports is current, expired, or missing.</p>
+      ${tabs}
+      ${sqlBanner}
+      ${all.length ? `<table class="r18-method-table"><thead><tr><th>Method</th><th>Title</th><th>Section</th><th></th></tr></thead><tbody>
+        ${all.map(m => `
+          <tr>
+            <td><div class="font-medium ink">${escapeHtml(m.designation || m.code)}</div><div class="text-xs ink-3">${escapeHtml(m.code)}${m.active === false ? ' · off' : ''}</div></td>
+            <td>${escapeHtml(m.title || '')}</td>
+            <td>${escapeHtml((window.R18Methods && window.R18Methods.sectionLabel(m.section)) || m.section || '')}</td>
+            <td>${m.active === false
+              ? `<button class="btn btn-ghost text-xs" onclick="r18_setMethodActive('${m.id}', true)">Turn on</button>`
+              : `<button class="btn btn-ghost text-xs" onclick="r18_setMethodActive('${m.id}', false)">Turn off</button>`}</td>
+          </tr>`).join('')}
+      </tbody></table>` : '<div class="stub-card">No accredited methods yet. Run Copy R-18 SQL, then open this tab again.</div>'}
+      <div class="rule-thin" style="margin:18px 0;"></div>
+      <div class="text-sm font-semibold ink mb-2">Add an accredited method</div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="label">Code</label><input class="input" id="m-code" placeholder="T-88" /></div>
+        <div><label class="label">Designation</label><input class="input" id="m-designation" placeholder="AASHTO T 88" /></div>
+        <div class="col-span-2"><label class="label">Title</label><input class="input" id="m-title" placeholder="Particle Size Analysis of Soils" /></div>
+        <div><label class="label">Section</label>
+          <select class="select" id="m-section">${sections.map(s => `<option value="${s.id}">${escapeHtml(s.label)}</option>`).join('')}</select>
+        </div>
+      </div>
+      <div class="flex justify-end mt-4">
+        <button class="btn btn-primary" onclick="r18_saveMethod()">Add method</button>
+      </div>
+    `;
+    return;
+  }
 
   if (step === 1) {
     root.innerHTML = `
-      <h1 class="r18-page-title mb-4">Training & Evaluations</h1>
-      <div class="border-b border-line mb-6 flex gap-1 flex-wrap">
-        <button class="px-4 py-2 text-sm font-medium border-b-2 tab-active">Assign Tests and Create Report</button>
-        <button class="px-4 py-2 text-sm font-medium border-b-2 border-transparent ink-2" onclick="toast('Report builder — use user Trainings button for now')">Add Records to Report</button>
-        <button class="px-4 py-2 text-sm font-medium border-b-2 border-transparent ink-2" onclick="toast('Report history — coming soon')">Report History</button>
-      </div>
-      <div class="text-sm font-semibold ink mb-1">Step 1: Select Users</div>
-      <div class="text-sm ink-2 mb-4">These are the roster cards, one row per person. Select one or more to add or remove assigned tests.</div>
+      <h1 class="r18-page-title mb-2">Training & Evaluations</h1>
+      <p class="r18-roster-intro">Record training and competency evaluations against the accredited AASHTO methods. Certification is current, expired, or missing — not a notes list.</p>
+      ${tabs}
+      ${sqlBanner}
+      <div class="text-sm font-semibold ink mb-1">Select people</div>
+      <div class="text-sm ink-2 mb-4">These are the roster cards, one row per person. Select one or more to add training or evaluations.</div>
       ${split.extras.length ? `<div class="r18-roster-note">This lab also has ${split.extras.length === 1 ? 'a name' : split.extras.length + ' names'} that ${split.extras.length === 1 ? 'is' : 'are'} not on the roster, so ${split.extras.length === 1 ? 'it is' : 'they are'} not listed here. Remove ${split.extras.length === 1 ? 'it' : 'them'} on the Org Chart.</div>` : ''}
       <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
         ${active.map(u => {
-          const n = (trainingsByUser[u.id] || []).length;
+          const rows = personMethodRows(u);
+          const sum = window.R18Methods ? window.R18Methods.certSummary(rows) : { current: 0, expired: 0, missing: rows.length };
           const sel = selected.includes(u.id);
+          const subLine = rows.length
+            ? `${sum.current} current · ${sum.expired} expired · ${sum.missing} missing`
+            : 'No methods on file';
           return `
             <div class="r18-user-pick ${sel ? 'selected' : ''}" onclick="r18_toggleTrainingUser('${u.id}')">
               <input type="checkbox" ${sel ? 'checked' : ''} onclick="event.stopPropagation();r18_toggleTrainingUser('${u.id}')" style="pointer-events:none" />
               <div class="name">${escapeHtml(u.name)}</div>
-              <div class="sub">${n} assigned test${n === 1 ? '' : 's'}</div>
+              <div class="sub">${escapeHtml(subLine)}</div>
             </div>`;
         }).join('')}
       </div>
@@ -53583,17 +53875,25 @@ function renderTrainingEvals(lab, root) {
 
   const picked = active.filter(u => selected.includes(u.id));
   root.innerHTML = `
-    <h1 class="r18-page-title mb-4">Training & Evaluations</h1>
-    <div class="text-sm font-semibold ink mb-4">Step 2: Manage Trainings for ${picked.length} user${picked.length === 1 ? '' : 's'}</div>
+    <h1 class="r18-page-title mb-2">Training & Evaluations</h1>
+    ${tabs}
+    ${sqlBanner}
+    <div class="text-sm font-semibold ink mb-4">Trainings and evaluations for ${picked.length} person${picked.length === 1 ? '' : 's'}</div>
     <div class="space-y-2 mb-6">
-      ${picked.map(u => `
+      ${picked.map(u => {
+        const rows = personMethodRows(u);
+        const sum = window.R18Methods ? window.R18Methods.certSummary(rows) : { current: 0, expired: 0, missing: 0 };
+        const line = rows.length
+          ? `${sum.current} current · ${sum.expired} expired · ${sum.missing} missing`
+          : 'No accredited methods on file';
+        return `
         <div class="user-row">
           <div class="user-avatar">${initials(u.name)}</div>
           <div class="flex-1"><div class="text-sm font-medium ink">${escapeHtml(u.name)}</div>
-          <div class="text-xs ink-2">${(trainingsByUser[u.id] || []).length} trainings on file</div></div>
+          <div class="text-xs ink-2">${escapeHtml(line)}</div></div>
           <button class="btn btn-view" onclick="r18_openTrainingsModal('${u.id}')">TRAININGS</button>
-        </div>
-      `).join('')}
+        </div>`;
+      }).join('')}
     </div>
     <button class="btn btn-ghost" onclick="r18_state.trainingStep=1; r18_renderView();">← Back to user selection</button>
   `;
@@ -53605,6 +53905,74 @@ window.r18_toggleTrainingUser = (userId) => {
   if (i >= 0) sel.splice(i, 1); else sel.push(userId);
   state.trainingSelectedUsers = sel;
   renderView();
+};
+
+window.r18_setTrainingSubTab = (tab) => {
+  state.trainingSubTab = tab === 'methods' ? 'methods' : 'people';
+  if (tab !== 'methods') state.trainingStep = 1;
+  renderView();
+};
+window.r18_openMethodCatalog = () => {
+  state.trainingSubTab = 'methods';
+  state.currentTab = 'training-evals';
+  if (typeof window.r18_openTab === 'function') window.r18_openTab('training-evals');
+  else renderView();
+};
+
+window.r18_recheckMethods = async () => {
+  state.methodsColumns = null;
+  await loadMethodCatalog();
+  renderView();
+};
+
+window.r18_saveMethod = async () => {
+  const code = window.R18Methods ? window.R18Methods.normalizeCode(document.getElementById('m-code').value) : String(document.getElementById('m-code').value || '').trim().toUpperCase();
+  if (!code) return toast('Method code required');
+  const designation = document.getElementById('m-designation').value.trim() || ('AASHTO ' + code.replace('-', ' '));
+  const title = document.getElementById('m-title').value.trim();
+  const section = document.getElementById('m-section') ? document.getElementById('m-section').value : 'soil';
+  const rec = {
+    id: 'meth-' + String(state.currentLabId) + '-' + code,
+    labId: state.currentLabId,
+    code,
+    designation,
+    title,
+    section,
+    reportKeys: [],
+    active: true,
+    sortOrder: (state.methods || []).length + 1,
+  };
+  try {
+    await repo.put('test_methods', rec);
+  } catch (e) {
+    state.methodsColumns = false;
+    return toast('Could not save the method. Run Copy R-18 SQL once.');
+  }
+  state.methodsColumns = true;
+  await refreshAll();
+  state.trainingSubTab = 'methods';
+  renderView();
+  toast('Method added');
+};
+
+window.r18_setMethodActive = async (id, active) => {
+  const method = (state.methods || []).find(m => m.id === id);
+  if (!method) return;
+  try {
+    await repo.put('test_methods', Object.assign({}, method, { active: !!active }));
+  } catch (e) {
+    return toast('Could not update the method. Run Copy R-18 SQL once.');
+  }
+  await refreshAll();
+  state.trainingSubTab = 'methods';
+  renderView();
+};
+
+window.r18_methodKindChanged = () => {
+  const kind = document.getElementById('t-kind');
+  const wrap = document.getElementById('t-result-wrap');
+  if (!kind || !wrap) return;
+  wrap.style.display = kind.value === 'evaluation' ? '' : 'none';
 };
 
 const roleClass = (role) => role === 'primary_lab_manager' ? 'badge-primary' : (role === 'lab_manager' ? 'badge-active' : 'badge-secondary');
@@ -53761,61 +54129,116 @@ window.r18_deleteUser = async (id) => {
 window.r18_openTrainingsModal = async (userId) => {
   const user = state.users.find(u => u.id === userId);
   const trainings = (await repo.query('trainings', 'userId', userId)).sort((a, b) => new Date(b.completedDate || 0) - new Date(a.completedDate || 0));
+  const methods = catalogMethods();
+  const rows = personMethodRows(user);
+  const methodOptions = methods.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.designation || m.code)}</option>`).join('');
+  const matrix = rows.length ? `<table class="r18-method-table"><thead><tr><th>Method</th><th>Training</th><th>Evaluation</th><th>Status</th></tr></thead><tbody>
+    ${rows.map(r => {
+      const tr = r.training;
+      const ev = r.evaluation;
+      const trLine = tr ? `${fmtDateShort(tr.completedDate)}${tr.certifiedBy ? ' · ' + escapeHtml(tr.certifiedBy) : ''}` : '—';
+      const evLine = ev ? `${fmtDateShort(ev.completedDate)}${ev.certifiedBy ? ' · ' + escapeHtml(ev.certifiedBy) : ''}${ev.result ? ' · ' + escapeHtml(ev.result) : ''}` : '—';
+      return `<tr>
+        <td><div class="font-medium ink">${escapeHtml(r.name)}</div><div class="text-xs ink-3">${escapeHtml(r.title || '')}</div></td>
+        <td class="text-xs ink-2">${trLine}</td>
+        <td class="text-xs ink-2">${evLine}</td>
+        <td><span class="r18-method-st ${r.statusKey}">${escapeHtml(r.statusKey)}</span></td>
+      </tr>`;
+    }).join('')}
+  </tbody></table>` : '<div class="text-sm ink-2 italic">No accredited methods on file. Add them under Accredited methods after Copy R-18 SQL.</div>';
+  const records = trainings.length ? `<div class="text-sm font-semibold ink mt-4 mb-2">Records</div>
+    ${trainings.map(t => {
+      const days = daysFromNow(t.expiresDate);
+      const expBadge = days == null ? '' : (days < 0 ? '<span class="badge badge-danger">expired</span>' : days < 60 ? `<span class="badge badge-warn">expires ${days}d</span>` : '<span class="badge badge-active">current</span>');
+      const kind = String(t.kind || 'training');
+      return `
+        <div class="flex items-center justify-between p-3 bg-paper-2 rounded mb-2">
+          <div class="flex-1 min-w-0">
+            <div class="text-sm font-medium ink">${escapeHtml(t.testMethod || 'Method')} · ${escapeHtml(kind)}</div>
+            <div class="text-xs ink-2 mt-0.5">Completed ${fmtDateShort(t.completedDate)}${t.certifiedBy ? ' · by ' + escapeHtml(t.certifiedBy) : ''}${t.expiresDate ? ' · expires ' + fmtDateShort(t.expiresDate) : ''}${t.result ? ' · ' + escapeHtml(t.result) : ''}</div>
+          </div>
+          <div class="flex items-center gap-2">${expBadge}<button class="btn btn-danger text-xs" onclick="r18_deleteTraining('${t.id}', '${userId}')">Del</button></div>
+        </div>`;
+    }).join('')}` : '';
   showModal(`
     <div class="p-5">
       <div class="flex items-center gap-3 mb-4">
         <div class="user-avatar">${initials(user.name)}</div>
         <div>
           <h2 class="text-xl serif font-semibold ink">${escapeHtml(user.name)}</h2>
-          <div class="text-sm ink-2">${roleLabel(user.role)} · ${trainings.length} training${trainings.length === 1 ? '' : 's'}</div>
+          <div class="text-sm ink-2">${roleLabel(user.role)} · accredited methods current, expired, or missing</div>
         </div>
       </div>
-      <div class="space-y-2 mb-4">
-        ${trainings.length === 0 ? '<div class="text-sm ink-2 italic">No trainings on file.</div>' : trainings.map(t => {
-          const days = daysFromNow(t.expiresDate);
-          const expBadge = days == null ? '' : (days < 0 ? '<span class="badge badge-danger">expired</span>' : days < 60 ? `<span class="badge badge-warn">expires ${days}d</span>` : '<span class="badge badge-active">current</span>');
-          return `
-            <div class="flex items-center justify-between p-3 bg-paper-2 rounded">
-              <div class="flex-1 min-w-0">
-                <div class="text-sm font-medium ink">${escapeHtml(t.testMethod)}</div>
-                <div class="text-xs ink-2 mt-0.5">Completed ${fmtDateShort(t.completedDate)}${t.certifiedBy ? ' · by ' + escapeHtml(t.certifiedBy) : ''}${t.expiresDate ? ' · expires ' + fmtDateShort(t.expiresDate) : ''}</div>
-              </div>
-              <div class="flex items-center gap-2">${expBadge}<button class="btn btn-danger text-xs" onclick="r18_deleteTraining('${t.id}', '${userId}')">Del</button></div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-      <div class="rule-thin mb-4"></div>
-      <div class="text-sm font-semibold ink mb-2">Add Training</div>
+      ${matrix}
+      ${records}
+      <div class="rule-thin mb-4 mt-4"></div>
+      <div class="text-sm font-semibold ink mb-2">Add training or evaluation</div>
       <div class="grid grid-cols-2 gap-3">
-        <div class="col-span-2"><label class="label">Test Method / Course</label><input class="input" id="t-method" placeholder="e.g. AASHTO T 99, T 180, R 75" /></div>
+        <div class="col-span-2"><label class="label">Accredited method</label>
+          <select class="select" id="t-method-id">${methodOptions || '<option value="">Run Copy R-18 SQL first</option>'}</select>
+        </div>
+        <div><label class="label">Kind</label>
+          <select class="select" id="t-kind" onchange="r18_methodKindChanged()">
+            <option value="training">Training</option>
+            <option value="evaluation">Evaluation</option>
+          </select>
+        </div>
+        <div id="t-result-wrap" style="display:none;"><label class="label">Result</label>
+          <select class="select" id="t-result">
+            <option value="pass">Pass</option>
+            <option value="fail">Fail</option>
+          </select>
+        </div>
         <div><label class="label">Completed Date</label><input type="date" class="input" id="t-completed" /></div>
         <div><label class="label">Expires Date</label><input type="date" class="input" id="t-expires" /></div>
-        <div class="col-span-2"><label class="label">Certified By</label><input class="input" id="t-by" placeholder="e.g. AMRL, NICET, internal" /></div>
+        <div class="col-span-2"><label class="label">Certified / evaluated by</label><input class="input" id="t-by" placeholder="Supervisor, AMRL, NICET" /></div>
       </div>
       <div class="flex justify-end gap-2 mt-4">
         <button class="btn btn-ghost" onclick="r18_closeModal()">Close</button>
-        <button class="btn btn-primary" onclick="r18_saveTraining('${userId}')">Add Training</button>
+        <button class="btn btn-primary" onclick="r18_saveTraining('${userId}')">Add record</button>
       </div>
     </div>
   `, { wide: true });
 };
 
 window.r18_saveTraining = async (userId) => {
-  const method = document.getElementById('t-method').value.trim();
-  if (!method) return toast('Test method required');
-  await repo.put('trainings', {
+  const methodId = document.getElementById('t-method-id') ? document.getElementById('t-method-id').value : '';
+  const method = catalogMethods().find(m => String(m.id) === String(methodId));
+  if (!method) return toast('Pick an accredited method');
+  const kind = document.getElementById('t-kind') ? document.getElementById('t-kind').value : 'training';
+  const resultEl = document.getElementById('t-result');
+  const rec = {
     id: uuid(),
     userId,
-    testMethod: method,
+    methodId: method.id,
+    testMethod: method.designation || method.code,
+    kind: kind === 'evaluation' ? 'evaluation' : 'training',
+    result: kind === 'evaluation' && resultEl ? resultEl.value : '',
     completedDate: document.getElementById('t-completed').value ? new Date(document.getElementById('t-completed').value).toISOString() : null,
     expiresDate: document.getElementById('t-expires').value ? new Date(document.getElementById('t-expires').value).toISOString() : null,
     certifiedBy: document.getElementById('t-by').value.trim(),
     notes: '',
-  });
+  };
+  const base = Object.assign({}, rec);
+  delete base.methodId;
+  delete base.kind;
+  delete base.result;
+  try {
+    if (state.methodsColumns === false) await repo.put('trainings', base);
+    else await repo.put('trainings', rec);
+  } catch (err) {
+    const blob = JSON.stringify(err || {});
+    if (!/method_id|PGRST204|schema cache/i.test(blob)) {
+      toast('Could not save this record.');
+      return;
+    }
+    state.methodsColumns = false;
+    try { await repo.put('trainings', base); }
+    catch (e2) { toast('Could not save this record. Run Copy R-18 SQL once.'); return; }
+  }
   await refreshAll();
   window.r18_openTrainingsModal(userId);
-  toast('Training added');
+  toast(kind === 'evaluation' ? 'Evaluation added' : 'Training added');
 };
 
 window.r18_deleteTraining = async (id, userId) => {
@@ -54018,11 +54441,12 @@ window.r18Init = async function() {
 
 window.r18_prepareCompliance = async () => {
   try {
-    const [people, trainings, equipment, procedures] = await Promise.all([
+    const [people, trainings, equipment, procedures, methods] = await Promise.all([
       repo.getAll('users'),
       repo.getAll('trainings'),
       repo.getAll('equipment'),
       repo.getAll('procedures'),
+      repo.getAll('test_methods'),
     ]);
     state.allEquipment = equipment || [];
     state.allProcedures = procedures || [];
@@ -54032,10 +54456,11 @@ window.r18_prepareCompliance = async () => {
       trainings: trainings || [],
       equipment: equipment || [],
       procedures: (procedures || []).filter(p => p.active !== false),
+      methods: (methods || []).filter(m => m && m.active !== false),
       labtrak: (labtrakRows || []).map(u => ({ id: u.id, name: u.name })),
     };
   } catch (e) {
-    window.__r18Compliance = window.__r18Compliance || { people: [], trainings: [], equipment: [], procedures: [], labtrak: [] };
+    window.__r18Compliance = window.__r18Compliance || { people: [], trainings: [], equipment: [], procedures: [], methods: [], labtrak: [] };
   }
   return window.__r18Compliance;
 };
