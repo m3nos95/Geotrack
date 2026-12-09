@@ -26233,6 +26233,36 @@ function r18Esc(value) {
 function r18NormName(value) {
   return String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
+function r18NameTokens(norm) {
+  return String(norm || '').split(' ').filter(Boolean);
+}
+function r18LastName(norm) {
+  const tokens = r18NameTokens(r18NormName(norm));
+  if (!tokens.length) return '';
+  const skip = { jr: 1, sr: 1, ii: 1, iii: 1, iv: 1 };
+  let i = tokens.length - 1;
+  while (i > 0 && skip[tokens[i].replace(/\./g, '')]) i--;
+  return tokens[i].replace(/[.,]/g, '');
+}
+function r18UniqueLastMatch(want, rows, nameOf) {
+  const wantLast = r18LastName(want);
+  const wantTokens = r18NameTokens(want);
+  if (!wantLast || !rows || !rows.length) return null;
+  const hits = rows.filter(row => {
+    const name = r18NormName(nameOf(row));
+    if (!name) return false;
+    if (name === want) return true;
+    const last = r18LastName(name);
+    if (!last || last !== wantLast) return false;
+    const tokens = r18NameTokens(name);
+    return wantTokens.length === 1 || tokens.length === 1;
+  });
+  return hits.length === 1 ? hits[0] : null;
+}
+function r18LinkedPerson(labtrakUser, pack) {
+  if (!labtrakUser) return null;
+  return (pack.people || []).find(p => p.labtrakUserId && String(p.labtrakUserId) === String(labtrakUser.id)) || null;
+}
 function r18NormIds(raw) {
   if (typeof raw === 'string') {
     try { raw = JSON.parse(raw); } catch (e) { raw = []; }
@@ -26242,12 +26272,15 @@ function r18NormIds(raw) {
 function r18MatchPerson(techName, pack) {
   const want = r18NormName(techName);
   if (!want || !pack) return null;
-  const labtrak = (pack.labtrak || []).find(u => r18NormName(u.name) === want);
-  if (labtrak) {
-    const linked = (pack.people || []).find(p => p.labtrakUserId && String(p.labtrakUserId) === String(labtrak.id));
-    if (linked) return linked;
-  }
-  return (pack.people || []).find(p => r18NormName(p.name) === want) || null;
+  const labtrakRows = pack.labtrak || [];
+  const people = pack.people || [];
+  const linkedExact = r18LinkedPerson(labtrakRows.find(u => r18NormName(u.name) === want), pack);
+  if (linkedExact) return linkedExact;
+  const linkedLast = r18LinkedPerson(r18UniqueLastMatch(want, labtrakRows, u => u.name), pack);
+  if (linkedLast) return linkedLast;
+  const personExact = people.find(p => r18NormName(p.name) === want);
+  if (personExact) return personExact;
+  return r18UniqueLastMatch(want, people, p => p.name) || null;
 }
 function r18SoilLabReporter(sample) {
   let lab = sample && sample.lab_data;
