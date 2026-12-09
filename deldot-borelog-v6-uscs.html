@@ -1046,7 +1046,7 @@ const DELDOT_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAADwCAYAA
    - Storage wrapper abstracted for future Supabase port
    ========================================================================= */
 const STORE_KEY = 'deldot_borelog_v2';
-const BORELOG_BUILD = '2026.12.09-drive';
+const BORELOG_BUILD = '2026.12.09-drive-fix';
 const MAP_MIGRATE_KEY = 'deldot_borelog_gps_migrated_v2';
 const STORE_TS_KEY = 'deldot_borelog_v2_ts';
 const DE_STATE_PLANE = '+proj=lcc +lat_1=38.43333333333334 +lat_2=39.83333333333333 +lat_0=38 +lon_0=-75.41666666666666 +x_0=200000.99998984026 +y_0=0 +ellps=GRS80 +units=us-ft +no_defs';
@@ -1424,6 +1424,7 @@ const store = {
    and Editor on that folder; the lab database write uses the LabTrak login. */
 const BORELOG_DRIVE_TOKEN_KEY = 'borelog_drive_write_token';
 let _borelogDriveOffice = null;
+let _borelogDriveOfficeError = '';
 let _borelogDriveClient = null;
 let _borelogDriveToken = '';
 let _borelogDriveTokenClient = null;
@@ -1440,6 +1441,50 @@ function updateBlDriveChip(state, label, title) {
   el.className = 'bl-sync-chip ' + (state || 'off');
   el.textContent = label || 'DRIVE';
   el.title = title || 'New borings with a map location go to GeoTrak.';
+}
+
+function borelogDriveOfficeNow() {
+  return (_borelogDriveOffice && _borelogDriveOffice.clientId && _borelogDriveOffice.folderId)
+    ? _borelogDriveOffice
+    : null;
+}
+
+function borelogGisReady() {
+  return !!(window.google && google.accounts && google.accounts.oauth2);
+}
+
+function borelogDriveReadyForPopup() {
+  return !!(borelogDriveOfficeNow() && borelogGisReady());
+}
+
+function borelogDriveErrorText(err) {
+  const msg = String((err && (err.message || err.error_description || err.details || err.error || err)) || err || '').trim();
+  const low = msg.toLowerCase();
+  if (/popup_failed_to_open|popup has been blocked|popup_closed/.test(low)) {
+    return 'Google sign-in did not open. Tap DRIVE again.';
+  }
+  if (/could not load google sign-in|gsi\/client/.test(low)) {
+    return 'Could not load Google sign-in. Check the network, then tap DRIVE again.';
+  }
+  if (/timed out|timeout/.test(low) && /sign-in|google/.test(low)) {
+    return 'Google sign-in timed out. Tap DRIVE again.';
+  }
+  if (/failed to fetch|networkerror|load failed|err_internet/.test(low)) {
+    if (/drive|google/.test(low)) {
+      return 'Google Drive could not be reached. Check the network, then tap DRIVE again.';
+    }
+    return 'Could not read office Drive settings. Check the network, tap SYNC, then tap DRIVE.';
+  }
+  if (/geotrak_office|schema cache|does not exist|42p01/.test(low)) {
+    return 'Run Copy GeoTrak SQL in LabTrak settings once, then tap DRIVE.';
+  }
+  if (msg) return msg;
+  return 'Google Drive sign-in failed. Tap DRIVE again.';
+}
+
+function clearBorelogDriveToken() {
+  _borelogDriveToken = '';
+  try { sessionStorage.removeItem(BORELOG_DRIVE_TOKEN_KEY); } catch (e) {}
 }
 
 function borelogDriveMapRow(boring) {
@@ -1469,13 +1514,35 @@ function scheduleBorelogDriveRemove(boring) {
 }
 
 async function loadBorelogDriveOffice() {
-  if (_borelogDriveOffice && _borelogDriveOffice.folderId) return _borelogDriveOffice;
+  const have = borelogDriveOfficeNow();
+  if (have) return have;
+  if (typeof GeoDrive === 'undefined') {
+    _borelogDriveOfficeError = 'Drive script did not load.';
+    return null;
+  }
   const db = getBorelogSupabaseClient();
-  if (!db || typeof GeoDrive === 'undefined') return null;
-  const { data, error } = await db.from('geotrak_office').select('client_id,folder_url').eq('id', 'office').maybeSingle();
-  if (error || !data) return null;
-  _borelogDriveOffice = GeoDrive.officeRecord(data);
-  return _borelogDriveOffice.folderId && _borelogDriveOffice.clientId ? _borelogDriveOffice : null;
+  if (!db) {
+    _borelogDriveOfficeError = 'Sign in to LabTrak so BoreLog can read the office Drive folder.';
+    return null;
+  }
+  try {
+    const { data, error } = await db.from('geotrak_office').select('client_id,folder_url').eq('id', 'office').maybeSingle();
+    if (error) {
+      _borelogDriveOfficeError = borelogDriveErrorText(error);
+      return null;
+    }
+    const rec = GeoDrive.officeRecord(data || {});
+    if (!rec.clientId || !rec.folderId) {
+      _borelogDriveOfficeError = 'This login needs GeoTrak access, and a GeoTrak admin must save the office Drive folder once.';
+      return null;
+    }
+    _borelogDriveOffice = rec;
+    _borelogDriveOfficeError = '';
+    return rec;
+  } catch (e) {
+    _borelogDriveOfficeError = borelogDriveErrorText(e);
+    return null;
+  }
 }
 
 function readBorelogDriveToken() {
@@ -1501,7 +1568,7 @@ function writeBorelogDriveToken(resp) {
 }
 
 function loadBorelogGis() {
-  if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+  if (borelogGisReady()) return Promise.resolve();
   if (loadBorelogGis.pending) return loadBorelogGis.pending;
   loadBorelogGis.pending = new Promise((resolve, reject) => {
     const s = document.createElement('script');
@@ -1514,49 +1581,57 @@ function loadBorelogGis() {
   return loadBorelogGis.pending;
 }
 
-async function requestBorelogDriveToken(prompt) {
-  const office = await loadBorelogDriveOffice();
-  if (!office || !office.clientId) throw new Error('Office Google Drive settings are not available for this login.');
-  await loadBorelogGis();
+function ensureBorelogTokenClient(office) {
+  if (!office || !office.clientId || !borelogGisReady()) return null;
   const scope = (typeof GeoDrive !== 'undefined' && GeoDrive.DRIVE_WRITE_SCOPE) || 'https://www.googleapis.com/auth/drive';
+  if (!_borelogDriveTokenClient || _borelogDriveTokenClient._clientId !== office.clientId) {
+    _borelogDriveTokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: office.clientId,
+      scope: scope,
+      include_granted_scopes: true,
+      callback: () => {}
+    });
+    _borelogDriveTokenClient._clientId = office.clientId;
+  }
+  return _borelogDriveTokenClient;
+}
+
+/* Opens the GIS popup. Must run from a click with office + GIS already ready — no await before this. */
+function requestBorelogDriveToken(prompt) {
+  const office = borelogDriveOfficeNow();
+  if (!office) {
+    return Promise.reject(new Error(_borelogDriveOfficeError || 'Office Google Drive settings are not available for this login.'));
+  }
+  if (!borelogGisReady()) {
+    return Promise.reject(new Error('Google sign-in is not ready. Tap DRIVE again.'));
+  }
+  const client = ensureBorelogTokenClient(office);
+  if (!client) return Promise.reject(new Error('Google sign-in is not ready. Tap DRIVE again.'));
   return new Promise((resolve, reject) => {
     let settled = false;
     const finish = (fn, value) => {
       if (settled) return;
       settled = true;
+      clearTimeout(timer);
       fn(value);
     };
-    if (!_borelogDriveTokenClient || _borelogDriveTokenClient._clientId !== office.clientId) {
-      _borelogDriveTokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: office.clientId,
-        scope: scope,
-        callback: () => {}
-      });
-      _borelogDriveTokenClient._clientId = office.clientId;
-    }
-    _borelogDriveTokenClient.callback = (resp) => {
+    const timer = setTimeout(() => finish(reject, new Error('Google sign-in timed out. Tap DRIVE again.')), 120000);
+    client.callback = (resp) => {
       if (resp && resp.access_token) finish(resolve, resp);
       else finish(reject, new Error((resp && (resp.error_description || resp.error)) || 'Google sign-in was cancelled'));
     };
     try {
       const opts = {};
       if (prompt) opts.prompt = prompt;
-      _borelogDriveTokenClient.requestAccessToken(opts);
+      client.requestAccessToken(opts);
     } catch (e) {
       finish(reject, e);
     }
   });
 }
 
-async function borelogDriveGetToken(forceConsent) {
-  if (!forceConsent) {
-    const saved = readBorelogDriveToken();
-    if (saved) return saved;
-  }
-  const resp = await requestBorelogDriveToken(forceConsent ? 'consent' : '');
-  writeBorelogDriveToken(resp);
-  _borelogDriveNeedConsent = false;
-  return resp.access_token;
+function borelogDriveSavedToken() {
+  return readBorelogDriveToken() || '';
 }
 
 function ensureBorelogDriveClient() {
@@ -1564,11 +1639,79 @@ function ensureBorelogDriveClient() {
   if (!_borelogDriveClient) {
     _borelogDriveClient = GeoDrive.createClient({
       fetch: window.fetch.bind(window),
-      getToken: () => borelogDriveGetToken(false),
-      refreshToken: () => borelogDriveGetToken(true)
+      getToken: () => {
+        const saved = readBorelogDriveToken();
+        if (saved) return Promise.resolve(saved);
+        _borelogDriveNeedConsent = true;
+        return Promise.reject(new Error('Tap DRIVE to sign in with Google.'));
+      },
+      refreshToken: () => {
+        clearBorelogDriveToken();
+        _borelogDriveNeedConsent = true;
+        return Promise.reject(new Error('Tap DRIVE to sign in with Google.'));
+      }
     });
   }
   return _borelogDriveClient;
+}
+
+async function warmBorelogDrive() {
+  try {
+    await Promise.all([
+      loadBorelogDriveOffice().catch((e) => { _borelogDriveOfficeError = borelogDriveErrorText(e); return null; }),
+      loadBorelogGis().catch((e) => { console.warn('borelog gis', e); return null; })
+    ]);
+    const office = borelogDriveOfficeNow();
+    if (office) ensureBorelogTokenClient(office);
+  } catch (e) {
+    console.warn('borelog drive warm', e);
+  }
+}
+
+function finishBorelogDriveConnect(okTitle) {
+  updateBlDriveChip('ok', 'DRIVE', okTitle || 'Connected to the office Drive folder. New borings write borelog-map.json.');
+}
+
+function failBorelogDriveConnect(err) {
+  const msg = borelogDriveErrorText(err);
+  updateBlDriveChip('err', 'DRIVE', msg);
+  toast(msg, true);
+}
+
+function connectBorelogDrive() {
+  updateBlDriveChip('pending', 'DRIVE…', 'Signing in to Google Drive…');
+  _borelogDriveNeedConsent = false;
+  const afterToken = () => Promise.resolve()
+    .then(() => confirmBorelogDriveFolder())
+    .then(() => flushBorelogDriveOverlay())
+    .then(() => {
+      if (_borelogDriveFlushing) return;
+      if (borelogDriveOfficeNow()) {
+        finishBorelogDriveConnect('Connected to the office Drive folder. New borings write borelog-map.json.');
+      }
+    })
+    .catch((e) => failBorelogDriveConnect(e));
+  const saved = borelogDriveSavedToken();
+  if (saved && borelogDriveOfficeNow()) {
+    afterToken();
+    return;
+  }
+  if (!borelogDriveReadyForPopup()) {
+    warmBorelogDrive().then(() => {
+      if (borelogDriveReadyForPopup()) {
+        updateBlDriveChip('pending', 'DRIVE', 'Google Drive is ready. Tap DRIVE to sign in.');
+        toast('Tap DRIVE again to sign in with Google.');
+        return;
+      }
+      failBorelogDriveConnect(_borelogDriveOfficeError || (borelogGisReady() ? null : new Error('Could not load Google sign-in.')));
+    }).catch((e) => failBorelogDriveConnect(e));
+    return;
+  }
+  requestBorelogDriveToken('consent').then((resp) => {
+    writeBorelogDriveToken(resp);
+    _borelogDriveNeedConsent = false;
+    return afterToken();
+  }).catch((e) => failBorelogDriveConnect(e));
 }
 
 async function pushBorelogRowsToGeotrakCloud(mapRows) {
@@ -1592,21 +1735,46 @@ async function pushBorelogRowsToGeotrakCloud(mapRows) {
   return true;
 }
 
-async function pushBorelogOverlayToDrive(mapRows, removes) {
-  const office = await loadBorelogDriveOffice();
-  if (!office || !office.folderId) throw new Error('Office Google Drive folder is not set.');
-  const client = ensureBorelogDriveClient();
-  await borelogDriveGetToken(false);
-  const overlayName = (typeof GeoDrive !== 'undefined' && GeoDrive.OVERLAY_NAME) || BorelogDrive.OVERLAY_NAME;
-  const existing = await client.findChild(office.folderId, overlayName);
-  let current = BorelogDrive.emptyDb();
-  if (existing && existing.id) {
-    try { current = BorelogDrive.parseOverlay(await client.downloadText(existing.id)); } catch (e) { current = BorelogDrive.emptyDb(); }
+function borelogDriveWrapApiError(err) {
+  const msg = String((err && (err.message || err.details || err)) || err || '');
+  if (/failed to fetch|networkerror|load failed|err_internet/i.test(msg)) {
+    return new Error('Google Drive could not be reached. Check the network, then tap DRIVE again.');
   }
-  mapRows.forEach(row => { current = BorelogDrive.upsertBoring(current, row); });
-  (removes || []).forEach(r => { current = BorelogDrive.removeBoring(current, r.job, r.b); });
-  await client.upsertTextFile(office.folderId, overlayName, JSON.stringify(current), existing && existing.id);
-  return true;
+  return err instanceof Error ? err : new Error(msg || 'Google Drive write failed.');
+}
+
+async function confirmBorelogDriveFolder() {
+  const office = borelogDriveOfficeNow() || await loadBorelogDriveOffice();
+  if (!office || !office.folderId) {
+    throw new Error(_borelogDriveOfficeError || 'Office Google Drive folder is not set.');
+  }
+  if (!readBorelogDriveToken()) throw new Error('Tap DRIVE to sign in with Google.');
+  try {
+    await ensureBorelogDriveClient().getFile(office.folderId);
+  } catch (e) {
+    throw borelogDriveWrapApiError(e);
+  }
+}
+
+async function pushBorelogOverlayToDrive(mapRows, removes) {
+  const office = borelogDriveOfficeNow() || await loadBorelogDriveOffice();
+  if (!office || !office.folderId) throw new Error(_borelogDriveOfficeError || 'Office Google Drive folder is not set.');
+  if (!readBorelogDriveToken()) throw new Error('Tap DRIVE to sign in with Google.');
+  const client = ensureBorelogDriveClient();
+  const overlayName = (typeof GeoDrive !== 'undefined' && GeoDrive.OVERLAY_NAME) || BorelogDrive.OVERLAY_NAME;
+  try {
+    const existing = await client.findChild(office.folderId, overlayName);
+    let current = BorelogDrive.emptyDb();
+    if (existing && existing.id) {
+      try { current = BorelogDrive.parseOverlay(await client.downloadText(existing.id)); } catch (e) { current = BorelogDrive.emptyDb(); }
+    }
+    mapRows.forEach(row => { current = BorelogDrive.upsertBoring(current, row); });
+    (removes || []).forEach(r => { current = BorelogDrive.removeBoring(current, r.job, r.b); });
+    await client.upsertTextFile(office.folderId, overlayName, JSON.stringify(current), existing && existing.id);
+    return true;
+  } catch (e) {
+    throw borelogDriveWrapApiError(e);
+  }
 }
 
 async function flushBorelogDriveOverlay() {
@@ -1660,22 +1828,6 @@ async function flushBorelogDriveOverlay() {
     }
   } finally {
     _borelogDriveFlushing = false;
-  }
-}
-
-async function connectBorelogDrive() {
-  updateBlDriveChip('pending', 'DRIVE…', 'Signing in to Google Drive…');
-  try {
-    _borelogDriveNeedConsent = false;
-    await borelogDriveGetToken(true);
-    await flushBorelogDriveOverlay();
-    if (!_borelogDriveFlushing) {
-      const office = await loadBorelogDriveOffice();
-      if (office) updateBlDriveChip('ok', 'DRIVE', 'Connected to the office Drive folder. New borings write borelog-map.json.');
-    }
-  } catch (e) {
-    updateBlDriveChip('err', 'DRIVE', e.message || String(e));
-    toast(e.message || 'Google Drive sign-in failed', true);
   }
 }
 
@@ -2816,6 +2968,7 @@ async function initBorelogSync() {
     await pullAndMergeBorelog();
     await flushBorelogSyncQueue();
     setBorelogSourceState('ok');
+    warmBorelogDrive();
     if (document.querySelector('#view-projects.active')) renderProjects();
     else if (currentProjectId && !store.getProject(currentProjectId)) showView('projects');
     else if (document.querySelector('#view-borings.active') && currentProjectId) renderBorings();
@@ -2842,6 +2995,7 @@ async function syncBorelogNow() {
     await pullAndMergeBorelog();
     await flushBorelogSyncQueue();
     setBorelogSourceState('ok');
+    warmBorelogDrive();
     if (document.querySelector('#view-projects.active')) renderProjects();
     if (document.querySelector('#view-borings.active') && currentProjectId) renderBorings();
     if (document.querySelector('#view-boring-edit.active') && currentBoringId) renderBoringEdit();
@@ -4216,6 +4370,7 @@ function startApp(){
       renderProjects();
       applyLabTrakContext();
       initGeoImportInput();
+      setTimeout(() => warmBorelogDrive(), 40);
       setTimeout(() => scheduleBackgroundBorelogWork(), 50);
     }, 380);
   }).catch(e => {
