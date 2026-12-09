@@ -3,7 +3,8 @@
  *
  * The Pages site holds no secret. The OAuth client id and shared folder URL
  * are one office record. A login receives them only with a GeoTrak grant.
- * There is no client secret. Drive API v3 is read-only.
+ * There is no client secret. GeoTrak reads refs/ with Drive read-only.
+ * BoreLog may write a small borelog-map.json overlay (not the ~4GB refs).
  * File bytes are fetched only when downloadText or getFile is called.
  */
 (function (root, factory) {
@@ -12,8 +13,11 @@
   if (root) root.GeoDrive = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   var DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
+  var DRIVE_WRITE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive';
+  var OVERLAY_NAME = 'borelog-map.json';
   var FOLDER_MIME = 'application/vnd.google-apps.folder';
   var API = 'https://www.googleapis.com/drive/v3';
+  var UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
   var CLIENT_ID_KEY = 'geotrak_drive_client_id';
   var FOLDER_ID_KEY = 'geotrak_drive_folder_id';
   var FOLDER_NAME_KEY = 'geotrak_drive_folder_name';
@@ -63,6 +67,7 @@
   function isRefDataFile(file) {
     if (!file || isFolder(file) || isGoogleApp(file)) return false;
     if (/^db\.json$/i.test(file.name || '')) return false;
+    if (/^borelog-map\.json$/i.test(file.name || '')) return false;
     if (isFeatureStoreName(file.name)) return true;
     return /\.(geo)?json$/i.test(file.name || '');
   }
@@ -91,31 +96,36 @@
     var children = rootChildren || [];
     var refsFolder = null;
     var dbFile = null;
+    var overlayFile = null;
     var loose = [];
     var extras = [];
     for (var i = 0; i < children.length; i++) {
       var file = children[i];
       if (isFolder(file) && /^refs$/i.test(file.name || '') && !refsFolder) refsFolder = fileMeta(file);
       else if (!isFolder(file) && /^db\.json$/i.test(file.name || '') && !dbFile) dbFile = fileMeta(file);
+      else if (!isFolder(file) && /^borelog-map\.json$/i.test(file.name || '') && !overlayFile) overlayFile = fileMeta(file);
       else if (!isFolder(file) && isFeatureStoreName(file.name)) extras.push(fileMeta(file));
       else if (!isFolder(file) && isRefDataFile(file)) loose.push(fileMeta(file));
     }
     return {
       refsFolder: refsFolder,
       dbFile: dbFile,
+      overlayFile: overlayFile,
       refFiles: refsFolder ? [] : loose.concat(extras),
       rootExtras: extras
     };
   }
 
-  /* Names and ids only. downloadIds is the file read when the folder opens (db.json). */
+  /* Names and ids only. downloadIds is leftover db.json plus BoreLog overlay. refs stay listed, not downloaded. */
   function catalogFor(rootChildren, refsChildren) {
     var plan = planDriveOpen(rootChildren);
     var refFiles = plan.refsFolder ? refFilesFrom(refsChildren).concat(plan.rootExtras) : plan.refFiles;
     var downloadIds = [];
     if (plan.dbFile) downloadIds.push(plan.dbFile.id);
+    if (plan.overlayFile) downloadIds.push(plan.overlayFile.id);
     return {
       dbFile: plan.dbFile,
+      overlayFile: plan.overlayFile,
       refsFolder: plan.refsFolder,
       refFiles: refFiles,
       downloadIds: downloadIds
@@ -159,12 +169,14 @@
       return text || ('Google Drive HTTP ' + res.status);
     }
 
-    async function authFetch(url, attempt) {
+    async function authFetch(url, init, attempt) {
       var token = await getToken();
-      var res = await fetchImpl(url, { headers: { Authorization: 'Bearer ' + token } });
+      init = init || {};
+      var headers = Object.assign({}, init.headers || {}, { Authorization: 'Bearer ' + token });
+      var res = await fetchImpl(url, Object.assign({}, init, { headers: headers }));
       if (res.status === 401 && !attempt && typeof refreshToken === 'function') {
         await refreshToken();
-        return authFetch(url, 1);
+        return authFetch(url, init, 1);
       }
       return res;
     }
@@ -223,12 +235,43 @@
       return text;
     }
 
+    function forgetList(folderId) {
+      if (folderId) delete listCache[folderId];
+    }
+
+    async function upsertTextFile(folderId, name, text, existingId) {
+      var metadata = { name: name, mimeType: 'application/json' };
+      if (!existingId) metadata.parents = [folderId];
+      var boundary = '-------geotrak' + Date.now();
+      var body =
+        '--' + boundary + '\r\n' +
+        'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
+        JSON.stringify(metadata) + '\r\n' +
+        '--' + boundary + '\r\n' +
+        'Content-Type: application/json\r\n\r\n' +
+        String(text == null ? '' : text) + '\r\n' +
+        '--' + boundary + '--';
+      var url = existingId
+        ? UPLOAD + '/files/' + encodeURIComponent(existingId) + '?uploadType=multipart&supportsAllDrives=true'
+        : UPLOAD + '/files?uploadType=multipart&supportsAllDrives=true';
+      var res = await authFetch(url, {
+        method: existingId ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'multipart/related; boundary=' + boundary },
+        body: body
+      });
+      if (!res.ok) throw new Error(await errorMessage(res));
+      forgetList(folderId);
+      if (existingId) delete textCache[existingId];
+      return fileMeta(await res.json());
+    }
+
     return {
       listQuery: listQuery,
       listChildren: listChildren,
       findChild: findChild,
       getFile: getFile,
-      downloadText: downloadText
+      downloadText: downloadText,
+      upsertTextFile: upsertTextFile
     };
   }
 
@@ -352,6 +395,8 @@
 
   return {
     DRIVE_SCOPE: DRIVE_SCOPE,
+    DRIVE_WRITE_SCOPE: DRIVE_WRITE_SCOPE,
+    OVERLAY_NAME: OVERLAY_NAME,
     FOLDER_MIME: FOLDER_MIME,
     CLIENT_ID_KEY: CLIENT_ID_KEY,
     FOLDER_ID_KEY: FOLDER_ID_KEY,

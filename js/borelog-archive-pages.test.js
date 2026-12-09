@@ -8,8 +8,8 @@ const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
 
-assert.ok(html.includes("BORELOG_BUILD = '2026.12.06-source'"));
-assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.06-source'"));
+assert.ok(html.includes("BORELOG_BUILD = '2026.12.09-drive'"));
+assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.09-drive'"));
 assert.ok(html.includes('from += batch.length'));
 assert.ok(!/const fallback = await makeQuery\(\)/.test(html), 'unpaginated range fallback would reintroduce the 30-row cap');
 assert.ok(html.includes('A short page is not "the last page"'));

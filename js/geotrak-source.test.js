@@ -13,9 +13,9 @@ const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_geotra
 const deploy = fs.readFileSync(path.join(root, '.github/workflows/deploy-pages.yml'), 'utf8');
 
 assert.ok(html.includes('map-points.js'));
-assert.ok(html.includes("GEOTRAK_BUILD = '2026.12.08-layers'"));
-assert.ok(html.includes('geotrak-version" content="0.99.66"'));
-assert.ok(html.includes('badge">v0.99.66'));
+assert.ok(html.includes("GEOTRAK_BUILD = '2026.12.09-borelog-drive'"));
+assert.ok(html.includes('geotrak-version" content="0.99.67"'));
+assert.ok(html.includes('badge">v0.99.67'));
 assert.ok(sampletrack.includes('supabase/migrations/20261207_geotrak_source.sql'));
 assert.ok(sampletrack.includes('Copy GeoTrak SQL') || sampletrack.includes('COPY GEOTRAK SQL'));
 assert.ok(sampletrack.includes('copyGeoTrakSql'));
@@ -42,7 +42,12 @@ assert.ok(!html.includes('Saved on this browser only'));
 assert.strictEqual(borelog.includes('fetchAllGeotrakRows'), false, 'do not edit BoreLog');
 assert.strictEqual(borelog.includes('buildGeotrakWorkingDb'), false, 'do not edit BoreLog');
 assert.ok(deploy.includes('map-points.js'));
+assert.ok(deploy.includes('borelog-drive.js'));
 assert.ok(reportCenter.includes('map-points.js'));
+assert.ok(reportCenter.includes('borelog-drive.js'));
+assert.ok(html.includes('downloadLeftoverDriveOverlay'));
+assert.ok(borelog.includes('scheduleBorelogDrivePush'));
+assert.ok(borelog.includes('borelog-map.json'));
 assert.ok(html.includes('reference layers stay on Google Drive') || html.includes('reference set') || /refs\//.test(html));
 
 function silentMaxRows(allRows, maxRows) {
