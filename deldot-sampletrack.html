@@ -26381,7 +26381,12 @@ function r18NormIds(raw) {
   if (typeof raw === 'string') {
     try { raw = JSON.parse(raw); } catch (e) { raw = []; }
   }
-  return Array.isArray(raw) ? raw.map(id => String(id)).filter(Boolean) : [];
+  const seen = {};
+  return Array.isArray(raw) ? raw.map(id => String(id)).filter(id => {
+    if (!id || seen[id]) return false;
+    seen[id] = true;
+    return true;
+  }) : [];
 }
 function r18MatchPerson(techName, pack) {
   const want = r18NormName(techName);
@@ -26456,7 +26461,7 @@ function r18ComplianceBlock(techName, opts) {
     return wrap(inner, '#fcd34d');
   }
   const certs = (pack.trainings || []).filter(t => t.userId === person.id);
-  const gear = r18NormIds(person.assignedEquipment).map(id => (pack.equipment || []).find(e => String(e.id) === id)).filter(Boolean);
+  const assigned = r18NormIds(person.assignedEquipment).map(id => (pack.equipment || []).find(e => String(e.id) === id)).filter(Boolean);
   const M = window.R18Methods;
   const catalog = (pack.methods || []).filter(m => m && m.active !== false);
   const methodRows = (M && catalog.length)
@@ -26468,13 +26473,12 @@ function r18ComplianceBlock(techName, opts) {
     past: r.past,
     missing: r.missing,
     interval: r.interval,
-  })) : certs.map(t => ({
-    name: t.testMethod || 'Method',
-    status: r18DayPast(t.expiresDate) ? 'OUT OF INTERVAL' : 'Current',
-    past: r18DayPast(t.expiresDate),
-    missing: false,
-    interval: t.expiresDate ? r18DayLabel(t.expiresDate) : 'No expiration',
-  }));
+  })) : [];
+  const methodCodes = methodRows.map(r => r.code).filter(Boolean);
+  const linked = (M && M.filterEquipmentForMethods)
+    ? M.filterEquipmentForMethods(assigned, methodCodes)
+    : assigned;
+  const gear = (M && M.uniqueEquipment) ? M.uniqueEquipment(linked) : linked;
   const gearRows = gear.map(eq => {
     const label = (eq.name || 'Equipment') + (eq.refId ? ' (' + eq.refId + ')' : '');
     const dates = [];
@@ -42617,7 +42621,7 @@ function openR18() {
 
 
 
-<script src="js/r18-methods.js?v=20261209b"></script>
+<script src="js/r18-methods.js?v=20261209c"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
 <script>
 /* ============================================================
@@ -53098,7 +53102,15 @@ function rosterGearIds(user) {
 }
 
 function rosterGearCatalog() {
-  return (state.allEquipment && state.allEquipment.length) ? state.allEquipment : (state.equipment || []);
+  const labId = state.currentLabId;
+  const raw = (state.equipment && state.equipment.length)
+    ? state.equipment
+    : (state.allEquipment || []);
+  const scoped = labId
+    ? raw.filter(e => e && (!e.labId || String(e.labId) === String(labId)))
+    : (raw || []).filter(Boolean);
+  const M = window.R18Methods;
+  return (M && M.uniqueEquipment) ? M.uniqueEquipment(scoped) : scoped;
 }
 
 function rosterGearProcedures(equipmentId) {
@@ -53154,7 +53166,10 @@ function rosterLabtrakOptions(selected) {
 
 function rosterGearChecks(selectedIds) {
   const selected = new Set((selectedIds || []).map(String));
-  const catalog = rosterGearCatalog().slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  const catalog = rosterGearCatalog().slice().sort((a, b) => {
+    const name = String(a.name || '').localeCompare(String(b.name || ''));
+    return name || String(a.refId || '').localeCompare(String(b.refId || ''));
+  });
   if (!catalog.length) return '<div class="r18-cert-empty">No equipment is in the R18 inventory yet.</div>';
   return catalog.map(eq => {
     const status = rosterGearStatus(eq);
@@ -53769,7 +53784,7 @@ function renderRoster(lab, root) {
     <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-end;flex-wrap:wrap;">
       <div>
         <h1 class="r18-page-title">Roster</h1>
-        <p class="r18-roster-intro">Current staff for ${escapeHtml(lab.name)}. Methods are the accredited AASHTO list from Training &amp; Evals (current, expired, or missing). Assigned equipment is checked on the report.</p>
+        <p class="r18-roster-intro">Current staff for ${escapeHtml(lab.name)}. Methods are the accredited AASHTO list from Training &amp; Evals (current, expired, or missing). A report only lists certs and equipment for the methods on that report.</p>
       </div>
       ${canAdd ? `<button type="button" class="btn btn-primary" onclick="r18_openUserModal('', '${filter !== 'all' ? filter : ''}')">Add person</button>` : ''}
     </div>
@@ -53808,19 +53823,25 @@ function renderTrainingEvals(lab, root) {
     const sections = (window.R18Methods && window.R18Methods.SECTIONS) || [];
     root.innerHTML = `
       <h1 class="r18-page-title mb-2">Training & Evaluations</h1>
-      <p class="r18-roster-intro">AASHTO methods this lab is accredited for. Training and evaluations on People use this list. Certification on reports is current, expired, or missing.</p>
+      <p class="r18-roster-intro">AASHTO methods this lab is accredited for. Training and evaluations on People use this list. Certification on reports is current, expired, or missing for the methods on that report, and only the equipment linked to those methods.</p>
       ${tabs}
       ${sqlBanner}
-      ${all.length ? `<table class="r18-method-table"><thead><tr><th>Method</th><th>Title</th><th>Section</th><th></th></tr></thead><tbody>
-        ${all.map(m => `
+      ${all.length ? `<table class="r18-method-table"><thead><tr><th>Method</th><th>Title</th><th>Section</th><th>Equipment</th><th></th></tr></thead><tbody>
+        ${all.map(m => {
+          const gear = (window.R18Methods && window.R18Methods.equipmentKindLabelsForCode)
+            ? window.R18Methods.equipmentKindLabelsForCode(m.code)
+            : [];
+          return `
           <tr>
             <td><div class="font-medium ink">${escapeHtml(m.designation || m.code)}</div><div class="text-xs ink-3">${escapeHtml(m.code)}${m.active === false ? ' · off' : ''}</div></td>
             <td>${escapeHtml(m.title || '')}</td>
             <td>${escapeHtml((window.R18Methods && window.R18Methods.sectionLabel(m.section)) || m.section || '')}</td>
+            <td class="text-xs ink-2">${gear.length ? escapeHtml(gear.join(', ')) : '—'}</td>
             <td>${m.active === false
               ? `<button class="btn btn-ghost text-xs" onclick="r18_setMethodActive('${m.id}', true)">Turn on</button>`
               : `<button class="btn btn-ghost text-xs" onclick="r18_setMethodActive('${m.id}', false)">Turn off</button>`}</td>
-          </tr>`).join('')}
+          </tr>`;
+        }).join('')}
       </tbody></table>` : '<div class="stub-card">No accredited methods yet. Run Copy R-18 SQL, then open this tab again.</div>'}
       <div class="rule-thin" style="margin:18px 0;"></div>
       <div class="text-sm font-semibold ink mb-2">Add an accredited method</div>
@@ -54033,7 +54054,7 @@ window.r18_openUserModal = (id, presetSection, tab) => {
         </div>
       </div>
       <div id="u-gear" style="display:none;">
-        <div class="text-sm ink-2 mb-2">Check the equipment this person uses. A report flags the item when its calibration or procedure date is past.</div>
+        <div class="text-sm ink-2 mb-2">Check the equipment this person uses. Each piece is listed once for this lab. A report only prints the gear linked to the methods on that report.</div>
         <div class="r18-gear-list" id="u-gear-list">${rosterGearChecks(gearIds)}</div>
       </div>
       <div class="flex justify-between gap-2 mt-5">
@@ -54051,11 +54072,11 @@ window.r18_openUserModal = (id, presetSection, tab) => {
     if (!sel || sel.options.length > 1 || !(rows || []).length) return;
     sel.innerHTML = rosterLabtrakOptions(u?.labtrakUserId || '');
   }).catch(() => {});
-  if (!(state.allEquipment || []).length && typeof repo !== 'undefined' && repo && typeof repo.getAll === 'function') {
-    repo.getAll('equipment').then(rows => {
-      state.allEquipment = rows || [];
+  if (!(state.equipment || []).length && typeof repo !== 'undefined' && repo && typeof repo.query === 'function' && state.currentLabId) {
+    repo.query('equipment', 'labId', state.currentLabId).then(rows => {
+      state.equipment = rows || [];
       const box = document.getElementById('u-gear-list');
-      if (box && !box.querySelector('input')) box.innerHTML = rosterGearChecks(gearIds);
+      if (box) box.innerHTML = rosterGearChecks(gearIds);
     }).catch(() => {});
   }
 };
@@ -54067,9 +54088,16 @@ window.r18_saveUser = async (id) => {
   const hireRaw = document.getElementById('u-hire') ? document.getElementById('u-hire').value : '';
   const labtrakEl = document.getElementById('u-labtrak');
   const gearBoxes = Array.from(document.querySelectorAll('#u-gear-list input[name="u-gear"]'));
-  const assignedEquipment = gearBoxes.length
+  const seenGear = {};
+  const assignedEquipment = (gearBoxes.length
     ? gearBoxes.filter(el => el.checked).map(el => el.value)
-    : rosterGearIds(existing || {});
+    : rosterGearIds(existing || {})
+  ).filter(id => {
+    const k = String(id || '').trim();
+    if (!k || seenGear[k]) return false;
+    seenGear[k] = true;
+    return true;
+  });
   const user = {
     id: id || uuid(),
     labId: state.currentLabId,

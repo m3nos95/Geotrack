@@ -106,6 +106,50 @@
     { id: 'soil_prep', title: 'Dry preparation (R-58)', reason: 'Sample prep, not a LabTrak test with its own save.' }
   ];
 
+  // Inventory kinds linked to accredited methods. Reports only list assigned
+  // gear whose name/model matches a kind on that report's methods.
+  // T-88 → sieve shakers + soil sieve nest. Same idea for the other mapped methods.
+  const EQUIPMENT_KINDS = [
+    { id: 'sieve_shaker', label: 'Sieve shakers', match: ['sieve shaker', 'soil shaker'] },
+    { id: 'soil_sieve_nest', label: 'Soil sieve nest', match: ['soil sieve nest', 'sieve nest'] },
+    { id: 'hydrometer', label: 'Hydrometer', match: ['hydrometer'] },
+    { id: 'grooving_tool', label: 'Grooving tool', match: ['grooving tool', 'liquid limit'] },
+    { id: 'oven', label: 'Oven', match: ['oven'] },
+    { id: 'thermometer', label: 'Thermometer', match: ['thermometer'] },
+    { id: 'calipers', label: 'Calipers', match: ['caliper'] },
+    { id: 'balance', label: 'Balance', match: ['balance', 'scale'] },
+    { id: 'pycnometer', label: 'Pycnometer', match: ['pycnometer', 'soil pyc'] },
+    { id: 'nuclear_gauge', label: 'Nuclear gauge', match: ['nuclear', 'troxler', 'instrotek', 'moisture density gauge'] },
+    { id: 'compaction', label: 'Compaction / rammer', match: ['proctor', 'rammer', 'compaction mold'] },
+    { id: 'slump_cone', label: 'Slump cone', match: ['slump'] },
+    { id: 'air_meter', label: 'Air meter', match: ['air meter', 'air pot', 'pressure meter'] },
+    { id: 'unit_weight', label: 'Unit weight measure', match: ['unit weight', 'density bucket'] },
+    { id: 'cylinder_molds', label: 'Cylinder molds', match: ['cylinder mold', 'concrete mold'] },
+    { id: 'compression_machine', label: 'Compression machine', match: ['compression', 'break machine', 'forney'] }
+  ];
+
+  const METHOD_EQUIPMENT = {
+    'T-11': ['sieve_shaker', 'soil_sieve_nest'],
+    'T-22': ['compression_machine'],
+    'T-23': ['cylinder_molds'],
+    'T-27': ['sieve_shaker', 'soil_sieve_nest'],
+    'T-88': ['sieve_shaker', 'soil_sieve_nest'],
+    'T-89': ['grooving_tool'],
+    'T-90': [],
+    'T-99': ['compaction', 'oven'],
+    'T-119': ['slump_cone'],
+    'T-121': ['unit_weight'],
+    'T-152': ['air_meter'],
+    'T-180': ['compaction', 'oven'],
+    'T-224': ['sieve_shaker', 'soil_sieve_nest'],
+    'T-265': ['oven', 'balance'],
+    'T-267': ['oven', 'balance'],
+    'T-272': ['compaction', 'nuclear_gauge'],
+    'T-309': ['thermometer'],
+    'T-310': ['nuclear_gauge'],
+    'R-75': []
+  };
+
   function dayKey(value) {
     const m = String(value || '').match(/^(\d{4}-\d{2}-\d{2})/);
     return m ? m[1] : '';
@@ -465,14 +509,91 @@
     };
   }
 
+  function equipmentKindById(id) {
+    const key = String(id || '').trim();
+    return EQUIPMENT_KINDS.find(function (k) { return k.id === key; }) || null;
+  }
+
+  function equipmentKindLabel(id) {
+    const k = equipmentKindById(id);
+    return k ? k.label : String(id || '');
+  }
+
+  function equipmentKindsForCode(code) {
+    const n = normalizeCode(code) || String(code || '').trim();
+    return (METHOD_EQUIPMENT[n] || []).slice();
+  }
+
+  function equipmentKindLabelsForCode(code) {
+    return equipmentKindsForCode(code).map(equipmentKindLabel);
+  }
+
+  function kindsForCodes(codes) {
+    const out = [];
+    const seen = {};
+    (codes || []).forEach(function (code) {
+      equipmentKindsForCode(code).forEach(function (id) {
+        if (!seen[id]) {
+          seen[id] = true;
+          out.push(id);
+        }
+      });
+    });
+    return out;
+  }
+
+  function equipmentSearchText(eq) {
+    if (!eq) return '';
+    return [
+      eq.name, eq.nickname, eq.alias, eq.modelNumber, eq.refId, eq.subLab
+    ].map(function (v) { return String(v || ''); }).join(' ').toLowerCase();
+  }
+
+  function equipmentMatchesKind(eq, kind) {
+    const k = typeof kind === 'string' ? equipmentKindById(kind) : kind;
+    if (!eq || !k) return false;
+    const text = equipmentSearchText(eq);
+    return (k.match || []).some(function (m) {
+      return text.indexOf(String(m || '').toLowerCase()) >= 0;
+    });
+  }
+
+  function uniqueEquipment(list) {
+    const out = [];
+    const byId = {};
+    const byKey = {};
+    (list || []).forEach(function (eq) {
+      if (!eq) return;
+      const id = String(eq.id || '').trim();
+      if (id && byId[id]) return;
+      const name = String(eq.name || '').trim().toLowerCase();
+      const ref = String(eq.refId || eq.ref_id || '').trim().toLowerCase();
+      const key = name + '|' + ref;
+      if (name && byKey[key]) return;
+      if (id) byId[id] = true;
+      if (name) byKey[key] = true;
+      out.push(eq);
+    });
+    return out;
+  }
+
+  function filterEquipmentForMethods(equipment, methodCodes) {
+    const kinds = kindsForCodes(methodCodes);
+    if (!kinds.length) return [];
+    return uniqueEquipment((equipment || []).filter(function (eq) {
+      return kinds.some(function (id) { return equipmentMatchesKind(eq, id); });
+    }));
+  }
+
   function certRows(opts) {
     opts = opts || {};
+    const hasRecord = opts.record != null;
     const testIds = (opts.testIds && opts.testIds.length)
       ? uniqueIds(opts.testIds)
       : detectTests(opts.record);
     const methods = testIds.length
       ? methodsForTests(opts.methods, testIds)
-      : methodsForReport(opts.methods, opts.report);
+      : (hasRecord ? [] : methodsForReport(opts.methods, opts.report));
     const trainings = opts.trainings || [];
     const today = opts.today || todayKey();
     return methods.map(function (method) {
@@ -532,6 +653,8 @@
     SEED: SEED,
     LABTRAK_TESTS: LABTRAK_TESTS,
     UNMAPPED: UNMAPPED,
+    EQUIPMENT_KINDS: EQUIPMENT_KINDS,
+    METHOD_EQUIPMENT: METHOD_EQUIPMENT,
     dayKey: dayKey,
     todayKey: todayKey,
     datePast: datePast,
@@ -558,6 +681,14 @@
     methodStatus: methodStatus,
     certRows: certRows,
     certSummary: certSummary,
+    equipmentKindById: equipmentKindById,
+    equipmentKindLabel: equipmentKindLabel,
+    equipmentKindsForCode: equipmentKindsForCode,
+    equipmentKindLabelsForCode: equipmentKindLabelsForCode,
+    kindsForCodes: kindsForCodes,
+    equipmentMatchesKind: equipmentMatchesKind,
+    uniqueEquipment: uniqueEquipment,
+    filterEquipmentForMethods: filterEquipmentForMethods,
     seedRecords: seedRecords,
     sectionLabel: sectionLabel
   };
