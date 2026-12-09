@@ -3,6 +3,8 @@
 -- Training and Evals and the technician certification block on reports
 -- use this catalog (current / expired / missing), not a free-text notes list.
 -- Safe to run again. Existing rows are kept.
+-- LabTrak test assignment (soil sieve T-88, liquid limit T-89, plastic limit T-90,
+-- and the rest) lives in js/r18-methods.js as LABTRAK_TESTS. No extra table.
 
 CREATE TABLE IF NOT EXISTS public.r18_test_methods (
   id            TEXT PRIMARY KEY,

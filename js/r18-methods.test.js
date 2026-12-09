@@ -141,4 +141,61 @@ assert.ok(/Missing/.test(html));
 assert.ok(/r18-cert missing/.test(html) || /r18-cert\.missing/.test(html));
 assert.ok(/kind: document\.getElementById\('t-kind'\)/.test(html) || /id="t-kind"/.test(html));
 
-console.log('OK r18 accredited methods + training/evals + cert status');
+assert.strictEqual(M.testById('soil_sieve').methods.join(','), 'T-88');
+assert.strictEqual(M.testById('soil_liquid_limit').methods.join(','), 'T-89');
+assert.strictEqual(M.testById('soil_plastic_limit').methods.join(','), 'T-90');
+assert.deepStrictEqual(M.methodCodesForTests(['soil_sieve']), ['T-88']);
+assert.deepStrictEqual(M.methodCodesForTests(['soil_liquid_limit']), ['T-89']);
+assert.deepStrictEqual(M.methodCodesForTests(['soil_plastic_limit']), ['T-90']);
+assert.ok(M.LABTRAK_TESTS.every(t => t.methods.every(c => methods.some(m => m.code === c))),
+  'every mapped LabTrak test points at a catalog method');
+
+const sieveOnly = M.detectTests({ lab_data: { sieves: { no4: 10 }, total_sample_wt: 500 } });
+assert.deepStrictEqual(sieveOnly, ['soil_sieve']);
+const limits = M.detectTests({
+  lab_data: {
+    liquid_limit: { wt_wet_soil_bottle: 30.68, wt_dry_bottle: 27.42, wt_bottle: 20.11 },
+    plastic_limit: { wt_wet_soil_bottle: 30, wt_dry_bottle: 29.01, wt_bottle: 20.10 }
+  }
+});
+assert.ok(limits.indexOf('soil_liquid_limit') >= 0);
+assert.ok(limits.indexOf('soil_plastic_limit') >= 0);
+assert.ok(limits.indexOf('soil_sieve') < 0);
+
+const sieveRows = M.certRows({
+  methods,
+  trainings: [{ testMethod: 'T-88', expiresDate: '2027-01-01' }],
+  record: { lab_data: { sieves: { no200: 81.1 }, total_sample_wt: 1026.7 } },
+  report: 'lb44',
+  today
+});
+assert.deepStrictEqual(sieveRows.map(r => r.code), ['T-88']);
+assert.strictEqual(sieveRows[0].statusKey, 'current');
+
+const llRows = M.certRows({
+  methods,
+  trainings: [],
+  record: { lab_data: { liquid_limit: { blows: 25, wt_wet_soil_bottle: 1, wt_dry_bottle: 1, wt_bottle: 0.5 } } },
+  today
+});
+assert.deepStrictEqual(llRows.map(r => r.code), ['T-89']);
+assert.strictEqual(llRows[0].statusKey, 'missing');
+
+const plRows = M.certRows({
+  methods,
+  trainings: [],
+  record: { lab_data: { plastic_limit: { wt_wet_soil_bottle: 1, wt_dry_bottle: 1, wt_bottle: 0.5 } } },
+  today
+});
+assert.deepStrictEqual(plRows.map(r => r.code), ['T-90']);
+
+assert.ok(/data-r18-test="soil_sieve"/.test(html));
+assert.ok(/data-r18-test="soil_liquid_limit"/.test(html));
+assert.ok(/data-r18-test="soil_plastic_limit"/.test(html));
+assert.ok(/Grain Size — Sieve Analysis \(T-88\)/.test(html));
+assert.ok(/record: sample/.test(html) || /record:sample/.test(html));
+assert.ok(/LABTRAK_TESTS/.test(html));
+assert.ok(M.UNMAPPED.some(u => u.id === 'core_drill'));
+assert.ok(M.UNMAPPED.some(u => u.id === 'hotmix'));
+
+console.log('OK r18 accredited methods + LabTrak test assignment');

@@ -64,6 +64,48 @@
     { code: 'R-75', designation: 'AASHTO R 75', title: 'Developing a Family of Curves', section: 'field', reportKeys: ['density'] }
   ];
 
+  // Durable LabTrak test → accredited method assignment. Reports, labels,
+  // and lab_data.r18_tests stamps all read this list. Not a one-off comment.
+  const LABTRAK_TESTS = [
+    { id: 'soil_moisture', title: 'Moisture Content', methods: ['T-265'], area: 'soil' },
+    { id: 'soil_liquid_limit', title: 'Atterberg Limits — Liquid Limit', methods: ['T-89'], area: 'soil' },
+    { id: 'soil_plastic_limit', title: 'Atterberg Limits — Plastic Limit', methods: ['T-90'], area: 'soil' },
+    { id: 'soil_organic', title: 'Organic Content', methods: ['T-267'], area: 'soil' },
+    { id: 'soil_sieve', title: 'Grain Size — Sieve Analysis', methods: ['T-88'], area: 'soil' },
+    { id: 'agg_sieve', title: 'Grain Size — Sieve Weights', methods: ['T-11', 'T-27'], area: 'aggregate' },
+    { id: 'field_nuclear', title: 'Nuclear Density', methods: ['T-310'], area: 'field' },
+    { id: 'field_one_point', title: 'One-Point Proctor', methods: ['T-272'], area: 'field' },
+    { id: 'field_gravel_correction', title: 'Gravel Correction', methods: ['T-224'], area: 'field' },
+    { id: 'field_proctor_t99', title: 'Proctor (standard)', methods: ['T-99'], area: 'field' },
+    { id: 'field_proctor_t180', title: 'Proctor (modified)', methods: ['T-180'], area: 'field' },
+    { id: 'field_foc', title: 'Family of Curves', methods: ['R-75'], area: 'field' },
+    { id: 'concrete_slump', title: 'Slump', methods: ['T-119'], area: 'concrete' },
+    { id: 'concrete_air', title: 'Air Content (pressure)', methods: ['T-152'], area: 'concrete' },
+    { id: 'concrete_unit_weight', title: 'Unit Weight', methods: ['T-121'], area: 'concrete' },
+    { id: 'concrete_temp', title: 'Concrete Temperature', methods: ['T-309'], area: 'concrete' },
+    { id: 'concrete_cylinders', title: 'Making Cylinders', methods: ['T-23'], area: 'concrete' },
+    { id: 'concrete_break', title: 'Cylinder Break', methods: ['T-22'], area: 'concrete' }
+  ];
+
+  // LabTrak surfaces with no accredited method in this catalog (yet).
+  const UNMAPPED = [
+    { id: 'core_drill', title: 'Core drill session', reason: 'Field sampling / coring. No AASHTO CMT method in the R-18 catalog.' },
+    { id: 'mix_design', title: 'Concrete mix design', reason: 'Mix submittal, not a lab or field test.' },
+    { id: 'hand_sheet', title: 'Handwritten sheet intake', reason: 'Paper capture, not a test method.' },
+    { id: 'hotmix', title: 'Hot Mix hub (T-164 / T-30 / T-209 listed in copy)', reason: 'No LabTrak test form, and those methods are not in the R-18 catalog yet.' },
+    { id: 'chem', title: 'Chem Lab hub', reason: 'No LabTrak tests.' },
+    { id: 'precast', title: 'Pre-Cast hub / precast flag', reason: 'Placement flag on a concrete set, not a test.' },
+    { id: 'soil_sg', title: 'Soil specific gravity (T-100)', reason: 'Only a Gs input on the proctor form, not a T-100 test.' },
+    { id: 'agg_unit_weight', title: 'Aggregate unit weight (T-19)', reason: 'Catalog only; no LabTrak test form.' },
+    { id: 'agg_organic', title: 'Organic impurities in fine aggregate (T-21)', reason: 'Catalog only; no LabTrak test form.' },
+    { id: 'agg_sg_fine', title: 'Fine aggregate SG (T-84)', reason: 'Catalog only; no LabTrak test form.' },
+    { id: 'agg_sg_coarse', title: 'Coarse aggregate SG (T-85)', reason: 'Catalog only; no LabTrak test form.' },
+    { id: 'agg_moisture', title: 'Aggregate moisture (T-255)', reason: 'Catalog only; no LabTrak test form.' },
+    { id: 'concrete_air_volumetric', title: 'Air content volumetric (T-196)', reason: 'LabTrak air is the pressure method (T-152).' },
+    { id: 'sand_cone', title: 'Sand-cone density (T-191)', reason: 'LB-68 copy mentions sand cone; there is no sand-cone form. In-place density is nuclear (T-310).' },
+    { id: 'soil_prep', title: 'Dry preparation (R-58)', reason: 'Sample prep, not a LabTrak test with its own save.' }
+  ];
+
   function dayKey(value) {
     const m = String(value || '').match(/^(\d{4}-\d{2}-\d{2})/);
     return m ? m[1] : '';
@@ -162,6 +204,200 @@
     return hit.length ? hit : all;
   }
 
+  function uniqueIds(list) {
+    const out = [];
+    const seen = {};
+    (list || []).forEach(function (id) {
+      const k = String(id || '').trim();
+      if (!k || seen[k]) return;
+      seen[k] = true;
+      out.push(k);
+    });
+    return out;
+  }
+
+  function testById(id) {
+    const key = String(id || '').trim();
+    return LABTRAK_TESTS.find(function (t) { return t.id === key; }) || null;
+  }
+
+  function testTitle(test) {
+    const row = typeof test === 'string' ? testById(test) : test;
+    if (!row) return '';
+    const codes = (row.methods || []).join(', ');
+    return codes ? row.title + ' (' + codes + ')' : row.title;
+  }
+
+  function methodCodesForTests(testIds) {
+    const codes = [];
+    const seen = {};
+    (testIds || []).forEach(function (id) {
+      const t = testById(id);
+      (t && t.methods || []).forEach(function (code) {
+        const n = normalizeCode(code) || String(code || '').trim();
+        if (n && !seen[n]) {
+          seen[n] = true;
+          codes.push(n);
+        }
+      });
+    });
+    return codes;
+  }
+
+  function methodsForTests(methods, testIds) {
+    const byCode = {};
+    activeMethods(methods).forEach(function (m) {
+      const code = methodCodeOf(m);
+      if (code && !byCode[code]) byCode[code] = m;
+    });
+    const out = [];
+    const seen = {};
+    methodCodesForTests(testIds).forEach(function (code) {
+      const m = byCode[code];
+      const key = m ? (m.id || code) : '';
+      if (m && key && !seen[key]) {
+        seen[key] = true;
+        out.push(m);
+      }
+    });
+    return out;
+  }
+
+  function valuePresent(v) {
+    if (v == null || v === '') return false;
+    if (typeof v === 'number') return Number.isFinite(v);
+    if (typeof v === 'string') return v.trim().length > 0;
+    if (typeof v === 'boolean') return v;
+    if (Array.isArray(v)) return v.some(valuePresent);
+    if (typeof v === 'object') {
+      return Object.keys(v).some(function (k) {
+        if (k === 'r18_tests' || k === 'notes' || k === 'section_techs') return false;
+        return valuePresent(v[k]);
+      });
+    }
+    return false;
+  }
+
+  function parseObj(value) {
+    if (!value) return null;
+    if (typeof value === 'string') {
+      try { return JSON.parse(value); } catch (e) { return null; }
+    }
+    return typeof value === 'object' ? value : null;
+  }
+
+  function stampedTests(record) {
+    record = record || {};
+    const lab = parseObj(record.lab_data) || {};
+    const nuc = parseObj(record.nuclear_data) || {};
+    const den = parseObj(record.density_data) || {};
+    const bags = [record.r18_tests, lab.r18_tests, nuc.r18_tests, den.r18_tests];
+    const out = [];
+    bags.forEach(function (list) {
+      if (Array.isArray(list)) list.forEach(function (id) { out.push(id); });
+    });
+    return uniqueIds(out);
+  }
+
+  function specIsT180(value) {
+    return /T[\s\-]?180/i.test(String(value || ''));
+  }
+
+  function specIsT99(value) {
+    return /T[\s\-]?99/i.test(String(value || ''));
+  }
+
+  function densityRowsWork(den) {
+    return ((den && den.rows) || []).some(function (r) {
+      return valuePresent(r && (r.dry_density || r.moisture || r.density_no || r.dry_density_pt || r.gravel || r.corr_max));
+    });
+  }
+
+  function detectTestsFromData(record) {
+    record = record || {};
+    const lab = parseObj(record.lab_data) || record.lab || {};
+    const nuc = parseObj(record.nuclear_data) || {};
+    const den = parseObj(record.density_data) || {};
+    const fresh = record.fresh || {};
+    const ids = [];
+    const category = String(record.test_category || lab.test_category || '').toLowerCase();
+
+    if (valuePresent(lab.moisture)) ids.push('soil_moisture');
+    if (valuePresent(lab.liquid_limit)) ids.push('soil_liquid_limit');
+    if (valuePresent(lab.plastic_limit)) ids.push('soil_plastic_limit');
+    if (valuePresent(lab.organic)) ids.push('soil_organic');
+    if (valuePresent(lab.sieves) || valuePresent(lab.total_sample_wt) || valuePresent(lab.sieve_data)) {
+      if (category === 'aggregate' || valuePresent(lab.agg_type) || valuePresent(lab.sieve_data)) ids.push('agg_sieve');
+      else ids.push('soil_sieve');
+    }
+
+    if (valuePresent(nuc.wd1) || valuePresent(nuc.dd1) || valuePresent(nuc.m1) || valuePresent(nuc.serial) || valuePresent(nuc.density_no)) {
+      ids.push('field_nuclear');
+    }
+    if (valuePresent(nuc.N) || valuePresent(nuc.O) || valuePresent(nuc.K2) || valuePresent(nuc.R_calc)) {
+      ids.push('field_one_point');
+    }
+    if (valuePresent(nuc.G) || valuePresent(nuc.U) || valuePresent(nuc.M)) {
+      ids.push('field_gravel_correction');
+    }
+
+    if (densityRowsWork(den) || valuePresent(den.family)) {
+      if (specIsT180(den.method)) ids.push('field_proctor_t180');
+      else if (specIsT99(den.method) || valuePresent(den.method)) ids.push('field_proctor_t99');
+      ids.push('field_one_point');
+      if ((den.rows || []).some(function (r) { return valuePresent(r && (r.dry_density || r.density_no)); })) {
+        ids.push('field_nuclear');
+      }
+      if ((den.rows || []).some(function (r) { return valuePresent(r && (r.gravel || r.corr_max)); })) {
+        ids.push('field_gravel_correction');
+      }
+    }
+
+    const spec = record.spec || record.pr_spec || '';
+    if (Array.isArray(record.points) || valuePresent(record.maxDry) || specIsT99(spec) || specIsT180(spec)) {
+      if (specIsT180(spec)) ids.push('field_proctor_t180');
+      else if (specIsT99(spec) || (Array.isArray(record.points) && record.points.length)) ids.push('field_proctor_t99');
+      if (record.oversizeByRatio || (Number(record.pctOversize) > 0)) ids.push('field_gravel_correction');
+    }
+    if (Array.isArray(record.curves) && record.curves.length) ids.push('field_foc');
+
+    if (valuePresent(fresh.slump)) ids.push('concrete_slump');
+    if (valuePresent(fresh.air)) ids.push('concrete_air');
+    if (valuePresent(fresh.unitWeight) || valuePresent(fresh.unit_weight)) ids.push('concrete_unit_weight');
+    if (valuePresent(fresh.concTemp) || valuePresent(fresh.conc_temp)) ids.push('concrete_temp');
+    const cyls = record.cylinders;
+    if (Array.isArray(cyls) && cyls.length) {
+      ids.push('concrete_cylinders');
+      if (cyls.some(function (c) {
+        return valuePresent(c && (c.load || c.strength || c.breakLoad || c.brokenDate || c.broken_date || c.techBreak));
+      })) ids.push('concrete_break');
+    }
+
+    return uniqueIds(ids);
+  }
+
+  function detectTests(record) {
+    const fromData = detectTestsFromData(record);
+    if (fromData.length) return fromData;
+    return stampedTests(record);
+  }
+
+  function stampTestsOnLab(lab, extras) {
+    lab = lab || {};
+    lab.r18_tests = detectTests(Object.assign({ lab_data: lab }, extras || {}));
+    return lab;
+  }
+
+  function stampTestsOnRecord(record) {
+    record = record || {};
+    const ids = detectTests(record);
+    record.r18_tests = ids;
+    if (record.lab_data && typeof record.lab_data === 'object') record.lab_data.r18_tests = ids;
+    if (record.nuclear_data && typeof record.nuclear_data === 'object') record.nuclear_data.r18_tests = ids;
+    if (record.density_data && typeof record.density_data === 'object') record.density_data.r18_tests = ids;
+    return record;
+  }
+
   function recordsForMethod(method, trainings) {
     if (!method) return [];
     const id = String(method.id || '');
@@ -231,7 +467,12 @@
 
   function certRows(opts) {
     opts = opts || {};
-    const methods = methodsForReport(opts.methods, opts.report);
+    const testIds = (opts.testIds && opts.testIds.length)
+      ? uniqueIds(opts.testIds)
+      : detectTests(opts.record);
+    const methods = testIds.length
+      ? methodsForTests(opts.methods, testIds)
+      : methodsForReport(opts.methods, opts.report);
     const trainings = opts.trainings || [];
     const today = opts.today || todayKey();
     return methods.map(function (method) {
@@ -289,6 +530,8 @@
     KINDS: KINDS,
     RESULTS: RESULTS,
     SEED: SEED,
+    LABTRAK_TESTS: LABTRAK_TESTS,
+    UNMAPPED: UNMAPPED,
     dayKey: dayKey,
     todayKey: todayKey,
     datePast: datePast,
@@ -301,6 +544,14 @@
     reportKeysOf: reportKeysOf,
     activeMethods: activeMethods,
     methodsForReport: methodsForReport,
+    uniqueIds: uniqueIds,
+    testById: testById,
+    testTitle: testTitle,
+    methodCodesForTests: methodCodesForTests,
+    methodsForTests: methodsForTests,
+    detectTests: detectTests,
+    stampTestsOnLab: stampTestsOnLab,
+    stampTestsOnRecord: stampTestsOnRecord,
     recordsForMethod: recordsForMethod,
     unmatchedTrainings: unmatchedTrainings,
     recordKind: recordKind,

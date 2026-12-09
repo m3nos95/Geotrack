@@ -6073,6 +6073,8 @@ NOTIFY pgrst, 'reload schema';
 -- Training and Evals and the technician certification block on reports
 -- use this catalog (current / expired / missing), not a free-text notes list.
 -- Safe to run again. Existing rows are kept.
+-- LabTrak test assignment (soil sieve T-88, liquid limit T-89, plastic limit T-90,
+-- and the rest) lives in js/r18-methods.js as LABTRAK_TESTS. No extra table.
 
 CREATE TABLE IF NOT EXISTS public.r18_test_methods (
   id            TEXT PRIMARY KEY,
@@ -7871,8 +7873,8 @@ NOTIFY pgrst, 'reload schema';
         </p>
         <div class="fc-proctor-layout">
           <div class="card fc-proctor-list" id="fcProctorList"><div class="hub-empty">No proctors yet.</div></div>
-          <div class="card" id="fcProctorEditor">
-            <div class="card-title">Proctor Entry</div>
+          <div class="card" id="fcProctorEditor" data-r18-test="field_proctor_t99">
+            <div class="card-title">Proctor Entry (T-99 / T-180)</div>
             <div class="pr-lab-grid">
               <div class="form-group"><label>Name / ID</label><input type="text" id="pr_name" placeholder="Borrow A — Station 12+50"></div>
               <div class="form-group"><label>Contract</label><input type="text" id="pr_contract" placeholder="T201109502"></div>
@@ -7990,8 +7992,8 @@ NOTIFY pgrst, 'reload schema';
         </p>
         <div class="fc-proctor-layout">
           <div class="card fc-proctor-list" id="fcFocFamilyList"><div class="hub-empty">No families yet.</div></div>
-          <div class="card" id="fcFocFamilyDetail">
-            <div class="card-title" id="fcFocDetailTitle">Select or create a family</div>
+          <div class="card" id="fcFocFamilyDetail" data-r18-test="field_foc">
+            <div class="card-title" id="fcFocDetailTitle">Select or create a family (R-75)</div>
             <div class="form-grid" id="fcFocDetailMeta" style="display:none;margin-bottom:12px;">
               <div class="form-group"><label>Family name</label><input type="text" id="foc_name" onchange="fcFocSaveMeta()"></div>
               <div class="form-group"><label>Contract</label><input type="text" id="foc_contract" onchange="fcFocSaveMeta()"></div>
@@ -8854,8 +8856,8 @@ NOTIFY pgrst, 'reload schema';
 
         <!-- MANUAL DATA ENTRY -->
         <div id="manualModePanel">
-          <div class="card" data-lab-section="limits">
-            <div class="card-title">Atterberg Limits — Liquid Limit (T-89)</div>
+          <div class="card" data-lab-section="limits" data-r18-test="soil_liquid_limit">
+            <div class="card-title" data-r18-test-title>Atterberg Limits — Liquid Limit (T-89)</div>
             <div class="manual-grid five">
               <div class="mf"><label>Bottle No.</label><input type="text" id="m_ll_bottle" placeholder="B"></div>
               <div class="mf"><label>Wt. Wet Soil &amp; Bottle</label><input type="number" step="0.01" id="m_ll_wet" placeholder="30.68"></div>
@@ -8865,8 +8867,8 @@ NOTIFY pgrst, 'reload schema';
             </div>
           </div>
 
-          <div class="card" data-lab-section="limits">
-            <div class="card-title">Atterberg Limits — Plastic Limit (T-90)</div>
+          <div class="card" data-lab-section="limits" data-r18-test="soil_plastic_limit">
+            <div class="card-title" data-r18-test-title>Atterberg Limits — Plastic Limit (T-90)</div>
             <div class="manual-grid" style="grid-template-columns:repeat(4,1fr);">
               <div class="mf"><label>Bottle No.</label><input type="text" id="m_pl_bottle" placeholder="C"></div>
               <div class="mf"><label>Wt. Wet Soil &amp; Bottle</label><input type="number" step="0.01" id="m_pl_wet" placeholder="30.00"></div>
@@ -8875,8 +8877,8 @@ NOTIFY pgrst, 'reload schema';
             </div>
           </div>
 
-          <div class="card" data-lab-section="organic">
-            <div class="card-title">Organic Content (T-267)</div>
+          <div class="card" data-lab-section="organic" data-r18-test="soil_organic">
+            <div class="card-title" data-r18-test-title>Organic Content (T-267)</div>
             <div class="manual-grid" style="grid-template-columns:repeat(4,1fr);">
               <div class="mf"><label>Dish No.</label><input type="text" id="m_org_bottle" placeholder="3"></div>
               <div class="mf"><label>Pre-Ignition (Dish+Dry)</label><input type="number" step="0.01" id="m_org_pre" placeholder="30.21"></div>
@@ -8885,8 +8887,8 @@ NOTIFY pgrst, 'reload schema';
             </div>
           </div>
 
-          <div class="card" data-lab-section="grain_size">
-            <div class="card-title">Sieve Analysis</div>
+          <div class="card" data-lab-section="grain_size" data-r18-test="soil_sieve">
+            <div class="card-title" data-r18-test-title>Grain Size — Sieve Analysis (T-88)</div>
             <div class="manual-grid two" style="margin-bottom:14px;">
               <div class="mf"><label>Wt. of Total Sample (g)</label><input type="number" step="0.1" id="m_total_wt" placeholder="1026.7"></div>
               <div class="mf"><label>Wt. of Wash Sample (g)</label><input type="number" step="0.1" id="m_wash_wt" placeholder="114.3"></div>
@@ -8914,8 +8916,8 @@ NOTIFY pgrst, 'reload schema';
 
           <!-- Aggregate manual entry -->
           <div id="aggManualPanel">
-            <div class="card" data-lab-section="grain_size">
-              <div class="card-title">Sieve Weights — Cumulative Retained</div>
+            <div class="card" data-lab-section="grain_size" data-r18-test="agg_sieve">
+              <div class="card-title" data-r18-test-title>Grain Size — Sieve Weights (T-11, T-27)</div>
               <p style="color:var(--muted);font-size:11px;font-family:var(--mono);margin-bottom:14px;">
                 Enter cumulative retained weights. PAN weight = total sample (all retained + pan catch).
               </p>
@@ -9119,20 +9121,20 @@ NOTIFY pgrst, 'reload schema';
         <!-- Fresh Properties -->
         <div class="manual-section-title" style="margin-top:6px;">Fresh concrete</div>
         <div class="concrete-pair" data-guide="intake-fresh">
-          <div class="form-group">
-            <label>Slump (in)</label>
+          <div class="form-group" data-r18-test="concrete_slump">
+            <label data-r18-test-label>Slump (in) (T-119)</label>
             <input type="number" id="ci_slump" step="0.25" min="0" max="12" placeholder="4.5">
           </div>
-          <div class="form-group">
-            <label>Air (%)</label>
+          <div class="form-group" data-r18-test="concrete_air">
+            <label data-r18-test-label>Air (%) (T-152)</label>
             <input type="number" id="ci_air" step="0.1" min="0" max="20" placeholder="6.2">
           </div>
-          <div class="form-group">
-            <label>Unit weight (pcf)</label>
+          <div class="form-group" data-r18-test="concrete_unit_weight">
+            <label data-r18-test-label>Unit Weight (pcf) (T-121)</label>
             <input type="number" id="ci_unit_wt" step="0.1" min="100" max="180" placeholder="147.8">
           </div>
-          <div class="form-group">
-            <label>Concrete temp (°F)</label>
+          <div class="form-group" data-r18-test="concrete_temp">
+            <label data-r18-test-label>Concrete Temperature (°F) (T-309)</label>
             <input type="number" id="ci_conc_temp" step="1" min="40" max="120" placeholder="72">
           </div>
           <div class="form-group">
@@ -9142,8 +9144,8 @@ NOTIFY pgrst, 'reload schema';
         </div>
 
         <!-- Cylinder Setup -->
-        <div data-guide="intake-cylinders">
-        <div class="manual-section-title">Cylinders</div>
+        <div data-guide="intake-cylinders" data-r18-test="concrete_cylinders">
+        <div class="manual-section-title" data-r18-test-title>Making Cylinders (T-23)</div>
         <div class="form-grid" style="margin-bottom:14px;">
           <div class="form-group">
             <label>Cylinder Diameter</label>
@@ -9846,8 +9848,8 @@ NOTIFY pgrst, 'reload schema';
 
               <!-- Manual data entry -->
               <div id="sl_manual_panel">
-                <div class="card" data-lab-section="moisture">
-                  <div class="card-title">Moisture Content (T-265)</div>
+                <div class="card" data-lab-section="moisture" data-r18-test="soil_moisture">
+                  <div class="card-title" data-r18-test-title>Moisture Content (T-265)</div>
                   <div class="manual-grid" style="grid-template-columns:repeat(4,1fr);">
                     <div class="mf"><label>Tin No.</label><input type="text" id="sl_moist_tin" placeholder="M"></div>
                     <div class="mf"><label>Wt. Wet Soil &amp; Tin</label><input type="number" step="0.01" id="sl_moist_wet" placeholder="42.18"></div>
@@ -9859,8 +9861,8 @@ NOTIFY pgrst, 'reload schema';
                     <span class="hint">Moisture <strong id="sl_moist_pct" style="color:var(--text);font-weight:700;">—</strong></span>
                   </div>
                 </div>
-                <div class="card" data-lab-section="limits">
-                  <div class="card-title">Atterberg Limits — Liquid Limit (T-89)</div>
+                <div class="card" data-lab-section="limits" data-r18-test="soil_liquid_limit">
+                  <div class="card-title" data-r18-test-title>Atterberg Limits — Liquid Limit (T-89)</div>
                   <div class="manual-grid five">
                     <div class="mf"><label>Bottle No.</label><input type="text" id="sl_ll_bottle" placeholder="B"></div>
                     <div class="mf"><label>Wt. Wet Soil &amp; Bottle</label><input type="number" step="0.01" id="sl_ll_wet" placeholder="30.68"></div>
@@ -9869,8 +9871,8 @@ NOTIFY pgrst, 'reload schema';
                     <div class="mf"><label>Blows for Closure</label><input type="number" id="sl_ll_blows" placeholder="25"></div>
                   </div>
                 </div>
-                <div class="card" data-lab-section="limits">
-                  <div class="card-title">Atterberg Limits — Plastic Limit (T-90)</div>
+                <div class="card" data-lab-section="limits" data-r18-test="soil_plastic_limit">
+                  <div class="card-title" data-r18-test-title>Atterberg Limits — Plastic Limit (T-90)</div>
                   <div class="manual-grid" style="grid-template-columns:repeat(4,1fr);">
                     <div class="mf"><label>Bottle No.</label><input type="text" id="sl_pl_bottle" placeholder="C"></div>
                     <div class="mf"><label>Wt. Wet Soil &amp; Bottle</label><input type="number" step="0.01" id="sl_pl_wet" placeholder="30.00"></div>
@@ -9882,8 +9884,8 @@ NOTIFY pgrst, 'reload schema';
                     <span class="hint">Saves liquid limit and plastic limit. Your name is added to Testing By.</span>
                   </div>
                 </div>
-                <div class="card" data-lab-section="organic">
-                  <div class="card-title">Organic Content (T-267)</div>
+                <div class="card" data-lab-section="organic" data-r18-test="soil_organic">
+                  <div class="card-title" data-r18-test-title>Organic Content (T-267)</div>
                   <div class="manual-grid" style="grid-template-columns:repeat(4,1fr);">
                     <div class="mf"><label>Dish No.</label><input type="text" id="sl_org_bottle" placeholder="3"></div>
                     <div class="mf"><label>Pre-Ignition (Dish+Dry)</label><input type="number" step="0.01" id="sl_org_pre" placeholder="30.21"></div>
@@ -9891,8 +9893,8 @@ NOTIFY pgrst, 'reload schema';
                     <div class="mf"><label>Dish Tare</label><input type="number" step="0.01" id="sl_org_tare" placeholder="11.22"></div>
                   </div>
                 </div>
-                <div class="card" data-lab-section="grain_size">
-                  <div class="card-title">Grain Size — Sieve Analysis</div>
+                <div class="card" data-lab-section="grain_size" data-r18-test="soil_sieve">
+                  <div class="card-title" data-r18-test-title>Grain Size — Sieve Analysis (T-88)</div>
                   <div class="manual-grid two" style="margin-bottom:14px;">
                     <div class="mf"><label>Wt. of Total Sample (g)</label><input type="number" step="0.1" id="sl_total_wt" placeholder="1026.7"></div>
                     <div class="mf"><label>Wt. of Wash Sample (g)</label><input type="number" step="0.1" id="sl_wash_wt" placeholder="114.3"></div>
@@ -9918,8 +9920,8 @@ NOTIFY pgrst, 'reload schema';
             <div id="sl_agg_entry" style="display:none;">
               <!-- Aggregate manual entry -->
               <div id="sl_agg_manual_panel">
-                <div class="card" data-lab-section="grain_size">
-                  <div class="card-title">Grain Size — Sieve Weights</div>
+                <div class="card" data-lab-section="grain_size" data-r18-test="agg_sieve">
+                  <div class="card-title" data-r18-test-title>Grain Size — Sieve Weights (T-11, T-27)</div>
                   <p style="color:var(--muted);font-size:11px;font-family:var(--mono);margin-bottom:14px;">Enter cumulative retained weights. PAN = total sample weight.</p>
                   <div id="sl_agg_sieve_container">
                     <p style="color:var(--muted);font-family:var(--mono);font-size:11px;">Select a sample with an aggregate type to see sieve inputs.</p>
@@ -11336,6 +11338,7 @@ let scannedSample = null;
 // INIT
 // ══════════════════════════════════════════════
 window.addEventListener('DOMContentLoaded', () => {
+  if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();
   initAppSkin();
   initComfortMode();
   initConcreteGuidedMode();
@@ -26386,6 +26389,18 @@ function carIcon(name) {
   };
   return `<svg class="car-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ''}</svg>`;
 }
+function r18ApplyLabTrakTestTitles() {
+  const M = window.R18Methods;
+  if (!M || !M.testTitle) return;
+  document.querySelectorAll('[data-r18-test]').forEach(el => {
+    const t = M.testById(el.getAttribute('data-r18-test'));
+    if (!t) return;
+    const titleEl = el.querySelector('[data-r18-test-title]');
+    if (titleEl) titleEl.textContent = M.testTitle(t);
+    const labelEl = el.querySelector('[data-r18-test-label]');
+    if (labelEl) labelEl.textContent = M.testTitle(t);
+  });
+}
 function r18ComplianceBlock(techName, opts) {
   opts = opts || {};
   const coarse = !!opts.coarse;
@@ -26412,7 +26427,7 @@ function r18ComplianceBlock(techName, opts) {
   const M = window.R18Methods;
   const catalog = (pack.methods || []).filter(m => m && m.active !== false);
   const methodRows = (M && catalog.length)
-    ? M.certRows({ methods: catalog, trainings: certs, report: opts.report, today: r18TodayKey() })
+    ? M.certRows({ methods: catalog, trainings: certs, report: opts.report, record: opts.record, testIds: opts.testIds, today: r18TodayKey() })
     : [];
   const certRows = methodRows.length ? methodRows.map(r => ({
     name: r.name,
@@ -26581,7 +26596,7 @@ async function renderAggregateReport(sample, calc) {
         </div>
       </section>
     </div>
-    ${r18ComplianceBlock(r18SoilLabReporter(sample), { coarse: true, report: 'car' })}
+    ${r18ComplianceBlock(r18SoilLabReporter(sample), { coarse: true, report: 'car', record: sample })}
     <div class="car-sigs"><div><i></i><b>SOILS SUPERVISOR</b></div><div><i></i><b>GEOTECHNICAL ENGINEER</b></div></div>
     <div class="car-foot"><span>AASHTO T-11 / T-27 • Section ${r18Esc(section)}</span>${typeof ltThisQrHtml === 'function' ? ltThisQrHtml('lab', sample.id) : ''}<span>Generated: ${ddRptGenerated()}</span></div>
   </div>`;
@@ -26790,6 +26805,9 @@ async function saveNuclearAndGenerate() {
   const Q2=P2>0?30*P2:0;
   const R2=Q2>0&&K2_in>0?Q2/(1+K2_in/100):0;
   if (R2 > 0) nucData.R_calc = R2.toFixed(1);
+  if (typeof R18Methods !== 'undefined' && R18Methods.detectTests) {
+    nucData.r18_tests = R18Methods.detectTests({ nuclear_data: nucData });
+  }
 
   const tbl = currentNuclearSample._fc_table || 'samples';
   const { error } = await dbWrite(tbl, 'update', { nuclear_data: nucData }, currentNuclearSample.id);
@@ -26900,7 +26918,7 @@ async function renderNuclearReport(sample, d) {
         <tr style="background:#e8f4fd;"><td class="dd-rpt-lbl" style="font-size:9pt;">W &nbsp; % of Optimum Moisture (K/T×100)</td><td class="dd-rpt-num" style="font-size:11pt;font-weight:700;">${fc(W,1)}</td></tr>
       </table>
     </div>
-    ${r18ComplianceBlock(d.operator, { report: 'nuclear' })}
+    ${r18ComplianceBlock(d.operator, { report: 'nuclear', record: Object.assign({}, sample, { nuclear_data: d }) })}
     ${ddRptFooter(`DMF-68C (REV 5/2025) • TEST NO.: ${sample.test_no}`, typeof ltThisQrHtml === 'function' ? ltThisQrHtml('field', sample.id) : '')}
   `);
 
@@ -27162,7 +27180,7 @@ function collectDenData() {
       thick_req:       gv(`dr_thick_req_${i}`),
     });
   }
-  return {
+  const data = {
     agency:          gv('den_agency'),
     fa_project:      gv('den_fa_project'),
     contractor:      gv('den_contractor'),
@@ -27177,6 +27195,10 @@ function collectDenData() {
     reviewed_by:     gv('den_reviewed_by'),
     rows,
   };
+  if (typeof R18Methods !== 'undefined' && R18Methods.detectTests) {
+    data.r18_tests = R18Methods.detectTests({ density_data: data });
+  }
+  return data;
 }
 
 async function saveDensityAndGenerate() {
@@ -27284,7 +27306,7 @@ async function renderLB68(sample, d) {
       <div style="border-bottom:1px solid #bbb;min-height:20px;margin-bottom:6px;"></div>
       <div style="border-bottom:1px solid #bbb;min-height:20px;"></div>
     </div>
-    ${r18ComplianceBlock(d.tested_by, { report: 'density' })}
+    ${r18ComplianceBlock(d.tested_by, { report: 'density', record: Object.assign({}, sample, { density_data: d }) })}
     ${ddRptSignatures(['Construction Inspector', 'Field Control Supervisor', 'I.A. Supervisor'])}
     ${ddRptFooter(`LB-68 (6/12/2015) • TEST NO.: ${fv(sample.test_no)}`, typeof ltThisQrHtml === 'function' ? ltThisQrHtml('field', sample.id) : '')}
   `, { wide: true });
@@ -28163,7 +28185,7 @@ async function renderLB44(sample, labData, calc) {
       </div>
     </div>
     ${approvalHtml}
-    ${r18ComplianceBlock(r18SoilLabReporter(sample), { report: 'lb44' })}
+    ${r18ComplianceBlock(r18SoilLabReporter(sample), { report: 'lb44', record: sample })}
     <div class="lb44-sigs">
       <div class="sig-block"><div class="sig-line"></div><div class="sig-lbl">Soils Supervisor</div></div>
       <div class="sig-block"><div class="sig-line"></div><div class="sig-lbl">Geotechnical Engineer</div></div>
@@ -28480,6 +28502,9 @@ async function slPersistMergedSample(id, updates, dirtySections) {
     const fresh = read.data;
     const localLab = updates.lab_data != null ? updates.lab_data : fresh.lab_data;
     const merged = mergeLabSections(fresh.lab_data, localLab, dirtySections, techName);
+    if (typeof R18Methods !== 'undefined' && R18Methods.stampTestsOnLab) {
+      R18Methods.stampTestsOnLab(merged, { test_category: fresh.test_category });
+    }
     let body = pickSampleRowUpdates(Object.assign({}, updates, { lab_data: sanitizeForJsonb(merged) }));
     let query = db.from('samples').update(body).eq('id', id).select('*');
     const locked = attempt < 4 && !!fresh.updated_at;
@@ -33490,8 +33515,8 @@ function slClearEntry() {
   <!-- ── DMF-68C NUCLEAR DENSITY WORKSHEET OVERLAY ── -->
   <div class="edit-overlay" id="nuclearOverlay" style="background:rgba(0,0,0,0.95);">
     <div class="edit-panel" style="max-width:900px;">
-      <h2>DMF-68C — NUCLEAR DENSITY WORKSHEET</h2>
-      <p style="margin-bottom:16px;">One-Point Proctor / Nuclear Gauge Field Calculation — linked to sample <span id="nuc_testno" style="color:var(--accent2);font-weight:700;"></span></p>
+      <h2 data-r18-form="field_nuclear">DMF-68C — NUCLEAR DENSITY WORKSHEET (T-310)</h2>
+      <p style="margin-bottom:16px;">One-Point Proctor (T-272) / Nuclear Gauge (T-310) Field Calculation — linked to sample <span id="nuc_testno" style="color:var(--accent2);font-weight:700;"></span></p>
 
       <!-- Header -->
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px;">
@@ -33782,7 +33807,7 @@ function slClearEntry() {
   <!-- ── LB-68 DENSITY TEST OVERLAY ── -->
   <div class="edit-overlay" id="densityOverlay" style="background:rgba(0,0,0,0.92);">
     <div class="edit-panel" style="max-width:1100px;">
-      <h2>LB-68 — FIELD DENSITY TESTS</h2>
+      <h2 data-r18-form="field_nuclear">LB-68 — FIELD DENSITY TESTS (T-310 / T-272)</h2>
       <p>Summary of Field Density Tests — linked to sample <span id="den_testno" style="color:var(--accent2);font-weight:700;"></span></p>
 
       <!-- Header fields -->
@@ -34770,10 +34795,13 @@ function fcProctorDefaultMoldVolume(spec) {
 }
 
 function fcProctorOnSpecChange() {
-  const vol = fcProctorDefaultMoldVolume(document.getElementById('pr_spec')?.value);
+  const spec = document.getElementById('pr_spec')?.value;
+  const vol = fcProctorDefaultMoldVolume(spec);
   document.querySelectorAll('#pr_points_body .pr-vol').forEach(inp => {
     if (!inp.value) inp.value = String(vol);
   });
+  const editor = document.getElementById('fcProctorEditor');
+  if (editor) editor.setAttribute('data-r18-test', /T[\s\-]?180/i.test(spec || '') ? 'field_proctor_t180' : 'field_proctor_t99');
   fcProctorRecalc();
 }
 
@@ -35288,6 +35316,9 @@ function fcProctorSave(markComplete) {
     createdAt: row?.createdAt || now,
     updatedAt: now,
   };
+  if (typeof R18Methods !== 'undefined' && R18Methods.detectTests) {
+    payload.r18_tests = R18Methods.detectTests(payload);
+  }
   if (row) Object.assign(row, payload);
   else list.unshift(payload);
   fcSaveProctors(list);
@@ -35577,6 +35608,9 @@ function fcFocSaveMeta() {
   family.material = (document.getElementById('foc_material')?.value || '').trim();
   family.notes = (document.getElementById('foc_notes')?.value || '').trim();
   family.updatedAt = new Date().toISOString();
+  if (typeof R18Methods !== 'undefined' && R18Methods.detectTests) {
+    family.r18_tests = R18Methods.detectTests(family);
+  }
   fcSaveFamilies(families);
   fcRenderFocFamilyList();
 }
@@ -35601,6 +35635,9 @@ function fcFocAddSelectedProctor() {
     return;
   }
   fcFocLinkProctor(p.id, family.id);
+  if (typeof R18Methods !== 'undefined' && R18Methods.detectTests) {
+    family.r18_tests = R18Methods.detectTests(family);
+  }
   fcSaveFamilies(families);
   _fcFocEditId = family.id;
   fcRenderFocFamilyList();
@@ -41326,6 +41363,9 @@ async function submitConcreteIntake() {
     updatedAt: new Date().toISOString(),
     cylinders
   };
+  if (typeof R18Methods !== 'undefined' && R18Methods.detectTests) {
+    newSet.r18_tests = R18Methods.detectTests(newSet);
+  }
 
   if (offlineCreate) {
     if (!typedSetNo) delete newSet.setNo;
@@ -41697,6 +41737,9 @@ async function submitBreakEntry() {
   cyl.techBreak  = techBreak;
   cyl.brokenDate = breakDate;
   set.updatedAt = new Date().toISOString();
+  if (typeof R18Methods !== 'undefined' && R18Methods.detectTests) {
+    set.r18_tests = R18Methods.detectTests(set);
+  }
 
   saveConcreteSets(sets);
   const saved = await syncConcreteSetToCloud(set);
@@ -41943,7 +41986,7 @@ function renderDMF13(set) {
       <span><strong>Cylinder Size:</strong> ${set.cylDiam}" × ${set.cylDiam === 4 ? '8' : '12'}"</span>
     </div>
 
-    ${r18ComplianceBlock(set.sampledBy, { report: 'concrete' })}
+    ${r18ComplianceBlock(set.sampledBy, { report: 'concrete', record: set })}
     ${ddRptSignatures(['Sampled By', 'Contractor', 'Subcontractor', 'Job Inspector'], [set.sampledBy||'', '', '', ''])}
     ${ddRptFooter('DMF-13 (REV 12/2024) · Signature Acknowledges Test Results', typeof ltThisQrHtml === 'function' ? ltThisQrHtml('concrete', set.id) : '')}
   `, { concrete: 'dmf13' });
@@ -42173,7 +42216,7 @@ function renderDMP15(set) {
       </div>
     </div>
 
-    ${r18ComplianceBlock(set.sampledBy, { report: 'concrete' })}
+    ${r18ComplianceBlock(set.sampledBy, { report: 'concrete', record: set })}
     <div class="dmp15-sigs">
       <div class="sig-blk">
         <div style="font-size:7.5pt;color:#555;margin-bottom:2px;">REPORTED BY:</div>
@@ -42541,7 +42584,8 @@ function openR18() {
 
 
 
-<script src="js/r18-methods.js?v=20261209a"></script>
+<script src="js/r18-methods.js?v=20261209b"></script>
+<script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
 <script>
 /* ============================================================
    R-18 AASHTO COMPLIANCE MODULE — Supabase-backed
