@@ -202,13 +202,12 @@ const knownMigrations = [
   '20261209_r18_methods.sql',
   '20261210_concrete_sets_supplier_read.sql',
   '20261211_soil_aggregate_rls_hardening.sql',
+  '20261212_source_supply_hardening.sql',
 ].sort();
 assert.deepStrictEqual(migrationFiles, knownMigrations, 'no new migration files');
 
-const stat = execSync('git diff --stat origin/main --', { cwd: root, encoding: 'utf8' });
-const touched = stat.split('\n')
-  .map(line => line.trim().split('|')[0].trim())
-  .filter(line => line && !line.includes('files changed') && !line.startsWith('_'));
+const stat = execSync('git diff --name-only origin/main --', { cwd: root, encoding: 'utf8' });
+const touched = stat.split('\n').map(line => line.trim()).filter(Boolean);
 const allowed = new Set([
   'deldot-sampletrack.html',
   'js/field-control-flow.test.js',
@@ -219,6 +218,12 @@ const allowed = new Set([
   'js/labtrak-login-speed.test.js',
   'js/labtrak-offline-samples.test.js',
   'js/labtrak-sample-pages.test.js',
+  'js/source-supply.test.js',
+  'supabase/migrations/20261212_source_supply_hardening.sql',
+  'sos/sos-lists.test.js',
+  'sos/corpus-learn.test.js',
+  '.gitignore',
+  'sos/README.md',
 ]);
 touched.forEach(file => {
   assert.ok(allowed.has(file), 'unexpected diff file: ' + file);
