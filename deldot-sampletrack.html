@@ -27962,7 +27962,7 @@ function calculateSieve(d, nestId, atterberg) {
   results['0.375in'] = results.in38;
 
   const nest = typeof getSoilSieveNest === 'function' ? getSoilSieveNest(resolveSieveNestId(nestId, d)) : null;
-  const extraKeys = nest ? [].concat(nest.split1 || [], nest.split2 || []) : [];
+  const extraKeys = (nest ? [].concat(nest.split1 || [], nest.split2 || []) : []).concat(Object.keys(sieves || {}));
   extraKeys.forEach(function (key) {
     if (results[key]) return;
     const cum = soilSieveEntry(sieves, key);
@@ -28065,7 +28065,7 @@ function calculateSieveNoWashSplit(d, atterberg) {
   results['1in'] = results.in1;
   results['0.375in'] = results.in38;
   const nest = typeof getSoilSieveNest === 'function' ? getSoilSieveNest(d.soil_sieve_nest) : null;
-  const extraKeys = nest ? [].concat(nest.split1 || [], nest.split2 || []) : [];
+  const extraKeys = (nest ? [].concat(nest.split1 || [], nest.split2 || []) : []).concat(Object.keys(sieves || {}));
   extraKeys.forEach(function (key) {
     if (results[key]) return;
     const cum = soilSieveEntry(sieves, key);
@@ -28105,13 +28105,11 @@ function calculateSieveNoWashSplit(d, atterberg) {
 }
 
 function aashto(p200, p10, p40, ll, pi) {
-  // AASHTO M145 full classification
-  // p200, p40, p10 = % passing those sieves
-  // ll = liquid limit (numeric), pi = plasticity index (numeric)
-  // If ll/pi null (NV/NP), treat as 0 for classification purposes
+  // AASHTO M145. Missing LL/PI (NT / NP / not run) must not block a group:
+  // treat as nonplastic (0) and classify from grain size.
 
-  const LL = ll  != null ? ll  : 0;
-  const PI = pi  != null ? pi  : 0;
+  const LL = ll  != null && Number.isFinite(Number(ll)) ? Number(ll)  : 0;
+  const PI = pi  != null && Number.isFinite(Number(pi)) ? Number(pi)  : 0;
   const P200 = p200 != null ? p200 : 0;
   const P40  = p40  != null ? p40  : 100;
   const P10  = p10  != null ? p10  : 100;
@@ -30048,7 +30046,12 @@ function evalBorrowCriterion(c, metrics) {
   if (c.fixed === 'NA') return 'NA';
   if (c.fixed) return c.fixed;
   const val = metrics[c.metric];
-  if (val == null) return borrowCriterionHasLimits(c) ? 'NT' : 'NA';
+  if (val == null) {
+    // Skipped LL/PL/PI is NA on every borrow type (A–F): they did not run the
+    // limit, so it does not fail or incomplete the type. Sieve still decides.
+    if (isAtterbergBorrowMetric(c.metric)) return 'NA';
+    return borrowCriterionHasLimits(c) ? 'NT' : 'NA';
+  }
   if (c.min != null && val < c.min) return 'FAIL';
   if (c.max != null && val > c.max) return 'FAIL';
   return 'PASS';

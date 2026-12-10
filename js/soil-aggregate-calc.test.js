@@ -130,6 +130,19 @@ assert.strictEqual(parseFloat(hand.results.no40.pctPass).toFixed(1), '47.9');
 assert.strictEqual(parseFloat(hand.results.no200.pctPass).toFixed(1), '21.2');
 assert.ok(hand.classification && hand.classification.indexOf('A-') === 0);
 
+const noAtterberg = ctx.calculateSieve({
+  total_sample_wt: 1000,
+  wash_sample_wt: 500,
+  sieves: {
+    '2in': 0, '1in': 50, '0.375in': 120, 'no4': 180, 'no10': 270,
+    'no40': 171.91780821917808,
+    'no200': 354.7945205479452,
+  },
+});
+assert.ok(noAtterberg.classification && noAtterberg.classification.indexOf('A-') === 0, 'AASHTO still classifies with no LL/PL');
+assert.ok(ctx.aashto(21.2, 73, 47.9, null, null).indexOf('A-') === 0);
+assert.ok(ctx.aashto(55, 100, 90, null, null).indexOf('A-4') === 0);
+
 // ── calculateAggregate ─────────────────────────────────────────
 const pass67 = ctx.calculateAggregate({
   pan_weight: 1000,
@@ -219,12 +232,10 @@ const ntCalc = ctx.calculateSieve({
   sieves: { '2in': 0, '1in': 10, '0.375in': 20, 'no4': 30, 'no10': 40, 'no40': 10, 'no200': 20 },
 });
 const scored = ctx.scoreBorrow(ntCalc, null, null);
-assert.ok(!scored.A.passes, 'Type A requires LL/PI — NT must not pass');
-assert.ok(!scored.B.passes, 'Type B requires LL/PI — NT must not pass');
-assert.ok(!scored.F.passes, 'Type F requires LL/PI — NT must not pass');
-assert.ok(scored.A.incomplete || scored.A.fails);
-assert.ok(scored.F.incomplete, 'Type F with blank LL/PI is incomplete');
-assert.ok(!ctx.borrowSpecRequiresAtterberg(ctx.SOIL_BORROW_SPECS.C), 'Type C spec does not require Atterberg');
+assert.ok(!scored.A.passes, 'Type A still fails when #200 is out of spec even if Atterberg is NA');
+assert.ok(scored.A.criteria.filter(c => c.name === 'Liquid Limit' || c.name === 'Plast. Index').every(c => c.chk === 'NA'));
+assert.ok(scored.F.passes, 'Type F: blank LL/PI is NA; remaining criteria are fixed PASS');
+assert.ok(!scored.F.incomplete);
 
 const cSievePass = ctx.calculateSieve({
   total_sample_wt: 1000,
@@ -233,19 +244,21 @@ const cSievePass = ctx.calculateSieve({
     '2in': 0, '1in': 50, '0.375in': 120, 'no4': 180, 'no10': 270,
     'no40': 171.91780821917808,
     'no200': 354.7945205479452,
+    '2.5in': 0,
   },
 });
 const cScored = ctx.scoreBorrow(cSievePass, null, null);
-assert.ok(cScored.C.passes, 'Type C: sieve meets and blank LL/PL is NA, not incomplete');
+assert.ok(cScored.C.passes, 'Type C: sieve meets and blank LL/PL is NA');
 assert.ok(!cScored.C.incomplete);
-assert.ok(!cScored.C.fails);
-assert.ok(cScored.C.criteria.every(c => c.chk === 'PASS' || c.chk === 'NA'));
-assert.ok(!cScored.C.criteria.some(c => c.chk === 'NT'));
-assert.ok(!cScored.A.passes, 'Type A still requires LL/PI when Atterberg was not run');
+assert.ok(cScored.A.passes, 'Type A: sieve meets (#200 and 2.5") and blank LL/PL is NA, not incomplete');
+assert.ok(!cScored.A.incomplete);
+assert.ok(!cScored.A.fails);
+assert.ok(cScored.A.criteria.every(c => c.chk === 'PASS' || c.chk === 'NA'));
+assert.ok(!cScored.A.criteria.some(c => c.chk === 'NT'));
 const cMat = ctx.autoConforms('Borrow C', cScored);
 assert.strictEqual(cMat.conforms, 'yes');
 const aMat = ctx.autoConforms('Type A', cScored);
-assert.strictEqual(aMat.conforms, 'pending');
+assert.strictEqual(aMat.conforms, 'yes');
 
 const pendingMat = ctx.autoConforms('Subgrade', scored);
 assert.strictEqual(pendingMat.conforms, 'pending');

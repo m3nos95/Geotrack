@@ -3339,10 +3339,11 @@ function renderPSDChart(s){
   return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;border-radius:6px;border:1px solid #273550;display:block;margin-bottom:12px;">${g}</svg>`;
 }
 
-/* AASHTO M-145 full classification with GI (ported from v11) */
+/* AASHTO M-145. Missing LL/PI (not run / NP) must not block a group —
+   treat as nonplastic (0) and classify from grain size. */
 function aashto(p200, p10, p40, ll, pi){
-  const LL = ll != null && !isNaN(ll) ? parseFloat(ll) : 0;
-  const PI = pi != null && !isNaN(pi) ? parseFloat(pi) : 0;
+  const LL = ll != null && ll !== 'NV' && !isNaN(parseFloat(ll)) ? parseFloat(ll) : 0;
+  const PI = pi != null && pi !== 'NP' && pi !== 'NV' && !isNaN(parseFloat(pi)) ? parseFloat(pi) : 0;
   const P200 = p200 != null && !isNaN(p200) ? parseFloat(p200) : 0;
   const P40  = p40  != null && !isNaN(p40)  ? parseFloat(p40)  : 100;
   const P10  = p10  != null && !isNaN(p10)  ? parseFloat(p10)  : 100;
@@ -3378,9 +3379,13 @@ function uscsClassification(data){
   const fines = parseFloat(data.fines)||0;
   const gravel = parseFloat(data.gravel)||0;
   const sand = (parseFloat(data.coarseSand)||0) + (parseFloat(data.fineSand)||0);
-  const ll = data.ll != null && data.ll !== 'NV' ? parseFloat(data.ll) : null;
+  const nonPlastic = !!(data.nonPlastic || data.pi === 'NP' || data.pl === 'NP');
+  const ll = data.ll != null && data.ll !== 'NV' && data.ll !== '' ? parseFloat(data.ll) : null;
   let pi = null;
-  if(data.pi != null && data.pi !== 'NP') pi = parseFloat(data.pi);
+  if(!nonPlastic && data.pi != null && data.pi !== 'NP' && data.pi !== 'NV' && data.pi !== '') {
+    const n = parseFloat(data.pi);
+    if(!isNaN(n)) pi = n;
+  }
   const Cu = parseFloat(data.Cu);
   const Cc = parseFloat(data.Cc);
 
@@ -3388,7 +3393,10 @@ function uscsClassification(data){
   const isClayey = (pi!=null && aLine!=null) ? pi >= aLine : false;
 
   if(fines >= 50){
-    if(ll == null || pi == null) return {symbol:'ML/CL', description:'Fine-grained soil'};
+    if(ll == null || pi == null) {
+      if(nonPlastic) return {symbol:'ML', description:'Silt (nonplastic)'};
+      return {symbol:'ML/CL', description:'Fine-grained soil'};
+    }
     if(ll < 50){
       return isClayey
         ? {symbol:'CL', description:'Lean clay'}
@@ -3625,10 +3633,16 @@ function processSample(s){
   s.coarse_sand = sv.coarseSand;
   s.fine_sand = sv.fineSand;
   s.fines = sv.fines;
-  // AASHTO (auto)
+  // Hydrometer (T-88) then D-values so USCS can use Cu/Cc
+  const pctPassSep = sv.hasData ? sv.pctPass10 : 100;
+  s.hyd_calc = s.hyd_inputs ? calcHydrometer(s.hyd_inputs, pctPassSep) : { readings:[], hasData:false };
+  const dvals = computeDValues(sv.hasData ? sv : null, s.hyd_calc.hasData ? s.hyd_calc : null);
+  s.D85 = dvals.D85; s.D60 = dvals.D60; s.D30 = dvals.D30; s.D10 = dvals.D10;
+  s.Cu  = dvals.Cu;  s.Cc  = dvals.Cc;
+  // AASHTO + USCS from whatever exists — missing LL/PL does not skip classify
+  const llN = (s.ll === 'NV' || s.ll == null || s.ll === '') ? null : parseFloat(s.ll);
+  const piN = (s.pi === 'NP' || s.pi == null || s.pi === '') ? null : parseFloat(s.pi);
   if(sv.hasData){
-    const llN = (s.ll === 'NV' || s.ll == null) ? null : parseFloat(s.ll);
-    const piN = (s.pi === 'NP' || s.pi == null) ? null : parseFloat(s.pi);
     s.aashto_calc = aashto(sv.pctPass200, sv.pctPass10, sv.pctPass40, llN, piN);
     if(!s.aashto_override) s.aashto = s.aashto_calc.full;
     else s.aashto = s.aashto_override;
@@ -3638,7 +3652,8 @@ function processSample(s){
       coarseSand: sv.coarseSand,
       fineSand: sv.fineSand,
       ll: llN,
-      pi: piN,
+      pi: s.pi === 'NP' ? 'NP' : piN,
+      nonPlastic: s.pi === 'NP' || (s.pl_inputs && s.pl_inputs.np),
       Cu: s.Cu,
       Cc: s.Cc
     });
@@ -3649,13 +3664,6 @@ function processSample(s){
     s.uscs_calc = null;
     s.uscs = '';
   }
-  // Hydrometer (T-88)
-  const pctPassSep = sv.hasData ? sv.pctPass10 : 100;
-  s.hyd_calc = s.hyd_inputs ? calcHydrometer(s.hyd_inputs, pctPassSep) : { readings:[], hasData:false };
-  // D-values from combined sieve + hydrometer
-  const dvals = computeDValues(sv.hasData ? sv : null, s.hyd_calc.hasData ? s.hyd_calc : null);
-  s.D85 = dvals.D85; s.D60 = dvals.D60; s.D30 = dvals.D30; s.D10 = dvals.D10;
-  s.Cu  = dvals.Cu;  s.Cc  = dvals.Cc;
   // N-value
   const nAuto = computeN(s.blows);
   const soft = isSoftDrive(s.blows);
