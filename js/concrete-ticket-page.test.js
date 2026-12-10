@@ -48,7 +48,7 @@ assert.strictEqual(inlined, sql, 'Settings copy must match the migration file');
 assert.ok(html.includes('copyTicketSql()'));
 assert.ok(html.includes('Copy ticket SQL'));
 
-assert.ok(html.includes("APP_BUILD = '2026.12.10-eticket-fix2'"));
+assert.ok(html.includes("APP_BUILD = '2026.12.11-fieldflow1'"));
 assert.ok(html.includes("BORELOG_BUILD = '2026.12.09-drive'"));
 assert.ok(html.includes('js/concrete-ticket.js?v=20261210a'));
 assert.ok(html.includes('js/concrete-ticket-page.js?v=20261210b'));

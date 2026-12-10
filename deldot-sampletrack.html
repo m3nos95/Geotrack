@@ -9691,25 +9691,33 @@ NOTIFY pgrst, 'reload schema';
         </button>
       </div>
 
-      <!-- ══ SESSION BANNER (active session indicator) ══ -->
+      <div id="fc_status_line" class="fc-status-line" data-guide="fc-status-line">
+        <span id="fc_status_dot" class="fc-status-dot" aria-hidden="true"></span>
+        <span id="fc_status_sync">Online</span>
+      </div>
+
+      <!-- ══ SESSION BANNER (active test indicator) ══ -->
       <div id="fc_session_banner" data-guide="fc-session-banner" style="display:none;background:linear-gradient(135deg,rgba(196,124,42,0.13),rgba(196,124,42,0.04));border:1px solid rgba(196,124,42,0.42);border-radius:10px;padding:12px 16px;margin-bottom:16px;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:12px;">
           <div style="width:9px;height:9px;border-radius:50%;background:#e09848;flex-shrink:0;animation:pulse-amber 1.5s infinite;"></div>
           <div>
-            <div style="font-family:var(--mono);font-size:8px;letter-spacing:1.5px;color:var(--muted);margin-bottom:2px;">ACTIVE TEST SESSION</div>
+            <div style="font-family:var(--sans);font-size:13px;letter-spacing:0.4px;color:var(--muted);margin-bottom:2px;">ACTIVE TEST</div>
             <div style="font-family:var(--mono);font-size:20px;font-weight:700;background:var(--metal-gold);background-size:200% auto;-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:1px;filter:drop-shadow(0 0 6px rgba(232,168,74,0.4));" id="fc_session_testno">—</div>
           </div>
-          <div id="fc_session_meta" style="font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.7;padding-left:12px;border-left:1px solid var(--border);"></div>
+          <div id="fc_session_meta" style="font-family:var(--sans);font-size:13px;color:var(--muted);line-height:1.7;padding-left:12px;border-left:1px solid var(--border);"></div>
         </div>
         <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
           <div id="fc_session_checklist" style="display:flex;gap:6px;margin-right:8px;"></div>
-          <button onclick="clearFC_Session()" style="background:transparent;border:1px solid var(--border);color:var(--muted);padding:5px 10px;border-radius:var(--radius-sm);font-family:var(--mono);font-size:9px;cursor:pointer;letter-spacing:1px;" title="End this test session">✕ END SESSION</button>
+          <button onclick="clearFC_Session()" style="background:transparent;border:1px solid var(--border);color:var(--muted);padding:8px 12px;border-radius:var(--radius-sm);font-family:var(--sans);font-size:13px;cursor:pointer;" title="End this test">✕ END TEST</button>
         </div>
+      </div>
+      <div id="fc_module_test_link" class="fc-module-test-link" style="display:none;margin:0 0 14px;">
+        <button type="button" class="btn btn-ghost" onclick="fcSetModuleMode('event')">Test <span id="fc_module_test_no"></span> in progress — back</button>
       </div>
 
       <!-- ══ MODULE MODE: Field Event / Proctor / Family of Curves ══ -->
       <div class="lab-mode-tabs" id="fcModuleModeTabs" data-guide="fc-modules" style="margin-bottom:16px;">
-        <button type="button" class="lab-mode-tab active" id="fcmode-event" onclick="fcSetModuleMode('event')">⚡ FIELD EVENT</button>
+        <button type="button" class="lab-mode-tab active" id="fcmode-event" onclick="fcSetModuleMode('event')">⚡ FIELD TEST</button>
         <button type="button" class="lab-mode-tab" id="fcmode-proctor" onclick="fcSetModuleMode('proctor')">Proctor</button>
         <button type="button" class="lab-mode-tab" id="fcmode-foc" onclick="fcSetModuleMode('foc')">Family of curves</button>
         <button type="button" class="lab-mode-tab" id="fcmode-core" onclick="fcSetModuleMode('core')"><span class="fc-core-icon fc-core-icon--sm" aria-hidden="true"><img src="docs/r18-reference/core-drill-icon-128.png" alt=""></span> Core drill</button>
@@ -10039,48 +10047,35 @@ NOTIFY pgrst, 'reload schema';
 
       </div>
 
-      <!-- ══ STATE A: NO ACTIVE SESSION ══ -->
+      <!-- ══ STATE A: NO ACTIVE TEST ══ -->
       <div id="fc_start_state" data-tour="field-start">
 
-        <!-- Test Number Tracker — soil/aggregate counters across all users -->
-        <div class="card" style="border:1px solid rgba(196,124,42,0.3);background:linear-gradient(135deg,rgba(196,124,42,0.06),rgba(196,124,42,0.02));margin-bottom:14px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-            <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);">TEST NUMBER TRACKER · ALL TECHS</div>
-            <button type="button" onclick="loadFCStartTracker()" style="background:transparent;border:1px solid var(--border);color:var(--muted);padding:4px 10px;border-radius:4px;cursor:pointer;font-family:var(--mono);font-size:9px;letter-spacing:1px;">↻ REFRESH</button>
+        <div id="fc_todays_job" class="fc-job-bar" style="display:none;">
+          <div>
+            <div class="fc-job-kicker">Today's job</div>
+            <div id="fc_todays_job_label" class="fc-job-label"></div>
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-            <div style="background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px 14px;">
-              <div style="font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:1.2px;margin-bottom:6px;">● SOIL (FY)</div>
-              <div style="display:flex;align-items:baseline;gap:8px;">
-                <div style="font-family:var(--mono);font-size:22px;font-weight:700;color:var(--accent2);" id="fc_last_soil">—</div>
-                <div style="font-family:var(--mono);font-size:10px;color:var(--muted);">last used</div>
-              </div>
-              <div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:4px;line-height:1.4;" id="fc_soil_period">Loading…</div>
-            </div>
-            <div style="background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px 14px;">
-              <div style="font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:1.2px;margin-bottom:6px;">◆ AGGREGATE (CY)</div>
-              <div style="display:flex;align-items:baseline;gap:8px;">
-                <div style="font-family:var(--mono);font-size:22px;font-weight:700;color:var(--gold);" id="fc_last_agg">—</div>
-                <div style="font-family:var(--mono);font-size:10px;color:var(--muted);">last used</div>
-              </div>
-              <div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:4px;line-height:1.4;" id="fc_agg_period">Loading…</div>
-            </div>
-          </div>
+          <button type="button" class="btn btn-ghost" onclick="fcChangeJob()">Change job</button>
         </div>
 
-        <div class="lt-drafts-card" id="fc_offline_drafts" hidden>
+        <div id="fc_tracker_chip" class="fc-tracker-chip">
+          Next no. soil <span id="fc_last_soil">—</span> · agg <span id="fc_last_agg">—</span>
+          <span id="fc_soil_period" style="display:none;"></span>
+          <span id="fc_agg_period" style="display:none;"></span>
+        </div>
+
+        <div class="lt-drafts-card fc-offline-bar" id="fc_offline_drafts" hidden>
           <h3>Waiting to push</h3>
           <p>Saved on this device only. Other logins do not see these until they land in the lab database. Type the sample number so you can tell drafts apart.</p>
           <div id="fc_offline_drafts_list"></div>
         </div>
+        <div id="fc_offline_empty" class="fc-offline-thin">No drafts waiting to sync</div>
 
-        <!-- ── START NEW TEST — Intent Picker + Header (Option B) ── -->
+        <!-- ── START NEW TEST — Intent + Header ── -->
         <div class="card" style="border:1px solid var(--border);background:var(--panel);">
-          <div class="card-title" style="color:var(--accent2);">⚡ Start New Field Event</div>
+          <div class="card-title" style="color:var(--accent2);">⚡ Start New Test</div>
 
-          <!-- STEP 1: Intent -->
           <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px;">STEP 1 — WHAT ARE YOU DOING?</div>
-          <!-- Last-used hint — hidden until prefs restore runs -->
           <div id="fc_intent_last_hint" style="display:none;font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:8px;padding:4px 10px;background:rgba(255,255,255,0.03);border-radius:6px;border:1px solid var(--border);"></div>
 
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:20px;" id="fc_intent_grid" data-guide="fc-intent">
@@ -10093,7 +10088,7 @@ NOTIFY pgrst, 'reload schema';
             <button id="fc_intent_lab" onclick="fcSetIntent('lab')"
               style="background:var(--panel);border:2px solid var(--border);border-radius:10px;padding:12px 8px;cursor:pointer;text-align:center;transition:all 0.15s;">
               <div style="font-size:22px;margin-bottom:6px;">🧪</div>
-              <div style="font-family:var(--mono);font-size:9px;font-weight:700;color:var(--text);letter-spacing:1px;">LAB SAMPLE</div>
+              <div style="font-family:var(--mono);font-size:9px;font-weight:700;color:var(--text);letter-spacing:1px;">LAB BAG</div>
               <div style="font-family:var(--mono);font-size:8px;color:var(--muted);margin-top:3px;line-height:1.4;">Bag only — no gauge</div>
             </button>
             <button id="fc_intent_both" onclick="fcSetIntent('both')"
@@ -10104,7 +10099,6 @@ NOTIFY pgrst, 'reload schema';
             </button>
           </div>
 
-          <!-- STEP 2: Test Category + Test No. -->
           <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px;">STEP 2 — CATEGORY &amp; TEST NO.</div>
           <div class="form-grid" style="margin-bottom:16px;" data-guide="fc-header">
             <div class="form-group">
@@ -10124,12 +10118,16 @@ NOTIFY pgrst, 'reload schema';
             </div>
           </div>
 
-          <!-- STEP 3: Header — contract, location, tech, date (collected up front) -->
-          <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px;">STEP 3 — FIELD HEADER</div>
+          <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px;">STEP 3 — TEST HEADER</div>
           <div class="form-grid" style="margin-bottom:8px;" data-guide="fc-header-fields">
-            <div class="form-group">
+            <div class="form-group" style="position:relative;">
               <label>Contract No.</label>
-              <input type="text" id="fc_s_contract" class="form-input" placeholder="T201109502" autocomplete="off">
+              <input type="text" id="fc_s_contract" class="form-input" placeholder="T201109502" autocomplete="off"
+                oninput="fcProjectSearch(this.value, 'fcStartProjectDropdown')"
+                onblur="setTimeout(()=>{const d=document.getElementById('fcStartProjectDropdown'); if(d) d.style.display='none';},200)">
+              <div id="fcStartProjectDropdown" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:999;
+                background:var(--panel);border:1px solid var(--border);border-radius:0 0 var(--radius) var(--radius);
+                max-height:220px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,0.5);"></div>
             </div>
             <div class="form-group">
               <label>Road / Location</label>
@@ -10148,65 +10146,48 @@ NOTIFY pgrst, 'reload schema';
               <input type="text" id="fc_s_road" class="form-input" placeholder="SR-1" autocomplete="off">
             </div>
             <div class="form-group">
+              <label>F.A. Project</label>
+              <input type="text" id="fc_s_fa_project" class="form-input" placeholder="FSTP-K029(67)" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label>Contractor</label>
+              <input type="text" id="fc_s_contractor" class="form-input" placeholder="Alan Myers" autocomplete="off">
+            </div>
+            <div class="form-group">
               <label>Date</label>
               <input type="date" id="fc_s_date" class="form-input">
             </div>
           </div>
 
-          <!-- Hidden intent field read by startFC_Session -->
           <input type="hidden" id="fc_s_intent" value="">
 
           <div class="btn-row" style="margin-top:14px;" data-guide="fc-start">
-            <button class="btn btn-success" style="font-size:13px;padding:12px 28px;letter-spacing:1.5px;" onclick="startFC_Session()">⚡ START FIELD EVENT</button>
+            <button class="btn btn-success" style="font-size:13px;padding:12px 28px;letter-spacing:1.5px;" onclick="startFC_Session()">⚡ START TEST</button>
           </div>
         </div>
 
-        <div class="card hs-sheet-card" style="margin-top:14px;">
-          <div class="card-title">Handwritten sheets</div>
-          <p class="hs-sheet-copy">Print a soil sheet or an aggregate sheet. Both have a contract number box and a sample number box. Each sheet only has the fields that type uses. Fill one value in each box, then photograph that sheet. Nothing becomes a sample until you confirm the read.</p>
-          <div class="btn-row">
-            <button type="button" class="btn btn-primary" onclick="hsPrintSheet('soil')">Print soil sheet</button>
-            <button type="button" class="btn btn-primary" onclick="hsPhotograph('soil')">Photograph soil sheet</button>
-          </div>
-          <div class="hs-sheet-status" data-hs-status="soil"></div>
-          <div class="btn-row" style="margin-top:10px;">
-            <button type="button" class="btn btn-primary" onclick="hsPrintSheet('aggregate')">Print aggregate sheet</button>
-            <button type="button" class="btn btn-primary" onclick="hsPhotograph('aggregate')">Photograph aggregate sheet</button>
-          </div>
-          <div class="hs-sheet-status" data-hs-status="aggregate"></div>
-        </div>
-
-        <!-- Lab sample arrival -->
-        <div class="card" style="margin-top:14px;border:1px solid rgba(52,211,153,0.35);background:linear-gradient(135deg,rgba(52,211,153,0.08),rgba(52,211,153,0.02));cursor:pointer;" onclick="switchView('labarrival')" data-tour="fc-lab-arrival">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-            <div>
-              <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:#34d399;margin-bottom:6px;">LAB INTAKE</div>
-              <div style="font-family:var(--display);font-size:14px;font-weight:700;color:var(--text);">📦 Scan Sample Arrival</div>
-              <div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:6px;line-height:1.5;">Log when field samples are delivered to the lab — stamps date received and audit history.</div>
+        <!-- Open tests — resume, in-progress, and closed density -->
+        <div class="card" style="margin-top:14px;" id="fc_open_sessions_card" data-guide="fc-sessions">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <div style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--text);">Open tests</div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button type="button" id="fc_open_filter_mine" class="btn btn-ghost" onclick="fcSetOpenTestsFilter('mine')">Mine + today</button>
+              <button type="button" id="fc_open_filter_all" class="btn btn-ghost" onclick="fcSetOpenTestsFilter('all')">Show all</button>
+              <button type="button" onclick="loadOpenFieldSessions()" style="background:transparent;border:1px solid var(--border);color:var(--muted);padding:3px 8px;border-radius:4px;font-family:var(--mono);font-size:8px;cursor:pointer;">↻</button>
             </div>
-            <button type="button" class="btn btn-success" style="font-size:11px;padding:10px 18px;letter-spacing:1px;flex-shrink:0;" onclick="event.stopPropagation();switchView('labarrival')">OPEN SCANNER →</button>
           </div>
-        </div>
-
-        <!-- Resume Existing Test -->
-        <div class="card" style="margin-top:14px;">
-          <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);margin-bottom:12px;">RESUME EXISTING TEST</div>
-          <p style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-bottom:12px;line-height:1.6;">
-            Session data lost? Enter a test number to resume working on an existing record.
-          </p>
-          <div style="display:flex;gap:8px;">
-            <input type="text" id="fc_resume_testno" class="form-input" placeholder="e.g. 1143" style="flex:1;">
+          <div style="display:flex;gap:8px;margin-bottom:10px;">
+            <input type="text" id="fc_resume_testno" class="form-input" placeholder="Search or type a test no. to resume" style="flex:1;"
+              oninput="fcFilterOpenTests()" onkeydown="if(event.key==='Enter'){event.preventDefault();fcResumeSession();}">
             <button class="btn btn-primary" onclick="fcResumeSession()">OPEN →</button>
           </div>
+          <div id="fc_open_sessions_list" style="font-family:var(--sans);font-size:13px;color:var(--muted);">Loading…</div>
         </div>
 
-        <!-- Open field sessions (in progress) -->
-        <div class="card" style="margin-top:14px;" id="fc_open_sessions_card" data-guide="fc-sessions">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-            <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);">OPEN FIELD SESSIONS</div>
-            <button type="button" onclick="loadOpenFieldSessions()" style="background:transparent;border:1px solid var(--border);color:var(--muted);padding:3px 8px;border-radius:4px;font-family:var(--mono);font-size:8px;cursor:pointer;">↻</button>
-          </div>
-          <div id="fc_open_sessions_list" style="font-family:var(--mono);font-size:10px;color:var(--muted);">Loading…</div>
+        <div id="fc_density_records" style="display:none;">
+          <input type="hidden" id="fdr_filter_contract">
+          <input type="hidden" id="fdr_filter_date">
+          <div id="fdr_list"></div>
         </div>
 
       </div><!-- end fc_start_state -->
@@ -10214,49 +10195,29 @@ NOTIFY pgrst, 'reload schema';
       <!-- ══ STATE B: ACTIVE SESSION — WORKFLOW TABS ══ -->
       <div id="fc_active_state" style="display:none;">
 
-        <!-- Intent indicator — shown during active session -->
-        <div id="fc_intent_badge" style="display:none;margin-bottom:12px;font-family:var(--mono);font-size:9px;letter-spacing:1.2px;color:var(--accent2);background:rgba(196,124,42,0.08);border:1px solid rgba(196,124,42,0.25);border-radius:6px;padding:5px 12px;"></div>
+        <div id="fc_intent_badge" style="display:none;margin-bottom:12px;font-family:var(--sans);font-size:13px;letter-spacing:0.2px;color:var(--accent2);background:rgba(196,124,42,0.08);border:1px solid rgba(196,124,42,0.25);border-radius:6px;padding:8px 12px;"></div>
 
-        <!-- Tab bar — checklist style, no forced sequence -->
-        <div class="lab-mode-tabs" style="margin-bottom:20px;" data-guide="fc-tabs">
-          <button class="lab-mode-tab active" id="fctab-lb68"   onclick="switchFCTab('lb68')">⚖️ LB-68</button>
-          <button class="lab-mode-tab"        id="fctab-dmf68c" onclick="switchFCTab('dmf68c')">☢️ NUCLEAR</button>
-          <button class="lab-mode-tab"        id="fctab-sample" onclick="switchFCTab('sample')">🧪 LAB SAMPLE</button>
+        <div id="fc_result_strip" class="fc-result-strip" style="display:none;"></div>
+
+        <div class="lab-mode-tabs fc-seg-tabs" style="margin-bottom:20px;" data-guide="fc-tabs">
+          <button class="lab-mode-tab"        id="fctab-dmf68c" onclick="switchFCTab('dmf68c')">☢️ 1 Nuclear shot</button>
+          <button class="lab-mode-tab active" id="fctab-lb68"   onclick="switchFCTab('lb68')">⚖️ 2 LB-68 summary</button>
+          <button class="lab-mode-tab"        id="fctab-sample" onclick="switchFCTab('sample')">🧪 3 Lab bag</button>
         </div>
 
-        <!-- ⚖️ LB-68 COMPACTION ──────────────────────────── -->
-        <div id="fcsub-lb68" data-guide="fc-lb68">
-          <div class="card">
-            <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
-              <div style="font-size:32px;">⚖️</div>
-              <div>
-                <div style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--text);margin-bottom:3px;">LB-68 — Field Density Summary</div>
-                <div style="font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.5;">Record one-point T-272 compaction data and nuclear density shot results. Opens the density entry overlay.</div>
-              </div>
-            </div>
-            <div id="fc_lb68_status" style="display:none;background:rgba(46,204,120,0.08);border:1px solid rgba(46,204,120,0.3);border-radius:8px;padding:10px 14px;margin-bottom:14px;font-family:var(--mono);font-size:11px;color:var(--green2);">
-              ✓ LB-68 data saved for this session
-            </div>
-            <div class="btn-row">
-              <button class="btn btn-primary" style="font-size:13px;padding:12px 24px;" onclick="fcOpenLB68()">⚖️ OPEN LB-68 FORM</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- ② DMF-68C NUCLEAR ───────────────────────────── -->
         <div id="fcsub-dmf68c" style="display:none;" data-guide="fc-nuclear">
           <div class="card">
             <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
               <div style="font-size:32px;">☢️</div>
               <div>
                 <div style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--text);margin-bottom:3px;">DMF-68C — Nuclear Density</div>
-                <div style="font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.5;">
-                  Enter gauge readings for this test location. Not every nuclear shot generates a lab sample — use the Lab Sample tab only if a physical sample was collected.
+                <div style="font-family:var(--sans);font-size:13px;color:var(--muted);line-height:1.5;">
+                  Enter the gauge counts for this spot.
                 </div>
               </div>
             </div>
-            <div id="fc_nuke_status" style="display:none;background:rgba(46,204,120,0.08);border:1px solid rgba(46,204,120,0.3);border-radius:8px;padding:10px 14px;margin-bottom:14px;font-family:var(--mono);font-size:11px;color:var(--green2);">
-              ✓ Nuclear density data saved for this session
+            <div id="fc_nuke_status" style="display:none;background:rgba(46,204,120,0.08);border:1px solid rgba(46,204,120,0.3);border-radius:8px;padding:10px 14px;margin-bottom:14px;font-family:var(--sans);font-size:13px;color:var(--green2);">
+              ✓ Nuclear density data saved for this test
             </div>
             <div class="btn-row">
               <button class="btn btn-primary" style="font-size:13px;padding:12px 24px;" onclick="fcOpenNuke()">☢️ OPEN DMF-68C FORM</button>
@@ -10264,34 +10225,34 @@ NOTIFY pgrst, 'reload schema';
           </div>
         </div>
 
-        <!-- ③ LAB SAMPLE ────────────────────────────────── -->
-        <div id="fcsub-sample" style="display:none;">
-
-          <!-- Lab sample collected toggle — prominent decision point -->
-          <div id="fc_lab_toggle_card" class="card" data-guide="fc-lab-toggle" style="border:1px solid rgba(196,124,42,0.3);margin-bottom:14px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+        <div id="fcsub-lb68" data-guide="fc-lb68">
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
+              <div style="font-size:32px;">⚖️</div>
               <div>
-                <div style="font-family:var(--mono);font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;">Lab Sample Collected?</div>
-                <div style="font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.6;max-width:480px;">
-                  Turn this ON only if a physical sample bag was pulled and will be delivered to the soil lab. This queues the sample for lab testing and makes it visible in the lab hub.
-                </div>
+                <div style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--text);margin-bottom:3px;">LB-68 — Field Density Summary</div>
+                <div style="font-family:var(--sans);font-size:13px;color:var(--muted);line-height:1.5;">Fills itself from the nuclear shot. Open it after the shot to review or print.</div>
               </div>
-              <label style="display:flex;align-items:center;gap:10px;cursor:pointer;flex-shrink:0;">
-                <div style="font-family:var(--mono);font-size:10px;color:var(--muted);" id="fc_toggle_label">OFF — No Lab Sample</div>
-                <div style="position:relative;width:48px;height:26px;">
-                  <input type="checkbox" id="fc_lab_sample_toggle" style="opacity:0;width:0;height:0;position:absolute;" onchange="fcToggleLabSample(this.checked)">
-                  <div id="fc_toggle_track" style="position:absolute;inset:0;background:var(--panel);border:1px solid var(--border);border-radius:13px;transition:all 0.2s;cursor:pointer;" onclick="document.getElementById('fc_lab_sample_toggle').click()">
-                    <div id="fc_toggle_thumb" style="position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:all 0.2s;"></div>
-                  </div>
-                </div>
-              </label>
+            </div>
+            <div id="fc_lb68_status" style="display:none;background:rgba(46,204,120,0.08);border:1px solid rgba(46,204,120,0.3);border-radius:8px;padding:10px 14px;margin-bottom:14px;font-family:var(--sans);font-size:13px;color:var(--green2);">
+              ✓ LB-68 data saved for this test
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" style="font-size:13px;padding:12px 24px;" onclick="fcOpenLB68()">⚖️ OPEN LB-68 FORM</button>
             </div>
           </div>
+        </div>
+
+        <div id="fcsub-sample" style="display:none;">
+          <input type="checkbox" id="fc_lab_sample_toggle" style="display:none;" onchange="fcToggleLabSample(this.checked)">
+          <div id="fc_toggle_label" style="display:none;"></div>
+          <div id="fc_toggle_track" style="display:none;"></div>
+          <div id="fc_toggle_thumb" style="display:none;"></div>
 
           <!-- Full sample form — shown only when toggle ON -->
           <div id="fc_sample_form" style="display:none;" data-guide="fc-lab-form">
             <div class="card">
-              <div class="card-title">Sample Details</div>
+              <div class="card-title">Bag details</div>
 
               <!-- Test Category -->
               <div class="form-grid" style="margin-bottom:14px;">
@@ -10316,6 +10277,7 @@ NOTIFY pgrst, 'reload schema';
                                         <option value="1005">1005 Crusher Run (GABC)</option>
                     <option value="rca">Crushed Concrete (1004)</option>
                     <option value="millings">Millings / RAP (1004)</option>
+                    <option value="fine">Fine aggregate, T 27/T 11 (1004)</option>
                     <option value="cbf">Channel Bed Fill Heavy (1006)</option>
                     <option value="cbf_light">Channel Bed Fill Light (1006)</option>
                     <option value="cbf_medium">Channel Bed Fill Medium (1006)</option>
@@ -10444,7 +10406,8 @@ NOTIFY pgrst, 'reload schema';
                   </p>
                   <div class="btn-row" style="margin-top:16px;">
                     <button class="btn btn-primary" onclick="printQRLabel()">🖨️ PRINT QR LABEL</button>
-                    <button class="btn btn-ghost" onclick="clearFC_Session()">END SESSION</button>
+                    <button class="btn btn-success" onclick="fcStartNewTestSameJob()">New test, same job</button>
+                    <button class="btn btn-ghost" onclick="clearFC_Session()">END TEST</button>
                   </div>
                 </div>
               </div>
@@ -10453,28 +10416,27 @@ NOTIFY pgrst, 'reload schema';
 
         </div><!-- end fcsub-sample -->
 
+        <div id="fc_next_bar" class="fc-next-bar" style="display:none;">
+          <div id="fc_next_bar_label">Next</div>
+          <button type="button" id="fc_next_bar_btn" class="btn btn-success" onclick="fcRunNextStep()">Continue</button>
+        </div>
+
       </div><!-- end fc_active_state -->
 
-      <!-- ══ CLOSED DENSITY TESTS ══ -->
-      <div id="fc_density_records" style="margin-top:24px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-          <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);">⚖️ CLOSED DENSITY TESTS</div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <input type="text" id="fdr_filter_contract" class="form-input"
-              placeholder="Filter by contract…"
-              style="font-size:11px;padding:5px 10px;width:160px;"
-              oninput="renderDensityRecords()">
-            <input type="date" id="fdr_filter_date" class="form-input"
-              style="font-size:11px;padding:5px 10px;width:140px;"
-              onchange="renderDensityRecords()">
-            <button onclick="fdr_clearFilters()" style="background:transparent;border:1px solid var(--border);color:var(--muted);padding:5px 10px;border-radius:4px;font-family:var(--mono);font-size:9px;cursor:pointer;letter-spacing:1px;">✕ CLEAR</button>
-            <button onclick="loadDensityRecords()" style="background:transparent;border:1px solid var(--border);color:var(--muted);padding:5px 10px;border-radius:4px;font-family:var(--mono);font-size:9px;cursor:pointer;letter-spacing:1px;">↻ REFRESH</button>
+        <div class="card hs-sheet-card" style="display:none;" hidden aria-hidden="true">
+          <div class="card-title">Handwritten sheets</div>
+          <p class="hs-sheet-copy">Print a soil sheet or an aggregate sheet. Both have a contract number box and a sample number box. Each sheet only has the fields that type uses. Fill one value in each box, then photograph that sheet. Nothing becomes a sample until you confirm the read.</p>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" onclick="hsPrintSheet('soil')">Print soil sheet</button>
+            <button type="button" class="btn btn-primary" onclick="hsPhotograph('soil')">Photograph soil sheet</button>
           </div>
+          <div class="hs-sheet-status" data-hs-status="soil"></div>
+          <div class="btn-row" style="margin-top:10px;">
+            <button type="button" class="btn btn-primary" onclick="hsPrintSheet('aggregate')">Print aggregate sheet</button>
+            <button type="button" class="btn btn-primary" onclick="hsPhotograph('aggregate')">Photograph aggregate sheet</button>
+          </div>
+          <div class="hs-sheet-status" data-hs-status="aggregate"></div>
         </div>
-        <div id="fdr_list">
-          <div style="font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center;padding:24px;">Loading…</div>
-        </div>
-      </div>
 
     </div>
   </div>
@@ -12632,7 +12594,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.10-eticket-fix2';
+const APP_BUILD = '2026.12.11-fieldflow1';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -18160,8 +18122,8 @@ async function slSubmitRejection() {
   switchView('soillab');
 }
 
-function fcProjectSearch(query) {
-  const dropdown = document.getElementById('fcProjectDropdown');
+function fcProjectSearch(query, dropdownId) {
+  const dropdown = document.getElementById(dropdownId || 'fcProjectDropdown');
   if (!dropdown) return;
   const q = query.trim().toLowerCase();
   if (!q) { dropdown.style.display = 'none'; return; }
@@ -18175,8 +18137,9 @@ function fcProjectSearch(query) {
 
   if (!matches.length) { dropdown.style.display = 'none'; return; }
 
+  const target = dropdownId === 'fcStartProjectDropdown' ? 'start' : 'lab';
   dropdown.innerHTML = matches.map(p => `
-    <div onclick="fcSelectProject('${p.contract}')"
+    <div onclick="fcSelectProject('${String(p.contract || '').replace(/'/g, "\\'")}', '${target}')"
       style="padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--border);transition:background 0.1s;"
       onmouseover="this.style.background='rgba(196,124,42,0.12)'"
       onmouseout="this.style.background=''">
@@ -18188,14 +18151,22 @@ function fcProjectSearch(query) {
   dropdown.style.display = 'block';
 }
 
-function fcSelectProject(contract) {
-  const inp = document.getElementById('f_project_search');
-  const dropdown = document.getElementById('fcProjectDropdown');
+function fcSelectProject(contract, target) {
   const proj = (allProjects || []).find(p => p.contract === contract);
   if (!proj) return;
+  if (target === 'start') {
+    const inp = document.getElementById('fc_s_contract');
+    const dropdown = document.getElementById('fcStartProjectDropdown');
+    if (inp) inp.value = proj.contract;
+    if (dropdown) dropdown.style.display = 'none';
+    autoFillFromProject(proj.contract);
+    if (typeof fcCaptureJobFromStartForm === 'function') fcCaptureJobFromStartForm();
+    return;
+  }
+  const inp = document.getElementById('f_project_search');
+  const dropdown = document.getElementById('fcProjectDropdown');
   if (inp) inp.value = proj.contract + (proj.road ? ' — ' + proj.road : '');
   if (dropdown) dropdown.style.display = 'none';
-  // Fill the contract field then trigger full auto-fill
   const contractEl = document.getElementById('f_contract');
   if (contractEl) contractEl.value = proj.contract;
   autoFillFromProject(proj.contract);
@@ -18224,8 +18195,10 @@ function autoFillFromProject(contract) {
   set('f_contractor',     proj.contractor);
   set('f_road',           proj.road);
   set('a_contractor',     proj.contractor);
-  // Start New Field Test form
+  // Start New Test form — fill road, F.A. project, contractor on pick
   set('fc_s_road',        proj.road);
+  set('fc_s_fa_project',  proj.fa_project);
+  set('fc_s_contractor',  proj.contractor);
 
   // Soil lab new sample overlay
   set('sl_ns_fa_project',   proj.fa_project);
@@ -20768,7 +20741,7 @@ const FIELD_GUIDE_STEPS = [
     view: 'fieldcontrol',
     guide: 'fc-start',
     title: 'Start the field event',
-    body: 'When the header looks right, tap START FIELD EVENT. That opens your active session with the tabs you need.'
+    body: 'When the header looks right, tap START TEST. That opens the active test with the tabs you need.'
   },
   {
     id: 'lb68',
@@ -20787,20 +20760,12 @@ const FIELD_GUIDE_STEPS = [
     body: 'Use the Nuclear tab for DMF-68C gauge readings. Open the form, enter the shots, and save. Not every nuclear shot needs a lab bag.'
   },
   {
-    id: 'lab-toggle',
-    view: 'fieldcontrol',
-    tab: 'sample',
-    guide: 'fc-lab-toggle',
-    title: 'Lab sample — on or off?',
-    body: 'On the Lab Sample tab, turn the toggle ON only if you pulled a physical sample bag for the soil lab. Leave it OFF for density-only work.'
-  },
-  {
     id: 'lab-form',
     view: 'fieldcontrol',
     tab: 'sample',
     guide: 'fc-lab-form',
-    title: 'Fill out the lab sample form',
-    body: 'With the toggle ON, fill in the soil or aggregate details and capture GPS. Match what is on the bag ticket.'
+    title: 'Fill out the lab bag form',
+    body: 'On the Lab bag tab, fill in the soil or aggregate details and capture GPS. Match what is on the bag ticket.'
   },
   {
     id: 'lab-submit',
@@ -20832,8 +20797,8 @@ const FIELD_GUIDE_STEPS = [
     view: 'fieldcontrol',
     moduleMode: 'event',
     guide: 'fc-sessions',
-    title: 'Resume or end a session',
-    body: 'Open Field Sessions lists work still in progress. Use END SESSION on the amber banner when you are finished. You can also resume by test number.'
+    title: 'Resume or end a test',
+    body: 'Open tests lists work still in progress. Use END TEST on the amber banner when you are finished. You can also resume by test number.'
   },
   {
     id: 'modules',
@@ -28959,8 +28924,6 @@ async function openNuclearDensity(id, tableHint) {
   sv('nuc_material',  sample.material_type);
   sv('nuc_road',      sample.road);
   sv('nuc_date',      new Date().toISOString().split('T')[0]);
-  sv('nuc_H',         '1.5');
-  sv('nuc_E',         '0');
 
   document.getElementById('nuc_testno').textContent = sample.test_no;
   const famNote = document.getElementById('nuc_family_note');
@@ -28989,6 +28952,39 @@ async function openNuclearDensity(id, tableHint) {
     const famEl = document.getElementById('nuc_family');
     if (famEl) famEl.value = fcNormalizeCurveNo(loadedNuclear.family, fcActiveFamilyId('nuclear')) || '';
     calcNuclear();
+  }
+
+  const hEl = document.getElementById('nuc_H');
+  const eEl = document.getElementById('nuc_E');
+  if (hEl && !hEl.value) hEl.value = '1.5';
+  if (eEl && !eEl.value) eEl.value = '0';
+
+  if (!loadedNuclear) {
+    const today = new Date().toISOString().slice(0, 10);
+    const carry = fcReadGaugeDay();
+    const pre = fcGaugeDayPrefill(carry, false, today);
+    if (pre.apply) {
+      const fillIfEmpty = (id, val) => {
+        const el = document.getElementById(id);
+        if (el && !el.value && val) el.value = val;
+      };
+      fillIfEmpty('nuc_serial', pre.serial);
+      fillIfEmpty('nuc_standard_cm', pre.standardCm);
+      fillIfEmpty('nuc_operator', pre.operator);
+      fillIfEmpty('nuc_test_type', pre.testType);
+      if (pre.curveFamily) {
+        const famSet = document.getElementById('nuc_curve_family');
+        if (famSet && !famSet.value) famSet.value = pre.curveFamily;
+      }
+    }
+    if (!document.getElementById('nuc_operator')?.value && typeof _autoFillTech === 'function') {
+      const ln = (currentUser && currentUser.name || '').split(' ').pop();
+      const op = document.getElementById('nuc_operator');
+      if (op && !op.value && ln) op.value = ln;
+    }
+    fcRenderGaugeCarryLine(pre, carry);
+  } else {
+    fcRenderGaugeCarryLine({ apply: false }, null);
   }
   document.getElementById('nuclearOverlay').classList.add('open');
 }
@@ -29132,7 +29128,17 @@ async function saveNuclearAndGenerate() {
   if (!error) {
     fcCacheRecord(tbl, currentNuclearSample.id, { nuclear_data: nucData });
     currentNuclearSample.nuclear_data = nucData;
+    fcWriteGaugeDay({
+      date: new Date().toISOString().slice(0, 10),
+      time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+      serial: nucData.serial,
+      standardCm: nucData.standard_cm,
+      operator: nucData.operator,
+      curveFamily: nucData.curveFamily,
+      testType: nucData.test_type,
+    });
     updateFCSessionBanner();
+    if (typeof fcRefreshNextStep === 'function') fcRefreshNextStep();
   }
   document.getElementById('nuclearOverlay').classList.remove('open'); scrollActiveViewTop();
   if (activeFC_sessionId) {
@@ -36042,7 +36048,8 @@ function slClearEntry() {
   <div class="edit-overlay" id="nuclearOverlay" style="background:rgba(0,0,0,0.95);">
     <div class="edit-panel" style="max-width:900px;">
       <h2 data-r18-form="field_nuclear">DMF-68C — NUCLEAR DENSITY WORKSHEET (T-310)</h2>
-      <p style="margin-bottom:16px;">One-Point Proctor (T-272) / Nuclear Gauge (T-310) Field Calculation — linked to sample <span id="nuc_testno" style="color:var(--accent2);font-weight:700;"></span></p>
+      <p style="margin-bottom:16px;">One-Point Proctor (T-272) / Nuclear Gauge (T-310) Field Calculation — linked to test <span id="nuc_testno" style="color:var(--accent2);font-weight:700;"></span></p>
+      <div id="nuc_gauge_carry" class="fc-gauge-carry" style="display:none;margin:-4px 0 12px;font-family:var(--sans);font-size:13px;color:var(--muted);"></div>
 
       <!-- Header -->
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px;">
@@ -36098,22 +36105,22 @@ function slClearEntry() {
           </thead>
           <tbody>
             <tr><td style="border:1px solid var(--border);padding:4px 8px;text-align:center;color:var(--muted);font-family:var(--mono);font-size:11px;">1</td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_wd1" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_dd1" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_m1" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_pmy1" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
+              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_wd1" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
+              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_dd1" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
+              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_m1" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
+              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_pmy1" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
             </tr>
             <tr style="background:var(--panel);"><td style="border:1px solid var(--border);padding:4px 8px;text-align:center;color:var(--muted);font-family:var(--mono);font-size:11px;">2</td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_wd2" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_dd2" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_m2" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_pmy2" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
+              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_wd2" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
+              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_dd2" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
+              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_m2" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
+              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_pmy2" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
             </tr>
             <tr><td style="border:1px solid var(--border);padding:4px 8px;text-align:center;color:var(--muted);font-family:var(--mono);font-size:11px;">3</td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_wd3" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_dd3" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_m3" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_pmy3" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
+              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_wd3" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
+              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_dd3" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
+              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_m3" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
+              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_pmy3" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
             </tr>
             <tr style="background:var(--panel);">
               <td style="border:1px solid var(--border);padding:4px 8px;font-family:var(--mono);font-size:10px;color:var(--muted);">Total</td>
@@ -36166,12 +36173,12 @@ function slClearEntry() {
         <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
           <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">D</span>
           <span style="font-size:11px;color:var(--muted);">Wt. of Sample + Container</span>
-          <input type="number" step="0.01" id="nuc_D" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
+          <input type="number" step="0.01" id="nuc_D" inputmode="decimal" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
         </div>
         <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
           <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">E</span>
           <span style="font-size:11px;color:var(--muted);">Wt. of Container (0 if negligible)</span>
-          <input type="number" step="0.01" id="nuc_E" oninput="calcNuclear()" placeholder="0" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
+          <input type="number" step="0.01" id="nuc_E" inputmode="decimal" oninput="calcNuclear()" placeholder="0" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
         </div>
         <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
           <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">F</span>
@@ -36183,12 +36190,12 @@ function slClearEntry() {
         <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
           <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">G</span>
           <span style="font-size:11px;color:var(--muted);">Wet Wt. of +¾" Material</span>
-          <input type="number" step="0.01" id="nuc_G" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
+          <input type="number" step="0.01" id="nuc_G" inputmode="decimal" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
         </div>
         <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
           <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">H</span>
           <span style="font-size:11px;color:var(--muted);">% Moist. of +¾" (assume 1.5)</span>
-          <input type="number" step="0.1" id="nuc_H" oninput="calcNuclear()" placeholder="1.5" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
+          <input type="number" step="0.1" id="nuc_H" inputmode="decimal" oninput="calcNuclear()" placeholder="1.5" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
         </div>
         <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
           <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">I</span>
@@ -36225,12 +36232,12 @@ function slClearEntry() {
         <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
           <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">N</span>
           <span style="font-size:11px;color:var(--muted);">Weight of Specimen and Mold</span>
-          <input type="number" step="0.01" id="nuc_N" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
+          <input type="number" step="0.01" id="nuc_N" inputmode="decimal" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
         </div>
         <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
           <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">O</span>
           <span style="font-size:11px;color:var(--muted);">Weight of Mold</span>
-          <input type="number" step="0.01" id="nuc_O" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
+          <input type="number" step="0.01" id="nuc_O" inputmode="decimal" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
         </div>
         <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
           <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">P</span>
@@ -36251,7 +36258,7 @@ function slClearEntry() {
         <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:rgba(154,124,46,0.1);padding:6px 10px;border-radius:4px;border:1px solid var(--gold);">
           <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--gold);">K₂</span>
           <span style="font-size:11px;color:var(--text);font-weight:600;">Specimen Moisture % (measured from moisture tin) → R &amp; LB-68 M/D Points</span>
-          <input type="number" step="0.1" id="nuc_K2" oninput="calcNuclear()" placeholder="e.g. 10.3" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--gold);color:var(--gold);outline:none;width:100%;">
+          <input type="number" step="0.1" id="nuc_K2" inputmode="decimal" oninput="calcNuclear()" placeholder="e.g. 10.3" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--gold);color:var(--gold);outline:none;width:100%;">
         </div>
       </div>
 
@@ -36262,17 +36269,17 @@ function slClearEntry() {
         <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
           <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">S</span>
           <span style="font-size:11px;color:var(--muted);">Max Density (from curves) — pcf</span>
-          <input type="number" step="0.1" id="nuc_S" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--gold);color:var(--gold);outline:none;width:100%;">
+          <input type="number" step="0.1" id="nuc_S" inputmode="decimal" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--gold);color:var(--gold);outline:none;width:100%;">
         </div>
         <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
           <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">T</span>
           <span style="font-size:11px;color:var(--muted);">Optimum Moisture (from curves) — %</span>
-          <input type="number" step="0.1" id="nuc_T" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--gold);color:var(--gold);outline:none;width:100%;">
+          <input type="number" step="0.1" id="nuc_T" inputmode="decimal" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--gold);color:var(--gold);outline:none;width:100%;">
         </div>
         <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
           <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">U</span>
           <span style="font-size:11px;color:var(--muted);">Corrected Max Density (gravel correction) — pcf</span>
-          <input type="number" step="0.1" id="nuc_U" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--gold);color:var(--gold);outline:none;width:100%;">
+          <input type="number" step="0.1" id="nuc_U" inputmode="decimal" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--gold);color:var(--gold);outline:none;width:100%;">
         </div>
         <div></div>
         <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:rgba(74,144,200,0.15);padding:8px 10px;border-radius:4px;border:1px solid var(--accent);">
@@ -36287,7 +36294,7 @@ function slClearEntry() {
         </div>
       </div>
 
-      <div class="btn-row">
+      <div class="btn-row fc-nuc-save-bar">
         <button class="btn btn-success" onclick="saveNuclearAndGenerate()">💾 SAVE &amp; GENERATE WORKSHEET</button>
         <button class="btn btn-ghost" onclick="document.getElementById('nuclearOverlay').classList.remove('open');scrollActiveViewTop()">CANCEL</button>
       </div>
@@ -37265,21 +37272,25 @@ function fcSetModuleMode(mode) {
   if (focEl) focEl.style.display = _fcModuleMode === 'foc' ? '' : 'none';
   if (coreEl) coreEl.style.display = _fcModuleMode === 'core' ? '' : 'none';
 
+  const banner = document.getElementById('fc_session_banner');
+  const link = document.getElementById('fc_module_test_link');
+  const linkNo = document.getElementById('fc_module_test_no');
+  const hasActiveTest = !!(activeFC_testNo && activeFC_sessionId);
+  if (link) {
+    link.style.display = (showLib && hasActiveTest) ? '' : 'none';
+    if (linkNo) linkNo.textContent = activeFC_testNo || '';
+  }
   if (showLib) {
     if (startEl) startEl.style.display = 'none';
     if (activeEl) activeEl.style.display = 'none';
-    const banner = document.getElementById('fc_session_banner');
-    if (banner) banner.style.display = 'none';
     if (densWrap) densWrap.style.display = 'none';
   } else {
     if (densWrap) densWrap.style.display = '';
-    const banner = document.getElementById('fc_session_banner');
-    // A core session stays on the core screen. Field event keeps its own form.
     if (fcCoreSessionOpen()) {
       if (startEl) startEl.style.display = '';
       if (activeEl) activeEl.style.display = 'none';
       if (banner) banner.style.display = 'none';
-    } else if (activeFC_testNo && activeFC_sessionId) {
+    } else if (hasActiveTest) {
       if (startEl) startEl.style.display = 'none';
       if (activeEl) activeEl.style.display = '';
       if (banner) banner.style.display = 'flex';
@@ -38383,11 +38394,348 @@ async function fcGetDensityRecord() {
   return null;
 }
 
+
+const FC_LAB_STUB_REMARKS = [
+  'FC lab-only field event — no gauge data.',
+  'FC linked field event — density + lab bag.',
+];
+
+const _fcLastTestNoCache = {};
+let _fcOpenTestsCache = { tests: [], lab: [], closed: [] };
+let _fcOpenTestsFilter = 'mine';
+
+function fcInvalidateLastTestNumberCache() {
+  Object.keys(_fcLastTestNoCache).forEach(k => { delete _fcLastTestNoCache[k]; });
+}
+
+function fcJobStorageKey() {
+  return fcPrefsKey() + ':job';
+}
+
+function fcReadStoredJob() {
+  try {
+    const raw = localStorage.getItem(fcJobStorageKey());
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (e) { return null; }
+}
+
+function fcWriteStoredJob(job) {
+  try {
+    if (!job) { localStorage.removeItem(fcJobStorageKey()); return; }
+    localStorage.setItem(fcJobStorageKey(), JSON.stringify(job));
+  } catch (e) {}
+}
+
+function fcCaptureJobFromStartForm() {
+  const job = {
+    contract:   (document.getElementById('fc_s_contract')?.value || '').trim(),
+    road:       (document.getElementById('fc_s_road')?.value || '').trim(),
+    fa_project: (document.getElementById('fc_s_fa_project')?.value || '').trim(),
+    contractor: (document.getElementById('fc_s_contractor')?.value || '').trim(),
+    material:   (document.getElementById('fc_s_material')?.value || '').trim(),
+    location:   (document.getElementById('fc_s_location')?.value || '').trim(),
+    tech:       (document.getElementById('fc_s_tech')?.value || '').trim(),
+  };
+  if (job.contract || job.road || job.material || job.location) fcWriteStoredJob(job);
+  fcRenderTodaysJob();
+}
+
+function fcRestoreStoredJob() {
+  const job = fcReadStoredJob();
+  if (!job) { fcRenderTodaysJob(); return; }
+  const set = (id, val) => { const el = document.getElementById(id); if (el && val && !el.value) el.value = val; };
+  set('fc_s_contract', job.contract);
+  set('fc_s_road', job.road);
+  set('fc_s_fa_project', job.fa_project);
+  set('fc_s_contractor', job.contractor);
+  set('fc_s_material', job.material);
+  set('fc_s_location', job.location);
+  set('fc_s_tech', job.tech);
+  fcRenderTodaysJob();
+}
+
+function fcRenderTodaysJob() {
+  const bar = document.getElementById('fc_todays_job');
+  const label = document.getElementById('fc_todays_job_label');
+  if (!bar || !label) return;
+  const job = fcReadStoredJob() || {
+    contract: (document.getElementById('fc_s_contract')?.value || '').trim(),
+    road: (document.getElementById('fc_s_road')?.value || '').trim(),
+    tech: (document.getElementById('fc_s_tech')?.value || '').trim(),
+  };
+  const parts = [job.contract, job.road, job.tech].filter(Boolean);
+  if (!parts.length) { bar.style.display = 'none'; return; }
+  bar.style.display = '';
+  label.textContent = parts.join(' · ');
+}
+
+function fcChangeJob() {
+  ['fc_s_contract','fc_s_location','fc_s_material','fc_s_road','fc_s_fa_project','fc_s_contractor'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = '';
+  });
+  fcWriteStoredJob(null);
+  fcRenderTodaysJob();
+  document.getElementById('fc_s_contract')?.focus();
+}
+
+async function fcStartNewTestSameJob() {
+  fcCaptureJobFromStartForm();
+  if (activeFC_sessionId) await clearFC_Session();
+  fcRestoreStoredJob();
+  fcRenderTodaysJob();
+}
+
+function fcGaugeDayKey() {
+  return 'fc_gauge_day_' + (currentUser?.id || 'anon');
+}
+
+function fcReadGaugeDay() {
+  try {
+    const raw = localStorage.getItem(fcGaugeDayKey());
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (e) { return null; }
+}
+
+function fcWriteGaugeDay(obj) {
+  try {
+    if (!obj) { localStorage.removeItem(fcGaugeDayKey()); return; }
+    localStorage.setItem(fcGaugeDayKey(), JSON.stringify(obj));
+  } catch (e) {}
+}
+
+function fcGaugeDayPrefill(carry, hasSavedNuclear, today) {
+  if (hasSavedNuclear) {
+    return { apply: false, serial: '', standardCm: '', operator: '', curveFamily: '', testType: '', warnStaleStandard: false, staleDate: '' };
+  }
+  if (!carry || typeof carry !== 'object') {
+    return { apply: false, serial: '', standardCm: '', operator: '', curveFamily: '', testType: '', warnStaleStandard: false, staleDate: '' };
+  }
+  const sameDay = carry.date === today;
+  return {
+    apply: true,
+    serial: carry.serial || '',
+    standardCm: sameDay ? (carry.standardCm || '') : '',
+    operator: carry.operator || '',
+    curveFamily: carry.curveFamily || '',
+    testType: carry.testType || '',
+    warnStaleStandard: !sameDay && !!(carry.date || carry.standardCm),
+    staleDate: carry.date || '',
+    time: carry.time || '',
+  };
+}
+
+function fcRenderGaugeCarryLine(pre, carry) {
+  const el = document.getElementById('nuc_gauge_carry');
+  if (!el) return;
+  if (!pre || !pre.apply) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  const serial = pre.serial || carry?.serial || '';
+  const std = pre.standardCm || '';
+  const time = pre.time || carry?.time || '';
+  const parts = [];
+  if (serial) parts.push('Gauge ' + serial);
+  if (std) parts.push('Std count ' + std + (time ? ' at ' + time : ''));
+  if (pre.warnStaleStandard) parts.push('Standard count is from ' + (pre.staleDate || 'another day') + "; take today's");
+  if (!parts.length) { el.style.display = 'none'; return; }
+  el.style.display = '';
+  el.innerHTML = parts.join(' · ') + ' <a href="#" onclick="document.getElementById(\'nuc_serial\')?.focus(); return false;">Change</a>';
+}
+
+function fcPickNextStep(state) {
+  const intent = (state && state.intent) || 'both';
+  const hasNuclear = !!(state && state.hasNuclear);
+  const hasDensity = !!(state && state.hasDensity);
+  const hasLab = !!(state && state.hasLab);
+  if (intent === 'lab') {
+    if (!hasLab) return { id: 'lab', label: 'Next: label the bag', action: 'lab' };
+    return { id: 'done', label: 'Done. Start next test on this job', action: 'new' };
+  }
+  if (!hasNuclear) return { id: 'nuclear', label: 'Next: enter gauge counts', action: 'nuclear' };
+  if (!hasDensity) return { id: 'lb68', label: 'Next: review LB-68', action: 'lb68' };
+  if (intent !== 'density' && !hasLab) return { id: 'lab', label: 'Next: label the bag', action: 'lab' };
+  return { id: 'done', label: 'Done. Start next test on this job', action: 'new' };
+}
+
+function fcResultFromRecord(rec) {
+  if (!rec) return null;
+  const pct = typeof mapDensityCompactionPct === 'function' ? mapDensityCompactionPct(rec) : null;
+  if (pct == null || !isFinite(pct)) return null;
+  const required = 95;
+  return { pct: pct, required: required, pass: pct >= required };
+}
+
+function fcApprovalStateLabel(rec) {
+  if (!rec) return 'No approver set';
+  const st = rec.dist_status;
+  if (st === 'pending_review' || st === 'pending_final') return 'Sent for sign-off';
+  if (st === 'approved') return 'Approved';
+  if (st === 'rejected') return 'Rejected';
+  try {
+    const routes = (typeof _approvalRoutes !== 'undefined' && _approvalRoutes && _approvalRoutes.routes) || [];
+    const route = routes.find(r => r && r.id === 'field-compaction');
+    if (typeof approvalRouteReady === 'function' && !approvalRouteReady(route)) return 'No approver set';
+  } catch (e) {}
+  return 'No approver set';
+}
+
+function fcRefreshResultStrip() {
+  const strip = document.getElementById('fc_result_strip');
+  if (!strip) return;
+  const rec = typeof fcGetCachedDensityRecord === 'function' ? fcGetCachedDensityRecord() : null;
+  const result = fcResultFromRecord(rec);
+  if (!result) { strip.style.display = 'none'; strip.innerHTML = ''; return; }
+  const badge = result.pass ? 'PASS' : 'FAIL';
+  const cls = result.pass ? 'pass' : 'fail';
+  const approval = fcApprovalStateLabel(rec);
+  strip.style.display = '';
+  strip.innerHTML = '<span>' + result.pct.toFixed(1) + '% compaction</span>' +
+    '<span>Required ' + result.required + '%</span>' +
+    '<span class="fc-result-badge ' + cls + '">' + badge + '</span>' +
+    '<span>' + approval + '</span>';
+}
+
+function fcRefreshNextStep() {
+  const bar = document.getElementById('fc_next_bar');
+  const label = document.getElementById('fc_next_bar_label');
+  const btn = document.getElementById('fc_next_bar_btn');
+  if (!bar) return;
+  if (!activeFC_sessionId) { bar.style.display = 'none'; return; }
+  const densityRec = typeof fcGetCachedDensityRecord === 'function' ? fcGetCachedDensityRecord() : null;
+  const linked = typeof fcGetCachedLinkedSample === 'function' ? fcGetCachedLinkedSample() : null;
+  const header = typeof fcGetCachedHeaderRecord === 'function' ? fcGetCachedHeaderRecord() : null;
+  const intent = _fcIntent || (typeof fcIntentFromRecord === 'function' ? fcIntentFromRecord(linked || densityRec || header) : 'both');
+  const step = fcPickNextStep({
+    intent,
+    hasNuclear: typeof fcHasNuclearData === 'function' && fcHasNuclearData(densityRec),
+    hasDensity: typeof fcHasDensityData === 'function' && fcHasDensityData(densityRec),
+    hasLab: typeof fcHasLabSampleSubmitted === 'function' && fcHasLabSampleSubmitted(linked),
+  });
+  bar.style.display = '';
+  bar.dataset.action = step.action;
+  if (label) label.textContent = step.label;
+  if (btn) btn.textContent = step.action === 'new' ? 'New test, same job' : 'Continue';
+}
+
+function fcRunNextStep() {
+  const bar = document.getElementById('fc_next_bar');
+  const action = bar?.dataset.action || 'nuclear';
+  if (action === 'nuclear' && typeof fcOpenNuke === 'function') fcOpenNuke();
+  else if (action === 'lb68' && typeof fcOpenLB68 === 'function') fcOpenLB68();
+  else if (action === 'lab' && typeof switchFCTab === 'function') switchFCTab('sample');
+  else if (action === 'new') fcStartNewTestSameJob();
+}
+
+function fcOfflineDraftCount() {
+  try {
+    const Offline = typeof labtrakOfflineApi === 'function' ? labtrakOfflineApi() : null;
+    const ops = typeof offlineQueueGet === 'function' ? offlineQueueGet() : [];
+    const samples = Offline ? Offline.queuedDraftRows(ops, 'samples') : [];
+    const tests = Offline ? Offline.queuedDraftRows(ops, 'field_tests') : [];
+    return samples.concat(tests).filter((row, idx, all) => all.findIndex(r => r.id === row.id) === idx).length;
+  } catch (e) { return 0; }
+}
+
+function fcUpdateStatusLine() {
+  const sync = document.getElementById('fc_status_sync');
+  const dot = document.getElementById('fc_status_dot');
+  const offline = typeof labtrakSampleCreateIsOffline === 'function' && labtrakSampleCreateIsOffline();
+  const n = fcOfflineDraftCount();
+  if (dot) dot.classList.toggle('is-offline', !!offline);
+  if (sync) {
+    if (offline) sync.textContent = n ? ('Offline · ' + n + ' waiting to sync') : 'Offline';
+    else sync.textContent = n ? ('Online · ' + n + ' waiting to sync') : 'Online';
+  }
+}
+
+function fcSampledByIsMine(sampledBy) {
+  if (!currentUser) return false;
+  const raw = String(sampledBy || '').trim();
+  if (!raw) return false;
+  const id = String(currentUser.id || '').trim();
+  const name = String(currentUser.name || '').trim();
+  if (id && raw === id) return true;
+  if (name && raw === name) return true;
+  const last = name.split(/\s+/).filter(Boolean).pop() || '';
+  if (last && raw === last) return true;
+  return false;
+}
+
+function fcRowDateIsToday(row) {
+  const today = new Date().toISOString().slice(0, 10);
+  const raw = String(row?.date_sampled || row?.test_date || row?.created_at || '');
+  return raw.slice(0, 10) === today;
+}
+
+function fcSetOpenTestsFilter(mode) {
+  _fcOpenTestsFilter = mode === 'all' ? 'all' : 'mine';
+  const mine = document.getElementById('fc_open_filter_mine');
+  const all = document.getElementById('fc_open_filter_all');
+  if (mine) mine.classList.toggle('active', _fcOpenTestsFilter === 'mine');
+  if (all) all.classList.toggle('active', _fcOpenTestsFilter === 'all');
+  fcRenderOpenTests();
+}
+
+function fcFilterOpenTests() {
+  fcRenderOpenTests();
+}
+
+function fcRenderOpenTests() {
+  const list = document.getElementById('fc_open_sessions_list');
+  if (!list) return;
+  const q = (document.getElementById('fc_resume_testno')?.value || '').trim().toLowerCase();
+  const rows = [];
+  (_fcOpenTestsCache.tests || []).forEach(ft => {
+    const kind = ft.field_workflow === 'core_drill' ? 'Core drill'
+      : ft.field_workflow === 'linked' || ft.sample_id ? 'Density + lab' : 'Density only';
+    const kindColor = ft.field_workflow === 'core_drill' ? '#c084fc' : 'var(--accent2)';
+    const displayNo = ft.field_workflow === 'core_drill'
+      ? ('Core #' + (ft.core_no || ft.test_no || '—'))
+      : (ft.test_no || '—');
+    rows.push({ id: ft.id, no: displayNo, kind, kindColor, contract: ft.contract, location: ft.location, sampledBy: ft.sampled_by, src: ft });
+  });
+  (_fcOpenTestsCache.lab || []).forEach(s => {
+    rows.push({ id: s.id, no: s.test_no || '—', kind: 'Lab bag', kindColor: 'var(--green2)', contract: s.contract, location: s.location, sampledBy: s.sampled_by, src: s });
+  });
+  (_fcOpenTestsCache.closed || []).forEach(r => {
+    rows.push({ id: r.id, no: r.test_no || '—', kind: 'Closed density', kindColor: 'var(--muted)', contract: r.contract, location: r.location, sampledBy: r.sampled_by, src: r });
+  });
+  let shown = rows;
+  if (_fcOpenTestsFilter === 'mine') {
+    shown = shown.filter(r => fcSampledByIsMine(r.sampledBy) && fcRowDateIsToday(r.src || {}));
+  }
+  if (q) {
+    shown = shown.filter(r =>
+      String(r.no || '').toLowerCase().includes(q) ||
+      String(r.contract || '').toLowerCase().includes(q) ||
+      String(r.location || '').toLowerCase().includes(q) ||
+      String(r.kind || '').toLowerCase().includes(q)
+    );
+  }
+  if (!shown.length) {
+    list.innerHTML = '<div style="padding:8px 0;color:var(--muted);">No open tests' +
+      (_fcOpenTestsFilter === 'mine' ? ' for you today' : '') +
+      ' — start a new test above.</div>';
+    return;
+  }
+  list.innerHTML = shown.map(r =>
+    `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);">
+      <div style="min-width:0;">
+        <div style="color:var(--text);font-weight:700;">${r.no} <span style="color:${r.kindColor};font-size:11px;">${r.kind}</span></div>
+        <div style="font-size:12px;color:var(--muted);">${r.contract || '—'} · ${r.location || '—'}</div>
+      </div>
+      <button class="btn btn-ghost" style="font-size:12px;padding:6px 12px;flex-shrink:0;" onclick="fcResumeSessionById('${r.id}')">OPEN</button>
+    </div>`
+  ).join('');
+}
+
 function fcHasLabSampleSubmitted(s) {
   if (!s) return false;
   if (s.sample_type === 'nuclear_placeholder' || s.sample_type === 'aggregate_placeholder' || s.sample_type === 'density_test') return false;
   if (s.record_kind === 'density_test') return false;
-  return s.sample_type === 'Field Control' && !s.remarks;
+  if (s.sample_type !== 'Field Control') return false;
+  if (FC_LAB_STUB_REMARKS.indexOf(s.remarks) >= 0) return false;
+  return true;
 }
 
 function fcHasDensityData(rec) {
@@ -38555,11 +38903,11 @@ function updateFCSessionBanner() {
       items.push(`<span title="Cores logged" style="font-family:var(--mono);font-size:9px;padding:2px 7px;border-radius:10px;background:${coreCount?'rgba(168,85,247,0.15)':'rgba(255,255,255,0.05)'};color:${coreCount?'#c084fc':'var(--muted)'};border:1px solid ${coreCount?'rgba(168,85,247,0.35)':'var(--border)'};">${coreCount} CORE${coreCount===1?'':'S'}</span>`);
     } else {
       if (intent !== 'lab') {
-        items.push(`<span title="LB-68 compaction" style="font-family:var(--mono);font-size:9px;padding:2px 7px;border-radius:10px;background:${hasDensity?'rgba(46,204,120,0.15)':'rgba(255,255,255,0.05)'};color:${hasDensity?'var(--green2)':'var(--muted)'};border:1px solid ${hasDensity?'rgba(46,204,120,0.3)':'var(--border)'};">${hasDensity?'✓':' '} LB-68</span>`);
-        items.push(`<span title="DMF-68C nuclear" style="font-family:var(--mono);font-size:9px;padding:2px 7px;border-radius:10px;background:${hasNuke?'rgba(46,204,120,0.15)':'rgba(255,255,255,0.05)'};color:${hasNuke?'var(--green2)':'var(--muted)'};border:1px solid ${hasNuke?'rgba(46,204,120,0.3)':'var(--border)'};">${hasNuke?'✓':' '} NUCLEAR</span>`);
+        items.push(`<span title="LB-68 compaction" style="font-family:var(--sans);font-size:13px;padding:4px 10px;border-radius:10px;background:${hasDensity?'rgba(46,204,120,0.15)':'rgba(255,255,255,0.05)'};color:${hasDensity?'var(--green2)':'var(--muted)'};border:1px solid ${hasDensity?'rgba(46,204,120,0.3)':'var(--border)'};">${hasDensity?'✓':' '} LB-68</span>`);
+        items.push(`<span title="Nuclear shot" style="font-family:var(--sans);font-size:13px;padding:4px 10px;border-radius:10px;background:${hasNuke?'rgba(46,204,120,0.15)':'rgba(255,255,255,0.05)'};color:${hasNuke?'var(--green2)':'var(--muted)'};border:1px solid ${hasNuke?'rgba(46,204,120,0.3)':'var(--border)'};">${hasNuke?'✓':' '} NUCLEAR</span>`);
       }
       if (intent !== 'density') {
-        items.push(`<span title="Lab sample" style="font-family:var(--mono);font-size:9px;padding:2px 7px;border-radius:10px;background:${hasSample?'rgba(46,204,120,0.15)':'rgba(255,255,255,0.05)'};color:${hasSample?'var(--green2)':'var(--muted)'};border:1px solid ${hasSample?'rgba(46,204,120,0.3)':'var(--border)'};">${hasSample?'✓':' '} SAMPLE</span>`);
+        items.push(`<span title="Lab bag" style="font-family:var(--sans);font-size:13px;padding:4px 10px;border-radius:10px;background:${hasSample?'rgba(46,204,120,0.15)':'rgba(255,255,255,0.05)'};color:${hasSample?'var(--green2)':'var(--muted)'};border:1px solid ${hasSample?'rgba(46,204,120,0.3)':'var(--border)'};">${hasSample?'✓':' '} BAG</span>`);
       }
     }
     chk.innerHTML = items.join('');
@@ -38572,6 +38920,9 @@ function updateFCSessionBanner() {
     badge.style.display = intent ? '' : 'none';
   }
   fcUpdateTabStatusIndicators();
+  if (typeof fcRefreshResultStrip === 'function') fcRefreshResultStrip();
+  if (typeof fcRefreshNextStep === 'function') fcRefreshNextStep();
+  if (typeof fcUpdateStatusLine === 'function') fcUpdateStatusLine();
 }
 
 // ── Auto-fill technician name on all forms ────────────────────
@@ -38627,12 +38978,13 @@ function initFC_View() {
       tnInput.value = '';
       delete tnInput.dataset.userTouched;
     }
+    fcRestoreStoredJob();
+    fcRenderTodaysJob();
+    fcUpdateStatusLine();
     loadFCStartTracker();
     loadDensityRecords();
     loadOpenFieldSessions();
-    loadCoreTrack();
     fcRefreshCoreSessionNo();
-    // Restore last-used intent + category for this user
     fcRestorePrefs();
   }
 }
@@ -38734,6 +39086,8 @@ async function startFC_Session() {
     test_category: category,
     contract:      (document.getElementById('fc_s_contract')?.value  || '').trim() || null,
     road:          (document.getElementById('fc_s_road')?.value      || '').trim() || null,
+    fa_project:    (document.getElementById('fc_s_fa_project')?.value || '').trim() || null,
+    contractor:    (document.getElementById('fc_s_contractor')?.value || '').trim() || null,
     location:      (document.getElementById('fc_s_location')?.value  || '').trim() || null,
     material_type: (document.getElementById('fc_s_material')?.value  || '').trim() || null,
     sampled_by:    (document.getElementById('fc_s_tech')?.value      || '').trim() || null,
@@ -38765,8 +39119,8 @@ async function startFC_Session() {
         status: 'pending',
         record_kind: intent === 'lab' ? 'lab_sample' : 'linked',
         remarks: intent === 'lab'
-          ? 'FC lab-only field event — no gauge data.'
-          : 'FC linked field event — density + lab bag.',
+          ? FC_LAB_STUB_REMARKS[0]
+          : FC_LAB_STUB_REMARKS[1],
       };
       if (fieldTestRow?.id) samplePayload.field_test_id = fieldTestRow.id;
       sampleRow = await fcTryInsert('samples', samplePayload, requestedTestNo, category, writeOpts);
@@ -38795,7 +39149,7 @@ async function startFC_Session() {
     lastError = e;
   }
 
-  if (btn) { btn.textContent = '⚡ START FIELD EVENT'; btn.disabled = false; }
+  if (btn) { btn.textContent = '⚡ START TEST'; btn.disabled = false; }
 
   let primary = null;
   let table = 'samples';
@@ -38833,9 +39187,11 @@ async function startFC_Session() {
   } else {
     showToast(`Test No. ${primary.test_no} started — ${intent === 'density' ? 'Density only' : intent === 'lab' ? 'Lab sample only' : 'Density + lab'} (${category})`, 'success');
   }
+  fcCaptureJobFromStartForm();
+  if (typeof fcInvalidateLastTestNumberCache === 'function') fcInvalidateLastTestNumberCache();
   if (typeof fieldGuideAdvanceTo === 'function') {
-    if (intent === 'lab') fieldGuideAdvanceTo('lab-toggle');
-    else fieldGuideAdvanceTo('lb68');
+    if (intent === 'lab') fieldGuideAdvanceTo('lab-form');
+    else fieldGuideAdvanceTo('nuclear');
   }
 }
 
@@ -39080,7 +39436,7 @@ function fcApplyIntentToTabs(intent, category) {
     if (tabLB68)   tabLB68.style.display   = '';
     if (tabNuke)   tabNuke.style.display    = '';
     if (toggleCard) toggleCard.style.display = 'none';
-    switchFCTab('lb68');
+    switchFCTab('dmf68c');
     const tog = document.getElementById('fc_lab_sample_toggle');
     if (tog) { tog.checked = false; fcToggleLabSample(false); }
   } else if (intent === 'lab') {
@@ -39105,7 +39461,7 @@ function fcApplyIntentToTabs(intent, category) {
     }
     if (tabSample) tabSample.style.display = '';
     if (toggleCard) toggleCard.style.display = 'none';
-    switchFCTab(category === 'aggregate' ? 'sample' : 'lb68');
+    switchFCTab(category === 'aggregate' ? 'sample' : 'dmf68c');
     const tog = document.getElementById('fc_lab_sample_toggle');
     if (tog) { tog.checked = true; fcToggleLabSample(true); }
   }
@@ -39133,8 +39489,11 @@ function periodLabel(category) {
 }
 
 async function getLastTestNumber(category) {
+  const cat = category || 'soil';
+  const hit = _fcLastTestNoCache[cat];
+  if (hit && (Date.now() - hit.at) < 60000) return hit.value;
   if (!db) return null;
-  const startIso = getPeriodStart(category).toISOString();
+  const startIso = getPeriodStart(cat).toISOString();
   let max = 0;
   const tables = ['samples', 'field_tests'];
   for (const table of tables) {
@@ -39142,7 +39501,7 @@ async function getLastTestNumber(category) {
       const data = await fetchAllLabtrakRows(() => {
         let query = db.from(table)
           .select('id,test_no,created_at')
-          .eq('test_category', category)
+          .eq('test_category', cat)
           .gte('created_at', startIso);
         if (table === 'samples') query = query.is('deleted_at', null);
         return query;
@@ -39153,7 +39512,9 @@ async function getLastTestNumber(category) {
       });
     } catch (e) { /* next table */ }
   }
-  return max || null;
+  const value = max || null;
+  _fcLastTestNoCache[cat] = { at: Date.now(), value };
+  return value;
 }
 
 async function getNextTestNumber(category) {
@@ -39174,11 +39535,18 @@ async function loadFCStartTracker() {
     getLastTestNumber('soil'),
     getLastTestNumber('aggregate'),
   ]);
-  if (elSoil) elSoil.textContent = lastSoil != null ? String(lastSoil) : '—';
-  if (elAgg)  elAgg.textContent  = lastAgg  != null ? String(lastAgg)  : '—';
+  if (elSoil) elSoil.textContent = lastSoil != null ? String(lastSoil + 1) : '—';
+  if (elAgg)  elAgg.textContent  = lastAgg  != null ? String(lastAgg + 1)  : '—';
 
-  // Prefill the test-no input with the next number for the currently-selected category
-  fcOnCategoryChange();
+  const cat = document.getElementById('fc_s_category')?.value || 'soil';
+  const last = cat === 'aggregate' ? lastAgg : lastSoil;
+  const input = document.getElementById('fc_s_testno');
+  const hint  = document.getElementById('fc_s_testno_hint');
+  if (input && !(typeof labtrakSampleCreateIsOffline === 'function' && labtrakSampleCreateIsOffline())) {
+    const suggested = last != null ? String(last + 1) : '1';
+    input.placeholder = suggested;
+    if (hint) hint.textContent = `(suggested: ${suggested})`;
+  }
   fcRefreshCoreSessionNo();
 }
 
@@ -39762,6 +40130,8 @@ async function loadDensityRecords() {
   try {
     window.allFieldTests = await loadAllFieldTestsFromCloud(true);
     renderDensityRecords();
+    _fcOpenTestsCache.closed = (window.allFieldTests || []).filter(r => r.status === 'closed' && r.field_workflow !== 'core_drill');
+    if (typeof fcRenderOpenTests === 'function') fcRenderOpenTests();
     if (typeof refreshSampleDependentViews === 'function') refreshSampleDependentViews();
   } catch(e) {
     window.allFieldTests = [];
@@ -39803,38 +40173,9 @@ async function loadOpenFieldSessions() {
 
     const ftIds = new Set((openTests || []).map(r => r.id));
     const labOnly = (openLab || []).filter(s => !s.field_test_id || !ftIds.has(s.field_test_id));
-
-    if (!(openTests || []).length && !labOnly.length) {
-      list.innerHTML = '<div style="padding:8px 0;color:var(--muted);">No open sessions — start a new field event above.</div>';
-      return;
-    }
-
-    const rows = [];
-    (openTests || []).forEach(ft => {
-      const kind = ft.field_workflow === 'core_drill' ? 'Core drill'
-        : ft.field_workflow === 'linked' || ft.sample_id ? 'Density + lab' : 'Density only';
-      const kindColor = ft.field_workflow === 'core_drill' ? '#c084fc' : 'var(--accent2)';
-      const displayNo = ft.field_workflow === 'core_drill'
-        ? ('Core #' + (ft.core_no || ft.test_no || '—'))
-        : (ft.test_no || '—');
-      rows.push(`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);">
-        <div style="min-width:0;">
-          <div style="color:var(--text);font-weight:700;">${displayNo} <span style="color:${kindColor};font-size:9px;">${kind}</span></div>
-          <div style="font-size:9px;color:var(--muted);">${ft.contract || '—'} · ${ft.location || '—'}</div>
-        </div>
-        <button class="btn btn-ghost" style="font-size:9px;padding:4px 10px;flex-shrink:0;" onclick="fcResumeSessionById('${ft.id}')">OPEN</button>
-      </div>`);
-    });
-    labOnly.forEach(s => {
-      rows.push(`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);">
-        <div style="min-width:0;">
-          <div style="color:var(--text);font-weight:700;">${s.test_no || '—'} <span style="color:var(--green2);font-size:9px;">Lab only</span></div>
-          <div style="font-size:9px;color:var(--muted);">${s.contract || '—'} · ${s.location || '—'}</div>
-        </div>
-        <button class="btn btn-ghost" style="font-size:9px;padding:4px 10px;flex-shrink:0;" onclick="fcResumeSessionById('${s.id}')">OPEN</button>
-      </div>`);
-    });
-    list.innerHTML = rows.join('');
+    const closed = (window.allFieldTests || []).filter(r => r.status === 'closed' && r.field_workflow !== 'core_drill');
+    _fcOpenTestsCache = { tests: openTests || [], lab: labOnly, closed };
+    fcRenderOpenTests();
   } catch (e) {
     list.textContent = 'Could not load open sessions.';
     console.warn('loadOpenFieldSessions:', e);
@@ -40061,6 +40402,8 @@ function fcPrefillSampleForm(s) {
   }
 
   setVal('f_contract',     s.contract);
+  setVal('f_fa_project',   s.fa_project);
+  setVal('f_contractor',   s.contractor);
   setVal('f_location',     s.location);
   setVal('f_material_type',s.material_type);
   setVal('f_road',         s.road);
@@ -40723,8 +41066,20 @@ function renderLabtrakOfflineDrafts() {
     const wrap = document.getElementById(wrapId);
     const list = document.getElementById(listId);
     if (!wrap || !list) return;
-    if (!rows.length) { wrap.hidden = true; list.innerHTML = ''; return; }
+    if (!rows.length) {
+      wrap.hidden = true;
+      list.innerHTML = '';
+      if (wrapId === 'fc_offline_drafts') {
+        const emptyBar = document.getElementById('fc_offline_empty');
+        if (emptyBar) emptyBar.style.display = '';
+      }
+      return;
+    }
     wrap.hidden = false;
+    if (wrapId === 'fc_offline_drafts') {
+      const emptyBar = document.getElementById('fc_offline_empty');
+      if (emptyBar) emptyBar.style.display = 'none';
+    }
     list.innerHTML = html;
   });
   const concWrap = document.getElementById('ci_offline_drafts');
@@ -40744,6 +41099,7 @@ function renderLabtrakOfflineDrafts() {
       }).join('');
     }
   }
+  if (typeof fcUpdateStatusLine === 'function') fcUpdateStatusLine();
   syncLabtrakOfflineSampleNumberFields();
 }
 
@@ -41456,7 +41812,7 @@ function switchFCTab(tab) {
   if (typeof isFieldGuidedMode === 'function' && isFieldGuidedMode() && typeof fieldGuideAdvanceTo === 'function') {
     if (tab === 'lb68') fieldGuideAdvanceTo('lb68');
     else if (tab === 'dmf68c') fieldGuideAdvanceTo('nuclear');
-    else if (tab === 'sample') fieldGuideAdvanceTo('lab-toggle');
+    else if (tab === 'sample') fieldGuideAdvanceTo('lab-form');
     else if (tab === 'core') fieldGuideAdvanceTo('core-log');
   }
   if (tab === 'sample') renderFcRequestTags();
@@ -41640,6 +41996,7 @@ async function clearFC_Session() {
   activeFC_table = 'samples';
   activeFC_linkedSampleId = null;
   activeFC_fieldTestId = null;
+  const endedIntent = _fcIntent;
   activeFC_sessionCores = [];
   _fcCorePhotoData = null;
   _fcIntent = '';
@@ -41650,7 +42007,7 @@ async function clearFC_Session() {
   document.getElementById('qrCard').style.display            = 'none';
   document.getElementById('fc_session_banner').style.display = 'none';
   document.getElementById('fc_active_state').style.display   = 'none';
-  const stayOnCore = _fcModuleMode === 'core' || intent === 'core';
+  const stayOnCore = _fcModuleMode === 'core' || endedIntent === 'core';
   if (!stayOnCore) document.getElementById('fc_start_state').style.display = '';
   const badge = document.getElementById('fc_intent_badge');
   if (badge) badge.style.display = 'none';
@@ -41665,8 +42022,10 @@ async function clearFC_Session() {
   // Reset intent picker
   fcSetIntent('');
 
-  // Reset start form (now has visible header fields too)
-  ['fc_s_contract','fc_s_location','fc_s_material','fc_s_road','fc_s_tech','fc_s_testno'].forEach(id => {
+  fcCaptureJobFromStartForm();
+
+  // Keep the job header; clear only the per-shot test number.
+  ['fc_s_testno'].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = '';
   });
   const intentInput = document.getElementById('fc_s_intent');
@@ -41675,10 +42034,11 @@ async function clearFC_Session() {
   if (tnInput) delete tnInput.dataset.userTouched;
 
   // Refresh tracker — last number just bumped if we kept the session
+  fcRenderTodaysJob();
+  fcUpdateStatusLine();
   loadFCStartTracker();
   loadDensityRecords();
   loadOpenFieldSessions();
-  loadCoreTrack();
   // Refresh table/dashboards
   if (typeof loadSamples === 'function') loadSamples();
   if (stayOnCore) fcSetModuleMode('core');
@@ -59518,6 +59878,142 @@ html.comfort-mode .rail-label {
   }
   #soillab-view .sl-empty { font-size: 14px; color: #8ea0b5; padding: 28px 12px; }
 }
+
+/* Field Control + overlays — iPad / glove sizing. Desktop pointer stays as-is. */
+@media (pointer: coarse), (max-width: 1100px) {
+  #fieldcontrol-view input,
+  #fieldcontrol-view select,
+  #fieldcontrol-view textarea,
+  #nuclearOverlay input,
+  #nuclearOverlay select,
+  #nuclearOverlay textarea,
+  #densityOverlay input,
+  #densityOverlay select,
+  #densityOverlay textarea {
+    min-height: 48px;
+    font-size: 16px;
+  }
+  #fieldcontrol-view .btn,
+  #fieldcontrol-view .lab-mode-tab,
+  #nuclearOverlay .btn,
+  #densityOverlay .btn {
+    min-height: 48px;
+    font-size: 15px;
+  }
+  #fieldcontrol-view .fc-seg-tabs {
+    display: flex;
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  #fieldcontrol-view .fc-seg-tabs .lab-mode-tab {
+    flex: 1;
+    border-radius: 0;
+    min-height: 48px;
+    font-size: 15px;
+  }
+  #fieldcontrol-view .fc-next-bar {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  #nuclearOverlay [style*="font-size:8px"],
+  #nuclearOverlay [style*="font-size:9px"],
+  #nuclearOverlay [style*="font-size:10px"],
+  #nuclearOverlay [style*="font-size:11px"],
+  #densityOverlay [style*="font-size:8px"],
+  #densityOverlay [style*="font-size:9px"],
+  #densityOverlay [style*="font-size:10px"],
+  #densityOverlay [style*="font-size:11px"] {
+    font-size: 12px !important;
+  }
+  #nuclearOverlay .fc-nuc-save-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    background: var(--panel);
+    padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+  }
+}
+
+.fc-status-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--sans);
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.fc-status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #34d399;
+  flex-shrink: 0;
+}
+.fc-status-dot.is-offline { background: #f0b45a; }
+.fc-job-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: linear-gradient(135deg, rgba(196,124,42,0.12), rgba(196,124,42,0.03));
+  border: 1px solid rgba(196,124,42,0.35);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+.fc-job-kicker { font-family: var(--sans); font-size: 12px; color: var(--muted); }
+.fc-job-label { font-family: var(--sans); font-size: 16px; font-weight: 700; color: var(--text); }
+.fc-tracker-chip {
+  font-family: var(--sans);
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.fc-offline-thin {
+  font-family: var(--sans);
+  font-size: 12px;
+  color: var(--muted);
+  padding: 6px 0 10px;
+}
+.fc-next-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  width: 100%;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  padding: 10px 12px;
+  font-family: var(--sans);
+  font-size: 16px;
+  font-weight: 700;
+}
+.fc-result-strip {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  font-family: var(--sans);
+  font-size: 15px;
+}
+.fc-result-badge {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.fc-result-badge.pass { color: var(--green2); }
+.fc-result-badge.fail { color: var(--red2); }
 @media (max-width: 768px) {
   #phoneModuleBar { top: 48px; }
 }
