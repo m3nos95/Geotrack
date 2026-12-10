@@ -579,7 +579,7 @@ function syncSandbox(opts) {
   console.log('OK CONTRAK_SQL');
 
   // ── 8. Build ─────────────────────────────────────────────────
-  assert.ok(html.includes("APP_BUILD = '2026.12.12-sourcesupply1'"));
+  assert.ok(html.includes("APP_BUILD = '2026.12.13-labsample1'"));
   assert.ok(html.includes("BORELOG_BUILD = '2026.12.09-drive'"));
   console.log('OK APP_BUILD');
 
@@ -600,6 +600,7 @@ function syncSandbox(opts) {
     'js/labtrak-offline-samples.test.js',
     'js/labtrak-sample-pages.test.js',
     'js/field-control-flow.test.js',
+    'js/field-labonly-sample.test.js',
   ]);
   const git = spawnSync('git', ['diff', '--name-only', 'origin/main'], { cwd: root, encoding: 'utf8' });
   if (git.error || git.status !== 0) {
