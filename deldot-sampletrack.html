@@ -6699,6 +6699,20 @@ GRANT EXECUTE ON FUNCTION public.ticket_decide(uuid, text, text, text, jsonb, in
 GRANT EXECUTE ON FUNCTION public.ticket_link_set(uuid, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.ticket_void(uuid, text, text) TO authenticated;
 
+-- Close the ticket_to_json read hole and keep helpers off authenticated.
+-- Default privileges (and PUBLIC) would otherwise let any signed-in supplier
+-- call SECURITY DEFINER ticket_to_json(uuid) and read another plant's ticket.
+REVOKE EXECUTE ON FUNCTION public.ticket_to_json(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.ticket_actor() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.ticket_find_replay(uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.ticket_flag(text, text, text, text, text, text) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.ticket_json_num(jsonb, text) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.ticket_merge_rule_row(jsonb, jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.ticket_status_allowed(text, text, text) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.concrete_ticket_touch() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.concrete_ticket_events_immutable() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.concrete_ticket_set_unlink() FROM PUBLIC, anon, authenticated;
+
 NOTIFY pgrst, 'reload schema';
 </pre>
       <div id="ticketRulesSection" style="display:none;margin-top:16px;">
@@ -12618,7 +12632,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.11-soilagg';
+const APP_BUILD = '2026.12.10-eticket-fix2';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -19442,16 +19456,36 @@ function getPendingSyncBreakdown() {
   const read = (key) => {
     try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
   };
+  const readTickets = () => {
+    const out = [];
+    const seen = {};
+    const add = (arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach((item) => {
+        const id = item && item.client_op_id;
+        if (id && seen[id]) return;
+        if (id) seen[id] = true;
+        out.push(item);
+      });
+    };
+    add(read('labtrak_ticket_queue'));
+    try {
+      const uid = (typeof currentUser === 'object' && currentUser && (currentUser.id || currentUser.app_user_id)) || '';
+      if (uid) add(read('labtrak_ticket_queue:' + String(uid).trim()));
+    } catch (e) {}
+    return out;
+  };
   return {
     offline: read('labtrak_offline_queue'),
     history: read('labtrak_history_queue'),
     concrete: read('st_concrete_sync_queue'),
+    tickets: readTickets(),
   };
 }
 
 function getPendingSyncCount() {
   const b = getPendingSyncBreakdown();
-  return b.offline.length + b.history.length + b.concrete.length;
+  return b.offline.length + b.history.length + b.concrete.length + (b.tickets ? b.tickets.length : 0);
 }
 
 function isValidUuid(v) {
@@ -19489,6 +19523,7 @@ function describePendingSyncQueues() {
   if (b.offline.length) parts.push(b.offline.length + ' data change' + (b.offline.length !== 1 ? 's' : ''));
   if (b.history.length) parts.push(b.history.length + ' audit log' + (b.history.length !== 1 ? 's' : ''));
   if (b.concrete.length) parts.push(b.concrete.length + ' concrete record' + (b.concrete.length !== 1 ? 's' : ''));
+  if (b.tickets && b.tickets.length) parts.push(b.tickets.length + ' ticket action' + (b.tickets.length !== 1 ? 's' : ''));
   return parts.join(', ');
 }
 
@@ -32663,6 +32698,12 @@ let _stUsersCache = null;  // single shared user cache (replaces _allUsersCache 
 
 // Show the overlay — always start at lab picker
 async function signOutUser() {
+  const pending = typeof getPendingSyncCount === 'function' ? getPendingSyncCount() : 0;
+  if (pending > 0) {
+    const detail = typeof describePendingSyncQueues === 'function' ? describePendingSyncQueues() : '';
+    const msg = 'You have unsynced data on this device' + (detail ? ' (' + detail + ')' : '') + '. Sign out anyway?';
+    if (!confirm(msg)) return;
+  }
   if (window.LabTrakTickets && typeof window.LabTrakTickets.clearLocal === 'function') {
     window.LabTrakTickets.clearLocal();
   }
@@ -60680,7 +60721,7 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
 <script src="js/concrete-ticket.js?v=20261210a"></script>
-<script src="js/concrete-ticket-page.js?v=20261210a"></script>
+<script src="js/concrete-ticket-page.js?v=20261210b"></script>
 <script>
 (function () {
   function paintLabTrakLockup() {

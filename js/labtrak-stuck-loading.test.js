@@ -7,7 +7,7 @@ const root = path.join(__dirname, '..');
 const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 
-assert.ok(sampletrack.includes("APP_BUILD = '2026.12.11-soilagg'"));
+assert.ok(sampletrack.includes("APP_BUILD = '2026.12.10-eticket-fix2'"));
 assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.09-drive'"), 'do not regress BoreLog cache bust');
 assert.strictEqual(borelog.includes('kickoffLabtrakLiveLists'), false, 'do not edit BoreLog');
 assert.strictEqual(borelog.includes('finishSamplesList'), false, 'do not edit BoreLog');

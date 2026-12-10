@@ -111,7 +111,31 @@
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
   }
 
+  function migrateLegacyQueueOnce() {
+    const scoped = scopedStoreKey(QUEUE_KEY);
+    if (scoped === QUEUE_KEY) return;
+    let raw = null;
+    try { raw = localStorage.getItem(QUEUE_KEY); } catch (e) { return; }
+    if (raw == null || raw === '') return;
+    let legacy = [];
+    try { legacy = JSON.parse(raw); } catch (e) { legacy = []; }
+    if (!Array.isArray(legacy)) legacy = [];
+    const current = loadJson(scoped, []);
+    const dest = Array.isArray(current) ? current.slice() : [];
+    const seen = {};
+    dest.forEach(function (x) { if (x && x.client_op_id) seen[x.client_op_id] = true; });
+    legacy.forEach(function (x) {
+      if (!x) return;
+      if (x.client_op_id && seen[x.client_op_id]) return;
+      if (x.client_op_id) seen[x.client_op_id] = true;
+      dest.push(x);
+    });
+    saveJson(scoped, dest.slice(-QUEUE_CAP));
+    try { localStorage.removeItem(QUEUE_KEY); } catch (e) {}
+  }
+
   function loadQueue() {
+    migrateLegacyQueueOnce();
     const q = loadJson(scopedStoreKey(QUEUE_KEY), []);
     return Array.isArray(q) ? q : [];
   }
@@ -190,9 +214,7 @@
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
         if (!k) continue;
-        if (k === QUEUE_KEY || k === PREFETCH_KEY
-            || k.indexOf(QUEUE_KEY + ':') === 0
-            || k.indexOf(PREFETCH_KEY + ':') === 0) {
+        if (k === PREFETCH_KEY || k.indexOf(PREFETCH_KEY + ':') === 0) {
           drop.push(k);
         }
       }
@@ -1243,17 +1265,19 @@
           continue;
         }
         try {
+          let nextVersion = null;
           if (item.op === 'receive') {
-            const { error } = await client.rpc('ticket_receive', {
+            const { data, error } = await client.rpc('ticket_receive', {
               p_ticket_id: item.ticket_id,
               p_fields: Object.assign({}, item.payload, { device_at: item.device_at }),
               p_expected_version: item.expected_version,
               p_client_op_id: item.client_op_id
             });
             if (error) throw error;
+            nextVersion = data && data.version;
           } else if (item.op === 'decide') {
             const p = item.payload || {};
-            const { error } = await client.rpc('ticket_decide', {
+            const { data, error } = await client.rpc('ticket_decide', {
               p_ticket_id: item.ticket_id,
               p_decision: p.decision,
               p_reason_code: p.reason_code,
@@ -1263,6 +1287,7 @@
               p_client_op_id: item.client_op_id
             });
             if (error) throw error;
+            nextVersion = data && data.version;
           } else if (item.op === 'link_set') {
             const { error } = await client.rpc('ticket_link_set', {
               p_ticket_id: item.ticket_id,
@@ -1270,6 +1295,13 @@
               p_client_op_id: item.client_op_id
             });
             if (error) throw error;
+          }
+          if (nextVersion != null) {
+            for (let j = i + 1; j < q.length; j++) {
+              if (q[j] && q[j].ticket_id === item.ticket_id) {
+                q[j].expected_version = nextVersion;
+              }
+            }
           }
         } catch (e) {
           if (isConflictErr(e) || isIllegalMoveErr(e)) {
