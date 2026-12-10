@@ -84,6 +84,22 @@
     return /^CONFLICT:/i.test(String((err && err.message) || ''));
   }
 
+  function isIllegalMoveErr(err) {
+    return /Illegal status move/i.test(String((err && err.message) || ''));
+  }
+
+  function signedInAppUserId() {
+    if (typeof currentUser === 'object' && currentUser) {
+      return String(currentUser.id || currentUser.app_user_id || '').trim();
+    }
+    return '';
+  }
+
+  function scopedStoreKey(base) {
+    const uid = signedInAppUserId();
+    return uid ? base + ':' + uid : base;
+  }
+
   function loadJson(key, fallback) {
     try {
       const v = JSON.parse(localStorage.getItem(key) || 'null');
@@ -96,12 +112,12 @@
   }
 
   function loadQueue() {
-    const q = loadJson(QUEUE_KEY, []);
+    const q = loadJson(scopedStoreKey(QUEUE_KEY), []);
     return Array.isArray(q) ? q : [];
   }
 
   function saveQueue(q) {
-    saveJson(QUEUE_KEY, (q || []).slice(-QUEUE_CAP));
+    saveJson(scopedStoreKey(QUEUE_KEY), (q || []).slice(-QUEUE_CAP));
     paintQueueBanner();
   }
 
@@ -114,27 +130,89 @@
   }
 
   function paintQueueBanner() {
-    const n = loadQueue().length;
+    const q = loadQueue();
+    const n = q.length;
     const el = document.getElementById('ltQueueBanner');
-    if (el) {
-      el.hidden = n === 0;
-      el.textContent = n ? (n + ' ticket action' + (n === 1 ? '' : 's') + ' saved on this device, not yet recorded') : '';
+    if (!el) return;
+    el.hidden = n === 0;
+    if (!n) {
+      el.textContent = '';
+      return;
     }
+    const stuck = q.filter(function (x) { return x && x.stuck; });
+    let html = n + ' ticket action' + (n === 1 ? '' : 's') + ' saved on this device, not yet recorded';
+    if (stuck.length) {
+      html += ' · <button type="button" class="btn btn-ghost" id="ltQueueRefreshDiscard">Refresh or discard</button>';
+    }
+    el.innerHTML = html;
+    const btn = document.getElementById('ltQueueRefreshDiscard');
+    if (btn) btn.onclick = function () { refreshOrDiscardStuck(); };
+  }
+
+  function discardQueueItem(clientOpId) {
+    saveQueue(loadQueue().filter(function (x) { return x.client_op_id !== clientOpId; }));
+  }
+
+  async function refreshOrDiscardStuck() {
+    const stuck = loadQueue().filter(function (x) { return x && x.stuck; });
+    if (!stuck.length) return;
+    const client = database();
+    for (let i = 0; i < stuck.length; i++) {
+      const item = stuck[i];
+      if (item.stuck === 'illegal' || !client) {
+        discardQueueItem(item.client_op_id);
+        toast('That action is no longer valid. Removed from this device.', 'info');
+        continue;
+      }
+      try {
+        const { data, error } = await client.from('concrete_tickets').select('id, version, status').eq('id', item.ticket_id).maybeSingle();
+        if (error) throw error;
+        if (!data) {
+          discardQueueItem(item.client_op_id);
+          continue;
+        }
+        saveQueue(loadQueue().map(function (x) {
+          if (x.client_op_id !== item.client_op_id) return x;
+          const next = Object.assign({}, x, { expected_version: data.version });
+          delete next.stuck;
+          return next;
+        }));
+      } catch (e) {
+        toast(rpcMessage(e), 'error');
+      }
+    }
+    await flushQueue();
+  }
+
+  function clearLocalTicketState() {
+    try {
+      const drop = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        if (k === QUEUE_KEY || k === PREFETCH_KEY
+            || k.indexOf(QUEUE_KEY + ':') === 0
+            || k.indexOf(PREFETCH_KEY + ':') === 0) {
+          drop.push(k);
+        }
+      }
+      drop.forEach(function (k) { localStorage.removeItem(k); });
+    } catch (e) {}
   }
 
   function loadPrefetch() {
-    const doc = loadJson(PREFETCH_KEY, { tickets: [], at: '' });
+    const doc = loadJson(scopedStoreKey(PREFETCH_KEY), { tickets: [], at: '' });
     const cutoff = Date.now() - 36 * 3600 * 1000;
     const tickets = (doc.tickets || []).filter(function (t) {
       const stamp = Date.parse(t.updated_at || t.batch_at || t.created_at || 0);
       return !stamp || stamp >= cutoff;
     });
-    if (tickets.length !== (doc.tickets || []).length) saveJson(PREFETCH_KEY, { tickets: tickets, at: doc.at });
+    if (tickets.length !== (doc.tickets || []).length) saveJson(scopedStoreKey(PREFETCH_KEY), { tickets: tickets, at: doc.at });
     return tickets;
   }
 
   function savePrefetch(tickets) {
-    saveJson(PREFETCH_KEY, { tickets: tickets || [], at: new Date().toISOString() });
+    saveJson(scopedStoreKey(PREFETCH_KEY), { tickets: tickets || [], at: new Date().toISOString() });
   }
 
   function todayIso() {
@@ -1058,14 +1136,14 @@
     if (!currentTicket) return;
     const note = val('lt_note');
     const reason = val('lt_reason');
-    const pour = {
-      id: val('lt_pour_pick'),
+    const fields = receiptFields();
+    const pour = Object.assign({}, fields, {
+      id: val('lt_pour_pick') || fields.pour_id,
       pour_location: val('lt_pour_location'),
-      contract: val('lt_contract'),
-      fa_project: val('lt_fa_project'),
-      device_at: new Date().toISOString()
-    };
-    const payload = { decision: decision, reason_code: reason, note: note, pour: pour };
+      contract: val('lt_contract') || fields.contract,
+      fa_project: val('lt_fa_project') || fields.fa_project
+    });
+    const payload = { decision: decision, reason_code: reason, note: note, pour: pour, fields: fields };
     const item = CT.queueItem('decide', currentTicket.id, payload, currentTicket.version);
     const client = database();
     if (!online() || !client) {
@@ -1160,6 +1238,10 @@
     try {
       for (let i = 0; i < q.length; i++) {
         const item = q[i];
+        if (item.stuck) {
+          remaining.push(item);
+          continue;
+        }
         try {
           if (item.op === 'receive') {
             const { error } = await client.rpc('ticket_receive', {
@@ -1176,7 +1258,7 @@
               p_decision: p.decision,
               p_reason_code: p.reason_code,
               p_note: p.note,
-              p_pour: Object.assign({}, p.pour || {}, { device_at: item.device_at }),
+              p_pour: Object.assign({}, p.fields || {}, p.pour || {}, { device_at: item.device_at }),
               p_expected_version: item.expected_version,
               p_client_op_id: item.client_op_id
             });
@@ -1190,8 +1272,8 @@
             if (error) throw error;
           }
         } catch (e) {
-          if (isConflictErr(e)) {
-            remaining.push(item);
+          if (isConflictErr(e) || isIllegalMoveErr(e)) {
+            remaining.push(Object.assign({}, item, { stuck: isConflictErr(e) ? 'conflict' : 'illegal' }));
             toast(rpcMessage(e), 'error');
             continue;
           }
@@ -1287,7 +1369,9 @@
     flushQueue: flushQueue,
     rulesForm: rulesForm,
     pendingTicketId: pendingTicketId,
-    photographPaper: photographPaper
+    photographPaper: photographPaper,
+    clearLocal: clearLocalTicketState,
+    refreshOrDiscardStuck: refreshOrDiscardStuck
   };
 
   const prevScan = window.ltHandleScanText;

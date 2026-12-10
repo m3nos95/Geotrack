@@ -5397,13 +5397,15 @@ BEGIN
   END IF;
 END $$;
 
+DROP INDEX IF EXISTS public.concrete_tickets_owner_plant_no_date_idx;
 CREATE UNIQUE INDEX IF NOT EXISTS concrete_tickets_owner_plant_no_date_idx
   ON public.concrete_tickets (
     owner_id,
     (COALESCE(plant, '')),
     ticket_no,
     (COALESCE(ticket_date, DATE '1900-01-01'))
-  );
+  )
+  WHERE status <> 'void';
 
 CREATE INDEX IF NOT EXISTS concrete_tickets_status_idx ON public.concrete_tickets (status);
 CREATE INDEX IF NOT EXISTS concrete_tickets_contract_idx ON public.concrete_tickets (contract);
@@ -5976,7 +5978,7 @@ BEGIN
   IF p_from = 'draft' AND p_to IN ('issued', 'blocked') THEN RETURN true; END IF;
   IF p_from = 'blocked' AND p_to = 'issued' THEN RETURN true; END IF;
   IF p_from = 'blocked' AND p_to = 'blocked' THEN RETURN true; END IF;
-  IF p_from = 'issued' AND p_to IN ('received', 'void') THEN RETURN true; END IF;
+  IF p_from = 'issued' AND p_to IN ('received', 'void', 'accepted', 'rejected') THEN RETURN true; END IF;
   IF p_from = 'received' AND p_to IN ('received', 'accepted', 'rejected', 'void') THEN RETURN true; END IF;
   IF p_from = 'accepted' AND p_to = 'void' AND p_role IN ('admin', 'section_admin') THEN RETURN true; END IF;
   IF p_from = 'rejected' AND p_to = 'accepted' AND p_role IN ('admin', 'section_admin') THEN RETURN true; END IF;
@@ -6033,12 +6035,16 @@ BEGIN
   END IF;
 
   v_id := COALESCE(NULLIF(p_payload->>'id', '')::uuid, gen_random_uuid());
+  SELECT * INTO v_row FROM public.concrete_tickets WHERE id = v_id;
+  IF v_row.id IS NOT NULL THEN
+    IF v_role = 'supplier' AND v_row.owner_id IS DISTINCT FROM public.st_app_user_id() THEN
+      RAISE EXCEPTION 'Ticket not found';
+    END IF;
+  END IF;
   IF public.ticket_find_replay(v_id, p_client_op_id) THEN
     RETURN public.ticket_to_json(v_id);
   END IF;
-
-  SELECT * INTO v_row FROM public.concrete_tickets WHERE id = v_id;
-  IF FOUND THEN
+  IF v_row.id IS NOT NULL THEN
     v_from := v_row.status;
     IF NOT v_recheck AND v_row.status IN ('issued', 'received', 'accepted', 'rejected', 'void') THEN
       RETURN public.ticket_to_json(v_id);
@@ -6069,7 +6075,11 @@ BEGIN
 
   v_source := COALESCE(NULLIF(p_payload->>'source', ''), 'manual');
   IF v_role = 'supplier' THEN
-    v_owner := v_uid;
+    IF v_row.id IS NOT NULL THEN
+      v_owner := v_row.owner_id;
+    ELSE
+      v_owner := v_uid;
+    END IF;
     IF NULLIF(p_payload->>'owner_id', '') IS NOT NULL AND p_payload->>'owner_id' != v_owner THEN
       RAISE EXCEPTION 'A plant can only issue its own tickets';
     END IF;
@@ -6156,92 +6166,126 @@ BEGIN
     v_status := 'blocked';
   END IF;
 
-  IF v_row.id IS NULL THEN
-    INSERT INTO public.concrete_tickets (
-      id, owner_id, supplier_name, plant, ticket_no, ticket_date, batch_at,
-      truck_no, driver_name, load_no, quantity_cy, job_text, delivery_location_text,
-      mix_name_raw, concrete_class_raw, slump_ordered_in, revolutions,
-      mix_design_id, mix_snapshot, batch_weights, water_batched_gal, water_withheld_gal,
-      source, source_file_path, source_file_sha256, read_raw, supplier_verified,
-      status, flags, rules_snapshot, created_by, updated_by, client_created_at
-    ) VALUES (
-      v_id, v_owner,
-      COALESCE(p_payload->>'supplier_name', ''),
-      COALESCE(p_payload->>'plant', ''),
-      COALESCE(NULLIF(p_payload->>'ticket_no', ''), ''),
-      v_date, v_batch,
-      COALESCE(p_payload->>'truck_no', ''),
-      COALESCE(p_payload->>'driver_name', ''),
-      public.ticket_json_num(p_payload, 'load_no')::int,
-      v_qty,
-      COALESCE(p_payload->>'job_text', ''),
-      COALESCE(p_payload->>'delivery_location_text', ''),
-      COALESCE(NULLIF(p_payload->>'mix_name_raw', ''), v_name, ''),
-      COALESCE(p_payload->>'concrete_class_raw', p_payload->>'concrete_class', ''),
-      public.ticket_json_num(p_payload, 'slump_ordered_in'),
-      public.ticket_json_num(p_payload, 'revolutions')::int,
-      v_mix_id, v_snapshot, v_w,
-      public.ticket_json_num(p_payload, 'water_batched_gal'),
-      public.ticket_json_num(p_payload, 'water_withheld_gal'),
-      v_source,
-      COALESCE(p_payload->>'source_file_path', ''),
-      COALESCE(p_payload->>'source_file_sha256', ''),
-      p_payload->'read_raw',
-      COALESCE((p_payload->>'supplier_verified')::boolean, v_source != 'field_photo'),
-      v_status, v_flags, v_rules, v_uid, v_uid,
-      NULLIF(p_payload->>'client_created_at', '')::timestamptz
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(COALESCE(v_flags, '[]'::jsonb)) f
+    WHERE f->>'code' = 'DUP_TICKET'
+  ) THEN
+    RETURN jsonb_build_object(
+      'id', v_id,
+      'status', 'blocked',
+      'flags', v_flags,
+      'ticket_no', COALESCE(NULLIF(p_payload->>'ticket_no', ''), v_row.ticket_no, ''),
+      'owner_id', COALESCE(v_owner, v_row.owner_id, '')
     );
-  ELSE
-    IF NOT public.ticket_status_allowed(v_from, v_status, v_role) AND NOT (v_from = 'blocked' AND v_status = 'blocked') THEN
-      RAISE EXCEPTION 'Illegal status move: % to %', v_from, v_status;
-    END IF;
-    UPDATE public.concrete_tickets SET
-      owner_id = v_owner,
-      supplier_name = COALESCE(NULLIF(p_payload->>'supplier_name', ''), supplier_name),
-      plant = COALESCE(NULLIF(p_payload->>'plant', ''), plant),
-      ticket_no = COALESCE(NULLIF(p_payload->>'ticket_no', ''), ticket_no),
-      ticket_date = COALESCE(v_date, ticket_date),
-      batch_at = COALESCE(v_batch, batch_at),
-      truck_no = COALESCE(NULLIF(p_payload->>'truck_no', ''), truck_no),
-      driver_name = COALESCE(NULLIF(p_payload->>'driver_name', ''), driver_name),
-      load_no = COALESCE(public.ticket_json_num(p_payload, 'load_no')::int, load_no),
-      quantity_cy = v_qty,
-      job_text = COALESCE(NULLIF(p_payload->>'job_text', ''), job_text),
-      delivery_location_text = COALESCE(NULLIF(p_payload->>'delivery_location_text', ''), delivery_location_text),
-      mix_name_raw = COALESCE(NULLIF(p_payload->>'mix_name_raw', ''), mix_name_raw),
-      concrete_class_raw = COALESCE(NULLIF(p_payload->>'concrete_class_raw', ''), concrete_class_raw),
-      slump_ordered_in = COALESCE(public.ticket_json_num(p_payload, 'slump_ordered_in'), slump_ordered_in),
-      revolutions = COALESCE(public.ticket_json_num(p_payload, 'revolutions')::int, revolutions),
-      mix_design_id = v_mix_id,
-      mix_snapshot = v_snapshot,
-      batch_weights = COALESCE(v_w, batch_weights),
-      water_batched_gal = COALESCE(public.ticket_json_num(p_payload, 'water_batched_gal'), water_batched_gal),
-      water_withheld_gal = COALESCE(public.ticket_json_num(p_payload, 'water_withheld_gal'), water_withheld_gal),
-      source = v_source,
-      source_file_path = COALESCE(NULLIF(p_payload->>'source_file_path', ''), source_file_path),
-      source_file_sha256 = COALESCE(NULLIF(p_payload->>'source_file_sha256', ''), source_file_sha256),
-      read_raw = COALESCE(p_payload->'read_raw', read_raw),
-      supplier_verified = COALESCE((p_payload->>'supplier_verified')::boolean, supplier_verified),
-      status = v_status,
-      flags = v_flags,
-      rules_snapshot = v_rules,
-      updated_by = v_uid
-    WHERE id = v_id;
   END IF;
 
-  INSERT INTO public.concrete_ticket_events (
-    ticket_id, device_at, actor_id, actor_role, event_type, from_status, to_status, detail, client_op_id
-  ) VALUES (
-    v_id,
-    NULLIF(p_payload->>'device_at', '')::timestamptz,
-    v_uid, v_role,
-    CASE WHEN v_status = 'blocked' THEN 'blocked' ELSE 'issued' END,
-    v_from, v_status,
-    jsonb_build_object('flags', v_flags),
-    p_client_op_id
-  );
+  BEGIN
+    IF v_row.id IS NULL THEN
+      INSERT INTO public.concrete_tickets (
+        id, owner_id, supplier_name, plant, ticket_no, ticket_date, batch_at,
+        truck_no, driver_name, load_no, quantity_cy, job_text, delivery_location_text,
+        mix_name_raw, concrete_class_raw, slump_ordered_in, revolutions,
+        mix_design_id, mix_snapshot, batch_weights, water_batched_gal, water_withheld_gal,
+        source, source_file_path, source_file_sha256, read_raw, supplier_verified,
+        status, flags, rules_snapshot, created_by, updated_by, client_created_at
+      ) VALUES (
+        v_id, v_owner,
+        COALESCE(p_payload->>'supplier_name', ''),
+        COALESCE(p_payload->>'plant', ''),
+        COALESCE(NULLIF(p_payload->>'ticket_no', ''), ''),
+        v_date, v_batch,
+        COALESCE(p_payload->>'truck_no', ''),
+        COALESCE(p_payload->>'driver_name', ''),
+        public.ticket_json_num(p_payload, 'load_no')::int,
+        v_qty,
+        COALESCE(p_payload->>'job_text', ''),
+        COALESCE(p_payload->>'delivery_location_text', ''),
+        COALESCE(NULLIF(p_payload->>'mix_name_raw', ''), v_name, ''),
+        COALESCE(p_payload->>'concrete_class_raw', p_payload->>'concrete_class', ''),
+        public.ticket_json_num(p_payload, 'slump_ordered_in'),
+        public.ticket_json_num(p_payload, 'revolutions')::int,
+        v_mix_id, v_snapshot, v_w,
+        public.ticket_json_num(p_payload, 'water_batched_gal'),
+        public.ticket_json_num(p_payload, 'water_withheld_gal'),
+        v_source,
+        COALESCE(p_payload->>'source_file_path', ''),
+        COALESCE(p_payload->>'source_file_sha256', ''),
+        p_payload->'read_raw',
+        COALESCE((p_payload->>'supplier_verified')::boolean, v_source != 'field_photo'),
+        v_status, v_flags, v_rules, v_uid, v_uid,
+        NULLIF(p_payload->>'client_created_at', '')::timestamptz
+      );
+    ELSE
+      IF NOT public.ticket_status_allowed(v_from, v_status, v_role) AND NOT (v_from = 'blocked' AND v_status = 'blocked') THEN
+        RAISE EXCEPTION 'Illegal status move: % to %', v_from, v_status;
+      END IF;
+      UPDATE public.concrete_tickets SET
+        owner_id = CASE WHEN v_role = 'supplier' THEN owner_id ELSE v_owner END,
+        supplier_name = COALESCE(NULLIF(p_payload->>'supplier_name', ''), supplier_name),
+        plant = COALESCE(NULLIF(p_payload->>'plant', ''), plant),
+        ticket_no = COALESCE(NULLIF(p_payload->>'ticket_no', ''), ticket_no),
+        ticket_date = COALESCE(v_date, ticket_date),
+        batch_at = COALESCE(v_batch, batch_at),
+        truck_no = COALESCE(NULLIF(p_payload->>'truck_no', ''), truck_no),
+        driver_name = COALESCE(NULLIF(p_payload->>'driver_name', ''), driver_name),
+        load_no = COALESCE(public.ticket_json_num(p_payload, 'load_no')::int, load_no),
+        quantity_cy = v_qty,
+        job_text = COALESCE(NULLIF(p_payload->>'job_text', ''), job_text),
+        delivery_location_text = COALESCE(NULLIF(p_payload->>'delivery_location_text', ''), delivery_location_text),
+        mix_name_raw = COALESCE(NULLIF(p_payload->>'mix_name_raw', ''), mix_name_raw),
+        concrete_class_raw = COALESCE(NULLIF(p_payload->>'concrete_class_raw', ''), concrete_class_raw),
+        slump_ordered_in = COALESCE(public.ticket_json_num(p_payload, 'slump_ordered_in'), slump_ordered_in),
+        revolutions = COALESCE(public.ticket_json_num(p_payload, 'revolutions')::int, revolutions),
+        mix_design_id = v_mix_id,
+        mix_snapshot = v_snapshot,
+        batch_weights = COALESCE(v_w, batch_weights),
+        water_batched_gal = COALESCE(public.ticket_json_num(p_payload, 'water_batched_gal'), water_batched_gal),
+        water_withheld_gal = COALESCE(public.ticket_json_num(p_payload, 'water_withheld_gal'), water_withheld_gal),
+        source = v_source,
+        source_file_path = COALESCE(NULLIF(p_payload->>'source_file_path', ''), source_file_path),
+        source_file_sha256 = COALESCE(NULLIF(p_payload->>'source_file_sha256', ''), source_file_sha256),
+        read_raw = COALESCE(p_payload->'read_raw', read_raw),
+        supplier_verified = COALESCE((p_payload->>'supplier_verified')::boolean, supplier_verified),
+        status = v_status,
+        flags = v_flags,
+        rules_snapshot = v_rules,
+        updated_by = v_uid
+      WHERE id = v_id;
+    END IF;
 
-  RETURN public.ticket_to_json(v_id);
+    INSERT INTO public.concrete_ticket_events (
+      ticket_id, device_at, actor_id, actor_role, event_type, from_status, to_status, detail, client_op_id
+    ) VALUES (
+      v_id,
+      NULLIF(p_payload->>'device_at', '')::timestamptz,
+      v_uid, v_role,
+      CASE WHEN v_status = 'blocked' THEN 'blocked' ELSE 'issued' END,
+      v_from, v_status,
+      jsonb_build_object('flags', v_flags),
+      p_client_op_id
+    );
+
+    RETURN public.ticket_to_json(v_id);
+  EXCEPTION WHEN unique_violation THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM jsonb_array_elements(COALESCE(v_flags, '[]'::jsonb)) f
+      WHERE f->>'code' = 'DUP_TICKET'
+    ) THEN
+      v_flags := COALESCE(v_flags, '[]'::jsonb) || public.ticket_flag(
+        'DUP_TICKET', 'fail', 'issue',
+        'A ticket with this number and date is already on file for this plant.',
+        COALESCE(NULLIF(p_payload->>'ticket_no', ''), v_row.ticket_no),
+        NULL
+      );
+    END IF;
+    RETURN jsonb_build_object(
+      'id', v_id,
+      'status', 'blocked',
+      'flags', v_flags,
+      'ticket_no', COALESCE(NULLIF(p_payload->>'ticket_no', ''), v_row.ticket_no, ''),
+      'owner_id', COALESCE(v_owner, v_row.owner_id, '')
+    );
+  END;
 END;
 $$;
 
@@ -6354,11 +6398,15 @@ DECLARE
   v_uid text := public.st_app_user_id();
   v_row public.concrete_tickets%ROWTYPE;
   v_to text;
+  v_from text;
   v_pour_id uuid;
   v_rules jsonb;
   v_reasons jsonb;
   v_has_fail boolean;
   v_qty numeric;
+  v_fields jsonb;
+  v_flags jsonb;
+  v_merged jsonb;
 BEGIN
   IF v_role IS NULL OR v_role NOT IN ('admin', 'section_admin', 'field', 'lab', 'concrete') THEN
     RAISE EXCEPTION 'Not allowed to accept or reject a ticket';
@@ -6383,8 +6431,30 @@ BEGIN
     RAISE EXCEPTION 'Illegal status move: % to %', v_row.status, v_to;
   END IF;
 
+  v_from := v_row.status;
+  v_fields := COALESCE(p_pour, '{}'::jsonb);
   v_rules := COALESCE(v_row.rules_snapshot, public.ticket_effective_rules(v_row.mix_design_id, v_row.owner_id, v_row.contract));
   v_reasons := COALESCE(v_rules->'reject_reasons', '[]'::jsonb);
+
+  v_merged := to_jsonb(v_row)
+    || v_fields
+    || jsonb_build_object(
+      'device_at', COALESCE(v_fields->>'device_at', v_fields->>'arrival_at'),
+      'rules_snapshot', v_row.rules_snapshot,
+      'mix_snapshot', v_row.mix_snapshot,
+      'mix_design_id', v_row.mix_design_id,
+      'owner_id', v_row.owner_id,
+      'plant', v_row.plant,
+      'ticket_no', v_row.ticket_no,
+      'ticket_date', v_row.ticket_date,
+      'quantity_cy', v_row.quantity_cy,
+      'batch_weights', v_row.batch_weights,
+      'water_withheld_gal', v_row.water_withheld_gal,
+      'source', v_row.source,
+      'supplier_verified', v_row.supplier_verified,
+      'id', v_row.id
+    );
+  v_flags := public.ticket_evaluate(v_merged, 'receive');
 
   IF v_to = 'rejected' THEN
     IF COALESCE(p_reason_code, '') = '' OR NOT (v_reasons ? p_reason_code OR v_reasons @> to_jsonb(p_reason_code)) THEN
@@ -6396,7 +6466,7 @@ BEGIN
   END IF;
 
   SELECT EXISTS (
-    SELECT 1 FROM jsonb_array_elements(COALESCE(v_row.flags, '[]'::jsonb)) f
+    SELECT 1 FROM jsonb_array_elements(COALESCE(v_flags, v_row.flags, '[]'::jsonb)) f
     WHERE f->>'severity' = 'fail'
   ) INTO v_has_fail;
   IF v_to = 'accepted' AND v_has_fail AND COALESCE((v_rules->>'require_note_on_fail_flags')::boolean, true)
@@ -6404,25 +6474,25 @@ BEGIN
     RAISE EXCEPTION 'Accept with a fail flag requires a note';
   END IF;
 
-  v_pour_id := NULLIF(p_pour->>'id', '')::uuid;
-  IF v_pour_id IS NULL AND COALESCE(NULLIF(p_pour->>'pour_location', ''), '') != '' THEN
+  v_pour_id := COALESCE(NULLIF(v_fields->>'id', '')::uuid, NULLIF(v_fields->>'pour_id', '')::uuid);
+  IF v_pour_id IS NULL AND COALESCE(NULLIF(v_fields->>'pour_location', ''), '') != '' THEN
     INSERT INTO public.concrete_pours (
       contract, fa_project, pour_location, structure, pour_date,
       pay_item_code, pay_item_desc, planned_qty_cy, created_by, updated_by
     ) VALUES (
-      COALESCE(p_pour->>'contract', v_row.contract, ''),
-      COALESCE(p_pour->>'fa_project', v_row.fa_project, ''),
-      p_pour->>'pour_location',
-      COALESCE(p_pour->>'structure', ''),
-      NULLIF(p_pour->>'pour_date', '')::date,
-      COALESCE(p_pour->>'pay_item_code', ''),
-      COALESCE(p_pour->>'pay_item_desc', ''),
-      public.ticket_json_num(p_pour, 'planned_qty_cy'),
+      COALESCE(v_fields->>'contract', v_row.contract, ''),
+      COALESCE(v_fields->>'fa_project', v_row.fa_project, ''),
+      v_fields->>'pour_location',
+      COALESCE(v_fields->>'structure', ''),
+      NULLIF(v_fields->>'pour_date', '')::date,
+      COALESCE(v_fields->>'pay_item_code', ''),
+      COALESCE(v_fields->>'pay_item_desc', ''),
+      public.ticket_json_num(v_fields, 'planned_qty_cy'),
       v_uid, v_uid
     ) RETURNING id INTO v_pour_id;
   END IF;
 
-  v_qty := COALESCE(public.ticket_json_num(p_pour, 'accepted_qty_cy'), v_row.accepted_qty_cy, v_row.quantity_cy);
+  v_qty := COALESCE(public.ticket_json_num(v_fields, 'accepted_qty_cy'), v_row.accepted_qty_cy, v_row.quantity_cy);
   IF v_to = 'accepted' AND v_qty IS NOT NULL AND v_qty > v_row.quantity_cy THEN
     v_qty := v_row.quantity_cy;
   END IF;
@@ -6434,19 +6504,45 @@ BEGIN
     decided_by = v_uid,
     decided_at = NOW(),
     pour_id = COALESCE(v_pour_id, pour_id),
-    contract = COALESCE(NULLIF(p_pour->>'contract', ''), contract),
-    fa_project = COALESCE(NULLIF(p_pour->>'fa_project', ''), fa_project),
+    contract = COALESCE(NULLIF(v_fields->>'contract', ''), contract),
+    fa_project = COALESCE(NULLIF(v_fields->>'fa_project', ''), fa_project),
+    arrival_at = COALESCE(NULLIF(v_fields->>'arrival_at', '')::timestamptz, arrival_at),
+    discharge_start_at = COALESCE(NULLIF(v_fields->>'discharge_start_at', '')::timestamptz, discharge_start_at),
+    discharge_end_at = COALESCE(NULLIF(v_fields->>'discharge_end_at', '')::timestamptz, discharge_end_at),
+    water_added_gal = COALESCE(public.ticket_json_num(v_fields, 'water_added_gal'), water_added_gal),
+    slump_in = COALESCE(public.ticket_json_num(v_fields, 'slump_in'), slump_in),
+    air_pct = COALESCE(public.ticket_json_num(v_fields, 'air_pct'), air_pct),
+    conc_temp_f = COALESCE(public.ticket_json_num(v_fields, 'conc_temp_f'), conc_temp_f),
+    amb_temp_f = COALESCE(public.ticket_json_num(v_fields, 'amb_temp_f'), amb_temp_f),
+    unit_weight_pcf = COALESCE(public.ticket_json_num(v_fields, 'unit_weight_pcf'), unit_weight_pcf),
+    gps_coordinates = COALESCE(NULLIF(v_fields->>'gps_coordinates', ''), gps_coordinates),
+    revolutions = COALESCE(public.ticket_json_num(v_fields, 'revolutions')::int, revolutions),
+    received_by = CASE WHEN v_from = 'issued' THEN v_uid ELSE received_by END,
+    received_at = CASE WHEN v_from = 'issued' THEN NOW() ELSE received_at END,
+    flags = COALESCE(v_flags, flags),
     accepted_qty_cy = CASE WHEN v_to = 'accepted' THEN v_qty ELSE accepted_qty_cy END,
     updated_by = v_uid
   WHERE id = p_ticket_id;
+
+  IF v_from = 'issued' THEN
+    INSERT INTO public.concrete_ticket_events (
+      ticket_id, device_at, actor_id, actor_role, event_type, from_status, to_status, detail, client_op_id
+    ) VALUES (
+      p_ticket_id,
+      NULLIF(v_fields->>'device_at', '')::timestamptz,
+      v_uid, v_role, 'received', v_from, 'received',
+      jsonb_build_object('flags', v_flags),
+      NULL
+    );
+  END IF;
 
   INSERT INTO public.concrete_ticket_events (
     ticket_id, device_at, actor_id, actor_role, event_type, from_status, to_status, detail, client_op_id
   ) VALUES (
     p_ticket_id,
-    NULLIF(p_pour->>'device_at', '')::timestamptz,
-    v_uid, v_role, v_to, v_row.status, v_to,
-    jsonb_build_object('reason', p_reason_code, 'note', p_note, 'pour_id', v_pour_id),
+    NULLIF(v_fields->>'device_at', '')::timestamptz,
+    v_uid, v_role, v_to, CASE WHEN v_from = 'issued' THEN 'received' ELSE v_from END, v_to,
+    jsonb_build_object('reason', p_reason_code, 'note', p_note, 'pour_id', v_pour_id, 'flags', v_flags),
     p_client_op_id
   );
 
@@ -6575,10 +6671,12 @@ REVOKE ALL ON FUNCTION public.concrete_ticket_touch() FROM anon, PUBLIC;
 REVOKE ALL ON FUNCTION public.concrete_ticket_events_immutable() FROM anon, PUBLIC;
 REVOKE ALL ON FUNCTION public.concrete_ticket_set_unlink() FROM anon, PUBLIC;
 REVOKE ALL ON FUNCTION public.ticket_merge_rule_row(jsonb, jsonb) FROM anon, PUBLIC;
-REVOKE ALL ON FUNCTION public.ticket_effective_rules(text, text, text) FROM anon;
+REVOKE ALL ON FUNCTION public.ticket_effective_rules(text, text, text) FROM anon, PUBLIC, authenticated;
+REVOKE EXECUTE ON FUNCTION public.ticket_effective_rules(text, text, text) FROM authenticated;
 REVOKE ALL ON FUNCTION public.ticket_flag(text, text, text, text, text, text) FROM anon, PUBLIC;
 REVOKE ALL ON FUNCTION public.ticket_json_num(jsonb, text) FROM anon, PUBLIC;
-REVOKE ALL ON FUNCTION public.ticket_evaluate(jsonb, text) FROM anon;
+REVOKE ALL ON FUNCTION public.ticket_evaluate(jsonb, text) FROM anon, PUBLIC, authenticated;
+REVOKE EXECUTE ON FUNCTION public.ticket_evaluate(jsonb, text) FROM authenticated;
 REVOKE ALL ON FUNCTION public.ticket_to_json(uuid) FROM anon, PUBLIC;
 REVOKE ALL ON FUNCTION public.ticket_find_replay(uuid, text) FROM anon, PUBLIC;
 REVOKE ALL ON FUNCTION public.ticket_status_allowed(text, text, text) FROM anon, PUBLIC;
@@ -6589,8 +6687,6 @@ REVOKE ALL ON FUNCTION public.ticket_decide(uuid, text, text, text, jsonb, int, 
 REVOKE ALL ON FUNCTION public.ticket_link_set(uuid, text, text) FROM anon;
 REVOKE ALL ON FUNCTION public.ticket_void(uuid, text, text) FROM anon;
 
-GRANT EXECUTE ON FUNCTION public.ticket_effective_rules(text, text, text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.ticket_evaluate(jsonb, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.ticket_issue(jsonb, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.ticket_receive(uuid, jsonb, int, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.ticket_decide(uuid, text, text, text, jsonb, int, text) TO authenticated;
@@ -12328,7 +12424,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.10-eticket';
+const APP_BUILD = '2026.12.10-eticket-fix';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -31883,6 +31979,9 @@ let _stUsersCache = null;  // single shared user cache (replaces _allUsersCache 
 
 // Show the overlay — always start at lab picker
 async function signOutUser() {
+  if (window.LabTrakTickets && typeof window.LabTrakTickets.clearLocal === 'function') {
+    window.LabTrakTickets.clearLocal();
+  }
   const setup = document.getElementById('setupOverlay');
   if (setup) setup.style.display = 'none';
   await showUserLogin();
@@ -40952,7 +41051,7 @@ function concreteSetToRow(set) {
     mixDesignId: set.mixDesignId || null,
     setNo: set.setNo || null
   };
-  return labtrakStampRow({
+  const row = labtrakStampRow({
     id: set.id,
     test_no: concreteText(set.testNo),
     contract: concreteText(set.contract),
@@ -40987,11 +41086,13 @@ function concreteSetToRow(set) {
     required_fc: concreteNum(set.requiredFc),
     remarks: concreteText(set.remarks),
     materials,
-    owner_id: concreteSetOwnerId(set),
     created_by: set.createdBy || set.created_by || '',
     updated_by: set.updatedBy || set.updated_by || '',
     updated_at: set.updatedAt || set.createdAt || new Date().toISOString()
   }, !set.createdAt && !set.created_by);
+  const ownerId = concreteSetOwnerId(set);
+  if (ownerId) row.owner_id = ownerId;
+  return row;
 }
 
 function concreteCylindersToRows(set) {
