@@ -10,7 +10,7 @@ This note explains how **GeoTrak** arrives at traffic-calming bands, statewide r
 
 **Source of truth in product:** Delaware *Traffic Calming Design Manual* (2025) — used as a **context filter**, not a full eligibility engine.
 
-**Code:** `classifyCalmingSegment()` in `geo-report-center/Geo_Report_Center.html`.
+**Code:** `classifyCalmingSegment()` in `geotrak/index.html`.
 
 ### Inputs (FirstMap)
 

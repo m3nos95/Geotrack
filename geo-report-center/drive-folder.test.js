@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('assert');
-const Drive = require('./drive-folder.js');
+const Drive = require('../geotrak/drive-folder.js');
 
 const tests = [];
 function check(name, fn) { tests.push({ name, fn }); }

@@ -10,7 +10,7 @@ It is **not** a sealed geotechnical report, **not** an approved DNREC design inf
 |---|---|
 | **Hosted app (sign-in works here)** | https://m3nos95.github.io/Geotrack/geotrak/ |
 | **LabTrak (sample tracking)** | https://m3nos95.github.io/Geotrack/ |
-| **This file’s app** | `Geo_Report_Center.html` in this folder |
+| **App source of truth** | `geotrak/index.html` |
 | **Feature tour (demo someone)** | **[FEATURE_TOUR.md](./FEATURE_TOUR.md)** — click-by-click: Septic, DGS, project limits, boring request, checklist |
 
 > **Don’t turn someone loose on the map cold.** Use the [Feature tour](./FEATURE_TOUR.md): click a point → walk the left Site Intel tabs (Septic = perc tests, DGS = wells + PDF links, Infil = how the rate was built) → draw project limits → try a boring request.
@@ -332,7 +332,7 @@ your-project/
   db.json                 ← boring + lab database
   refs/                   ← FirstMap / DNREC GeoJSON, NRCS props, DGS packs
   infil-pdfs/             ← DelDOT borehole infil PDFs (optional)
-  Geo_Report_Center.html  ← optional local copy of the app
+  geotrak/index.html      ← the hosted app (in the repo, not this folder)
 ```
 
 Helpful scripts in this repo folder:
@@ -369,7 +369,8 @@ Helpful scripts in this repo folder:
 
 ## For developers / maintainers
 
-- Single-file app: `Geo_Report_Center.html` (do not rename).  
+- App source of truth: `geotrak/index.html`. GitHub Pages ships that folder as-is.  
+- This folder keeps docs, screenshots, and helper scripts. BoreLog still loads `import-geo.js`, `drive-folder.js`, `map-points.js`, and `borelog-drive.js` from here.  
 - GitHub Pages publishes from `main` → https://m3nos95.github.io/Geotrack/geotrak/  
 - Deeper technical write-ups: `DelDOT_GeoTrak_How_We_Built_It.md`, `DelDOT_GeoTrak_Technical_White_Paper.md`  
 - Regenerate screenshots (optional):

@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('assert');
-const Layers = require('./layer-checks.js');
+const Layers = require('../geotrak/layer-checks.js');
 
 const tests = [];
 function check(name, fn) { tests.push({ name, fn }); }
