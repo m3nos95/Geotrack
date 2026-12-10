@@ -5,9 +5,10 @@ const path = require('path');
 
 const root = path.join(__dirname, '..');
 const GeoPoints = require(path.join(root, 'geotrak/map-points.js'));
+const { readLabtrakSource } = require('./test-support/labtrak-source');
 const html = fs.readFileSync(path.join(root, 'geotrak/index.html'), 'utf8');
 const reportCenter = fs.readFileSync(path.join(root, 'geo-report-center/Geo_Report_Center.html'), 'utf8');
-const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const sampletrack = readLabtrakSource();
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_geotrak_source.sql'), 'utf8');
 const deploy = fs.readFileSync(path.join(root, '.github/workflows/deploy-pages.yml'), 'utf8');

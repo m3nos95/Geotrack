@@ -3,9 +3,10 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readLabtrakSource } = require('./test-support/labtrak-source');
 
 const root = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const html = readLabtrakSource();
 
 const start = html.indexOf('function r18NormName');
 const end = html.indexOf('function r18SoilLabReporter');

@@ -3,11 +3,12 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readLabtrakSource } = require('../js/test-support/labtrak-source');
 
 const root = path.join(__dirname, '..');
 const app = fs.readFileSync(path.join(__dirname, 'sos-app.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'deldot-sos.html'), 'utf8');
-const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const sampletrack = readLabtrakSource();
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_contrak_sos_source.sql'), 'utf8');
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Run every LabTrak/SOS node test plus the headless-Chrome smoke + calc golden checks.
+set -u
+cd "$(dirname "$0")/.."
+fail=0
+for f in js/*.test.js sos/*.test.js; do
+  if node "$f" > /tmp/labtrak-test.out 2>&1; then echo "ok   $f"; else echo "FAIL $f"; sed -n '1,15p' /tmp/labtrak-test.out; fail=1; fi
+done
+node tests/smoke/labtrak-smoke.mjs || fail=1
+node tests/smoke/labtrak-golden.mjs || fail=1
+exit $fail

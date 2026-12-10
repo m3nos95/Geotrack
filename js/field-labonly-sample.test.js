@@ -3,9 +3,10 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readLabtrakSource, EXPECTED_APP_BUILD, EXPECTED_BORELOG_BUILD } = require('./test-support/labtrak-source');
 
 const root = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const html = readLabtrakSource();
 
 function extractFn(src, sig) {
   const i = src.indexOf(sig);
@@ -108,8 +109,8 @@ assert.ok(html.includes('SUBMIT LAB SAMPLE &amp; GET QR CODE'), 'submit button u
 assert.ok(!/\bgrab\b/i.test(densityBtn + labBtn), 'no grab on start buttons');
 
 // 11-ish build tags live in field-control-flow; pin here too
-assert.ok(/const APP_BUILD = '2026\.12\.14-refchart1'/.test(html));
-assert.ok(/const BORELOG_BUILD = '2026\.12\.09-drive'/.test(html));
+assert.ok(html.includes(`const APP_BUILD = '${EXPECTED_APP_BUILD}'`));
+assert.ok(html.includes(`const BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}'`));
 
 const stubConst = extractStubRemarks(html);
 const labSubmittedFn = extractFn(html, 'function fcHasLabSampleSubmitted(s)');

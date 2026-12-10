@@ -5,8 +5,9 @@ const path = require('path');
 
 const next = require('./next-sample.js');
 const sheets = require('./hand-sheet.js');
+const { readLabtrakSource } = require('./test-support/labtrak-source');
 const root = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const html = readLabtrakSource();
 const page = fs.readFileSync(path.join(__dirname, 'hand-sheet-page.js'), 'utf8');
 const edge = fs.readFileSync(path.join(root, 'supabase/functions/labtrak-ai/index.ts'), 'utf8');
 

@@ -2,13 +2,14 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const { readLabtrakSource, EXPECTED_APP_BUILD, EXPECTED_BORELOG_BUILD } = require('./test-support/labtrak-source');
 
 const root = path.join(__dirname, '..');
-const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const sampletrack = readLabtrakSource();
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 
-assert.ok(sampletrack.includes("APP_BUILD = '2026.12.14-refchart1'"));
-assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.09-drive'"), 'do not regress BoreLog cache bust');
+assert.ok(sampletrack.includes(`APP_BUILD = '${EXPECTED_APP_BUILD}'`));
+assert.ok(sampletrack.includes(`BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}'`), 'do not regress BoreLog cache bust');
 assert.strictEqual(borelog.includes('finishLabtrakHomeAuth'), false, 'do not edit BoreLog');
 
 const connectStart = sampletrack.indexOf('async function connectSupabase');

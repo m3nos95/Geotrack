@@ -3,6 +3,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readLabtrakSource } = require('../js/test-support/labtrak-source');
 
 const app = fs.readFileSync(path.join(__dirname, 'sos-app.js'), 'utf8');
 const start = app.indexOf('function contractKey(raw)');
@@ -20,7 +21,7 @@ assert.ok(sandbox.projectMatchesContract({ contract: 'T201709502' }, 't201709502
 assert.ok(!sandbox.projectMatchesContract({ contract: 'T201709502' }, 'T201709503'));
 assert.ok(!sandbox.projectMatchesContract({ contract: 'T201709502' }, ''));
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'deldot-sampletrack.html'), 'utf8');
+const html = readLabtrakSource();
 assert.ok(/labtrak_sos_ctx/.test(html), 'LabTrak passes the open project into Source of Supply');
 assert.ok(/function openSourceOfSupply\(\)/.test(html) && /labtrak_sos_ctx/.test(html.slice(
   html.indexOf('function openSourceOfSupply()'),
