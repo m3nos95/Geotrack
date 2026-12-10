@@ -48,10 +48,10 @@ assert.strictEqual(inlined, sql, 'Settings copy must match the migration file');
 assert.ok(html.includes('copyTicketSql()'));
 assert.ok(html.includes('Copy ticket SQL'));
 
-assert.ok(html.includes("APP_BUILD = '2026.12.11-soilagg'"));
+assert.ok(html.includes("APP_BUILD = '2026.12.10-eticket-fix2'"));
 assert.ok(html.includes("BORELOG_BUILD = '2026.12.09-drive'"));
 assert.ok(html.includes('js/concrete-ticket.js?v=20261210a'));
-assert.ok(html.includes('js/concrete-ticket-page.js?v=20261210a'));
+assert.ok(html.includes('js/concrete-ticket-page.js?v=20261210b'));
 
 assert.ok(sql.includes("WHERE status <> 'void'"));
 assert.ok(sql.includes("RAISE EXCEPTION 'Ticket not found'"));
@@ -64,16 +64,75 @@ assert.ok(sql.includes('REVOKE EXECUTE ON FUNCTION public.ticket_effective_rules
 assert.ok(sql.includes('REVOKE EXECUTE ON FUNCTION public.ticket_evaluate(jsonb, text) FROM authenticated'));
 assert.ok(!/GRANT EXECUTE ON FUNCTION public.ticket_effective_rules/.test(sql));
 assert.ok(!/GRANT EXECUTE ON FUNCTION public.ticket_evaluate/.test(sql));
+assert.ok(sql.includes('REVOKE EXECUTE ON FUNCTION public.ticket_to_json(uuid) FROM PUBLIC, anon, authenticated'));
+assert.ok(sql.includes('REVOKE EXECUTE ON FUNCTION public.ticket_actor() FROM PUBLIC, anon, authenticated'));
+assert.ok(sql.includes('REVOKE EXECUTE ON FUNCTION public.ticket_find_replay(uuid, text) FROM PUBLIC, anon, authenticated'));
+assert.ok(sql.includes('REVOKE EXECUTE ON FUNCTION public.ticket_flag(text, text, text, text, text, text) FROM PUBLIC, anon, authenticated'));
+assert.ok(sql.includes('REVOKE EXECUTE ON FUNCTION public.ticket_json_num(jsonb, text) FROM PUBLIC, anon, authenticated'));
+assert.ok(sql.includes('REVOKE EXECUTE ON FUNCTION public.ticket_merge_rule_row(jsonb, jsonb) FROM PUBLIC, anon, authenticated'));
+assert.ok(sql.includes('REVOKE EXECUTE ON FUNCTION public.ticket_status_allowed(text, text, text) FROM PUBLIC, anon, authenticated'));
+assert.ok(sql.includes('REVOKE EXECUTE ON FUNCTION public.concrete_ticket_touch() FROM PUBLIC, anon, authenticated'));
+assert.ok(sql.includes('REVOKE EXECUTE ON FUNCTION public.concrete_ticket_events_immutable() FROM PUBLIC, anon, authenticated'));
+assert.ok(sql.includes('REVOKE EXECUTE ON FUNCTION public.concrete_ticket_set_unlink() FROM PUBLIC, anon, authenticated'));
+assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.ticket_issue(jsonb, text) TO authenticated'));
+assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.ticket_receive(uuid, jsonb, int, text) TO authenticated'));
+assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.ticket_decide(uuid, text, text, text, jsonb, int, text) TO authenticated'));
+assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.ticket_void(uuid, text, text) TO authenticated'));
+assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.ticket_link_set(uuid, text, text) TO authenticated'));
+
+const rls = fs.readFileSync(path.join(root, 'supabase/tests/concrete_tickets_rls.sql'), 'utf8');
+assert.ok(rls.includes('STAGING OR LOCAL ONLY'));
+assert.ok(/^\s*BEGIN;/m.test(rls));
+assert.ok(/^\s*ROLLBACK;/m.test(rls));
+assert.ok(!rls.includes("WHERE ticket_id IN (SELECT id FROM public.concrete_tickets WHERE owner_id IN ('eticket_test_a', 'eticket_test_b'))"),
+  'do not delete append-only events to reset the test');
+assert.ok(rls.includes("REVOKE EXECUTE ON FUNCTION public.eticket_test_ensure_user(uuid, text, text, text, text)"));
+assert.ok(rls.includes("has_function_privilege('authenticated', 'public.ticket_to_json(uuid)', 'EXECUTE')"));
+assert.ok(rls.includes("has_function_privilege('authenticated', 'public.ticket_actor()', 'EXECUTE')"));
+assert.ok(rls.includes("has_function_privilege('authenticated', 'public.ticket_find_replay(uuid,text)', 'EXECUTE')"));
+assert.ok(rls.includes("has_function_privilege('authenticated', 'public.ticket_flag(text,text,text,text,text,text)', 'EXECUTE')"));
+assert.ok(rls.includes("has_function_privilege('authenticated', 'public.ticket_json_num(jsonb,text)', 'EXECUTE')"));
+assert.ok(rls.includes("has_function_privilege('authenticated', 'public.ticket_merge_rule_row(jsonb,jsonb)', 'EXECUTE')"));
+assert.ok(rls.includes("has_function_privilege('authenticated', 'public.ticket_status_allowed(text,text,text)', 'EXECUTE')"));
+assert.ok(rls.includes("has_function_privilege('authenticated', 'public.concrete_ticket_touch()', 'EXECUTE')"));
+assert.ok(rls.includes("has_function_privilege('authenticated', 'public.concrete_ticket_events_immutable()', 'EXECUTE')"));
+assert.ok(rls.includes("has_function_privilege('authenticated', 'public.concrete_ticket_set_unlink()', 'EXECUTE')"));
+assert.ok(rls.includes("supplier B ticket_to_json of A ticket should fail"));
+assert.ok(rls.includes("ticket_to_json expected permission denied"));
 
 assert.ok(page.includes('scopedStoreKey(QUEUE_KEY)'));
 assert.ok(page.includes('scopedStoreKey(PREFETCH_KEY)'));
 assert.ok(page.includes('clearLocalTicketState'));
+assert.ok(page.includes('migrateLegacyQueueOnce'));
+assert.ok(page.includes("localStorage.removeItem(QUEUE_KEY)"));
+assert.ok(page.includes("k === PREFETCH_KEY || k.indexOf(PREFETCH_KEY + ':') === 0"));
+assert.ok(!/function clearLocalTicketState\(\) \{[\s\S]*k === QUEUE_KEY/.test(page),
+  'sign-out must not drop unsent ticket queue keys');
+assert.ok(page.includes('nextVersion'));
+assert.ok(page.includes('q[j].expected_version = nextVersion'));
 assert.ok(page.includes("id=\"ltQueueRefreshDiscard\""));
 assert.ok(page.includes('Refresh or discard'));
 assert.ok(page.includes('isIllegalMoveErr'));
 assert.ok(page.includes('receiptFields()'));
 assert.ok(page.includes('p.fields || {}, p.pour || {}'));
 assert.ok(html.includes('LabTrakTickets.clearLocal'));
+assert.ok(html.includes("read('labtrak_ticket_queue')"));
+assert.ok(html.includes("'labtrak_ticket_queue:'"));
+assert.ok(html.includes("ticket action"));
+assert.ok(html.includes('unsynced data on this device'));
+assert.ok(html.includes('getPendingSyncBreakdown()'));
+assert.ok(html.includes('describePendingSyncQueues()'));
+
+assert.ok(!/rpc\(\s*['"]ticket_to_json['"]/.test(jsAndHtml));
+assert.ok(!/rpc\(\s*['"]ticket_actor['"]/.test(jsAndHtml));
+assert.ok(!/rpc\(\s*['"]ticket_find_replay['"]/.test(jsAndHtml));
+assert.ok(!/rpc\(\s*['"]ticket_flag['"]/.test(jsAndHtml));
+assert.ok(!/rpc\(\s*['"]ticket_json_num['"]/.test(jsAndHtml));
+assert.ok(!/rpc\(\s*['"]ticket_merge_rule_row['"]/.test(jsAndHtml));
+assert.ok(!/rpc\(\s*['"]ticket_status_allowed['"]/.test(jsAndHtml));
+assert.ok(!/rpc\(\s*['"]concrete_ticket_touch['"]/.test(jsAndHtml));
+assert.ok(!/rpc\(\s*['"]concrete_ticket_events_immutable['"]/.test(jsAndHtml));
+assert.ok(!/rpc\(\s*['"]concrete_ticket_set_unlink['"]/.test(jsAndHtml));
 
 assert.ok(edge.includes('const TICKET_MODEL'));
 assert.ok(edge.includes('isTicket ? TICKET_MODEL'));

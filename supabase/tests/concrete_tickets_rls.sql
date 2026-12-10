@@ -1,7 +1,11 @@
+-- STAGING OR LOCAL ONLY. Do not run in production.
 -- Concrete e-ticket RLS and function checks.
 -- Run in the Supabase SQL editor after 20261209_concrete_tickets.sql.
 -- Seeds supplier A, supplier B, field, and admin users, then asserts isolation.
--- Re-runnable: test rows are replaced; users are upserted.
+-- Wrapped in BEGIN … ROLLBACK so auth.users, st_user_profiles, mix_designs,
+-- and ticket rows never persist. Safe to run twice.
+
+BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
@@ -41,6 +45,9 @@ BEGIN
 END;
 $$;
 
+REVOKE EXECUTE ON FUNCTION public.eticket_test_ensure_user(uuid, text, text, text, text)
+  FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.eticket_test_as(p_sub uuid)
 RETURNS void
 LANGUAGE plpgsql
@@ -74,8 +81,6 @@ BEGIN
   PERFORM public.eticket_test_ensure_user(f_auth, 'eticket-field@example.test', 'eticket_test_field', 'field', 'Field Staff');
   PERFORM public.eticket_test_ensure_user(d_auth, 'eticket-admin@example.test', 'eticket_test_admin', 'admin', 'Lab Admin');
 
-  DELETE FROM public.concrete_ticket_events
-    WHERE ticket_id IN (SELECT id FROM public.concrete_tickets WHERE owner_id IN ('eticket_test_a', 'eticket_test_b'));
   DELETE FROM public.concrete_tickets WHERE owner_id IN ('eticket_test_a', 'eticket_test_b');
   DELETE FROM public.mix_designs WHERE id IN ('eticket-mix-a', 'eticket-mix-b');
 
@@ -93,8 +98,47 @@ BEGIN
   IF NOT has_function_privilege('authenticated', 'public.ticket_issue(jsonb,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'authenticated must EXECUTE ticket_issue';
   END IF;
+  IF NOT has_function_privilege('authenticated', 'public.ticket_receive(uuid,jsonb,int,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must EXECUTE ticket_receive';
+  END IF;
   IF NOT has_function_privilege('authenticated', 'public.ticket_decide(uuid,text,text,text,jsonb,int,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'authenticated must EXECUTE ticket_decide';
+  END IF;
+  IF NOT has_function_privilege('authenticated', 'public.ticket_void(uuid,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must EXECUTE ticket_void';
+  END IF;
+  IF NOT has_function_privilege('authenticated', 'public.ticket_link_set(uuid,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must EXECUTE ticket_link_set';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.ticket_to_json(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must not EXECUTE ticket_to_json';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.ticket_actor()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must not EXECUTE ticket_actor';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.ticket_find_replay(uuid,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must not EXECUTE ticket_find_replay';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.ticket_flag(text,text,text,text,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must not EXECUTE ticket_flag';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.ticket_json_num(jsonb,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must not EXECUTE ticket_json_num';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.ticket_merge_rule_row(jsonb,jsonb)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must not EXECUTE ticket_merge_rule_row';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.ticket_status_allowed(text,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must not EXECUTE ticket_status_allowed';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.concrete_ticket_touch()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must not EXECUTE concrete_ticket_touch';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.concrete_ticket_events_immutable()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must not EXECUTE concrete_ticket_events_immutable';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.concrete_ticket_set_unlink()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must not EXECUTE concrete_ticket_set_unlink';
   END IF;
 
   PERFORM public.eticket_test_as(a_auth);
@@ -230,6 +274,19 @@ BEGIN
   END;
 
   BEGIN
+    EXECUTE 'SET LOCAL ROLE authenticated';
+    PERFORM public.eticket_test_as(b_auth);
+    PERFORM public.ticket_to_json(a_ticket);
+    RAISE EXCEPTION 'supplier B ticket_to_json of A ticket should fail';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM ILIKE '%supplier B ticket_to_json of A ticket should fail%' THEN RAISE; END IF;
+    IF SQLERRM NOT ILIKE '%permission denied%' THEN
+      RAISE EXCEPTION 'supplier B ticket_to_json expected permission denied, got %', SQLERRM;
+    END IF;
+  END;
+  EXECUTE 'RESET ROLE';
+
+  BEGIN
     PERFORM public.ticket_void(a_ticket, 'cross plant', 'op-b-void');
     RAISE EXCEPTION 'supplier B void of A ticket should fail';
   EXCEPTION WHEN OTHERS THEN
@@ -335,3 +392,5 @@ DROP FUNCTION IF EXISTS public.eticket_test_ensure_user(uuid, text, text, text, 
 DROP FUNCTION IF EXISTS public.eticket_test_as(uuid);
 
 NOTIFY pgrst, 'reload schema';
+
+ROLLBACK;

@@ -1553,4 +1553,18 @@ GRANT EXECUTE ON FUNCTION public.ticket_decide(uuid, text, text, text, jsonb, in
 GRANT EXECUTE ON FUNCTION public.ticket_link_set(uuid, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.ticket_void(uuid, text, text) TO authenticated;
 
+-- Close the ticket_to_json read hole and keep helpers off authenticated.
+-- Default privileges (and PUBLIC) would otherwise let any signed-in supplier
+-- call SECURITY DEFINER ticket_to_json(uuid) and read another plant's ticket.
+REVOKE EXECUTE ON FUNCTION public.ticket_to_json(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.ticket_actor() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.ticket_find_replay(uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.ticket_flag(text, text, text, text, text, text) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.ticket_json_num(jsonb, text) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.ticket_merge_rule_row(jsonb, jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.ticket_status_allowed(text, text, text) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.concrete_ticket_touch() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.concrete_ticket_events_immutable() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.concrete_ticket_set_unlink() FROM PUBLIC, anon, authenticated;
+
 NOTIFY pgrst, 'reload schema';
