@@ -48,10 +48,35 @@ assert.strictEqual(inlined, sql, 'Settings copy must match the migration file');
 assert.ok(html.includes('copyTicketSql()'));
 assert.ok(html.includes('Copy ticket SQL'));
 
-assert.ok(html.includes("APP_BUILD = '2026.12.10-eticket'"));
+assert.ok(html.includes("APP_BUILD = '2026.12.10-eticket-fix'"));
 assert.ok(html.includes("BORELOG_BUILD = '2026.12.09-drive'"));
 assert.ok(html.includes('js/concrete-ticket.js?v=20261210a'));
 assert.ok(html.includes('js/concrete-ticket-page.js?v=20261210a'));
+
+assert.ok(sql.includes("WHERE status <> 'void'"));
+assert.ok(sql.includes("RAISE EXCEPTION 'Ticket not found'"));
+assert.ok(sql.includes("owner_id = CASE WHEN v_role = 'supplier' THEN owner_id ELSE v_owner END"));
+assert.ok(sql.includes('WHEN unique_violation THEN'));
+assert.ok(sql.includes("'DUP_TICKET'"));
+assert.ok(sql.includes("p_from = 'issued' AND p_to IN ('received', 'void', 'accepted', 'rejected')"));
+assert.ok(sql.includes("v_role, 'received', v_from, 'received'"));
+assert.ok(sql.includes('REVOKE EXECUTE ON FUNCTION public.ticket_effective_rules(text, text, text) FROM authenticated'));
+assert.ok(sql.includes('REVOKE EXECUTE ON FUNCTION public.ticket_evaluate(jsonb, text) FROM authenticated'));
+assert.ok(!/GRANT EXECUTE ON FUNCTION public.ticket_effective_rules/.test(sql));
+assert.ok(!/GRANT EXECUTE ON FUNCTION public.ticket_evaluate/.test(sql));
+
+assert.ok(page.includes('scopedStoreKey(QUEUE_KEY)'));
+assert.ok(page.includes('scopedStoreKey(PREFETCH_KEY)'));
+assert.ok(page.includes('clearLocalTicketState'));
+assert.ok(page.includes("id=\"ltQueueRefreshDiscard\""));
+assert.ok(page.includes('Refresh or discard'));
+assert.ok(page.includes('isIllegalMoveErr'));
+assert.ok(page.includes('receiptFields()'));
+assert.ok(page.includes('p.fields || {}, p.pour || {}'));
+assert.ok(html.includes('LabTrakTickets.clearLocal'));
+
+assert.ok(edge.includes('const TICKET_MODEL'));
+assert.ok(edge.includes('isTicket ? TICKET_MODEL'));
 
 const newFiles = logic + page + sql + edge;
 assert.ok(!/DelDOT/.test(newFiles), 'new files must not hard-code DelDOT');
@@ -63,6 +88,9 @@ const toRowStart = html.indexOf('function concreteSetToRow');
 const toRowEnd = html.indexOf('function concreteRowToSet', toRowStart);
 assert.ok(toRowStart > 0 && toRowEnd > toRowStart);
 assert.ok(!html.slice(toRowStart, toRowEnd).includes('ticketId'), 'do not add ticketId to the set column whitelist');
+const toRowFn = html.slice(toRowStart, toRowEnd);
+assert.ok(!toRowFn.includes('owner_id: concreteSetOwnerId(set)'), 'do not send empty owner_id');
+assert.ok(toRowFn.includes('if (ownerId) row.owner_id = ownerId'));
 
 assert.ok(html.includes("id: 'loads'"));
 assert.ok(html.includes('data-guide="loads-scan"'));

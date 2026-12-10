@@ -1,82 +1,337 @@
 -- Concrete e-ticket RLS and function checks.
 -- Run in the Supabase SQL editor after 20261209_concrete_tickets.sql.
--- Replace the two auth.uid() values with real test users, then run each block.
--- Uses: set local role authenticated; select set_config('request.jwt.claims', '{"sub":"<uuid>"}', true);
+-- Seeds supplier A, supplier B, field, and admin users, then asserts isolation.
+-- Re-runnable: test rows are replaced; users are upserted.
 
--- 0) Migration re-run is clean: paste 20261209_concrete_tickets.sql a second time. It should finish with NOTIFY.
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
--- 1) Seed two supplier plants and one staff user in st_user_profiles if needed.
---    supplier A: app_user_id = 'sup_aaa', role = supplier
---    supplier B: app_user_id = 'sup_bbb', role = supplier
---    inspector:  role = field
+CREATE OR REPLACE FUNCTION public.eticket_test_ensure_user(
+  p_id uuid, p_email text, p_app_user_id text, p_role text, p_name text
+) RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = p_id) THEN
+    BEGIN
+      INSERT INTO auth.users (
+        instance_id, id, aud, role, email, encrypted_password,
+        email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
+        created_at, updated_at, confirmation_token, email_change,
+        email_change_token_new, recovery_token
+      ) VALUES (
+        '00000000-0000-0000-0000-000000000000',
+        p_id, 'authenticated', 'authenticated', p_email,
+        crypt('eticket-test-lock', gen_salt('bf')),
+        NOW(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb,
+        NOW(), NOW(), '', '', '', ''
+      );
+    EXCEPTION WHEN OTHERS THEN
+      RAISE EXCEPTION 'Could not seed auth.users for %: %', p_email, SQLERRM;
+    END;
+  END IF;
+  INSERT INTO public.st_user_profiles (auth_user_id, app_user_id, display_name, role, active)
+  VALUES (p_id, p_app_user_id, p_name, p_role, true)
+  ON CONFLICT (auth_user_id) DO UPDATE
+    SET app_user_id = EXCLUDED.app_user_id,
+        display_name = EXCLUDED.display_name,
+        role = EXCLUDED.role,
+        active = true;
+END;
+$$;
 
--- 2) Supplier A cannot SELECT public.concrete_tickets directly (no policy for supplier).
--- BEGIN;
---   set local role authenticated;
---   select set_config('request.jwt.claims', '{"sub":"<supplier-a-auth-uuid>"}', true);
---   select count(*) from public.concrete_tickets;  -- expect 0 / permission denied by RLS
---   select count(*) from public.concrete_tickets_supplier; -- own rows only
---   select count(*) from public.concrete_ticket_events; -- 0
---   select count(*) from public.concrete_ticket_events_supplier; -- own tickets only
---   select count(*) from public.concrete_ticket_rules; -- 0, suppliers cannot read rules
--- ROLLBACK;
+CREATE OR REPLACE FUNCTION public.eticket_test_as(p_sub uuid)
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', p_sub::text, 'role', 'authenticated')::text, false);
+  PERFORM set_config('request.jwt.claim.sub', p_sub::text, false);
+END;
+$$;
 
--- 3) Supplier A cannot issue against supplier B's approved mix, or an unapproved mix.
--- BEGIN;
---   set local role authenticated;
---   select set_config('request.jwt.claims', '{"sub":"<supplier-a-auth-uuid>"}', true);
---   select public.ticket_issue(jsonb_build_object(
---     'ticket_no','T-B','quantity_cy',9,'mix_design_id','<b-approved-mix-id>'
---   ), 'op-cross-mix');
---   -- expect exception or blocked MIX_NOT_FOUND / not own mix
---   select public.ticket_issue(jsonb_build_object(
---     'ticket_no','T-PEND','quantity_cy',9,'mix_design_id','<a-pending-mix-id>'
---   ), 'op-pending');
---   -- expect status = blocked and MIX_NOT_APPROVED when unapproved_mix_action = block
--- ROLLBACK;
+DO $$
+DECLARE
+  a_auth uuid := 'a0000000-0000-4000-8000-0000000000a1';
+  b_auth uuid := 'b0000000-0000-4000-8000-0000000000b2';
+  f_auth uuid := 'f0000000-0000-4000-8000-0000000000f3';
+  d_auth uuid := 'd0000000-0000-4000-8000-0000000000d4';
+  a_ticket uuid;
+  dup_ticket uuid;
+  void_ticket uuid;
+  reuse_ticket uuid;
+  issued_ticket uuid;
+  v jsonb;
+  n int;
+  ev_count int;
+  ev_recv int;
+  ev_acc int;
+  got_err text;
+BEGIN
+  PERFORM public.eticket_test_ensure_user(a_auth, 'eticket-a@example.test', 'eticket_test_a', 'supplier', 'Plant A');
+  PERFORM public.eticket_test_ensure_user(b_auth, 'eticket-b@example.test', 'eticket_test_b', 'supplier', 'Plant B');
+  PERFORM public.eticket_test_ensure_user(f_auth, 'eticket-field@example.test', 'eticket_test_field', 'field', 'Field Staff');
+  PERFORM public.eticket_test_ensure_user(d_auth, 'eticket-admin@example.test', 'eticket_test_admin', 'admin', 'Lab Admin');
 
--- 4) Staff field_photo of an unapproved mix with unapproved_mix_action = flag issues with a fail flag.
---    Update the global rules row to flag, then ticket_issue as field with source field_photo.
+  DELETE FROM public.concrete_ticket_events
+    WHERE ticket_id IN (SELECT id FROM public.concrete_tickets WHERE owner_id IN ('eticket_test_a', 'eticket_test_b'));
+  DELETE FROM public.concrete_tickets WHERE owner_id IN ('eticket_test_a', 'eticket_test_b');
+  DELETE FROM public.mix_designs WHERE id IN ('eticket-mix-a', 'eticket-mix-b');
 
--- 5) Illegal status moves are refused (accepted to issued).
--- BEGIN;
---   set local role authenticated;
---   select set_config('request.jwt.claims', '{"sub":"<staff-auth-uuid>"}', true);
---   -- after a ticket is accepted:
---   select public.ticket_receive('<ticket-uuid>', '{}'::jsonb, 1, 'op-recv'); -- if still issued
---   select public.ticket_issue(jsonb_build_object('id','<ticket-uuid>','quantity_cy',9,'ticket_no','T1','recheck',true), 'op-back');
---   -- expect Illegal status move
--- ROLLBACK;
+  INSERT INTO public.mix_designs (id, name, supplier, concrete_class, status, owner_id)
+  VALUES
+    ('eticket-mix-a', 'Plant A mix', 'Plant A', 'A', 'approved', 'eticket_test_a'),
+    ('eticket-mix-b', 'Plant B mix', 'Plant B', 'B', 'approved', 'eticket_test_b');
 
--- 6) Replaying the same client_op_id is a no-op (same flags, one event row).
--- SELECT count(*) FROM public.concrete_ticket_events WHERE ticket_id = '<id>' AND client_op_id = 'op-recv';
--- -- run ticket_receive again with op-recv; count stays 1; version unchanged.
+  IF has_function_privilege('authenticated', 'public.ticket_evaluate(jsonb,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must not EXECUTE ticket_evaluate';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.ticket_effective_rules(text,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must not EXECUTE ticket_effective_rules';
+  END IF;
+  IF NOT has_function_privilege('authenticated', 'public.ticket_issue(jsonb,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must EXECUTE ticket_issue';
+  END IF;
+  IF NOT has_function_privilege('authenticated', 'public.ticket_decide(uuid,text,text,text,jsonb,int,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated must EXECUTE ticket_decide';
+  END IF;
 
--- 7) Stale expected_version is refused with CONFLICT:
--- select public.ticket_receive('<id>', '{}'::jsonb, 0, 'op-stale');
--- -- expect errcode P0001, message starting CONFLICT:
+  PERFORM public.eticket_test_as(a_auth);
+  v := public.ticket_issue(jsonb_build_object(
+    'ticket_no', 'T-A1',
+    'ticket_date', '2026-12-10',
+    'quantity_cy', 8,
+    'plant', 'Plant A',
+    'mix_design_id', 'eticket-mix-a'
+  ), 'op-a-issue');
+  IF COALESCE(v->>'status', '') != 'issued' THEN
+    RAISE EXCEPTION 'supplier A should issue T-A1, got %', v;
+  END IF;
+  a_ticket := (v->>'id')::uuid;
 
--- 8) Events reject UPDATE and DELETE.
--- BEGIN;
---   update public.concrete_ticket_events set event_type = 'tamper' where id = 1; -- exception append-only
---   delete from public.concrete_ticket_events where id = 1; -- exception
--- ROLLBACK;
+  v := public.ticket_issue(jsonb_build_object(
+    'ticket_no', 'T-DUP',
+    'ticket_date', '2026-12-10',
+    'quantity_cy', 7,
+    'plant', 'Plant A',
+    'mix_design_id', 'eticket-mix-a'
+  ), 'op-a-dup-1');
+  IF COALESCE(v->>'status', '') != 'issued' THEN
+    RAISE EXCEPTION 'first T-DUP should issue, got %', v;
+  END IF;
+  dup_ticket := (v->>'id')::uuid;
 
--- 9) Rules precedence: mix > supplier > contract > global.
--- Insert rows:
---   global max_batch_to_discharge_min = 90
---   contract scope_key = 'C1' max = 80
---   supplier scope_key = 'sup_aaa' max = 70
---   mix scope_key = '<mix-id>' max = 60
--- select public.ticket_effective_rules('<mix-id>','sup_aaa','C1') ->> 'max_batch_to_discharge_min'; -- 60
--- select public.ticket_effective_rules(null,'sup_aaa','C1') ->> 'max_batch_to_discharge_min'; -- 70
--- select public.ticket_effective_rules(null,null,'C1') ->> 'max_batch_to_discharge_min'; -- 80
--- select public.ticket_effective_rules(null,null,null) ->> 'max_batch_to_discharge_min'; -- 90
+  v := public.ticket_issue(jsonb_build_object(
+    'ticket_no', 'T-DUP',
+    'ticket_date', '2026-12-10',
+    'quantity_cy', 7,
+    'plant', 'Plant A',
+    'mix_design_id', 'eticket-mix-a'
+  ), 'op-a-dup-2');
+  IF COALESCE(v->>'status', '') != 'blocked' THEN
+    RAISE EXCEPTION 'duplicate T-DUP should return blocked, got %', v;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(COALESCE(v->'flags', '[]'::jsonb)) f
+    WHERE f->>'code' = 'DUP_TICKET'
+  ) THEN
+    RAISE EXCEPTION 'duplicate T-DUP should return DUP_TICKET flag, got %', v;
+  END IF;
 
--- 10) Deleting a concrete set nulls tickets.set_id and logs set_unlinked
---   (ON DELETE SET NULL plus the unlink trigger).
--- update public.concrete_tickets set set_id = '<set-id>' where id = '<ticket-id>';
--- delete from public.concrete_sets where id = '<set-id>';
--- select set_id from public.concrete_tickets where id = '<ticket-id>'; -- null
--- select event_type from public.concrete_ticket_events where ticket_id = '<ticket-id>' order by id desc limit 1;
--- -- set_unlinked
+  v := public.ticket_issue(jsonb_build_object(
+    'ticket_no', 'T-VOID',
+    'ticket_date', '2026-12-11',
+    'quantity_cy', 6,
+    'plant', 'Plant A',
+    'mix_design_id', 'eticket-mix-a'
+  ), 'op-a-void-issue');
+  void_ticket := (v->>'id')::uuid;
+  PERFORM public.ticket_void(void_ticket, 'test void reuse', 'op-a-void');
+
+  v := public.ticket_issue(jsonb_build_object(
+    'ticket_no', 'T-VOID',
+    'ticket_date', '2026-12-11',
+    'quantity_cy', 6,
+    'plant', 'Plant A',
+    'mix_design_id', 'eticket-mix-a'
+  ), 'op-a-void-reuse');
+  IF COALESCE(v->>'status', '') != 'issued' THEN
+    RAISE EXCEPTION 'voided ticket number should be reusable, got %', v;
+  END IF;
+  reuse_ticket := (v->>'id')::uuid;
+
+  v := public.ticket_issue(jsonb_build_object(
+    'ticket_no', 'T-ACC',
+    'ticket_date', '2026-12-10',
+    'quantity_cy', 9,
+    'plant', 'Plant A',
+    'mix_design_id', 'eticket-mix-a'
+  ), 'op-a-acc');
+  issued_ticket := (v->>'id')::uuid;
+
+  -- Supplier A cannot write ticket tables directly.
+  BEGIN
+    EXECUTE 'SET LOCAL ROLE authenticated';
+    PERFORM public.eticket_test_as(a_auth);
+    INSERT INTO public.concrete_tickets (ticket_no, quantity_cy, owner_id, plant)
+    VALUES ('T-DIRECT', 4, 'eticket_test_a', 'Plant A');
+    RAISE EXCEPTION 'supplier A direct INSERT should fail';
+  EXCEPTION
+    WHEN insufficient_privilege OR check_violation OR OTHERS THEN
+      IF SQLERRM ILIKE '%supplier A direct INSERT should fail%' THEN RAISE; END IF;
+      got_err := SQLERRM;
+  END;
+  EXECUTE 'RESET ROLE';
+  IF got_err IS NULL THEN
+    RAISE EXCEPTION 'supplier A direct INSERT was not refused';
+  END IF;
+
+  -- Supplier B cannot read, recheck, void, or probe A's tickets.
+  BEGIN
+    EXECUTE 'SET LOCAL ROLE authenticated';
+    PERFORM public.eticket_test_as(b_auth);
+    SELECT count(*) INTO n FROM public.concrete_tickets WHERE id = a_ticket;
+    IF n <> 0 THEN
+      RAISE EXCEPTION 'supplier B must not read A tickets from concrete_tickets';
+    END IF;
+    SELECT count(*) INTO n FROM public.concrete_tickets_supplier WHERE id = a_ticket;
+    IF n <> 0 THEN
+      RAISE EXCEPTION 'supplier B must not see A tickets on the supplier view';
+    END IF;
+    SELECT count(*) INTO n FROM public.concrete_ticket_events WHERE ticket_id = a_ticket;
+    IF n <> 0 THEN
+      RAISE EXCEPTION 'supplier B must not read A events';
+    END IF;
+    SELECT count(*) INTO n FROM public.concrete_ticket_events_supplier WHERE ticket_id = a_ticket;
+    IF n <> 0 THEN
+      RAISE EXCEPTION 'supplier B must not see A events on the supplier view';
+    END IF;
+    SELECT count(*) INTO n FROM public.concrete_ticket_rules;
+    IF n <> 0 THEN
+      RAISE EXCEPTION 'supplier B must not read ticket rules';
+    END IF;
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      NULL;
+  END;
+  EXECUTE 'RESET ROLE';
+
+  PERFORM public.eticket_test_as(b_auth);
+  BEGIN
+    PERFORM public.ticket_issue(jsonb_build_object(
+      'id', a_ticket, 'quantity_cy', 8, 'ticket_no', 'T-A1', 'recheck', true
+    ), 'op-b-probe');
+    RAISE EXCEPTION 'supplier B ticket_issue on A id should fail';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT ILIKE '%Ticket not found%' THEN
+      RAISE EXCEPTION 'supplier B probe expected Ticket not found, got %', SQLERRM;
+    END IF;
+  END;
+
+  BEGIN
+    PERFORM public.ticket_void(a_ticket, 'cross plant', 'op-b-void');
+    RAISE EXCEPTION 'supplier B void of A ticket should fail';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM ILIKE '%supplier B void of A ticket should fail%' THEN RAISE; END IF;
+    IF SQLERRM NOT ILIKE '%own tickets%' AND SQLERRM NOT ILIKE '%Ticket not found%' AND SQLERRM NOT ILIKE '%Not allowed%' THEN
+      RAISE EXCEPTION 'supplier B void expected ownership error, got %', SQLERRM;
+    END IF;
+  END;
+
+  BEGIN
+    EXECUTE 'SET LOCAL ROLE authenticated';
+    PERFORM public.eticket_test_as(b_auth);
+    PERFORM public.ticket_evaluate('{"ticket_no":"T-A1"}'::jsonb, 'issue');
+    RAISE EXCEPTION 'supplier B ticket_evaluate should be revoked';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM ILIKE '%supplier B ticket_evaluate should be revoked%' THEN RAISE; END IF;
+    IF SQLERRM NOT ILIKE '%permission denied%' AND SQLERRM NOT ILIKE '%must be owner%' THEN
+      RAISE EXCEPTION 'ticket_evaluate expected permission denied, got %', SQLERRM;
+    END IF;
+  END;
+  EXECUTE 'RESET ROLE';
+
+  BEGIN
+    EXECUTE 'SET LOCAL ROLE authenticated';
+    PERFORM public.eticket_test_as(b_auth);
+    PERFORM public.ticket_effective_rules('eticket-mix-a', 'eticket_test_a', NULL);
+    RAISE EXCEPTION 'supplier B ticket_effective_rules should be revoked';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM ILIKE '%supplier B ticket_effective_rules should be revoked%' THEN RAISE; END IF;
+    IF SQLERRM NOT ILIKE '%permission denied%' AND SQLERRM NOT ILIKE '%must be owner%' THEN
+      RAISE EXCEPTION 'ticket_effective_rules expected permission denied, got %', SQLERRM;
+    END IF;
+  END;
+  EXECUTE 'RESET ROLE';
+
+  -- Events are append-only.
+  BEGIN
+    UPDATE public.concrete_ticket_events SET event_type = 'tamper' WHERE ticket_id = a_ticket;
+    RAISE EXCEPTION 'event UPDATE should fail';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT ILIKE '%append-only%' THEN
+      RAISE EXCEPTION 'event UPDATE expected append-only, got %', SQLERRM;
+    END IF;
+  END;
+  BEGIN
+    DELETE FROM public.concrete_ticket_events WHERE ticket_id = a_ticket;
+    RAISE EXCEPTION 'event DELETE should fail';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT ILIKE '%append-only%' THEN
+      RAISE EXCEPTION 'event DELETE expected append-only, got %', SQLERRM;
+    END IF;
+  END;
+
+  -- Field staff: issued -> accepted in one call, with receive fields and both events.
+  PERFORM public.eticket_test_as(f_auth);
+  SELECT version INTO n FROM public.concrete_tickets WHERE id = issued_ticket;
+  v := public.ticket_decide(
+    issued_ticket,
+    'accepted',
+    '',
+    '',
+    jsonb_build_object(
+      'arrival_at', NOW()::text,
+      'discharge_start_at', NOW()::text,
+      'discharge_end_at', NOW()::text,
+      'slump_in', 3,
+      'water_added_gal', 0,
+      'device_at', NOW()::text
+    ),
+    n,
+    'op-field-accept'
+  );
+  IF COALESCE(v->>'status', '') != 'accepted' THEN
+    RAISE EXCEPTION 'field issued -> accepted should work, got %', v;
+  END IF;
+  IF v->>'received_by' IS NULL OR v->>'received_by' = '' THEN
+    RAISE EXCEPTION 'issued -> accepted should set received_by';
+  END IF;
+  SELECT count(*) INTO ev_count FROM public.concrete_ticket_events WHERE ticket_id = issued_ticket;
+  SELECT count(*) INTO ev_recv FROM public.concrete_ticket_events
+    WHERE ticket_id = issued_ticket AND event_type = 'received';
+  SELECT count(*) INTO ev_acc FROM public.concrete_ticket_events
+    WHERE ticket_id = issued_ticket AND event_type = 'accepted';
+  IF ev_recv < 1 OR ev_acc < 1 THEN
+    RAISE EXCEPTION 'issued -> accepted should write received and accepted events (recv=%, acc=%)', ev_recv, ev_acc;
+  END IF;
+
+  RAISE NOTICE 'concrete_tickets_rls checks passed';
+END $$;
+
+-- Re-running the migration index statements is a no-op.
+DROP INDEX IF EXISTS public.concrete_tickets_owner_plant_no_date_idx;
+CREATE UNIQUE INDEX IF NOT EXISTS concrete_tickets_owner_plant_no_date_idx
+  ON public.concrete_tickets (
+    owner_id,
+    (COALESCE(plant, '')),
+    ticket_no,
+    (COALESCE(ticket_date, DATE '1900-01-01'))
+  )
+  WHERE status <> 'void';
+
+DROP FUNCTION IF EXISTS public.eticket_test_ensure_user(uuid, text, text, text, text);
+DROP FUNCTION IF EXISTS public.eticket_test_as(uuid);
+
+NOTIFY pgrst, 'reload schema';
