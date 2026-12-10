@@ -9727,12 +9727,18 @@ NOTIFY pgrst, 'reload schema';
         <button type="button" class="btn btn-ghost" onclick="fcSetModuleMode('event')">Test <span id="fc_module_test_no"></span> in progress — back</button>
       </div>
 
-      <!-- ══ MODULE MODE: Field Event / Proctor / Family of Curves ══ -->
+      <!-- ══ MODULE MODE: Field Event / Proctors / Core drill ══ -->
       <div class="lab-mode-tabs" id="fcModuleModeTabs" data-guide="fc-modules" style="margin-bottom:16px;">
         <button type="button" class="lab-mode-tab active" id="fcmode-event" onclick="fcSetModuleMode('event')">⚡ FIELD TEST</button>
-        <button type="button" class="lab-mode-tab" id="fcmode-proctor" onclick="fcSetModuleMode('proctor')">Proctor</button>
-        <button type="button" class="lab-mode-tab" id="fcmode-foc" onclick="fcSetModuleMode('foc')">Family of curves</button>
+        <button type="button" class="lab-mode-tab" id="fcmode-proctors" onclick="fcSetModuleMode('proctors')">Proctors</button>
         <button type="button" class="lab-mode-tab" id="fcmode-core" onclick="fcSetModuleMode('core')"><span class="fc-core-icon fc-core-icon--sm" aria-hidden="true"><img src="docs/r18-reference/core-drill-icon-128.png" alt=""></span> Core drill</button>
+      </div>
+
+      <div id="fc_proctors_home" style="display:none;">
+      <div class="lab-mode-tabs fc-seg-tabs" id="fcProctorsSubTabs" style="margin-bottom:16px;">
+        <button type="button" class="lab-mode-tab active" id="fcptab-library" onclick="fcProctorsTab('library')">Library</button>
+        <button type="button" class="lab-mode-tab" id="fcptab-onepoint" onclick="fcProctorsTab('onepoint')">One-point</button>
+        <button type="button" class="lab-mode-tab" id="fcptab-foc" onclick="fcProctorsTab('foc')">Family of curves</button>
       </div>
 
       <!-- ══ PROCTOR LIBRARY ══ -->
@@ -9844,6 +9850,7 @@ NOTIFY pgrst, 'reload schema';
               <div><div class="lbl">OPTIMUM MOISTURE</div><div class="val" id="pr_opt_moist">—</div></div>
               <div><div class="lbl">STATUS</div><div class="val" id="pr_status_lbl" style="font-size:14px;color:var(--muted);">Draft</div></div>
             </div>
+            <div id="pr_bracket_warn" style="display:none;margin:10px 0 0;padding:10px 12px;border:1px solid var(--gold);border-radius:var(--radius-sm);font-family:var(--sans);font-size:13px;color:var(--gold);line-height:1.45;"></div>
             <div class="fc-foc-chart-box"><svg id="prCurveSvg" width="640" height="400" viewBox="0 0 640 400"></svg></div>
             <div class="btn-row" style="margin-top:12px;flex-wrap:wrap;gap:8px;">
               <button type="button" class="btn btn-primary" onclick="fcProctorSave(false)">💾 SAVE DRAFT</button>
@@ -9851,6 +9858,56 @@ NOTIFY pgrst, 'reload schema';
               <button type="button" class="btn btn-ghost" onclick="fcProctorDelete()" style="color:var(--red2);">Delete</button>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- ══ ONE-POINT ══ -->
+      <div id="fc_onepoint_state" data-guide="fc-onepoint" style="display:none;">
+        <div class="card" id="fcOnePointEditor">
+          <div class="card-title">One-point (T 272)</div>
+          <p id="op_provisional_note" style="display:none;font-family:var(--sans);font-size:13px;color:var(--gold);margin:-4px 0 14px;line-height:1.45;"></p>
+          <p style="font-family:var(--sans);font-size:13px;color:var(--muted);margin:-4px 0 14px;line-height:1.45;">
+            Enter wet density (or mold weights) and moisture. The picker checks the 80–100% of optimum window on the selected family.
+          </p>
+          <div class="form-grid" style="margin-bottom:12px;">
+            <div class="form-group" style="grid-column:span 2;">
+              <label>Family</label>
+              <select id="op_family" class="form-input" onchange="fcOnePointRecalc()"></select>
+            </div>
+            <div class="form-group">
+              <label>Method (mold volume)</label>
+              <select id="op_spec" class="form-input" onchange="fcOnePointRecalc()">
+                <option value="AASHTO T 99 Method A">T 99 A/B · 4″ (0.0333 ft³)</option>
+                <option value="AASHTO T 99 Method C" selected>T 99 C/D · 6″ (0.075 ft³)</option>
+                <option value="AASHTO T 180 Method A">T 180 A/B · 4″ (0.0333 ft³)</option>
+                <option value="AASHTO T 180 Method C">T 180 C/D · 6″ (0.075 ft³)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Wet density (pcf)</label>
+              <input type="number" id="op_wet" class="form-input" step="0.1" placeholder="or from mold weights" oninput="fcOnePointRecalc()">
+            </div>
+            <div class="form-group">
+              <label>Wt. mold + soil (lbs)</label>
+              <input type="number" id="op_mold_soil" class="form-input" step="0.01" oninput="fcOnePointRecalc()">
+            </div>
+            <div class="form-group">
+              <label>Wt. mold (lbs)</label>
+              <input type="number" id="op_mold" class="form-input" step="0.01" oninput="fcOnePointRecalc()">
+            </div>
+            <div class="form-group">
+              <label>Moisture (%)</label>
+              <input type="number" id="op_moist" class="form-input" step="0.1" oninput="fcOnePointRecalc()">
+            </div>
+          </div>
+          <div id="op_result" style="font-family:var(--sans);font-size:13px;line-height:1.5;margin-bottom:12px;color:var(--text);"></div>
+          <div class="btn-row" id="op_overlay_actions" style="display:none;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <button type="button" class="btn btn-primary" onclick="fcStartProctorForFamily()">Run full proctor</button>
+            <button type="button" class="btn btn-success" onclick="fcOnePointCopyToOverlay()">Copy to nuclear/LB-68</button>
+          </div>
+          <div id="opCurveInfo" style="font-family:var(--mono);font-size:10px;color:var(--accent2);min-height:14px;margin-bottom:4px;"></div>
+          <div class="fc-foc-chart-box"><svg id="opCurveSvg" width="640" height="400" viewBox="0 0 640 400"></svg></div>
+          <div class="fc-curve-table" id="opCurveTable" style="margin-top:8px;"></div>
         </div>
       </div>
 
@@ -9890,9 +9947,25 @@ NOTIFY pgrst, 'reload schema';
                 <button type="button" id="fcFocDeleteBtn" class="btn btn-ghost" onclick="fcFocDeleteFamily()" style="color:var(--red2);font-size:11px;">Delete this family…</button>
               </div>
             </div>
+            <div id="fcFocAdminCurves" style="display:none;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+              <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+                <div style="font-family:var(--mono);font-size:9px;letter-spacing:1px;color:var(--muted);">EDIT CURVES (ADMIN)</div>
+                <label class="pr-check" style="margin:0;">
+                  <input type="checkbox" id="foc_verified_chart" onchange="fcFocSaveAdminCurves()">
+                  <span>Verified against paper chart</span>
+                </label>
+              </div>
+              <p style="font-family:var(--sans);font-size:12px;color:var(--muted);margin:0 0 8px;line-height:1.4;">Override the seeded State #2 peaks. Saved as <code>adminCurves</code> on this family. Tick verified to drop “provisional” from the label.</p>
+              <div id="fcFocAdminTable"></div>
+              <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-ghost" onclick="fcFocAdminAddRow()">+ Add curve</button>
+                <button type="button" class="btn btn-primary" onclick="fcFocSaveAdminCurves()">Save curves</button>
+              </div>
+            </div>
             <div id="fcFocEmptyHint" class="hub-empty" style="padding:28px;">Create a family, then add completed proctors. Each proctor becomes one curve on the spine chart.</div>
           </div>
         </div>
+      </div>
       </div>
 
       <!-- ══ CORE DRILL — own screen, not part of a field event ══ -->
@@ -12669,7 +12742,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.16-proctor1';
+const APP_BUILD = '2026.12.17-proctor2';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -19763,11 +19836,21 @@ async function pullSharedOfficeSettings() {
 
 async function adoptSharedList(id, readLocal, applyList) {
   const remote = await sharedOfficeLoad(id);
+  const local = readLocal() || [];
+  const mergeable = id === 'proctors' || id === 'curve_families';
   if (remote && Array.isArray(remote.list)) {
-    applyList(remote.list);
+    if (!mergeable || typeof fcMergeLists !== 'function') {
+      applyList(remote.list);
+      return;
+    }
+    const merged = fcMergeLists(local, remote.list);
+    applyList(merged);
+    if (JSON.stringify(merged) !== JSON.stringify(remote.list)) {
+      if (id === 'proctors' && typeof fcSaveProctors === 'function') fcSaveProctors(merged);
+      else if (id === 'curve_families' && typeof fcSaveFamilies === 'function') fcSaveFamilies(merged);
+    }
     return;
   }
-  const local = readLocal() || [];
   if (local.length) sharedOfficeWrite(id, { list: local });
 }
 
@@ -29104,7 +29187,7 @@ async function openNuclearDensity(id, tableHint) {
     if (famSet) {
       if (loadedNuclear.curveFamily && fcFamilyById(loadedNuclear.curveFamily)) famSet.value = loadedNuclear.curveFamily;
       else if (loadedNuclear.family && fcNormalizeCurveNo(loadedNuclear.family, FC_T99_FAMILY_ID)) famSet.value = FC_T99_FAMILY_ID;
-      else famSet.value = FC_HISTORICAL_FAMILY_ID;
+      else famSet.value = FC_DEFAULT_FAMILY_ID;
     }
     fcFillCurveSelect('nuclear');
     const famEl = document.getElementById('nuc_family');
@@ -29151,10 +29234,14 @@ function gn_nuc(id) {
   const v = parseFloat(document.getElementById(id)?.value);
   return isNaN(v) ? 0 : v;
 }
+function gn_nuc_filled(id) {
+  const el = document.getElementById(id);
+  return !!(el && String(el.value).trim() !== '');
+}
 
 function setCalc(id, val, decimals=1) {
   const el = document.getElementById(id);
-  if (el) el.textContent = val !== null && !isNaN(val) ? val.toFixed(decimals) : '—';
+  if (el) el.textContent = val !== null && val !== undefined && isFinite(val) ? val.toFixed(decimals) : '—';
 }
 
 function calcNuclear() {
@@ -29168,16 +29255,20 @@ function calcNuclear() {
   const mTot=m1+m2+m3,     pyTot=py1+py2+py3;
   const wdAvg=wdTot/3, ddAvg=ddTot/3, mAvg=mTot/3, pyAvg=pyTot/3;
 
-  const showTot = (id, v) => { const el=document.getElementById(id); if(el) el.textContent = v > 0 ? v.toFixed(1) : '—'; };
-  showTot('nuc_wd_tot', wdTot); showTot('nuc_dd_tot', ddTot);
-  showTot('nuc_m_tot',  mTot);  showTot('nuc_pmy_tot', pyTot);
-  showTot('nuc_wd_avg', wdAvg); showTot('nuc_dd_avg', ddAvg);
-  showTot('nuc_m_avg',  mAvg);  showTot('nuc_pmy_avg', pyAvg);
+  const showTot = (id, v, has) => { const el=document.getElementById(id); if(el) el.textContent = has && isFinite(v) ? v.toFixed(1) : '—'; };
+  const hasWd = gn_nuc_filled('nuc_wd1') || gn_nuc_filled('nuc_wd2') || gn_nuc_filled('nuc_wd3');
+  const hasDd = gn_nuc_filled('nuc_dd1') || gn_nuc_filled('nuc_dd2') || gn_nuc_filled('nuc_dd3');
+  const hasM  = gn_nuc_filled('nuc_m1')  || gn_nuc_filled('nuc_m2')  || gn_nuc_filled('nuc_m3');
+  const hasY  = gn_nuc_filled('nuc_pmy1')|| gn_nuc_filled('nuc_pmy2')|| gn_nuc_filled('nuc_pmy3');
+  showTot('nuc_wd_tot', wdTot, hasWd); showTot('nuc_dd_tot', ddTot, hasDd);
+  showTot('nuc_m_tot',  mTot, hasM);  showTot('nuc_pmy_tot', pyTot, hasY);
+  showTot('nuc_wd_avg', wdAvg, hasWd); showTot('nuc_dd_avg', ddAvg, hasDd);
+  showTot('nuc_m_avg',  mAvg, hasM);  showTot('nuc_pmy_avg', pyAvg, hasY);
 
-  // A - Wet density avg, B - Water pcf avg, C - Dry density
-  const A = wdAvg;
-  const B = pyAvg;
-  const C = ddAvg; // DD avg = dry density (gauge reads this directly)
+  // A - Wet density avg, B - Water pcf (average of M, not %M(Y)), C - Dry density
+  const A = hasWd ? wdAvg : null;
+  const B = hasM ? mAvg : null;
+  const C = hasDd ? ddAvg : null; // DD avg = dry density (gauge reads this directly)
 
   setCalc('nuc_A', A);
   setCalc('nuc_B', B);
@@ -29197,12 +29288,12 @@ function calcNuclear() {
 
   // J, K, L, M
   const J = F > 0 ? F - G : null;
-  const K = pyAvg; // % moisture of total material = avg %M(Y)
+  const K = hasY ? pyAvg : null; // % moisture of total material = avg %M(Y)
   const L = (J && K) ? J / (100 + K) * 100 : null;
   const M_val = (I && L) ? I / (L + I) * 100 : null;
 
   setCalc('nuc_J', J, 2);
-  setCalc('nuc_K', K > 0 ? K : null);
+  setCalc('nuc_K', K != null && K > 0 ? K : null);
   setCalc('nuc_L', L, 2);
   setCalc('nuc_M', M_val, 2);
   // K2 = specimen moisture back-calculated from Q and R (shown after R is calculated)
@@ -29259,7 +29350,7 @@ async function saveNuclearAndGenerate() {
   const nucData = {
     contract: gv('nuc_contract'), fa: gv('nuc_fa'), date: gv('nuc_date'),
     material: gv('nuc_material'), family: gv('nuc_family'), curveFamily: gv('nuc_curve_family'), serial: gv('nuc_serial'),
-    density_no: gv('nuc_density_no'), agg_sg: gv('nuc_agg_sg'), test_type: gv('nuc_test_type'),
+    density_no: gv('nuc_density_no'), agg_sg: gv('nuc_agg_sg'), gm: gv('nuc_agg_sg'), test_type: gv('nuc_test_type'),
     standard_cm: gv('nuc_standard_cm'), operator: gv('nuc_operator'), road: gv('nuc_road'),
     station: gv('nuc_station'), offset: gv('nuc_offset'), elevation: gv('nuc_elevation'),
     wd1: gv('nuc_wd1'), wd2: gv('nuc_wd2'), wd3: gv('nuc_wd3'),
@@ -29325,8 +29416,8 @@ async function renderNuclearReport(sample, d) {
 
   const wdTot=wd1+wd2+wd3, ddTot=dd1+dd2+dd3;
   const mTot=m1+m2+m3,     pyTot=py1+py2+py3;
-  const wdAvg=wdTot/3, ddAvg=ddTot/3, pyAvg=pyTot/3;
-  const A=wdAvg, B=pyAvg, C=ddAvg;
+  const wdAvg=wdTot/3, ddAvg=ddTot/3, mAvg=mTot/3, pyAvg=pyTot/3;
+  const A=wdAvg, B=mAvg, C=ddAvg;
   const D=fn('D'),E=fn('E'),F=D-E;
   const G=fn('G'),H=fn('H')||1.5;
   const I=G>0?G/(100+H)*100:0;
@@ -29335,7 +29426,8 @@ async function renderNuclearReport(sample, d) {
   const M_val=I>0&&L>0?I/(L+I)*100:0;
   const N=fn('N'),O=fn('O'),P=N>0?N-O:0;
   const Q=P>0?30*P:0;
-  const R=Q>0&&K>0?Q/(1+K/100):0;
+  const K2=fn('K2');
+  const R=Q>0&&K2>0?Q/(1+K2/100):0;
   const S=fn('S'),T=fn('T'),U=fn('U');
   const V=C>0&&U>0?C/U*100:0;
   const W=K>0&&T>0?K/T*100:0;
@@ -29346,7 +29438,7 @@ async function renderNuclearReport(sample, d) {
 
   const nucInfo = ddRptKvGrid([
     ['Contract #:', fv(d.contract)], ['F.A. #:', fv(d.fa)], ['Date:', fv(d.date)],
-    ['Type & Use of Material:', fv(d.material)], ['Family Used:', fv(d.family)], ['', ''],
+    ['Type & Use of Material:', fv(d.material)], ['Family Used:', (typeof fcFamilyById === 'function' && d.curveFamily && fcFamilyById(d.curveFamily) ? fcFamilyById(d.curveFamily).name : fv(d.family))], ['', ''],
     ['Serial No. Gauge:', fv(d.serial)], ['Density #:', fv(d.density_no)], ['Agg. Specific Gravity:', fv(d.agg_sg)],
     ['Type of Test:', fv(d.test_type)], ['Operator(s):', fv(d.operator)], ['', ''],
     ['Road Name / Description:', fv(d.road)], ['Station:', fv(d.station)], ['Offset:', fv(d.offset)],
@@ -29373,7 +29465,7 @@ async function renderNuclearReport(sample, d) {
     <div class="dd-rpt-section" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 20px;">
       <table class="dd-rpt-table">
         ${row('A &nbsp; Wet Dens. pcf — Average', fc(A))}
-        ${row('B &nbsp; Water pcf — Average', fc(B))}
+        ${row('B &nbsp; Water pcf — Average M', fc(B))}
         ${row('C &nbsp; Dry Dens. Total Mat. = (X)', fc(C), true, true)}
         ${row('D &nbsp; Wt. of Sample + Container', fc(D,2))}
         ${row('E &nbsp; Wt. of Container', fc(E,2))}
@@ -29392,7 +29484,7 @@ async function renderNuclearReport(sample, d) {
         ${row('O &nbsp; Weight of Mold', fc(O,2))}
         ${row('P &nbsp; Wet Weight of Specimen (N−O)', fc(P,2))}
         ${row('Q &nbsp; Wet Density of Specimen (30×P)', fc(Q,1))}
-        ${row('R &nbsp; Dry Density of Specimen [Q/(1+K/100)]', fc(R,1))}
+        ${row('R &nbsp; Dry Density of Specimen [Q/(1+K₂/100)]', K2>0?fc(R,1):'—')}
         ${row('S &nbsp; Max Density (from curves)', fc(S,1))}
         ${row('T &nbsp; Optimum Moisture (from curves)', fc(T,1))}
         ${row('U &nbsp; Corrected Max Dens. (gravel chart)', fc(U,1))}
@@ -29468,51 +29560,49 @@ function buildDenRows() {
 }
 
 function calcDenRow(i) {
-  const gv = id => parseFloat(document.getElementById(id)?.value) || 0;
+  const raw = id => document.getElementById(id)?.value;
+  const gv = id => parseFloat(raw(id)) || 0;
+  const dash = (el, v) => { if (el) el.value = v; };
 
   // % of Optimum Moisture = Moisture Content / Optimum Moisture * 100
   const moist    = gv(`dr_moisture_${i}`);
   const optMoist = gv(`dr_opt_moisture_${i}`);
-  const pctOptMoist = optMoist > 0 ? (moist / optMoist * 100).toFixed(1) : '';
   const pctOptEl = document.getElementById(`dr_pct_opt_moisture_${i}`);
-  if (pctOptEl) pctOptEl.value = pctOptMoist;
+  const pctOptMoist = optMoist > 0 ? (moist / optMoist * 100) : null;
+  dash(pctOptEl, pctOptMoist != null && isFinite(pctOptMoist) ? pctOptMoist.toFixed(1) : '—');
 
-  // Corrected Max Dry Density = MDD * (1 - %Gravel/100) + %Gravel/100 * 130  (Hilf correction)
-  // Simplified: if no gravel, Corr MDD = Max Dry Density
+  // Corrected Max Dry Density — DelDOT Hilf (130 pcf). Leave oversize formula pending T 224 vs 130.
   const maxDry  = gv(`dr_max_dry_${i}`);
   const gravel  = gv(`dr_gravel_${i}`);
-  let corrMax;
-  if (gravel > 0 && maxDry > 0) {
-    // AASHTO T-224 gravel correction
-    corrMax = maxDry / (1 - gravel/100) + (gravel/100) * 130;
-    // Simplified Hilf: Gc = Gm * (1/(1-Pg/100)) ... actually DelDOT uses:
-    // Corrected MDD = Gm / (1 - (Pg/100)*(1 - Gm/Gs))
-    // where Gs = 2.65 assumed. Use simpler field method:
-    corrMax = maxDry + (gravel / 100) * (130 - maxDry);
-    corrMax = Math.round(corrMax * 10) / 10;
-  } else {
-    corrMax = maxDry;
+  let corrMax = null;
+  if (maxDry > 0) {
+    if (gravel > 0) {
+      corrMax = Math.round((maxDry + (gravel / 100) * (130 - maxDry)) * 10) / 10;
+    } else {
+      corrMax = maxDry;
+    }
   }
   const corrMaxEl = document.getElementById(`dr_corr_max_${i}`);
-  if (corrMaxEl) corrMaxEl.value = corrMax > 0 ? corrMax.toFixed(1) : '';
+  dash(corrMaxEl, corrMax != null && isFinite(corrMax) && corrMax > 0 ? corrMax.toFixed(1) : '—');
 
   // % Compaction = Dry Density Total / Corrected Max Dry Density * 100
   const dryDensity = gv(`dr_dry_density_${i}`);
-  const pctComp = corrMax > 0 && dryDensity > 0 ? (dryDensity / corrMax * 100).toFixed(1) : '';
+  const pctComp = corrMax > 0 && dryDensity > 0 ? (dryDensity / corrMax * 100) : null;
   const pctCompEl = document.getElementById(`dr_pct_comp_${i}`);
-  if (pctCompEl) pctCompEl.value = pctComp;
+  dash(pctCompEl, pctComp != null && isFinite(pctComp) ? pctComp.toFixed(1) : '—');
 
   // Pass/fail
   const compReq = gv(`dr_comp_req_${i}`) || 95;
   const passTd = document.getElementById(`dr_pass_${i}`);
-  if (passTd && pctComp) {
-    const passes = parseFloat(pctComp) >= compReq;
+  if (passTd && pctComp != null && isFinite(pctComp)) {
+    const passes = pctComp >= compReq;
     passTd.textContent = passes ? '✓' : '✗';
     passTd.style.color = passes ? 'var(--green2)' : 'var(--red2)';
     passTd.style.background = passes ? 'rgba(46,125,82,0.1)' : 'rgba(168,48,48,0.1)';
   } else if (passTd) {
-    passTd.textContent = '';
+    passTd.textContent = '—';
     passTd.style.background = '';
+    passTd.style.color = '';
   }
 }
 
@@ -29548,31 +29638,32 @@ async function openDensity(id, tableHint) {
     const fn = k => parseFloat(nuc[k]) || 0;
     const wd1=fn('wd1'),wd2=fn('wd2'),wd3=fn('wd3');
     const dd1=fn('dd1'),dd2=fn('dd2'),dd3=fn('dd3');
+    const m1=fn('m1'), m2=fn('m2'), m3=fn('m3');
     const py1=fn('pmy1'),py2=fn('pmy2'),py3=fn('pmy3');
     const ddAvg = (dd1+dd2+dd3)/3;
+    const mAvg = (m1+m2+m3)/3;
     const pyAvg = (py1+py2+py3)/3;
     const C = ddAvg;
+    const B = mAvg;
     const K = pyAvg;
     const D=fn('D'), E=fn('E'), F=D-E;
     const G=fn('G'), H=fn('H')||1.5;
     const I = G>0 ? G/(100+H)*100 : 0;
     const J = F>0 ? F-G : 0;
     const L = J>0&&K>0 ? J/(100+K)*100 : 0;
+    const M_val = I>0&&L>0 ? I/(L+I)*100 : 0;
     const N=fn('N'), O=fn('O'), P=N>0?N-O:0;
     const Q = P>0 ? 30*P : 0;
-    const R = Q>0&&K>0 ? Q/(1+K/100) : 0;
+    const K2_saved = parseFloat(nuc.K2) || 0;
+    const R = Q>0&&K2_saved>0 ? Q/(1+K2_saved/100) : 0;
     const T=fn('T'), U=fn('U');
-    const V = C>0&&U>0 ? C/U*100 : 0;
-    const W = K>0&&T>0 ? K/T*100 : 0;
-    const pctOptMoist = T>0&&K>0 ? K/T*100 : 0;
 
-    // Populate header from nuclear data
+    // Populate header from nuclear data. den_method is T-99C/T-180 — never F/C (nuc.test_type).
     sv('den_fa_project',    nuc.fa || sample.fa_project);
     sv('den_contractor',    sample.contractor);
     sv('den_material_source', sample.source || sample.location);
     sv('den_material_type', nuc.material || sample.material_type);
     sv('den_date_tested',   nuc.date || today);
-    sv('den_method',        nuc.test_type || 'T-99C');
     sv('den_family',        fcNormalizeCurveNo(nuc.family));
     sv('den_hole_depth',    sample.depth);
     sv('den_test_type',     nuc.test_type || 'F/C');
@@ -29583,20 +29674,21 @@ async function openDensity(id, tableHint) {
       const el = document.getElementById(`dr_${field}_0`);
       if (el && val) el.value = typeof val === 'number' ? val.toFixed(1) : val;
     };
-    setRow('location',       nuc.station || '');
+    const loc = [nuc.station, nuc.offset].filter(v => v != null && String(v).trim() !== '').join(' / ');
+    setRow('location',       loc);
     setRow('density_no',     nuc.density_no || '');
-    setRow('elev',           nuc.elevation || nuc.offset || '');
-    setRow('moisture',       K > 0 ? K.toFixed(1) : '');
+    setRow('elev',           nuc.elevation || '');
+    setRow('moisture',       K > 0 ? K.toFixed(1) : (B > 0 ? B.toFixed(1) : ''));
     setRow('opt_moisture',   T > 0 ? T.toFixed(1) : '');
     setRow('dry_density',    C > 0 ? C.toFixed(1) : '');
     setRow('max_dry',        fn('S') > 0 ? fn('S').toFixed(1) : '');
+    setRow('gravel',         M_val > 0 ? M_val.toFixed(1) : '');
     setRow('corr_max',       U > 0 ? U.toFixed(1) : '');
-    // Moisture/Density Points: K2 = specimen moisture (input), R derived from K2
-    const K2_saved = parseFloat(nuc.K2) || 0;
-    const R_final = parseFloat(nuc.R_calc) || (Q > 0 && K2_saved > 0 ? Q/(1+K2_saved/100) : 0);
-    setRow('dry_density_pt', R_final > 0 ? R_final.toFixed(1) : '');
+    const R_final = parseFloat(nuc.R_calc) || R;
+    setRow('dry_density_pt', R_final > 0 ? Number(R_final).toFixed(1) : '');
     setRow('pct_moisture',   K2_saved > 0 ? K2_saved.toFixed(1) : '');
-    setRow('comp_req',       '95');
+    const req = nuc.comp_req || sample.comp_req;
+    if (req) setRow('comp_req', req);
     calcDenRow(0);
 
     showToast('LB-68 auto-populated from DMF-68C ✓', 'success');
@@ -36313,7 +36405,7 @@ function slClearEntry() {
         <!-- Row B -->
         <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
           <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">B</span>
-          <span style="font-size:11px;color:var(--muted);">Water pcf — Average %M(Y)</span>
+          <span style="font-size:11px;color:var(--muted);">Water pcf — Average M</span>
           <span style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;" id="nuc_B">—</span>
         </div>
 
@@ -36409,7 +36501,7 @@ function slClearEntry() {
         </div>
         <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
           <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">R</span>
-          <span style="font-size:11px;color:var(--muted);">Dry Density of Specimen [Q/(1+K/100)]</span>
+          <span style="font-size:11px;color:var(--muted);">Dry Density of Specimen [Q/(1+K₂/100)]</span>
           <span style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;" id="nuc_R">—</span>
         </div>
         <!-- K2 — specimen moisture (measured separately by tech) -->
@@ -36610,8 +36702,8 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.16-proctor1"></script>
-<script src="js/modules/field-control.js?v=2026.12.16-proctor1"></script>
+<script src="js/modules/proctor.js?v=2026.12.17-proctor2"></script>
+<script src="js/modules/field-control.js?v=2026.12.17-proctor2"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
