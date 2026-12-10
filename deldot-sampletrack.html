@@ -10087,31 +10087,20 @@ NOTIFY pgrst, 'reload schema';
         <div class="card" style="border:1px solid var(--border);background:var(--panel);">
           <div class="card-title" style="color:var(--accent2);">⚡ Start New Test</div>
 
-          <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px;">STEP 1 — WHAT ARE YOU DOING?</div>
-          <div id="fc_intent_last_hint" style="display:none;font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:8px;padding:4px 10px;background:rgba(255,255,255,0.03);border-radius:6px;border:1px solid var(--border);"></div>
-
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:20px;" id="fc_intent_grid" data-guide="fc-intent">
-            <button id="fc_intent_density" onclick="fcSetIntent('density')"
-              style="background:var(--panel);border:2px solid var(--border);border-radius:10px;padding:12px 8px;cursor:pointer;text-align:center;transition:all 0.15s;">
-              <div style="font-size:22px;margin-bottom:6px;">⚖️</div>
-              <div style="font-family:var(--mono);font-size:9px;font-weight:700;color:var(--text);letter-spacing:1px;">DENSITY</div>
-              <div style="font-family:var(--mono);font-size:8px;color:var(--muted);margin-top:3px;line-height:1.4;">LB-68 and/or Nuclear only</div>
+          <div class="fc-start-btns" id="fc_start_btns" data-guide="fc-intent">
+            <button type="button" id="fc_density_start" class="btn btn-success fc-start-big" data-guide="fc-start" onclick="fcStartDensityTest()">
+              <span class="fc-start-big-title">⚖️ Density test</span>
+              <span class="fc-start-big-sub">Gauge / LB-68 at this spot. You can add a bag later.</span>
             </button>
-            <button id="fc_intent_lab" onclick="fcSetIntent('lab')"
-              style="background:var(--panel);border:2px solid var(--border);border-radius:10px;padding:12px 8px;cursor:pointer;text-align:center;transition:all 0.15s;">
-              <div style="font-size:22px;margin-bottom:6px;">🧪</div>
-              <div style="font-family:var(--mono);font-size:9px;font-weight:700;color:var(--text);letter-spacing:1px;">LAB BAG</div>
-              <div style="font-family:var(--mono);font-size:8px;color:var(--muted);margin-top:3px;line-height:1.4;">Bag only — no gauge</div>
-            </button>
-            <button id="fc_intent_both" onclick="fcSetIntent('both')"
-              style="background:var(--panel);border:2px solid var(--border);border-radius:10px;padding:12px 8px;cursor:pointer;text-align:center;transition:all 0.15s;">
-              <div style="font-size:22px;margin-bottom:6px;">⚡</div>
-              <div style="font-family:var(--mono);font-size:9px;font-weight:700;color:var(--text);letter-spacing:1px;">BOTH</div>
-              <div style="font-family:var(--mono);font-size:8px;color:var(--muted);margin-top:3px;line-height:1.4;">Nuclear + lab bag</div>
+            <button type="button" id="fc_labonly_start" class="btn fc-start-big fc-start-labonly" onclick="fcOpenLabonlyPanel()">
+              <span class="fc-start-big-title">🧪 Lab sample</span>
+              <span class="fc-start-big-sub">Bag for the lab: source approval, borrow, aggregate. No gauge.</span>
             </button>
           </div>
+          <div id="fc_intent_last_hint" style="display:none;"></div>
 
-          <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px;">STEP 2 — CATEGORY &amp; TEST NO.</div>
+          <div id="fc_start_category_block">
+          <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px;">CATEGORY &amp; TEST NO.</div>
           <div class="form-grid" style="margin-bottom:16px;" data-guide="fc-header">
             <div class="form-group">
               <label>Test Category <span style="color:var(--red2);">*</span></label>
@@ -10172,10 +10161,7 @@ NOTIFY pgrst, 'reload schema';
           </div>
 
           <input type="hidden" id="fc_s_intent" value="">
-
-          <div class="btn-row" style="margin-top:14px;" data-guide="fc-start">
-            <button class="btn btn-success" style="font-size:13px;padding:12px 28px;letter-spacing:1.5px;" onclick="startFC_Session()">⚡ START TEST</button>
-          </div>
+          </div><!-- end fc_start_category_block -->
         </div>
 
         <!-- Open tests — resume, in-progress, and closed density -->
@@ -10203,6 +10189,78 @@ NOTIFY pgrst, 'reload schema';
         </div>
 
       </div><!-- end fc_start_state -->
+
+      <!-- ══ STATE L: LAB SAMPLE (short path, no gauge) ══ -->
+      <div id="fc_labonly_state" style="display:none;">
+        <div class="card fc-labonly-panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;">
+            <div class="card-title" style="margin:0;">Lab sample</div>
+            <button type="button" class="btn btn-ghost" onclick="fcCloseLabonlyPanel()">← Back</button>
+          </div>
+          <div id="fc_labonly_form">
+            <div class="fc-labonly-step">1. Purpose</div>
+            <div class="fc-labonly-chips" id="fc_labonly_purpose_row">
+              <button type="button" class="fc-labonly-chip is-on" id="fc_labonly_purpose_source_approval" onclick="fcLabonlySetPurpose('source_approval')">Source approval</button>
+              <button type="button" class="fc-labonly-chip" id="fc_labonly_purpose_borrow" onclick="fcLabonlySetPurpose('borrow')">Borrow</button>
+              <button type="button" class="fc-labonly-chip" id="fc_labonly_purpose_aggregate" onclick="fcLabonlySetPurpose('aggregate')">Aggregate</button>
+              <button type="button" class="fc-labonly-chip" id="fc_labonly_purpose_other" onclick="fcLabonlySetPurpose('other')">Other</button>
+            </div>
+            <div id="fc_labonly_cat_wrap" class="form-group" style="margin:12px 0;">
+              <label>Soil / Aggregate</label>
+              <select id="fc_labonly_cat" class="form-input">
+                <option value="soil">Soil</option>
+                <option value="aggregate">Aggregate</option>
+              </select>
+            </div>
+            <div id="fc_labonly_ref_warn" class="fc-labonly-warn" style="display:none;"></div>
+
+            <div class="fc-labonly-step">2. Project</div>
+            <div id="fc_labonly_project_list" class="fc-labonly-proj-list"></div>
+            <div id="fc_labonly_project_line" class="fc-labonly-line"></div>
+
+            <div class="fc-labonly-step">3. Source</div>
+            <div class="form-group" style="position:relative;">
+              <input type="text" id="fc_labonly_source" class="form-input" placeholder="Type a source name" autocomplete="off"
+                oninput="_fcLabonlySource=this.value;fcLabonlyPaintSources();document.getElementById('fc_labonly_source_list').style.display='';"
+                onfocus="fcLabonlyPaintSources();document.getElementById('fc_labonly_source_list').style.display='';">
+              <div id="fc_labonly_source_list" class="fc-labonly-src-list"></div>
+            </div>
+            <div id="fc_labonly_offline" class="fc-labonly-offline" style="display:none;"></div>
+            <div id="fc_labonly_source_line" class="fc-labonly-line"></div>
+
+            <div class="fc-labonly-step">4. Material + where</div>
+            <div id="fc_labonly_material_chips" class="fc-labonly-chips"></div>
+            <input type="text" id="fc_labonly_material_other" class="form-input" placeholder="Other material" style="display:none;margin-top:8px;">
+            <div class="fc-labonly-chips" style="margin-top:12px;">
+              <button type="button" class="fc-labonly-chip is-on" id="fc_labonly_where_stockpile" onclick="fcLabonlySetWhere('Stockpile')">Stockpile</button>
+              <button type="button" class="fc-labonly-chip" id="fc_labonly_where_face" onclick="fcLabonlySetWhere('Face')">Face</button>
+              <button type="button" class="fc-labonly-chip" id="fc_labonly_where_station" onclick="fcLabonlySetWhere('Station')">Station</button>
+            </div>
+            <input type="text" id="fc_labonly_where_text" class="form-input" placeholder="SP-2 north side" style="margin-top:8px;">
+            <div class="form-grid" style="margin-top:12px;">
+              <div class="form-group">
+                <label>Technician</label>
+                <input type="text" id="fc_labonly_tech" class="form-input" autocomplete="off">
+              </div>
+              <div class="form-group">
+                <label>Date</label>
+                <input type="date" id="fc_labonly_date" class="form-input">
+              </div>
+            </div>
+
+            <div class="btn-row" style="margin-top:18px;">
+              <button type="button" class="btn btn-success" id="fc_labonly_save" onclick="fcSaveLabonlySample()">Save lab sample</button>
+            </div>
+          </div>
+          <div id="fc_labonly_saved" style="display:none;">
+            <div id="fc_labonly_saved_line" class="fc-labonly-saved-line"></div>
+            <div class="btn-row" style="margin-top:16px;">
+              <button type="button" class="btn btn-success" onclick="fcLabonlyNewSameProject()">New lab sample, same project</button>
+              <button type="button" class="btn btn-ghost" onclick="fcCloseLabonlyPanel()">Done</button>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- ══ STATE B: ACTIVE SESSION — WORKFLOW TABS ══ -->
       <div id="fc_active_state" style="display:none;">
@@ -10233,6 +10291,7 @@ NOTIFY pgrst, 'reload schema';
             </div>
             <div class="btn-row">
               <button class="btn btn-primary" style="font-size:13px;padding:12px 24px;" onclick="fcOpenNuke()">☢️ OPEN DMF-68C FORM</button>
+              <button type="button" class="btn btn-ghost fc-pulled-bag-btn" id="fc_pulled_bag_nuke" onclick="fcAddLinkedBag()">+ Pulled a bag?</button>
             </div>
           </div>
         </div>
@@ -10251,12 +10310,16 @@ NOTIFY pgrst, 'reload schema';
             </div>
             <div class="btn-row">
               <button class="btn btn-primary" style="font-size:13px;padding:12px 24px;" onclick="fcOpenLB68()">⚖️ OPEN LB-68 FORM</button>
+              <button type="button" class="btn btn-ghost fc-pulled-bag-btn" id="fc_pulled_bag_lb68" onclick="fcAddLinkedBag()">+ Pulled a bag?</button>
             </div>
           </div>
         </div>
 
         <div id="fcsub-sample" style="display:none;">
           <input type="checkbox" id="fc_lab_sample_toggle" style="display:none;" onchange="fcToggleLabSample(this.checked)">
+          <div class="btn-row" style="margin-bottom:12px;">
+            <button type="button" class="btn btn-ghost fc-pulled-bag-btn" id="fc_pulled_bag_sample" onclick="fcAddLinkedBag()">+ Pulled a bag?</button>
+          </div>
           <div id="fc_toggle_label" style="display:none;"></div>
           <div id="fc_toggle_track" style="display:none;"></div>
           <div id="fc_toggle_thumb" style="display:none;"></div>
@@ -10362,7 +10425,7 @@ NOTIFY pgrst, 'reload schema';
                   <div class="form-group"><label>Sampled At</label><input type="text" id="a_sampled_at" placeholder="Quarry, Middletown MAT III"></div>
                   <div class="form-group"><label>Examined For</label><input type="text" id="a_examined_for" placeholder="1004, 1005, 1006"></div>
                   <div class="form-group"><label>Sampled From</label><input type="text" id="a_sampled_from" placeholder="Stockpile"></div>
-                  <div class="form-group"><label>Contract</label><input type="text" id="a_contract" placeholder="Ref, T201709502"></div>
+                  <div class="form-group"><label>Contract</label><input type="text" id="a_contract" placeholder="T201709502"></div>
                   <div class="form-group" style="position:relative;">
                     <label>Supplied By</label>
                     <input type="text" id="a_supplied_by" placeholder="Start typing source name…"
@@ -12606,7 +12669,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.12-sourcesupply1';
+const APP_BUILD = '2026.12.13-labsample1';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -20748,7 +20811,7 @@ const FIELD_GUIDE_STEPS = [
     view: 'fieldcontrol',
     guide: 'fc-intent',
     title: 'Choose what you are doing',
-    body: 'Pick Density (gauge only), Lab Sample (bag only), or Both (gauge plus a lab bag). This choice controls which tabs you see after you start.'
+    body: 'Tap Density test for a gauge shot, or Lab sample for a bag only.'
   },
   {
     id: 'header',
@@ -20769,7 +20832,7 @@ const FIELD_GUIDE_STEPS = [
     view: 'fieldcontrol',
     guide: 'fc-start',
     title: 'Start the field event',
-    body: 'When the header looks right, tap START TEST. That opens the active test with the tabs you need.'
+    body: 'When the header looks right, tap Density test. That opens the active test with the tabs you need.'
   },
   {
     id: 'lb68',
@@ -21832,9 +21895,11 @@ const HELP_FIELD_REGISTRY = {
   'src-new-source': { title: 'Source name', body: 'Pit, quarry, or borrow source identifier linked to the stockpile.' },
   'src-new-mat-name': { title: 'New material name', body: 'Add a material column to the chart (e.g. 57M, 8M, R-4).' },
   'src-new-mat-days': { title: 'Shelf life (days)', body: 'Number of days after sample date before approval expires for this material type.' },
-  fc_intent_density: { title: 'Density only', body: 'Start a field session for LB-68 sand cone and/or nuclear gauge readings only — no lab sample bag.' },
-  fc_intent_lab: { title: 'Lab sample only', body: 'Collect a soil or aggregate bag for the lab without density testing in the field.' },
-  fc_intent_both: { title: 'Density + lab', body: 'Full field event — nuclear/LB-68 density plus a lab sample tied to the same test number.' },
+  fc_density_start: { title: 'Density test', body: 'Tap Density test for a gauge shot. You can add a bag later.' },
+  fc_labonly_start: { title: 'Lab sample', body: 'Tap Lab sample for a bag only — source approval, borrow, or aggregate. No gauge.' },
+  fc_intent_density: { title: 'Density test', body: 'Tap Density test for a gauge shot, or Lab sample for a bag only.' },
+  fc_intent_lab: { title: 'Lab sample', body: 'Tap Density test for a gauge shot, or Lab sample for a bag only.' },
+  fc_intent_both: { title: 'Lab sample', body: 'Tap Density test for a gauge shot, or Lab sample for a bag only.' },
   fc_s_category: { title: 'Test category', body: 'Soil/geotechnical (FY test numbers) or coarse aggregate (CY test numbers). Drives the suggested test number sequence.' },
   fc_s_testno: { title: 'Test number', body: 'DelDOT field test number for this event. Auto-suggested from the shared FY/CY counter; edit only if you need a specific number.' },
   fc_s_contract: { title: 'Contract number', body: 'Active DelDOT contract (e.g. T201109502). Links the session to Projects and downstream lab samples.' },
@@ -37314,6 +37379,7 @@ function fcSetModuleMode(mode) {
   const startEl = document.getElementById('fc_start_state');
   const activeEl = document.getElementById('fc_active_state');
   const densWrap = document.getElementById('fc_density_records');
+  const labonlyEl = document.getElementById('fc_labonly_state');
 
   const showLib = _fcModuleMode !== 'event';
   if (proctorEl) proctorEl.style.display = _fcModuleMode === 'proctor' ? '' : 'none';
@@ -37332,19 +37398,27 @@ function fcSetModuleMode(mode) {
     if (startEl) startEl.style.display = 'none';
     if (activeEl) activeEl.style.display = 'none';
     if (densWrap) densWrap.style.display = 'none';
+    if (labonlyEl) labonlyEl.style.display = 'none';
   } else {
     if (densWrap) densWrap.style.display = '';
     if (fcCoreSessionOpen()) {
       if (startEl) startEl.style.display = '';
       if (activeEl) activeEl.style.display = 'none';
+      if (labonlyEl) labonlyEl.style.display = 'none';
       if (banner) banner.style.display = 'none';
     } else if (hasActiveTest) {
       if (startEl) startEl.style.display = 'none';
       if (activeEl) activeEl.style.display = '';
+      if (labonlyEl) labonlyEl.style.display = 'none';
       if (banner) banner.style.display = 'flex';
+    } else if (typeof _fcLabonlyOpen !== 'undefined' && _fcLabonlyOpen) {
+      if (startEl) startEl.style.display = 'none';
+      if (activeEl) activeEl.style.display = 'none';
+      if (labonlyEl) labonlyEl.style.display = '';
     } else {
       if (startEl) startEl.style.display = '';
       if (activeEl) activeEl.style.display = 'none';
+      if (labonlyEl) labonlyEl.style.display = 'none';
     }
   }
 
@@ -38895,6 +38969,10 @@ function fcActivateSession({ intent, category, primary, table, linkedSample, fie
   fcApplyIntentToTabs(intent, category);
   document.getElementById('fc_start_state').style.display = 'none';
   document.getElementById('fc_active_state').style.display = '';
+  const lo = document.getElementById('fc_labonly_state');
+  if (lo) lo.style.display = 'none';
+  _fcLabonlyOpen = false;
+  if (typeof fcSyncPulledBagButtons === 'function') fcSyncPulledBagButtons();
   updateFCSessionBanner();
 }
 
@@ -38954,16 +39032,14 @@ function updateFCSessionBanner() {
         items.push(`<span title="LB-68 compaction" style="font-family:var(--sans);font-size:13px;padding:4px 10px;border-radius:10px;background:${hasDensity?'rgba(46,204,120,0.15)':'rgba(255,255,255,0.05)'};color:${hasDensity?'var(--green2)':'var(--muted)'};border:1px solid ${hasDensity?'rgba(46,204,120,0.3)':'var(--border)'};">${hasDensity?'✓':' '} LB-68</span>`);
         items.push(`<span title="Nuclear shot" style="font-family:var(--sans);font-size:13px;padding:4px 10px;border-radius:10px;background:${hasNuke?'rgba(46,204,120,0.15)':'rgba(255,255,255,0.05)'};color:${hasNuke?'var(--green2)':'var(--muted)'};border:1px solid ${hasNuke?'rgba(46,204,120,0.3)':'var(--border)'};">${hasNuke?'✓':' '} NUCLEAR</span>`);
       }
-      if (intent !== 'density') {
-        items.push(`<span title="Lab bag" style="font-family:var(--sans);font-size:13px;padding:4px 10px;border-radius:10px;background:${hasSample?'rgba(46,204,120,0.15)':'rgba(255,255,255,0.05)'};color:${hasSample?'var(--green2)':'var(--muted)'};border:1px solid ${hasSample?'rgba(46,204,120,0.3)':'var(--border)'};">${hasSample?'✓':' '} BAG</span>`);
-      }
+      items.push(`<span title="Lab bag" style="font-family:var(--sans);font-size:13px;padding:4px 10px;border-radius:10px;background:${hasSample?'rgba(46,204,120,0.15)':'rgba(255,255,255,0.05)'};color:${hasSample?'var(--green2)':'var(--muted)'};border:1px solid ${hasSample?'rgba(46,204,120,0.3)':'var(--border)'};">${hasSample?'✓':' '} BAG</span>`);
     }
     chk.innerHTML = items.join('');
   }
 
   const badge = document.getElementById('fc_intent_badge');
   if (badge) {
-    const labels = { density: '⚖️ DENSITY ONLY — no lab queue', lab: '🧪 LAB SAMPLE ONLY — no gauge', both: '⚡ DENSITY + LAB — fill gauge tabs and submit sample below', core: '◇ CORE DRILL — log pavement cores with GPS and thickness' };
+    const labels = { density: '⚖️ DENSITY TEST — bag optional', lab: '🧪 LAB SAMPLE ONLY — no gauge', both: '⚡ DENSITY + LAB — fill gauge tabs and submit sample below', core: '◇ CORE DRILL — log pavement cores with GPS and thickness' };
     badge.textContent = labels[intent] || '';
     badge.style.display = intent ? '' : 'none';
   }
@@ -39072,17 +39148,7 @@ function fcRestorePrefs() {
         if (typeof fcOnCategoryChange === 'function') fcOnCategoryChange();
       }
     }
-    // Restore intent — pre-select the tile and show a subtle hint (density/lab/both only)
-    if (prefs.intent && prefs.intent !== 'core') {
-      fcSetIntent(prefs.intent, true);
-      // Show "last time" hint under the intent grid
-      const hint = document.getElementById('fc_intent_last_hint');
-      if (hint) {
-        const labels = { density: 'Density only', lab: 'Lab sample', both: 'Density + lab' };
-        hint.textContent = `↩ Last session: ${labels[prefs.intent] || prefs.intent}`;
-        hint.style.display = '';
-      }
-    }
+    // Buttons replace the intent tiles — nothing to pre-select. Keep category only.
   } catch(e) { /* corrupt prefs — ignore */ }
 }
 
@@ -39111,9 +39177,14 @@ function fcSetIntent(intent, fromRestore = false) {
 }
 
 // ── Start a new field event (Option B) ───────────────────────
-async function startFC_Session() {
-  const intent = (document.getElementById('fc_s_intent')?.value || _fcIntent || '').trim();
-  if (!intent) { showToast('Select what you are doing (Density / Lab / Both)', 'error'); return; }
+async function startFC_Session(kind) {
+  if (kind) {
+    _fcIntent = kind;
+    const intentInput = document.getElementById('fc_s_intent');
+    if (intentInput) intentInput.value = kind;
+  }
+  const intent = (kind || document.getElementById('fc_s_intent')?.value || _fcIntent || '').trim();
+  if (!intent) { showToast('Tap Density test or Lab sample', 'error'); return; }
   if (intent === 'core' || fcCoreSessionOpen()) {
     showToast('Core drill has its own screen.', 'info');
     fcSetModuleMode('core');
@@ -39144,7 +39215,7 @@ async function startFC_Session() {
 
   fcSavePrefs(intent, category);
 
-  const btn = document.querySelector('#fc_start_state .btn-success');
+  const btn = document.getElementById('fc_density_start') || document.querySelector('#fc_start_state .btn-success');
   if (btn) { btn.textContent = 'Creating…'; btn.disabled = true; }
 
   let fieldTestRow = null;
@@ -39197,7 +39268,7 @@ async function startFC_Session() {
     lastError = e;
   }
 
-  if (btn) { btn.textContent = '⚡ START TEST'; btn.disabled = false; }
+  if (btn) { btn.innerHTML = (typeof fcDensityStartBtnHtml === 'function' ? fcDensityStartBtnHtml() : 'Density test'); btn.disabled = false; }
 
   let primary = null;
   let table = 'samples';
@@ -39242,6 +39313,440 @@ async function startFC_Session() {
     else fieldGuideAdvanceTo('nuclear');
   }
 }
+
+let _fcLabonlyOpen = false;
+let _fcLabonlyPurpose = 'source_approval';
+let _fcLabonlyProject = null;
+let _fcLabonlyRef = { project: null, ambiguous: false, message: null };
+let _fcLabonlySource = '';
+let _fcLabonlyMaterial = '';
+let _fcLabonlyWhereKind = 'Stockpile';
+let _fcLabonlyProjects = [];
+let _fcLabonlySourceRows = [];
+let _fcLabonlySourceOfflineFrom = null;
+let _fcLabonlyAddingBag = false;
+
+function fcLabonlyPurposeKey() {
+  return (typeof fcPrefsKey === 'function' ? fcPrefsKey() : 'fc_prefs_anon') + ':labonly_purpose';
+}
+
+function fcReadLabonlyPurpose() {
+  try {
+    const v = localStorage.getItem(fcLabonlyPurposeKey());
+    if (v === 'source_approval' || v === 'borrow' || v === 'aggregate' || v === 'other') return v;
+  } catch (e) {}
+  return 'source_approval';
+}
+
+function fcWriteLabonlyPurpose(purpose) {
+  try { localStorage.setItem(fcLabonlyPurposeKey(), purpose); } catch (e) {}
+}
+
+function fcStartDensityTest() {
+  if (typeof fcSetIntent === 'function') fcSetIntent('density');
+  return startFC_Session('density');
+}
+
+function fcSyncPulledBagButtons() {
+  const show = _fcIntent === 'density' && !activeFC_linkedSampleId;
+  document.querySelectorAll('.fc-pulled-bag-btn').forEach(btn => {
+    btn.style.display = show ? '' : 'none';
+  });
+}
+
+function fcShowLabonlyState(show) {
+  _fcLabonlyOpen = !!show;
+  const lo = document.getElementById('fc_labonly_state');
+  const startEl = document.getElementById('fc_start_state');
+  const activeEl = document.getElementById('fc_active_state');
+  if (lo) lo.style.display = show ? '' : 'none';
+  if (show) {
+    if (startEl) startEl.style.display = 'none';
+    if (activeEl) activeEl.style.display = 'none';
+  } else {
+    if (startEl && !(activeFC_testNo && activeFC_sessionId)) startEl.style.display = '';
+  }
+}
+
+async function fcOpenLabonlyPanel(opts) {
+  opts = opts || {};
+  fcShowLabonlyState(true);
+  const form = document.getElementById('fc_labonly_form');
+  const saved = document.getElementById('fc_labonly_saved');
+  if (form) form.style.display = '';
+  if (saved) saved.style.display = 'none';
+  _fcLabonlyPurpose = opts.purpose || fcReadLabonlyPurpose();
+  _fcLabonlySource = opts.source || '';
+  _fcLabonlyMaterial = '';
+  _fcLabonlyWhereKind = 'Stockpile';
+  const catEl = document.getElementById('fc_s_category');
+  const carried = (catEl && catEl.value) || 'soil';
+  const switchEl = document.getElementById('fc_labonly_cat');
+  if (switchEl && !_fcLabonlyPurpose) switchEl.value = carried;
+  if (switchEl && (_fcLabonlyPurpose === 'source_approval' || _fcLabonlyPurpose === 'other')) {
+    if (!switchEl.value) switchEl.value = carried;
+  }
+  const srcInp = document.getElementById('fc_labonly_source');
+  if (srcInp && _fcLabonlySource) srcInp.value = _fcLabonlySource;
+  const whereText = document.getElementById('fc_labonly_where_text');
+  if (whereText) whereText.value = '';
+  const techEl = document.getElementById('fc_labonly_tech');
+  const startTech = document.getElementById('fc_s_tech');
+  if (techEl && !techEl.value) techEl.value = (startTech && startTech.value) || (typeof currentUser !== 'undefined' && currentUser && currentUser.name) || '';
+  const dateEl = document.getElementById('fc_labonly_date');
+  if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().slice(0, 10);
+  fcLabonlyPaintPurpose();
+  await fcLabonlyLoadPickers();
+  fcLabonlyApplyPurposeDefaults();
+  fcLabonlyPaintProjects();
+  fcLabonlyPaintSources();
+  fcLabonlyPaintMaterials();
+  fcLabonlyPaintWhere();
+}
+
+function fcCloseLabonlyPanel() {
+  fcShowLabonlyState(false);
+}
+
+function fcLabonlyPaintPurpose() {
+  ['source_approval', 'borrow', 'aggregate', 'other'].forEach(p => {
+    const btn = document.getElementById('fc_labonly_purpose_' + p);
+    if (btn) btn.classList.toggle('is-on', p === _fcLabonlyPurpose);
+  });
+  const catWrap = document.getElementById('fc_labonly_cat_wrap');
+  if (catWrap) catWrap.style.display = (_fcLabonlyPurpose === 'source_approval' || _fcLabonlyPurpose === 'other') ? '' : 'none';
+  if (_fcLabonlyPurpose === 'borrow') {
+    const switchEl = document.getElementById('fc_labonly_cat');
+    if (switchEl) switchEl.value = 'soil';
+  }
+  if (_fcLabonlyPurpose === 'aggregate') {
+    const switchEl = document.getElementById('fc_labonly_cat');
+    if (switchEl) switchEl.value = 'aggregate';
+  }
+}
+
+function fcLabonlySetPurpose(purpose) {
+  _fcLabonlyPurpose = purpose;
+  fcWriteLabonlyPurpose(purpose);
+  fcLabonlyPaintPurpose();
+  fcLabonlyApplyPurposeDefaults();
+  fcLabonlyPaintProjects();
+}
+
+function fcLabonlyApplyPurposeDefaults() {
+  const job = typeof fcReadStoredJob === 'function' ? fcReadStoredJob() : null;
+  const jobContract = job && job.contract;
+  const def = fcLabonlyDefaultProject(_fcLabonlyPurpose, _fcLabonlyProjects, _fcLabonlyRef.project, jobContract);
+  _fcLabonlyProject = def;
+  fcLabonlyPaintChartLine();
+}
+
+async function fcLabonlyLoadPickers() {
+  _fcLabonlyProjects = [];
+  if (typeof allProjects !== 'undefined' && allProjects && allProjects.length) {
+    _fcLabonlyProjects = allProjects.slice();
+  } else {
+    try {
+      if (typeof db !== 'undefined' && db) {
+        const { data, error } = await db.from('projects').select('id,contract,road,description,contractor,deleted_at');
+        if (!error && data) _fcLabonlyProjects = data;
+      }
+    } catch (e) {
+      _fcLabonlyProjects = [];
+    }
+  }
+  if (!_fcLabonlyProjects.length) {
+    const cached = srcReadProjectsPickerCache();
+    if (cached && cached.rows) _fcLabonlyProjects = cached.rows;
+  } else {
+    srcWriteProjectsPickerCache(_fcLabonlyProjects);
+  }
+  _fcLabonlyRef = srcFindReferenceProject(_fcLabonlyProjects);
+  const warn = document.getElementById('fc_labonly_ref_warn');
+  if (warn) {
+    warn.style.display = _fcLabonlyRef.ambiguous ? '' : 'none';
+    warn.textContent = _fcLabonlyRef.message || '';
+  }
+  _fcLabonlySourceRows = [];
+  _fcLabonlySourceOfflineFrom = null;
+  try {
+    const got = await srcGetSourceRows();
+    _fcLabonlySourceRows = (got && got.rows) || [];
+    _fcLabonlySourceOfflineFrom = (got && got.offlineFrom) || null;
+  } catch (e) {
+    const cached = typeof srcCacheRead === 'function' ? srcCacheRead() : null;
+    if (cached) {
+      _fcLabonlySourceRows = cached.rows || [];
+      _fcLabonlySourceOfflineFrom = cached.at || null;
+    }
+  }
+}
+
+function fcLabonlyPaintProjects() {
+  const list = document.getElementById('fc_labonly_project_list');
+  if (list) list.innerHTML = fcLabonlyRenderProjectHtml(_fcLabonlyProjects, _fcLabonlyProject && _fcLabonlyProject.id, _fcLabonlyRef.project);
+  fcLabonlyPaintChartLine();
+}
+
+function fcLabonlyPaintChartLine() {
+  const line = document.getElementById('fc_labonly_project_line');
+  if (!line) return;
+  const isRef = !!(
+    _fcLabonlyProject && _fcLabonlyRef.project
+    && srcContractsEqual(_fcLabonlyProject.contract, _fcLabonlyRef.project.contract)
+  );
+  line.textContent = fcLabonlyChartLine(isRef);
+}
+
+function fcLabonlySelectProject(id) {
+  _fcLabonlyProject = (_fcLabonlyProjects || []).find(p => String(p.id) === String(id)) || null;
+  fcLabonlyPaintProjects();
+}
+
+function fcLabonlyPaintSources() {
+  const qEl = document.getElementById('fc_labonly_source');
+  const list = document.getElementById('fc_labonly_source_list');
+  const note = document.getElementById('fc_labonly_offline');
+  if (list) {
+    list.innerHTML = fcLabonlyRenderSourceHtml(
+      _fcLabonlySourceRows,
+      qEl ? qEl.value : _fcLabonlySource,
+      _fcLabonlySourceOfflineFrom
+    );
+  }
+  if (note) {
+    if (_fcLabonlySourceOfflineFrom) {
+      note.style.display = '';
+      const day = typeof srcCacheDay === 'function' ? srcCacheDay(_fcLabonlySourceOfflineFrom) : '';
+      note.textContent = '(offline copy from ' + day + ')';
+    } else {
+      note.style.display = 'none';
+    }
+  }
+  if (_fcLabonlySource) fcLabonlyShowSourceLine(_fcLabonlySource);
+}
+
+function fcLabonlySelectSource(name) {
+  _fcLabonlySource = name || '';
+  const inp = document.getElementById('fc_labonly_source');
+  if (inp) inp.value = _fcLabonlySource;
+  fcLabonlyShowSourceLine(_fcLabonlySource);
+  const list = document.getElementById('fc_labonly_source_list');
+  if (list) list.style.display = 'none';
+}
+
+function fcLabonlyShowSourceLine(name) {
+  const el = document.getElementById('fc_labonly_source_line');
+  const inp = document.getElementById('fc_labonly_source');
+  if (inp && typeof srcShowApprovalLine === 'function') {
+    srcShowApprovalLine(inp, name);
+  }
+  if (el && !document.getElementById('fc_labonly_source_src_status')) {
+    const rows = (_fcLabonlySourceRows || []).filter(r =>
+      (typeof srcStockpileKey === 'function' ? srcStockpileKey(r.stockpile_location) : String(r.stockpile_location || '').toLowerCase())
+      === (typeof srcStockpileKey === 'function' ? srcStockpileKey(name) : String(name || '').toLowerCase())
+    );
+    if (!rows.length) { el.textContent = ''; return; }
+    const worst = srcWorstForSource(rows);
+    const st = worst && worst.status;
+    const mat = (worst && worst.row && worst.row.material_type) || '';
+    if (st === 'expired') el.textContent = 'Approval: expired ' + (typeof srcMdy === 'function' ? srcMdy(worst.row.expire_date) : '') + ' for ' + mat;
+    else if (st === 'failed') el.textContent = 'Approval: failed for ' + mat;
+    else if (st === 'expiring') el.textContent = 'Approval: expiring ' + srcMdy(worst.row.expire_date) + ' for ' + mat;
+    else if (st === 'approved') el.textContent = 'Approval: approved until ' + srcMdy(worst.row.expire_date) + ' for ' + mat;
+    else el.textContent = 'Approval: no test' + (mat ? ' for ' + mat : '');
+  }
+}
+
+function fcLabonlyPaintMaterials() {
+  const wrap = document.getElementById('fc_labonly_material_chips');
+  if (!wrap) return;
+  const mats = (typeof srcDefaultMaterials === 'function' ? srcDefaultMaterials() : []).map(m => m.name);
+  const esc = typeof srcEsc === 'function' ? srcEsc : (s => String(s || ''));
+  const all = mats.concat(['Other…']);
+  wrap.innerHTML = all.map(name => {
+    const on = (_fcLabonlyMaterial === name) || (name === 'Other…' && _fcLabonlyMaterial === '__other__');
+    return '<button type="button" class="fc-labonly-chip' + (on ? ' is-on' : '') + '" data-mat="' + esc(name) + '" onclick="fcLabonlySetMaterial(this.getAttribute(\'data-mat\'))">' + esc(name) + '</button>';
+  }).join('');
+  const other = document.getElementById('fc_labonly_material_other');
+  if (other) other.style.display = _fcLabonlyMaterial === '__other__' ? '' : 'none';
+}
+
+function fcLabonlySetMaterial(name) {
+  _fcLabonlyMaterial = name === 'Other…' ? '__other__' : name;
+  fcLabonlyPaintMaterials();
+}
+
+function fcLabonlyPaintWhere() {
+  ['Stockpile', 'Face', 'Station'].forEach(k => {
+    const btn = document.getElementById('fc_labonly_where_' + k.toLowerCase());
+    if (btn) btn.classList.toggle('is-on', k === _fcLabonlyWhereKind);
+  });
+}
+
+function fcLabonlySetWhere(kind) {
+  _fcLabonlyWhereKind = kind;
+  fcLabonlyPaintWhere();
+}
+
+function fcLabonlyCurrentCategory() {
+  const switchEl = document.getElementById('fc_labonly_cat');
+  const startCat = document.getElementById('fc_s_category');
+  return fcLabonlyCategoryForPurpose(
+    _fcLabonlyPurpose,
+    switchEl && switchEl.value,
+    startCat && startCat.value
+  );
+}
+
+function fcLabonlyCurrentMaterial() {
+  if (_fcLabonlyMaterial === '__other__') {
+    const other = document.getElementById('fc_labonly_material_other');
+    return (other && other.value || '').trim();
+  }
+  return _fcLabonlyMaterial || '';
+}
+
+async function fcSaveLabonlySample() {
+  const srcInp = document.getElementById('fc_labonly_source');
+  const source = ((srcInp && srcInp.value) || _fcLabonlySource || '').trim();
+  const whereText = (document.getElementById('fc_labonly_where_text') || {}).value || '';
+  const tech = (document.getElementById('fc_labonly_tech') || {}).value || '';
+  const date = (document.getElementById('fc_labonly_date') || {}).value || new Date().toISOString().slice(0, 10);
+  const job = typeof fcReadStoredJob === 'function' ? fcReadStoredJob() : null;
+  let isRef = false;
+  if (_fcLabonlyProject && _fcLabonlyRef.project && !_fcLabonlyRef.ambiguous) {
+    isRef = srcContractsEqual(_fcLabonlyProject.contract, _fcLabonlyRef.project.contract);
+  }
+  if (_fcLabonlyRef.ambiguous) isRef = false;
+  if (!_fcLabonlyRef.project && !srcReadReferenceProjectCache()) isRef = false;
+  const payload = fcBuildLabonlyPayload({
+    purpose: _fcLabonlyPurpose,
+    category: fcLabonlyCurrentCategory(),
+    project: _fcLabonlyProject,
+    isReference: isRef,
+    jobContract: (!_fcLabonlyProject && job && job.contract) ? job.contract : null,
+    source: source,
+    material: fcLabonlyCurrentMaterial(),
+    whereKind: _fcLabonlyWhereKind,
+    whereText: whereText,
+    tech: tech,
+    date: date
+  });
+  const btn = document.getElementById('fc_labonly_save');
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  let row = null;
+  let lastError = null;
+  try {
+    const category = payload.test_category;
+    const offlineCreate = typeof labtrakSampleCreateIsOffline === 'function' && labtrakSampleCreateIsOffline();
+    let requested = '';
+    if (!offlineCreate && typeof getNextTestNumber === 'function') {
+      const next = await getNextTestNumber(category);
+      if (next != null) requested = String(next);
+    }
+    const insertFn = async function (p) {
+      const rec = Object.assign({}, p);
+      if (requested) rec.test_no = requested;
+      return dbWrite('samples', 'insert', rec, null, { group: typeof labtrakDraftGroup === 'function' ? labtrakDraftGroup() : undefined });
+    };
+    const result = await fcInsertLabonlySample(payload, insertFn);
+    if (result && result.error) lastError = result.error;
+    else row = result && (result.data || result);
+    if (row && result && result.queued) row._offline = true;
+  } catch (e) {
+    lastError = e;
+  }
+  if (btn) { btn.disabled = false; btn.textContent = 'Save lab sample'; }
+  if (!row) {
+    if (typeof showToast === 'function') showToast('Could not save lab sample: ' + ((lastError && lastError.message) || 'unknown error'), 'error');
+    return null;
+  }
+  if (typeof fcInvalidateLastTestNumberCache === 'function') fcInvalidateLastTestNumberCache();
+  fcLabonlyShowSaved(row, _fcLabonlyProject, isRef);
+  try { if (typeof showQR === 'function') showQR(row); } catch (e) {}
+  return row;
+}
+
+function fcLabonlyShowSaved(sample, project, isRef) {
+  const form = document.getElementById('fc_labonly_form');
+  const saved = document.getElementById('fc_labonly_saved');
+  if (form) form.style.display = 'none';
+  if (saved) saved.style.display = '';
+  const line = document.getElementById('fc_labonly_saved_line');
+  const projLabel = (project && (project.contract || srcProjectCardName(project))) || 'no project';
+  let text = 'Lab sample saved · Test No. ' + (sample && sample.test_no || '') + ' · ' + projLabel;
+  if (isRef) text += ' · will update the chart when approved';
+  if (line) line.textContent = text;
+}
+
+function fcLabonlyNewSameProject() {
+  const keep = _fcLabonlyProject;
+  const keepPurpose = _fcLabonlyPurpose;
+  fcOpenLabonlyPanel({ purpose: keepPurpose });
+  _fcLabonlyProject = keep;
+  fcLabonlyPaintProjects();
+}
+
+async function fcAddLinkedBag() {
+  if (_fcLabonlyAddingBag) return activeFC_linkedSampleId;
+  if (activeFC_linkedSampleId) {
+    fcFinishPulledBag();
+    return activeFC_linkedSampleId;
+  }
+  _fcLabonlyAddingBag = true;
+  const header = (typeof fcGetCachedHeaderRecord === 'function' ? fcGetCachedHeaderRecord() : null) || {};
+  const fieldTestId = activeFC_fieldTestId || (activeFC_table === 'field_tests' ? activeFC_sessionId : null);
+  const payload = {
+    test_no: activeFC_testNo || header.test_no || null,
+    test_category: header.test_category || (document.getElementById('fc_s_category') || {}).value || 'soil',
+    contract: header.contract || null,
+    road: header.road || null,
+    fa_project: header.fa_project || null,
+    contractor: header.contractor || null,
+    location: header.location || null,
+    material_type: header.material_type || null,
+    sampled_by: header.sampled_by || null,
+    date_sampled: header.date_sampled || new Date().toISOString().slice(0, 10),
+    sample_type: 'Field Control',
+    status: 'pending',
+    record_kind: 'linked',
+    field_test_id: fieldTestId,
+    remarks: (typeof FC_LAB_STUB_REMARKS !== 'undefined' ? FC_LAB_STUB_REMARKS[1] : 'FC linked field event — density + lab bag.')
+  };
+  const writeOpts = { group: typeof labtrakDraftGroup === 'function' ? labtrakDraftGroup() : undefined };
+  let sampleRow = null;
+  try {
+    const { data, error, queued } = await dbWrite('samples', 'insert', payload, null, writeOpts);
+    if (error) throw error;
+    sampleRow = data;
+    if (queued && sampleRow) sampleRow._offline = true;
+    if (fieldTestId && sampleRow && sampleRow.id) {
+      await dbWrite('field_tests', 'update', { sample_id: sampleRow.id, field_workflow: 'linked' }, fieldTestId, writeOpts);
+      if (typeof fcCacheRecord === 'function') {
+        fcCacheRecord('field_tests', fieldTestId, { sample_id: sampleRow.id, field_workflow: 'linked' });
+        fcCacheRecord('samples', sampleRow.id, sampleRow);
+      }
+    }
+    activeFC_linkedSampleId = sampleRow && sampleRow.id;
+    fcFinishPulledBag();
+  } catch (e) {
+    if (typeof showToast === 'function') showToast('Could not add lab bag: ' + (e && e.message || e), 'error');
+  }
+  _fcLabonlyAddingBag = false;
+  return activeFC_linkedSampleId;
+}
+
+function fcFinishPulledBag() {
+  const tabSample = document.getElementById('fctab-sample');
+  if (tabSample) tabSample.style.display = '';
+  const tog = document.getElementById('fc_lab_sample_toggle');
+  if (tog) { tog.checked = true; if (typeof fcToggleLabSample === 'function') fcToggleLabSample(true); }
+  if (typeof switchFCTab === 'function') switchFCTab('sample');
+  fcSyncPulledBagButtons();
+  if (typeof updateFCSessionBanner === 'function') updateFCSessionBanner();
+}
+
 
 // ── Start a core drill session (separate from density/lab field events) ──
 async function startFC_CoreSession() {
@@ -39480,13 +39985,14 @@ function fcApplyIntentToTabs(intent, category) {
   } else if (intent === 'density') {
     const tabCore = document.getElementById('fctab-core');
     if (tabCore) tabCore.style.display = 'none';
-    if (tabSample) tabSample.style.display = 'none';
+    if (tabSample) tabSample.style.display = '';
     if (tabLB68)   tabLB68.style.display   = '';
     if (tabNuke)   tabNuke.style.display    = '';
     if (toggleCard) toggleCard.style.display = 'none';
     switchFCTab('dmf68c');
     const tog = document.getElementById('fc_lab_sample_toggle');
     if (tog) { tog.checked = false; fcToggleLabSample(false); }
+    if (typeof fcSyncPulledBagButtons === 'function') fcSyncPulledBagButtons();
   } else if (intent === 'lab') {
     const tabCore = document.getElementById('fctab-core');
     if (tabCore) tabCore.style.display = 'none';
@@ -40458,7 +40964,7 @@ function fcPrefillSampleForm(s) {
   setVal('f_sampled_by',   s.sampled_by);
   setVal('f_date_sampled', s.date_sampled || today);
   setVal('f_special_requests', s.special_requests);
-  setVal('a_contract',     s.contract || 'Reference');
+  setVal('a_contract',     s.contract);
   setVal('a_sampled_by',   s.sampled_by);
   setVal('a_date_sampled', s.date_sampled || today);
 
@@ -40584,6 +41090,258 @@ function srcNormalizeName(name) {
 function srcStockpileKey(name) {
   return srcNormalizeName(name).toLowerCase();
 }
+
+const ST_REFERENCE_PROJECT_CACHE = 'st_reference_project_cache';
+const ST_PROJECTS_PICKER_CACHE = 'st_projects_picker_cache';
+
+function srcNormRefText(s) {
+  return String(s == null ? '' : s).trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function srcProjectCardName(p) {
+  if (!p) return '';
+  return String(p.road || p.description || p.contractor || '').trim();
+}
+
+function srcProjectNameForRef(p) {
+  if (!p) return '';
+  const road = String(p.road || '').trim();
+  if (road) return road;
+  return String(p.description || '').trim();
+}
+
+function srcContractsEqual(a, b) {
+  return srcNormRefText(a) !== '' && srcNormRefText(a) === srcNormRefText(b);
+}
+
+function srcWriteReferenceProjectCache(project) {
+  if (!project) return;
+  try {
+    localStorage.setItem(ST_REFERENCE_PROJECT_CACHE, JSON.stringify({
+      id: project.id,
+      contract: project.contract,
+      name: srcProjectCardName(project) || srcProjectNameForRef(project)
+    }));
+  } catch (e) {}
+}
+
+function srcReadReferenceProjectCache() {
+  try {
+    const raw = localStorage.getItem(ST_REFERENCE_PROJECT_CACHE);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.id == null) return null;
+    return parsed;
+  } catch (e) { return null; }
+}
+
+function srcWriteProjectsPickerCache(projects) {
+  try {
+    const rows = (projects || []).filter(p => p && !p.deleted_at).map(p => ({
+      id: p.id,
+      contract: p.contract,
+      name: srcProjectCardName(p),
+      road: p.road,
+      description: p.description,
+      contractor: p.contractor
+    }));
+    localStorage.setItem(ST_PROJECTS_PICKER_CACHE, JSON.stringify({ at: new Date().toISOString(), rows }));
+  } catch (e) {}
+}
+
+function srcReadProjectsPickerCache() {
+  try {
+    const raw = localStorage.getItem(ST_PROJECTS_PICKER_CACHE);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.rows)) return null;
+    return parsed;
+  } catch (e) { return null; }
+}
+
+function srcFindReferenceProject(projects) {
+  const live = (projects || []).filter(p => p && !p.deleted_at);
+  const nameHits = live.filter(p => srcNormRefText(srcProjectNameForRef(p)) === 'reference');
+  const contractHits = live.filter(p => srcNormRefText(p.contract) === 'reference');
+  const moreMsg = 'More than one Reference project — ask the office';
+  if (nameHits.length > 1) {
+    return { project: null, ambiguous: true, message: moreMsg };
+  }
+  if (nameHits.length === 1) {
+    const other = contractHits.find(p => p.id !== nameHits[0].id);
+    if (other) {
+      console.warn('Reference project: name match and contract match point at different rows; preferring name match');
+    }
+    if (typeof srcWriteReferenceProjectCache === 'function') srcWriteReferenceProjectCache(nameHits[0]);
+    return { project: nameHits[0], ambiguous: false, message: null };
+  }
+  if (contractHits.length > 1) {
+    return { project: null, ambiguous: true, message: moreMsg };
+  }
+  if (contractHits.length === 1) {
+    if (typeof srcWriteReferenceProjectCache === 'function') srcWriteReferenceProjectCache(contractHits[0]);
+    return { project: contractHits[0], ambiguous: false, message: null };
+  }
+  return { project: null, ambiguous: false, message: null };
+}
+
+function srcSampleIsUnderReference(sample, refProject) {
+  if (!sample || !refProject) return false;
+  return srcContractsEqual(sample.contract, refProject.contract);
+}
+
+function fcLabonlyBadgeLabel(status) {
+  if (status === 'approved') return 'Approved';
+  if (status === 'expiring') return 'Expiring';
+  if (status === 'expired') return 'Expired';
+  if (status === 'failed') return 'Failed';
+  return 'Never tested';
+}
+
+function fcLabonlyChartLine(isReference) {
+  return isReference
+    ? 'Tested under Reference — updates the chart'
+    : 'Not under Reference — won\'t update the chart';
+}
+
+function fcLabonlyCategoryForPurpose(purpose, switchCategory, carriedCategory) {
+  if (purpose === 'borrow') return 'soil';
+  if (purpose === 'aggregate') return 'aggregate';
+  return switchCategory || carriedCategory || 'soil';
+}
+
+function fcBuildLabonlyPayload(opts) {
+  opts = opts || {};
+  const purpose = opts.purpose || 'source_approval';
+  const whereKind = opts.whereKind || 'Stockpile';
+  const whereText = String(opts.whereText || '').trim();
+  const location = whereKind + ': ' + whereText;
+  const category = opts.category || fcLabonlyCategoryForPurpose(purpose, opts.switchCategory, opts.carriedCategory);
+  const project = opts.project || null;
+  const isReference = !!opts.isReference;
+  let contract = null;
+  if (project && project.contract != null && String(project.contract) !== '') {
+    contract = project.contract;
+  } else if (opts.jobContract) {
+    contract = opts.jobContract;
+  }
+  const push = !!(isReference && project);
+  const source = (opts.source && String(opts.source).trim()) || null;
+  const material = (opts.material && String(opts.material).trim()) || null;
+  const payload = {
+    test_category: category,
+    sample_type: 'Field Control',
+    record_kind: 'lab_sample',
+    status: 'pending',
+    contract: contract,
+    source: source,
+    material_type: material,
+    location: location,
+    sampled_by: opts.tech || null,
+    date_sampled: opts.date || null,
+    push_to_sources: push,
+    remarks: null
+  };
+  if (category === 'aggregate') payload.supplied_by = source;
+  return payload;
+}
+
+function fcLabonlySortedProjects(projects, refProject) {
+  const list = (projects || []).filter(p => p && !p.deleted_at).slice();
+  if (!refProject) return list;
+  list.sort((a, b) => {
+    const ar = a.id === refProject.id ? 0 : 1;
+    const br = b.id === refProject.id ? 0 : 1;
+    if (ar !== br) return ar - br;
+    return String(a.contract || '').localeCompare(String(b.contract || ''));
+  });
+  return list;
+}
+
+function fcLabonlyDefaultProject(purpose, projects, refProject, jobContract) {
+  if ((purpose === 'source_approval' || !purpose) && refProject) return refProject;
+  if (jobContract) {
+    const want = String(jobContract).trim().toLowerCase();
+    const hit = (projects || []).find(p => String(p.contract || '').trim().toLowerCase() === want);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function fcLabonlyRenderProjectHtml(projects, selectedId, refProject) {
+  const esc = typeof srcEsc === 'function' ? srcEsc : (s => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
+  const sorted = fcLabonlySortedProjects(projects, refProject);
+  return sorted.map(p => {
+    const name = srcProjectCardName(p) || 'Unnamed Project';
+    const isRef = refProject && p.id === refProject.id;
+    const on = selectedId && p.id === selectedId;
+    return '<button type="button" class="fc-labonly-proj' + (on ? ' is-on' : '') + '" data-id="' + esc(p.id) + '" onclick="fcLabonlySelectProject(this.getAttribute(\'data-id\'))">'
+      + '<span class="fc-labonly-proj-contract">' + esc(p.contract || '—') + '</span>'
+      + '<span class="fc-labonly-proj-name">' + esc(name) + (isRef ? ' <span class="fc-labonly-ref-tag">Reference</span>' : '') + '</span>'
+      + '</button>';
+  }).join('');
+}
+
+function fcLabonlyRenderSourceHtml(rows, query, offlineFrom) {
+  const esc = typeof srcEsc === 'function' ? srcEsc : (s => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
+  const byName = {};
+  (rows || []).forEach(r => {
+    if (!r || !r.stockpile_location) return;
+    (byName[r.stockpile_location] || (byName[r.stockpile_location] = [])).push(r);
+  });
+  let names = Object.keys(byName).sort((a, b) => a.localeCompare(b));
+  const q = String(query || '').trim().toLowerCase();
+  if (q) names = names.filter(n => n.toLowerCase().includes(q));
+  const day = offlineFrom && typeof srcCacheDay === 'function' ? srcCacheDay(offlineFrom) : '';
+  const offlineNote = offlineFrom
+    ? '<div class="fc-labonly-offline">(offline copy from ' + esc(day || '') + ')</div>'
+    : '';
+  const items = names.map(n => {
+    const worst = typeof srcWorstForSource === 'function' ? srcWorstForSource(byName[n]) : null;
+    const st = worst && worst.status;
+    const badge = fcLabonlyBadgeLabel(st);
+    const exp = worst && worst.row && worst.row.expire_date;
+    const expBit = exp && typeof srcMdy === 'function' ? ' ' + srcMdy(exp) : (exp ? ' ' + exp : '');
+    return '<button type="button" class="fc-labonly-src" data-name="' + esc(n) + '" onclick="fcLabonlySelectSource(this.getAttribute(\'data-name\'))">'
+      + '<span>' + esc(n) + '</span>'
+      + '<span class="fc-labonly-badge">' + esc(badge) + (st === 'expired' || st === 'expiring' || st === 'approved' ? esc(expBit) : '') + '</span>'
+      + '</button>';
+  }).join('');
+  return offlineNote + items;
+}
+
+function fcIsPushToSourcesMissing(err) {
+  const c = String((err && err.code) || '');
+  const m = String((err && (err.message || err.details || err.hint)) || err || '');
+  return c === 'PGRST204' || /column ["']?push_to_sources["']? .*does not exist/i.test(m)
+    || /could not find the ['"]?push_to_sources['"]? column/i.test(m);
+}
+
+async function fcInsertLabonlySample(payload, insertFn, toastFn) {
+  const write = insertFn || (async function (p) {
+    return dbWrite('samples', 'insert', p, null, { group: typeof labtrakDraftGroup === 'function' ? labtrakDraftGroup() : undefined });
+  });
+  const toast = toastFn || showToast;
+  const body = Object.assign({}, payload);
+  let result = await write(body);
+  if (result && result.error && fcIsPushToSourcesMissing(result.error) && Object.prototype.hasOwnProperty.call(body, 'push_to_sources')) {
+    delete body.push_to_sources;
+    result = await write(body);
+    if (result && !result.error) {
+      toast('Saved, but not tagged for the source chart: run migration 20261212_source_supply_hardening.sql', 'info');
+    }
+  }
+  return result;
+}
+
+function fcDensityStartBtnHtml() {
+  return '<span class="fc-start-big-title">⚖️ Density test</span><span class="fc-start-big-sub">Gauge / LB-68 at this spot. You can add a bag later.</span>';
+}
+
 
 function srcDefaultMaterials() {
   return [
@@ -60462,6 +61220,109 @@ html.comfort-mode .rail-label {
 }
 .fc-job-kicker { font-family: var(--sans); font-size: 12px; color: var(--muted); }
 .fc-job-label { font-family: var(--sans); font-size: 16px; font-weight: 700; color: var(--text); }
+.fc-start-btns {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 4px 0 18px;
+}
+@media (min-width: 700px) {
+  .fc-start-btns { grid-template-columns: 1fr 1fr; }
+}
+.fc-start-big {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 64px;
+  width: 100%;
+  padding: 14px 16px;
+  text-align: left;
+  border-radius: 12px;
+  gap: 4px;
+  white-space: normal;
+}
+.fc-start-labonly {
+  background: var(--panel);
+  border: 2px solid var(--border);
+  color: var(--text);
+}
+.fc-start-big-title {
+  font-family: var(--sans);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.fc-start-big-sub {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.fc-labonly-panel { max-width: 720px; }
+.fc-labonly-step {
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 700;
+  margin: 16px 0 8px;
+}
+.fc-labonly-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fc-labonly-chip {
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 2px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  cursor: pointer;
+}
+.fc-labonly-chip.is-on {
+  border-color: var(--accent2);
+  background: rgba(196,124,42,0.15);
+}
+.fc-labonly-proj-list, .fc-labonly-src-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+  margin-bottom: 8px;
+}
+.fc-labonly-proj, .fc-labonly-src {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+.fc-labonly-proj.is-on { border-color: var(--accent2); background: rgba(196,124,42,0.12); }
+.fc-labonly-proj-contract { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--accent2); }
+.fc-labonly-proj-name { font-size: 13px; color: var(--muted); }
+.fc-labonly-ref-tag {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 10px;
+  letter-spacing: 0.4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--accent2);
+  color: var(--accent2);
+}
+.fc-labonly-line { font-family: var(--sans); font-size: 13px; color: var(--muted); margin: 6px 0 10px; }
+.fc-labonly-offline { font-size: 12px; color: var(--muted); margin: 4px 0; }
+.fc-labonly-warn { color: #f0b45a; font-size: 13px; margin: 8px 0; }
+.fc-labonly-saved-line { font-family: var(--sans); font-size: 16px; font-weight: 600; line-height: 1.4; }
+.fc-labonly-badge { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
 .fc-tracker-chip {
   font-family: var(--sans);
   font-size: 13px;
