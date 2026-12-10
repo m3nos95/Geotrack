@@ -9,7 +9,7 @@ const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_labtrak_source.sql'), 'utf8');
 
-assert.ok(sampletrack.includes("APP_BUILD = '2026.12.10-eticket-fix2'"));
+assert.ok(sampletrack.includes("APP_BUILD = '2026.12.11-fieldflow1'"));
 assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.09-drive'"), 'do not regress BoreLog cache bust');
 assert.ok(sampletrack.includes('Copy LabTrak SQL'));
 assert.ok(sampletrack.includes('copyLabtrakSourceSql'));
