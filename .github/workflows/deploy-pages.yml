@@ -33,7 +33,6 @@ jobs:
             --exclude='node_modules' \
             --exclude='.github' \
             --exclude='supabase/scripts/node_modules' \
-            --exclude='docs/r18-reference' \
             --exclude='**/__pycache__' \
             ./ _site/
           if [ -f geo-report-center/Geo_Report_Center.html ]; then
