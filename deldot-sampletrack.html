@@ -12669,7 +12669,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.13-labsample1';
+const APP_BUILD = '2026.12.14-refchart1';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -18064,29 +18064,74 @@ async function slApproveForDistribution() {
 
 
 // ── Auto-sync approved sources from approved report ──────────────
+async function srcLoadProjectsForChart() {
+  if (typeof allProjects !== 'undefined' && allProjects && allProjects.length) return allProjects;
+  try {
+    if (typeof db !== 'undefined' && db) {
+      const { data, error } = await db.from('projects').select('id,contract,road,description,contractor,deleted_at');
+      if (!error && data && data.length) {
+        allProjects = data;
+        if (typeof srcWriteProjectsPickerCache === 'function') srcWriteProjectsPickerCache(data);
+        return data;
+      }
+    }
+  } catch (e) {}
+  const cached = typeof srcReadProjectsPickerCache === 'function' ? srcReadProjectsPickerCache() : null;
+  if (cached && cached.rows && cached.rows.length) return cached.rows;
+  return (typeof allProjects !== 'undefined' && allProjects) ? allProjects : [];
+}
+
 async function srcSyncFromSample(sample) {
   if (!sample) return;
 
-  const proj = (allProjects || []).find(p =>
-    p.contract && sample?.contract &&
-    p.contract.toLowerCase() === sample.contract.toLowerCase()
+  const projects = await srcLoadProjectsForChart();
+  const refResult = typeof srcFindReferenceProject === 'function'
+    ? srcFindReferenceProject(projects)
+    : { project: null, ambiguous: false, message: null };
+  let refProject = refResult && refResult.project;
+  if (!refProject && !(refResult && refResult.ambiguous) && typeof srcReadReferenceProjectCache === 'function') {
+    refProject = srcReadReferenceProjectCache();
+  }
+
+  const proj = (projects || []).find(p =>
+    p.contract && sample && sample.contract &&
+    String(p.contract).trim().toLowerCase() === String(sample.contract).trim().toLowerCase()
   );
-  const tracksSource  = !!(proj?.track_sources);
+  const tracksSource  = !!(proj && proj.track_sources);
   const pushToSources = !!(sample.push_to_sources);
-  const syncToChart   = !!(sample.sync_to_chart || tracksSource || pushToSources);
-  if (!syncToChart && !pushToSources) return;
+  const syncToChartFlag = !!(sample.sync_to_chart);
+  const tagged = !!(pushToSources || syncToChartFlag || tracksSource);
+
+  if (refResult && refResult.ambiguous) {
+    showToast(refResult.message || 'More than one Reference project — ask the office');
+    return;
+  }
+  if (!refProject) {
+    showToast('Source chart not updated: Reference project not found');
+    return;
+  }
+  const underRef = typeof srcContractsEqual === 'function'
+    ? srcContractsEqual(sample.contract, refProject.contract)
+    : String(sample.contract || '').trim().toLowerCase() === String(refProject.contract || '').trim().toLowerCase();
+  if (!underRef) {
+    if (tagged) showToast('Source chart not updated: sample is not under the Reference project');
+    return;
+  }
 
   console.log('srcSyncFromSample firing — agg_type:', sample.agg_type,
     'supplied_by:', sample.supplied_by, 'sync_to_chart:', sample.sync_to_chart);
 
   const isAgg = sample.test_category === 'aggregate';
-  const sourceName  = isAgg ? (sample.supplied_by || sample.source) : sample.source;
+  const sourceName  = isAgg ? (sample.supplied_by || sample.source) : (sample.source || sample.supplied_by);
   const aggSpec = isAgg && sample.agg_type ? AGG_TYPES[sample.agg_type] : null;
   const materialRaw = (aggSpec?.source_chart_material)
     || sample.material_type
     || '';
 
-  if (!sourceName || !materialRaw) return;
+  if (!sourceName || !materialRaw) {
+    showToast('Source chart not updated: source or material is missing');
+    return;
+  }
 
   const material = srcResolveMaterial(materialRaw);
   const conforms = (typeof sampleReportConforms === 'function') ? sampleReportConforms(sample) : null;

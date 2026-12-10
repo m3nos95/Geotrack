@@ -108,7 +108,7 @@ assert.ok(html.includes('SUBMIT LAB SAMPLE &amp; GET QR CODE'), 'submit button u
 assert.ok(!/\bgrab\b/i.test(densityBtn + labBtn), 'no grab on start buttons');
 
 // 11-ish build tags live in field-control-flow; pin here too
-assert.ok(/const APP_BUILD = '2026\.12\.13-labsample1'/.test(html));
+assert.ok(/const APP_BUILD = '2026\.12\.14-refchart1'/.test(html));
 assert.ok(/const BORELOG_BUILD = '2026\.12\.09-drive'/.test(html));
 
 const stubConst = extractStubRemarks(html);
