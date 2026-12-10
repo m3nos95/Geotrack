@@ -29745,12 +29745,11 @@ const DEFAULT_SOIL_BORROW_SPECS = {
     ]
   },
   C: {
+    // Type C is sieve-only (no LL/PL/PI). Blank Atterberg is NA, not incomplete.
     label: 'Type C', sublabel: 'Backfill',
     criteria: [
       { name: '% Pass #200', metric: 'pass200', min: null, max: 25 },
       { name: '% Pass 1"', metric: 'pass1in', min: 85, max: 100 },
-      { name: 'Liquid Limit', metric: 'll', min: null, max: 40 },
-      { name: 'Plast. Index', metric: 'pi', min: null, max: 8 },
     ]
   },
   D: {
@@ -29818,6 +29817,12 @@ function applyLabSpecBundle(bundle) {
   });
   Object.entries(base.aggTypes).forEach(([k, v]) => {
     if (!AGG_TYPES[k]) AGG_TYPES[k] = labSpecClone(v);
+  });
+  Object.entries(base.soilBorrowSpecs).forEach(([k, def]) => {
+    if (!SOIL_BORROW_SPECS[k]) SOIL_BORROW_SPECS[k] = labSpecClone(def);
+    if (!borrowSpecRequiresAtterberg(def) && SOIL_BORROW_SPECS[k] && Array.isArray(SOIL_BORROW_SPECS[k].criteria)) {
+      SOIL_BORROW_SPECS[k].criteria = SOIL_BORROW_SPECS[k].criteria.filter(c => !isAtterbergBorrowMetric(c.metric));
+    }
   });
   const stored67 = AGG_TYPES['67'];
   if (stored67 && Array.isArray(stored67.sieves) && stored67.sieves.indexOf('0.5in') >= 0 && stored67.sieves.indexOf('0.375in') < 0) {
@@ -30022,10 +30027,28 @@ function buildBorrowMetrics(calc, llVal, piVal, snapshot) {
   };
 }
 
+function isAtterbergBorrowMetric(m) {
+  return m === 'll' || m === 'pl' || m === 'pi';
+}
+
+function borrowCriterionHasLimits(c) {
+  if (!c) return false;
+  if (c.fixed === 'NA') return false;
+  if (c.fixed) return true;
+  return c.min != null || c.max != null;
+}
+
+function borrowSpecRequiresAtterberg(def) {
+  return ((def && def.criteria) || []).some(c =>
+    isAtterbergBorrowMetric(c.metric) && borrowCriterionHasLimits(c)
+  );
+}
+
 function evalBorrowCriterion(c, metrics) {
+  if (c.fixed === 'NA') return 'NA';
   if (c.fixed) return c.fixed;
   const val = metrics[c.metric];
-  if (val == null) return 'NT';
+  if (val == null) return borrowCriterionHasLimits(c) ? 'NT' : 'NA';
   if (c.min != null && val < c.min) return 'FAIL';
   if (c.max != null && val > c.max) return 'FAIL';
   return 'PASS';

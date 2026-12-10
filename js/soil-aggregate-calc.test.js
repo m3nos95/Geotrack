@@ -61,6 +61,9 @@ const names = [
   'function calculateSieve(d, nestId, atterberg)',
   'function calculateSieveNoWashSplit(d, atterberg)',
   'function buildBorrowMetrics(calc, llVal, piVal, snapshot)',
+  'function isAtterbergBorrowMetric(m)',
+  'function borrowCriterionHasLimits(c)',
+  'function borrowSpecRequiresAtterberg(def)',
   'function evalBorrowCriterion(c, metrics)',
   'function scoreBorrow(calc, llVal, piVal, snapshot)',
   'function calculateAggregate(sieveData, aggType, snapshot)',
@@ -216,8 +219,33 @@ const ntCalc = ctx.calculateSieve({
   sieves: { '2in': 0, '1in': 10, '0.375in': 20, 'no4': 30, 'no10': 40, 'no40': 10, 'no200': 20 },
 });
 const scored = ctx.scoreBorrow(ntCalc, null, null);
-assert.ok(Object.values(scored).every(t => !t.passes), 'NT LL/PI must not pass a borrow type');
-assert.ok(Object.values(scored).some(t => t.incomplete));
+assert.ok(!scored.A.passes, 'Type A requires LL/PI — NT must not pass');
+assert.ok(!scored.B.passes, 'Type B requires LL/PI — NT must not pass');
+assert.ok(!scored.F.passes, 'Type F requires LL/PI — NT must not pass');
+assert.ok(scored.A.incomplete || scored.A.fails);
+assert.ok(scored.F.incomplete, 'Type F with blank LL/PI is incomplete');
+assert.ok(!ctx.borrowSpecRequiresAtterberg(ctx.SOIL_BORROW_SPECS.C), 'Type C spec does not require Atterberg');
+
+const cSievePass = ctx.calculateSieve({
+  total_sample_wt: 1000,
+  wash_sample_wt: 500,
+  sieves: {
+    '2in': 0, '1in': 50, '0.375in': 120, 'no4': 180, 'no10': 270,
+    'no40': 171.91780821917808,
+    'no200': 354.7945205479452,
+  },
+});
+const cScored = ctx.scoreBorrow(cSievePass, null, null);
+assert.ok(cScored.C.passes, 'Type C: sieve meets and blank LL/PL is NA, not incomplete');
+assert.ok(!cScored.C.incomplete);
+assert.ok(!cScored.C.fails);
+assert.ok(cScored.C.criteria.every(c => c.chk === 'PASS' || c.chk === 'NA'));
+assert.ok(!cScored.C.criteria.some(c => c.chk === 'NT'));
+assert.ok(!cScored.A.passes, 'Type A still requires LL/PI when Atterberg was not run');
+const cMat = ctx.autoConforms('Borrow C', cScored);
+assert.strictEqual(cMat.conforms, 'yes');
+const aMat = ctx.autoConforms('Type A', cScored);
+assert.strictEqual(aMat.conforms, 'pending');
 
 const pendingMat = ctx.autoConforms('Subgrade', scored);
 assert.strictEqual(pendingMat.conforms, 'pending');
