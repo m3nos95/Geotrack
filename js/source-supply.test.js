@@ -141,6 +141,17 @@ const helperFns = [
   'function srcCacheWrite(rows)',
   'function srcCacheRead()',
   'function srcCacheDay(iso)',
+  'function srcNormRefText(s)',
+  'function srcProjectCardName(p)',
+  'function srcProjectNameForRef(p)',
+  'function srcContractsEqual(a, b)',
+  'function srcWriteReferenceProjectCache(project)',
+  'function srcReadReferenceProjectCache()',
+  'function srcWriteProjectsPickerCache(projects)',
+  'function srcReadProjectsPickerCache()',
+  'function srcFindReferenceProject(projects)',
+  'function srcSampleIsUnderReference(sample, refProject)',
+  'async function srcLoadProjectsForChart()',
   'function srcMd(iso)',
   'function srcMdy(iso)',
   'function srcStatusRank(st)',
@@ -174,6 +185,8 @@ function sandbox(extra) {
     setTimeout,
     SRC_EXPIRING_DAYS: 30,
     SRC_CACHE_KEY: 'st_src_chart_cache',
+    ST_REFERENCE_PROJECT_CACHE: 'st_reference_project_cache',
+    ST_PROJECTS_PICKER_CACHE: 'st_projects_picker_cache',
     srcMaterials: extra && extra.srcMaterials || [],
     srcData: extra && extra.srcData || [],
     srcMigToastShown: false,
@@ -194,7 +207,7 @@ function sandbox(extra) {
     srcBuildStockpiles() {},
   };
   vm.createContext(ctx);
-  vm.runInContext('const SRC_EXPIRING_DAYS = 30; const SRC_CACHE_KEY = "st_src_chart_cache";', ctx);
+  vm.runInContext('const SRC_EXPIRING_DAYS = 30; const SRC_CACHE_KEY = "st_src_chart_cache"; const ST_REFERENCE_PROJECT_CACHE = "st_reference_project_cache"; const ST_PROJECTS_PICKER_CACHE = "st_projects_picker_cache";', ctx);
   helperFns.forEach(sig => {
     vm.runInContext(extractFn(html, sig), ctx);
   });
@@ -301,7 +314,7 @@ function syncSandbox(opts) {
     toasts,
     srcMaterials,
     srcData: opts.srcData || [{ stockpile_location: 'keep' }],
-    allProjects: opts.allProjects || [{ contract: 'T1', track_sources: true }],
+    allProjects: opts.allProjects || [{ id: 'p-t1', contract: 'T1', road: 'Reference', track_sources: true }],
     sampleReportConforms: opts.sampleReportConforms,
     AGG_TYPES: opts.AGG_TYPES || {},
   });
@@ -457,6 +470,138 @@ function syncSandbox(opts) {
     assert.ok(log.some(e => e.method === 'update'), '23505 must re-select + update');
   }
 
+  const REF_PROJECTS = [
+    { id: 'p-ref', contract: 'Reference', road: 'Reference' },
+    { id: 'p-t', contract: 'T201709502', road: 'Some Road', track_sources: true },
+  ];
+  function refSync(extra) {
+    return syncSandbox(Object.assign({
+      sampleReportConforms: () => true,
+      db: { rows: [] },
+      allProjects: REF_PROJECTS,
+    }, extra || {}));
+  }
+  function wrote(log) {
+    return log.some(e => e.method === 'insert' || e.method === 'update');
+  }
+
+  {
+    const { ctx, log } = refSync();
+    await ctx.srcSyncFromSample({
+      id: 'r1', contract: 'Reference', test_category: 'aggregate',
+      supplied_by: 'York', material_type: 'GABC', date_sampled: '2026-01-01', test_no: '1',
+    });
+    const ins = log.find(e => e.method === 'insert');
+    assert.ok(ins, 'Reference contract writes');
+    assert.strictEqual(ins.payload.status, 'approved');
+    assert.strictEqual(ins.payload.sample_id, 'r1');
+  }
+  {
+    for (const contract of [' reference ', 'REFERENCE']) {
+      const { ctx, log } = refSync();
+      await ctx.srcSyncFromSample({
+        id: 'r-case', contract, test_category: 'aggregate',
+        supplied_by: 'York', material_type: 'GABC', date_sampled: '2026-01-01',
+      });
+      assert.ok(wrote(log), 'charts for ' + JSON.stringify(contract));
+    }
+  }
+  {
+    const { ctx, log, toasts } = refSync({
+      allProjects: [
+        { id: 'p-ref', contract: 'Reference', road: 'Reference' },
+        { id: 'p-t', contract: 'T201709502', road: 'Some Road' },
+      ],
+    });
+    await ctx.srcSyncFromSample({
+      id: 't1', contract: 'T201709502', test_category: 'aggregate',
+      supplied_by: 'York', material_type: 'GABC', date_sampled: '2026-01-01',
+    });
+    assert.ok(!wrote(log), 'T201709502 does not write');
+    assert.ok(!toasts.some(t => /not under the Reference/.test(t.msg)), 'untagged T201709502 is silent');
+  }
+  {
+    const { ctx, log, toasts } = refSync();
+    await ctx.srcSyncFromSample({
+      id: 't2', contract: 'T201709502', push_to_sources: true,
+      test_category: 'aggregate', supplied_by: 'York', material_type: 'GABC', date_sampled: '2026-01-01',
+    });
+    assert.ok(!wrote(log));
+    assert.ok(toasts.some(t => /not under the Reference project/.test(t.msg)));
+  }
+  {
+    const { ctx, log, toasts } = refSync();
+    await ctx.srcSyncFromSample({
+      id: 't3', contract: 'T201709502',
+      test_category: 'aggregate', supplied_by: 'York', material_type: 'GABC', date_sampled: '2026-01-01',
+    });
+    assert.ok(!wrote(log), 'track_sources on T201709502 does not write');
+  }
+  {
+    const { ctx, log, toasts } = refSync();
+    await ctx.srcSyncFromSample({
+      id: 't4', contract: 'T201709502', sync_to_chart: true,
+      test_category: 'aggregate', supplied_by: 'York', material_type: 'GABC', date_sampled: '2026-01-01',
+    });
+    assert.ok(!wrote(log));
+    assert.ok(toasts.some(t => /not under the Reference project/.test(t.msg)));
+  }
+  {
+    const { ctx, log } = refSync({
+      allProjects: [
+        { id: 'p-ref', contract: 'REF', road: 'Reference' },
+        { id: 'p-t', contract: 'T201709502', road: 'Some Road' },
+      ],
+    });
+    await ctx.srcSyncFromSample({
+      id: 'r-name', contract: 'REF', test_category: 'aggregate',
+      supplied_by: 'York', material_type: 'GABC', date_sampled: '2026-01-01',
+    });
+    assert.ok(wrote(log), 'Reference found by name when contract is REF');
+  }
+  {
+    const { ctx, log, toasts } = refSync({
+      allProjects: [
+        { id: 'a', contract: 'A', road: 'Reference' },
+        { id: 'b', contract: 'B', road: 'reference' },
+      ],
+    });
+    await ctx.srcSyncFromSample({
+      id: 'amb', contract: 'A', test_category: 'aggregate',
+      supplied_by: 'York', material_type: 'GABC', date_sampled: '2026-01-01',
+    });
+    assert.ok(!wrote(log));
+    assert.ok(toasts.some(t => /more than one/i.test(t.msg)));
+  }
+  {
+    const { ctx, log, toasts } = refSync({ allProjects: [] });
+    ctx.allProjects = [];
+    await ctx.srcSyncFromSample({
+      id: 'none', contract: 'Reference', test_category: 'aggregate',
+      supplied_by: 'York', material_type: 'GABC', date_sampled: '2026-01-01',
+    });
+    assert.ok(!wrote(log), 'no projects and no cache → no write');
+    assert.ok(toasts.some(t => /Reference project not found/.test(t.msg)));
+  }
+  {
+    const { ctx, log } = refSync();
+    await ctx.srcSyncFromSample({
+      id: 'soil-sb', contract: 'Reference', test_category: 'soil',
+      supplied_by: 'York', material_type: '209C', date_sampled: '2026-01-01',
+    });
+    assert.ok(wrote(log), 'soil under Reference with source only in supplied_by writes');
+  }
+  {
+    const { ctx, log } = refSync({ sampleReportConforms: () => false });
+    await ctx.srcSyncFromSample({
+      id: 'fail-ref', contract: 'Reference', test_category: 'aggregate',
+      supplied_by: 'York', material_type: 'GABC', date_sampled: '2026-01-01',
+    });
+    const ins = log.find(e => e.method === 'insert');
+    assert.ok(ins);
+    assert.strictEqual(ins.payload.status, 'failed');
+  }
+
   console.log('OK srcSyncFromSample');
 
   // ── 4. Typeahead ─────────────────────────────────────────────
@@ -579,8 +724,10 @@ function syncSandbox(opts) {
   console.log('OK CONTRAK_SQL');
 
   // ── 8. Build ─────────────────────────────────────────────────
-  assert.ok(html.includes("APP_BUILD = '2026.12.13-labsample1'"));
+  assert.ok(html.includes("APP_BUILD = '2026.12.14-refchart1'"));
   assert.ok(html.includes("BORELOG_BUILD = '2026.12.09-drive'"));
+  assert.ok(!html.includes('placeholder="Ref, T201709502"'));
+  assert.ok(!html.includes("s.contract || 'Reference'"));
   console.log('OK APP_BUILD');
 
   // ── 9. Scope guard ───────────────────────────────────────────
