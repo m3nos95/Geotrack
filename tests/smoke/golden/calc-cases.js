@@ -69,5 +69,102 @@
     });
   }
   host.remove();
+
+  // 7. Real DelDOT sheets (LB-68 6/12/2015, DMF-68 REV 5/2025, LB-68C / DMF-68C). "paper" = value printed on the
+  // sheet. `diff` = computed - paper. A non-zero diff is a real mismatch between the app and the form.
+  {
+    const SH = out.sheets = { lb68: [], nuclear: [], report: {} };
+    const h2 = document.createElement('div'); h2.style.display = 'none'; document.body.appendChild(h2);
+    const set = (id, v) => { let el = document.getElementById(id); if (!el) { el = document.createElement('input'); el.id = id; h2.appendChild(el); } if (el.tagName === 'INPUT' || el.tagName === 'SELECT') el.value = String(v); else el.textContent = String(v); return el; };
+    const read = (id) => { const el = document.getElementById(id); if (!el) return null; const t = (el.tagName === 'INPUT' || el.tagName === 'SELECT') ? el.value : el.textContent.trim(); const n = parseFloat(t); return isNaN(n) ? t : n; };
+    const dif = (a, b) => (typeof a === 'number' && typeof b === 'number') ? +(a - b).toFixed(2) : 'n/a';
+    // LB-68 rows: [no, mc, opt, dd, mdd, corr(paper), pctOpt(paper), pctComp(paper), req]
+    const j = 777;
+    ['pct_opt_moisture', 'corr_max', 'pct_comp'].forEach(k => set(`dr_${k}_${j}`, ''));
+    const pt = document.createElement('td'); pt.id = `dr_pass_${j}`; h2.appendChild(pt);
+    [[53, 1.3, 11.6, 116.7, 120.3, 120.3, 11.2, 97.0, 95], [154, 5.9, 11, 120.1, 122.8, 122.8, 53.6, 97.8, 95],
+     [155, 6, 10.1, 124.3, 121.7, 121.7, 59.4, 102.1, 95], [156, 5.4, 11.1, 123, 121.9, 121.9, 48.6, 100.9, 95],
+     [44, 2, 11.9, 113.5, 119.1, 119.1, 16.8, 95.3, 95], [45, 6.9, 12.1, 112.7, 118.5, 118.5, 57, 95.1, 95],
+     [46, 5.9, 11.8, 115.9, 119.6, 119.6, 50, 96.9, 95], ['dmf2', 5.0, 12.6, 116.9, 117.0, 117.0, 39.7, 99.9, 95]].forEach(([no, mc, opt, dd, mdd, corr, pOpt, pComp, req]) => {
+      set(`dr_moisture_${j}`, mc); set(`dr_opt_moisture_${j}`, opt); set(`dr_max_dry_${j}`, mdd); set(`dr_gravel_${j}`, '');
+      set(`dr_dry_density_${j}`, dd); set(`dr_comp_req_${j}`, req);
+      safe(() => calcDenRow(j));
+      const got = { corr: read(`dr_corr_max_${j}`), pctOpt: read(`dr_pct_opt_moisture_${j}`), pctComp: read(`dr_pct_comp_${j}`), pass: pt.textContent };
+      SH.lb68.push({ no, got, diff: { corr: dif(got.corr, corr), pctOpt: dif(got.pctOpt, pOpt), pctComp: dif(got.pctComp, pComp) } });
+    });
+    // Nuclear worksheets. Fields: wd[3] dd[3] m[3] y[3] D E G H N O K2 S T U ; paper = {A,B,C,Y,P,Q,R,V,W}
+    const NUC = [
+      ['dmf77', { wd: [122.4, 122.2, 121.3], dd: [116.6, 117, 116.2], m: [5.9, 5.2, 5.2], y: [5, 4.4, 4.4], D: 11.96, E: 0, N: 8.91, O: 4.52, K2: 9.9, S: 121.8, T: 11.2, U: 121.8 }, { A: 122, B: 5.4, C: 116.6, Y: 4.6, P: 4.39, Q: 131.7, R: 119.8, V: 95.7, W: 41.1 }],
+      ['lb39', { wd: [118.1, 118.1, 118.1], dd: [115.7, 115.7, 115.7], m: [2.4, 2.4, 2.4], y: [2.1, 2.1, 2.1], D: 11.9, E: 0, N: 8.82, O: 4.53, K2: 9.9, S: 119.4, T: 11.8, U: 119.4 }, { A: 118.1, B: 2.4, C: 115.7, Y: 2.1, P: 4.29, Q: 128.7, R: 117.1, V: 96.9, W: 17.8 }],
+      ['lb2a', { wd: [120, 120, 120], dd: [119.9, 119.9, 119.9], m: [1, 1, 1], y: [1.1, 1.1, 1.1], D: 10, E: 0, N: 8.76, O: 4.53, K2: 9.4, S: 119, T: 11.9, U: 119 }, { C: 119.9, Y: 1.1, P: 4.23, Q: 126.9, R: 116.0, V: 100.8, W: 9.2 }],
+      ['lb2b', { wd: [120, 120, 120], dd: [122.2, 122.2, 122.2], m: [1, 1, 1], y: [2.5, 2.5, 2.5], D: 10, E: 0, N: 8.85, O: 4.53, K2: 10.0, S: 119.9, T: 11.7, U: 119.9 }, { C: 122.2, Y: 2.5, P: 4.32, Q: 129.6, R: 117.8, V: 101.9, W: 21.4 }],
+      ['lb3a', { wd: [120, 120, 120], dd: [113.8, 113.8, 113.8], m: [1, 1, 1], y: [2.9, 2.9, 2.9], D: 10, E: 0, N: 8.81, O: 4.46, K2: 12.1, S: 117, T: 12.6, U: 117 }, { Y: 2.9, P: 4.35, Q: 130.5, R: 116.41, V: 97.3, W: 23 }],
+      ['lb3b', { wd: [120, 120, 120], dd: [112.8, 112.8, 112.8], m: [1, 1, 1], y: [3.3, 3.3, 3.3], D: 10, E: 0, N: 8.82, O: 4.46, K2: 12.3, S: 116.9, T: 12.6, U: 116.9 }, { Y: 3.3, P: 4.36, Q: 130.8, R: 116.47, V: 96.5, W: 26.2 }],
+      ['lb3c', { wd: [120, 120, 120], dd: [113.7, 113.7, 113.7], m: [1, 1, 1], y: [1.5, 1.5, 1.5], D: 10, E: 0, N: 8.79, O: 4.46, K2: 11.7, S: 117.3, T: 12.5, U: 117.3 }, { Y: 1.5, P: 4.33, Q: 129.9, R: 116.29, V: 96.9, W: 12 }],
+    ];
+    const ids = { wd: 'nuc_wd', dd: 'nuc_dd', m: 'nuc_m', y: 'nuc_pmy' };
+    NUC.forEach(([name, inp, paper]) => {
+      Object.entries(ids).forEach(([k, pre]) => inp[k].forEach((v, n) => set(pre + (n + 1), v)));
+      ['D', 'E', 'N', 'O', 'S', 'T', 'U'].forEach(k => set('nuc_' + k, inp[k]));
+      set('nuc_G', ''); set('nuc_H', ''); set('nuc_K2', inp.K2); set('nuc_family', '');
+      safe(() => calcNuclear());
+      const got = { A: read('nuc_A'), B: read('nuc_B'), C: read('nuc_C'), K: read('nuc_K'), P: read('nuc_P'), Q: read('nuc_Q'), R: read('nuc_R'), V: read('nuc_V'), W: read('nuc_W') };
+      const diff = {};
+      [['A', 'A'], ['B', 'B'], ['C', 'C'], ['K', 'Y'], ['P', 'P'], ['Q', 'Q'], ['R', 'R'], ['V', 'V'], ['W', 'W']].forEach(([g, p]) => { if (paper[p] != null) diff[g] = dif(got[g], paper[p]); });
+      SH.nuclear.push({ name, got, diff });
+    });
+    // The printed DMF-68C report recomputes R itself. Capture what it prints for the dmf77 case.
+    await (async () => { try {
+      const d = { wd1: 122.4, wd2: 122.2, wd3: 121.3, dd1: 116.6, dd2: 117, dd3: 116.2, m1: 5.9, m2: 5.2, m3: 5.2, pmy1: 5, pmy2: 4.4, pmy3: 4.4, D: 11.96, E: 0, N: 8.91, O: 4.52, K2: 9.9, S: 121.8, T: 11.2, U: 121.8 };
+      await renderNuclearReport({ id: 'x', test_no: 'T' }, d);
+    } catch (e) { SH.report.error = String(e && e.message || e); } })();
+    const rowVal = (letter) => { const tr = [...document.querySelectorAll('#lb44Output tr')].find(t => { const c = t.cells[0]; return c && c.textContent.replace(/\s+/g, ' ').trim().startsWith(letter + ' '); }); return tr && tr.cells[1] ? tr.cells[1].textContent.trim() : null; };
+    SH.report.dmf77 = { B_printed: rowVal('B'), B_paper: 5.4, R_printed: rowVal('R'), R_paper: 119.8, K2_row: rowVal('K2') };
+    h2.remove();
+  }
+
+  // 6. Proctor / one-point / Family of Curves (js/modules/proctor.js). Pure functions only.
+  if (typeof fcHilfCorrectedMaxDry === 'function') {
+    const P = out.proctor = {};
+    P.hilf = [[118.4, 0], [118.4, 22], [110, 35], [105.5, 10], [0, 20], [120, -5], [126.2, 48]]
+      .map(([md, g]) => ({ in: [md, g], out: safe(() => fcHilfCorrectedMaxDry(md, g)) }));
+    P.t224 = [[110, 30, 2.65], [110, 0, 2.65], [110, 30, null], [118.2, 12.5, 2.7], [104.6, 41, 2.58]]
+      .map(([d, pc, gm]) => ({ in: [d, pc, gm], out: safe(() => fcProctorCorrectDryDensity(d, pc, gm)) }));
+    const raw = (ms, m, vol, ww, wd, t) => ({ moldSoil: ms, mold: m, moldVolume: vol, wtWetTare: ww, wtDryTare: wd, tare: t });
+    P.point = [
+      safe(() => fcProctorComputePoint(raw(13.92, 9.71, 0.0333, 412.6, 381.2, 105.3), { pctOversize: 0 })),
+      safe(() => fcProctorComputePoint(raw(14.21, 9.71, 0.0333, 398.4, 361.0, 104.9), { pctOversize: 18, bulkSg: 2.66 })),
+      safe(() => fcProctorComputePoint(raw('', 9.71, 0.0333, 398.4, 361.0, 104.9), { pctOversize: 0 })),
+    ];
+    const pts = (arr) => arr.map(([m, d]) => ({ moisture: m, dryDensity: d }));
+    const peakCases = {
+      bracketed5: pts([[8.1, 112.4], [10.2, 116.0], [12.0, 117.3], [13.9, 115.1], [15.8, 111.6]]),
+      peakAtLast: pts([[6.0, 108.2], [8.0, 111.9], [10.1, 114.6]]),
+      peakAtFirst: pts([[12.2, 116.8], [14.1, 114.2], [16.0, 110.9]]),
+      twoPoints: pts([[9.0, 112.0], [11.0, 114.0]]),
+      onePoint: pts([[10.0, 113.0]]),
+      flatTop4: pts([[9.0, 114.9], [10.5, 116.1], [12.0, 116.1], [13.5, 114.0]]),
+      unsorted6: pts([[14.5, 112.2], [9.4, 113.0], [11.3, 116.4], [7.6, 109.1], [12.9, 116.0], [16.2, 108.3]]),
+    };
+    P.peak = {};
+    Object.entries(peakCases).forEach(([k, v]) => {
+      const r = safe(() => fcProctorComputePeak(v));
+      P.peak[k] = r && !r.error ? { maxDry: r.maxDry, optMoist: r.optMoist, fit: r.fit ? r.fit.method : null } : r;
+    });
+    P.quad = safe(() => { const f = fcProctorQuadraticFit(peakCases.bracketed5); return f && { a: +f.a.toFixed(6), b: +f.b.toFixed(6), c: +f.c.toFixed(4) }; });
+    P.spine = [10, 12.5, 0, '18'].map(om => safe(() => fcCurveSpineRange(om)));
+    P.dryAt = [9, 11, 13].map(m => safe(() => +Number(fcDryDensityAtMoisture(peakCases.bracketed5, 117.3, 12.0, m)).toFixed(3)));
+    P.onePoint = {};
+    [FC_HISTORICAL_FAMILY_ID, FC_T99_FAMILY_ID].forEach(fam => {
+      P.onePoint[fam] = [[125.0, 10.0], [131.4, 12.0], [118.0, 14.5], [140.2, 8.6], [110.0, 5.0], [128.8, 11.1]]
+        .map(([w, m]) => {
+          const r = safe(() => fcPickCurveFromOnePoint(w, m, fam));
+          if (r && r.best) r.best = { key: fcCurveKey(r.best), score: +Number(r.best.score).toFixed(3) };
+          if (r && typeof r.score === 'number') r.score = +r.score.toFixed(3);
+          return { in: [w, m], out: r };
+        });
+    });
+  }
+
   return JSON.parse(JSON.stringify(out));
 })()
