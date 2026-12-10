@@ -4,8 +4,9 @@ const fs = require('fs');
 const path = require('path');
 
 const M = require('./r18-methods.js');
+const { readLabtrakSource } = require('./test-support/labtrak-source');
 const root = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const html = readLabtrakSource();
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261209_r18_methods.sql'), 'utf8');
 
 assert.strictEqual(M.normalizeCode('T-88'), 'T-88');

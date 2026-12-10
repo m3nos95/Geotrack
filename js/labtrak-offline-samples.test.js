@@ -5,12 +5,13 @@ const path = require('path');
 const vm = require('vm');
 
 const Offline = require('./labtrak-offline-samples.js');
+const { readLabtrakSource, EXPECTED_APP_BUILD } = require('./test-support/labtrak-source');
 const root = path.join(__dirname, '..');
-const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const sampletrack = readLabtrakSource();
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_labtrak_source.sql'), 'utf8');
 
-assert.ok(sampletrack.includes("APP_BUILD = '2026.12.14-refchart1'"));
+assert.ok(sampletrack.includes(`APP_BUILD = '${EXPECTED_APP_BUILD}'`));
 assert.ok(sampletrack.includes('js/labtrak-offline-samples.js'));
 assert.ok(sampletrack.includes('js/hand-sheet-page.js?v=20261208c'));
 const sheetPage = fs.readFileSync(path.join(root, 'js/hand-sheet-page.js'), 'utf8');

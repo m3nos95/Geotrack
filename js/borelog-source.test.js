@@ -3,14 +3,15 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readLabtrakSource, EXPECTED_BORELOG_BUILD } = require('./test-support/labtrak-source');
 
 const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
-const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const sampletrack = readLabtrakSource();
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261206_borelog_source.sql'), 'utf8');
 
 assert.ok(html.includes("BORELOG_BUILD = '2026.12.09-drive-fix'"));
-assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.09-drive'"));
+assert.ok(sampletrack.includes(`BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}'`));
 assert.ok(sampletrack.includes('supabase/migrations/20261206_borelog_source.sql'));
 assert.ok(sql.includes('created_by'));
 assert.ok(sql.includes('updated_by'));

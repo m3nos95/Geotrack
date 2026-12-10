@@ -3,9 +3,10 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readLabtrakSource } = require('./test-support/labtrak-source');
 
 const root = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const html = readLabtrakSource();
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261119_supplier_profiles.sql'), 'utf8');
 
 assert.ok(/id="ctab-company"/.test(html), 'Company tab exists');

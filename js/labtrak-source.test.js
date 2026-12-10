@@ -3,14 +3,15 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readLabtrakSource, EXPECTED_APP_BUILD, EXPECTED_BORELOG_BUILD } = require('./test-support/labtrak-source');
 
 const root = path.join(__dirname, '..');
-const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const sampletrack = readLabtrakSource();
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_labtrak_source.sql'), 'utf8');
 
-assert.ok(sampletrack.includes("APP_BUILD = '2026.12.14-refchart1'"));
-assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.09-drive'"), 'do not regress BoreLog cache bust');
+assert.ok(sampletrack.includes(`APP_BUILD = '${EXPECTED_APP_BUILD}'`));
+assert.ok(sampletrack.includes(`BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}'`), 'do not regress BoreLog cache bust');
 assert.ok(sampletrack.includes('Copy LabTrak SQL'));
 assert.ok(sampletrack.includes('copyLabtrakSourceSql'));
 const copyFnStart = sampletrack.indexOf('async function copyLabtrakSourceSql');

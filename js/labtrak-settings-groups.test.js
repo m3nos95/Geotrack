@@ -2,8 +2,9 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const { readLabtrakSource } = require('./test-support/labtrak-source');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'deldot-sampletrack.html'), 'utf8');
+const html = readLabtrakSource();
 const hub = html.split('id="setupOverlay"')[1].split('id="settingsGroupOverlay"')[0];
 const groups = html.split('id="settingsGroupOverlay"')[1].split('id="glossaryOverlay"')[0];
 const glossary = html.split('id="glossaryOverlay"')[1].split('id="userOverlay"')[0];

@@ -8,8 +8,9 @@ const html = fs.readFileSync(path.join(root, 'geotrak/index.html'), 'utf8');
 const reportCenter = fs.readFileSync(path.join(root, 'geo-report-center/Geo_Report_Center.html'), 'utf8');
 const Layers = require(path.join(root, 'geo-report-center/layer-checks.js'));
 const Drive = require(path.join(root, 'geo-report-center/drive-folder.js'));
+const { readLabtrakSource } = require('./test-support/labtrak-source');
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
-const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const sampletrack = readLabtrakSource();
 
 assert.ok(html.includes("GEOTRAK_BUILD = '2026.12.09-borelog-drive'"));
 assert.ok(html.includes('geotrak-version" content="0.99.67"'));

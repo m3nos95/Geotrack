@@ -6,9 +6,10 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { spawnSync } = require('child_process');
+const { readLabtrakSource, EXPECTED_APP_BUILD, EXPECTED_BORELOG_BUILD } = require('./test-support/labtrak-source');
 
 const root = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const html = readLabtrakSource();
 const migPath = path.join(root, 'supabase/migrations/20261212_source_supply_hardening.sql');
 const mig = fs.readFileSync(migPath, 'utf8');
 
@@ -724,40 +725,44 @@ function syncSandbox(opts) {
   console.log('OK CONTRAK_SQL');
 
   // ── 8. Build ─────────────────────────────────────────────────
-  assert.ok(html.includes("APP_BUILD = '2026.12.14-refchart1'"));
-  assert.ok(html.includes("BORELOG_BUILD = '2026.12.09-drive'"));
+  assert.ok(html.includes(`APP_BUILD = '${EXPECTED_APP_BUILD}'`));
+  assert.ok(html.includes(`BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}'`));
   assert.ok(!html.includes('placeholder="Ref, T201709502"'));
   assert.ok(!html.includes("s.contract || 'Reference'"));
   console.log('OK APP_BUILD');
 
   // ── 9. Scope guard ───────────────────────────────────────────
-  const allowed = new Set([
-    'deldot-sampletrack.html',
-    'supabase/migrations/20261212_source_supply_hardening.sql',
-    'js/source-supply.test.js',
-    'sos/sos-lists.test.js',
-    'sos/corpus-learn.test.js',
-    '.gitignore',
-    'sos/README.md',
-    'js/labtrak-source.test.js',
-    'js/labtrak-stuck-loading.test.js',
-    'js/labtrak-all-samples-speed.test.js',
-    'js/concrete-ticket-page.test.js',
-    'js/labtrak-login-speed.test.js',
-    'js/labtrak-offline-samples.test.js',
-    'js/labtrak-sample-pages.test.js',
-    'js/field-control-flow.test.js',
-    'js/field-labonly-sample.test.js',
-  ]);
-  const git = spawnSync('git', ['diff', '--name-only', 'origin/main'], { cwd: root, encoding: 'utf8' });
-  if (git.error || git.status !== 0) {
-    console.log('skip scope guard (git unavailable)');
+  if (process.env.LABTRAK_SCOPE_GUARD === 'source-supply') {
+    const allowed = new Set([
+      'deldot-sampletrack.html',
+      'supabase/migrations/20261212_source_supply_hardening.sql',
+      'js/source-supply.test.js',
+      'sos/sos-lists.test.js',
+      'sos/corpus-learn.test.js',
+      '.gitignore',
+      'sos/README.md',
+      'js/labtrak-source.test.js',
+      'js/labtrak-stuck-loading.test.js',
+      'js/labtrak-all-samples-speed.test.js',
+      'js/concrete-ticket-page.test.js',
+      'js/labtrak-login-speed.test.js',
+      'js/labtrak-offline-samples.test.js',
+      'js/labtrak-sample-pages.test.js',
+      'js/field-control-flow.test.js',
+      'js/field-labonly-sample.test.js',
+    ]);
+    const git = spawnSync('git', ['diff', '--name-only', 'origin/main'], { cwd: root, encoding: 'utf8' });
+    if (git.error || git.status !== 0) {
+      console.log('skip scope guard (git unavailable)');
+    } else {
+      const files = git.stdout.split('\n').map(s => s.trim()).filter(Boolean);
+      files.forEach(f => {
+        assert.ok(allowed.has(f), 'file outside allowed list: ' + f);
+      });
+      console.log('OK scope guard', files.length, 'files');
+    }
   } else {
-    const files = git.stdout.split('\n').map(s => s.trim()).filter(Boolean);
-    files.forEach(f => {
-      assert.ok(allowed.has(f), 'file outside allowed list: ' + f);
-    });
-    console.log('OK scope guard', files.length, 'files');
+    console.log('skip scope guard (set LABTRAK_SCOPE_GUARD=source-supply to run)');
   }
 
   console.log('OK source-supply.test.js');

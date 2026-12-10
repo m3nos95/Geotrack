@@ -5,8 +5,9 @@ const path = require('path');
 
 const glossary = require('./labtrak-glossary.js');
 const sheets = require('./hand-sheet.js');
+const { readLabtrakSource } = require('./test-support/labtrak-source');
 const root = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const html = readLabtrakSource();
 const page = fs.readFileSync(path.join(__dirname, 'hand-sheet-page.js'), 'utf8');
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261204_labtrak_glossary.sql'), 'utf8');
 

@@ -2,9 +2,10 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const { readLabtrakSource, EXPECTED_APP_BUILD, EXPECTED_BORELOG_BUILD } = require('./test-support/labtrak-source');
 
 const root = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const html = readLabtrakSource();
 const page = fs.readFileSync(path.join(__dirname, 'concrete-ticket-page.js'), 'utf8');
 const logic = fs.readFileSync(path.join(__dirname, 'concrete-ticket.js'), 'utf8');
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261209_concrete_tickets.sql'), 'utf8');
@@ -48,8 +49,8 @@ assert.strictEqual(inlined, sql, 'Settings copy must match the migration file');
 assert.ok(html.includes('copyTicketSql()'));
 assert.ok(html.includes('Copy ticket SQL'));
 
-assert.ok(html.includes("APP_BUILD = '2026.12.14-refchart1'"));
-assert.ok(html.includes("BORELOG_BUILD = '2026.12.09-drive'"));
+assert.ok(html.includes(`APP_BUILD = '${EXPECTED_APP_BUILD}'`));
+assert.ok(html.includes(`BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}'`));
 assert.ok(html.includes('js/concrete-ticket.js?v=20261210a'));
 assert.ok(html.includes('js/concrete-ticket-page.js?v=20261210b'));
 
