@@ -9,7 +9,7 @@ const sampletrack = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_labtrak_source.sql'), 'utf8');
 
-assert.ok(sampletrack.includes("APP_BUILD = '2026.12.10-eticket-fix'"));
+assert.ok(sampletrack.includes("APP_BUILD = '2026.12.11-soilagg'"));
 assert.ok(sampletrack.includes("BORELOG_BUILD = '2026.12.09-drive'"), 'do not regress BoreLog cache bust');
 assert.ok(sampletrack.includes('Copy LabTrak SQL'));
 assert.ok(sampletrack.includes('copyLabtrakSourceSql'));
@@ -56,6 +56,21 @@ assert.ok(patch.includes('concrete_cylinders supplier read'));
 assert.ok(patch.includes('ADD COLUMN IF NOT EXISTS owner_id'));
 assert.ok(sql.includes('DROP POLICY IF EXISTS "concrete_sets supplier read"'));
 assert.ok(sql.includes('DROP POLICY IF EXISTS "concrete_cylinders supplier read"'));
+const soilAggPatch = fs.readFileSync(path.join(root, 'supabase/migrations/20261211_soil_aggregate_rls_hardening.sql'), 'utf8');
+assert.ok(soilAggPatch.includes('lab_spec_config staff read'));
+assert.ok(soilAggPatch.includes('lab_spec_config admin insert'));
+assert.ok(soilAggPatch.includes('samples authenticated read'));
+assert.ok(soilAggPatch.includes("NOT IN ('pm', 'supplier')"));
+assert.ok(soilAggPatch.includes('r18_test_methods'));
+assert.ok(soilAggPatch.includes('r18_procedures'));
+assert.ok(soilAggPatch.includes('r18_procedure_records'));
+assert.ok(soilAggPatch.includes('r18_form_templates'));
+assert.ok(soilAggPatch.includes('sample_history authenticated insert'));
+assert.ok(soilAggPatch.includes('st_profile_name()'));
+assert.ok(sql.includes('lab_spec_config staff read'));
+assert.ok(sql.includes('DROP POLICY IF EXISTS "samples authenticated read"'));
+assert.ok(sql.includes('r18_form_templates authenticated write'));
+assert.ok(sql.includes('sample_history authenticated insert'));
 const preStart = sampletrack.indexOf('id="labtrakSourceSql"');
 const preEnd = sampletrack.indexOf('</pre>', preStart);
 assert.ok(preStart > 0 && preEnd > preStart, 'Copy LabTrak SQL pre not found');
@@ -68,6 +83,13 @@ assert.ok(preSql.includes('ADD COLUMN IF NOT EXISTS owner_id'));
 assert.ok(preSql.includes('concrete_sets supplier read'));
 assert.ok(preSql.includes('concrete_cylinders supplier read'));
 assert.ok(preSql.includes('owner_id = public.st_app_user_id()'));
+assert.ok(preSql.includes('lab_spec_config staff read'));
+assert.ok(preSql.includes('lab_spec_config admin insert'));
+assert.ok(preSql.includes("NOT IN ('pm', 'supplier')"));
+assert.ok(preSql.includes('r18_test_methods authenticated read'));
+assert.ok(preSql.includes('r18_procedures authenticated write'));
+assert.ok(preSql.includes('sample_history authenticated insert'));
+assert.ok(preSql.includes('st_profile_name()'));
 assert.ok(sampletrack.includes('limits a supplier login to that plant'));
 assert.ok(
   preSql.indexOf('CREATE TABLE IF NOT EXISTS public.supplier_profiles')

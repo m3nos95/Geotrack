@@ -1252,6 +1252,12 @@ nav:not(#r18-nav), .nav-top-row { display: none !important; }
 .approval-box.approved .ab-main { color: #000; }
 .approval-box.rejected { border-color: #991b1b; background: #fff5f5; }
 .approval-box.rejected .ab-main { color: #000; }
+.approval-box.pending { border-color: #64748b; background: #f8fafc; }
+.approval-box.pending .ab-main { color: #334155; }
+.sieve-flag-row input, .sieve-flag-row td { color: #b91c1c !important; }
+.sieve-flag-row { background: rgba(185,28,28,0.08); }
+.sl-calc-flags { color:#b91c1c; font-size:12px; font-family:var(--mono); margin:8px 0; }
+.spec-snap-note { font-size:8pt; color:#555; }
 .r-lbl { font-size: 7.5pt; color: #000; margin-top: 6px; }
 .r-val { font-size: 8.5pt; min-height: 18px; border-bottom: 1px solid #bbb; margin-bottom: 4px; padding-bottom: 2px; font-weight: 600; }
 .lb44-sigs { border-top: 1px solid #999; display: grid; grid-template-columns: repeat(3,1fr); padding: 6px 14px; gap: 8px; }
@@ -7703,6 +7709,182 @@ CREATE POLICY "concrete_cylinders supplier read" ON public.concrete_cylinders
   );
 
 NOTIFY pgrst, 'reload schema';
+
+-- Soil/aggregate RLS hardening. Idempotent. Re-runnable.
+-- samples: staff roles (not pm, not supplier) read all. pm keeps the existing
+-- "samples pm read" project-scoped policy. public.samples has no owner_id /
+-- plant key like concrete_sets.owner_id, so suppliers are excluded from
+-- samples read entirely. They still read their own concrete sets via
+-- 20261210_concrete_sets_supplier_read.sql.
+-- lab_spec_config: staff read; INSERT/UPDATE/DELETE only admin + section_admin.
+-- r18_test_methods, r18_procedures, r18_procedure_records, r18_form_templates:
+-- staff read; write for admin, section_admin, lab. pm and supplier: no access.
+-- sample_history INSERT: actor_id = caller (st_app_user_id()) or actor_name =
+-- st_profile_name(), or the caller is admin/section_admin. Offline queue
+-- inserts still work when the queued actor is the signed-in user.
+-- labtrak_shared is unchanged.
+-- Copy LabTrak SQL (20261207_labtrak_source.sql and the inlined Settings
+-- <pre id="labtrakSourceSql">) includes the same policies.
+
+CREATE OR REPLACE FUNCTION public.st_profile_name()
+RETURNS TEXT
+LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public
+AS $$
+  SELECT display_name FROM public.st_user_profiles
+  WHERE auth_user_id = auth.uid() AND active = TRUE
+  LIMIT 1
+$$;
+
+GRANT EXECUTE ON FUNCTION public.st_profile_name() TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.st_is_admin()
+RETURNS BOOLEAN
+LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public
+AS $$
+  SELECT COALESCE(public.st_current_role() IN ('admin', 'section_admin'), FALSE)
+$$;
+
+GRANT EXECUTE ON FUNCTION public.st_is_admin() TO authenticated;
+
+-- ── samples authenticated read: staff only (pm uses "samples pm read") ──
+ALTER TABLE public.samples ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "samples authenticated read" ON public.samples;
+CREATE POLICY "samples authenticated read" ON public.samples
+  FOR SELECT TO authenticated
+  USING (
+    public.st_current_role() IS NOT NULL
+    AND public.st_current_role() NOT IN ('pm', 'supplier')
+  );
+
+-- ── lab_spec_config ────────────────────────────────────────────
+DO $$
+BEGIN
+  IF to_regclass('public.lab_spec_config') IS NULL THEN
+    RETURN;
+  END IF;
+  EXECUTE 'ALTER TABLE public.lab_spec_config ENABLE ROW LEVEL SECURITY';
+  EXECUTE 'DROP POLICY IF EXISTS "lab_spec_config staff" ON public.lab_spec_config';
+  EXECUTE 'DROP POLICY IF EXISTS "lab_spec_config_read" ON public.lab_spec_config';
+  EXECUTE 'DROP POLICY IF EXISTS "lab_spec_config_write" ON public.lab_spec_config';
+  EXECUTE 'DROP POLICY IF EXISTS "lab_spec_config staff read" ON public.lab_spec_config';
+  EXECUTE 'DROP POLICY IF EXISTS "lab_spec_config admin insert" ON public.lab_spec_config';
+  EXECUTE 'DROP POLICY IF EXISTS "lab_spec_config admin update" ON public.lab_spec_config';
+  EXECUTE 'DROP POLICY IF EXISTS "lab_spec_config admin delete" ON public.lab_spec_config';
+  EXECUTE $p$
+    CREATE POLICY "lab_spec_config staff read" ON public.lab_spec_config
+      FOR SELECT TO authenticated
+      USING (
+        public.st_current_role() IS NOT NULL
+        AND public.st_current_role() NOT IN ('pm', 'supplier')
+      )
+  $p$;
+  EXECUTE $p$
+    CREATE POLICY "lab_spec_config admin insert" ON public.lab_spec_config
+      FOR INSERT TO authenticated
+      WITH CHECK (public.st_is_admin())
+  $p$;
+  EXECUTE $p$
+    CREATE POLICY "lab_spec_config admin update" ON public.lab_spec_config
+      FOR UPDATE TO authenticated
+      USING (public.st_is_admin())
+      WITH CHECK (public.st_is_admin())
+  $p$;
+  EXECUTE $p$
+    CREATE POLICY "lab_spec_config admin delete" ON public.lab_spec_config
+      FOR DELETE TO authenticated
+      USING (public.st_is_admin())
+  $p$;
+END $$;
+
+-- ── R-18 tables: staff read; admin/section_admin/lab write ─────
+-- Policy names are literal so Copy LabTrak SQL / tests can grep them.
+DO $$
+BEGIN
+  IF to_regclass('public.r18_test_methods') IS NOT NULL THEN
+    EXECUTE 'ALTER TABLE public.r18_test_methods ENABLE ROW LEVEL SECURITY';
+    EXECUTE 'DROP POLICY IF EXISTS "r18_test_methods authenticated read" ON public.r18_test_methods';
+    EXECUTE 'DROP POLICY IF EXISTS "r18_test_methods authenticated write" ON public.r18_test_methods';
+    EXECUTE $p$
+      CREATE POLICY "r18_test_methods authenticated read" ON public.r18_test_methods
+        FOR SELECT TO authenticated
+        USING (public.st_current_role() IS NOT NULL AND public.st_current_role() NOT IN ('pm', 'supplier'))
+    $p$;
+    EXECUTE $p$
+      CREATE POLICY "r18_test_methods authenticated write" ON public.r18_test_methods
+        FOR ALL TO authenticated
+        USING (public.st_current_role() IN ('admin', 'section_admin', 'lab'))
+        WITH CHECK (public.st_current_role() IN ('admin', 'section_admin', 'lab'))
+    $p$;
+  END IF;
+  IF to_regclass('public.r18_procedures') IS NOT NULL THEN
+    EXECUTE 'ALTER TABLE public.r18_procedures ENABLE ROW LEVEL SECURITY';
+    EXECUTE 'DROP POLICY IF EXISTS "r18_procedures authenticated read" ON public.r18_procedures';
+    EXECUTE 'DROP POLICY IF EXISTS "r18_procedures authenticated write" ON public.r18_procedures';
+    EXECUTE $p$
+      CREATE POLICY "r18_procedures authenticated read" ON public.r18_procedures
+        FOR SELECT TO authenticated
+        USING (public.st_current_role() IS NOT NULL AND public.st_current_role() NOT IN ('pm', 'supplier'))
+    $p$;
+    EXECUTE $p$
+      CREATE POLICY "r18_procedures authenticated write" ON public.r18_procedures
+        FOR ALL TO authenticated
+        USING (public.st_current_role() IN ('admin', 'section_admin', 'lab'))
+        WITH CHECK (public.st_current_role() IN ('admin', 'section_admin', 'lab'))
+    $p$;
+  END IF;
+  IF to_regclass('public.r18_procedure_records') IS NOT NULL THEN
+    EXECUTE 'ALTER TABLE public.r18_procedure_records ENABLE ROW LEVEL SECURITY';
+    EXECUTE 'DROP POLICY IF EXISTS "r18_procedure_records authenticated read" ON public.r18_procedure_records';
+    EXECUTE 'DROP POLICY IF EXISTS "r18_procedure_records authenticated write" ON public.r18_procedure_records';
+    EXECUTE $p$
+      CREATE POLICY "r18_procedure_records authenticated read" ON public.r18_procedure_records
+        FOR SELECT TO authenticated
+        USING (public.st_current_role() IS NOT NULL AND public.st_current_role() NOT IN ('pm', 'supplier'))
+    $p$;
+    EXECUTE $p$
+      CREATE POLICY "r18_procedure_records authenticated write" ON public.r18_procedure_records
+        FOR ALL TO authenticated
+        USING (public.st_current_role() IN ('admin', 'section_admin', 'lab'))
+        WITH CHECK (public.st_current_role() IN ('admin', 'section_admin', 'lab'))
+    $p$;
+  END IF;
+  IF to_regclass('public.r18_form_templates') IS NOT NULL THEN
+    EXECUTE 'ALTER TABLE public.r18_form_templates ENABLE ROW LEVEL SECURITY';
+    EXECUTE 'DROP POLICY IF EXISTS "r18_form_templates authenticated read" ON public.r18_form_templates';
+    EXECUTE 'DROP POLICY IF EXISTS "r18_form_templates authenticated write" ON public.r18_form_templates';
+    EXECUTE $p$
+      CREATE POLICY "r18_form_templates authenticated read" ON public.r18_form_templates
+        FOR SELECT TO authenticated
+        USING (public.st_current_role() IS NOT NULL AND public.st_current_role() NOT IN ('pm', 'supplier'))
+    $p$;
+    EXECUTE $p$
+      CREATE POLICY "r18_form_templates authenticated write" ON public.r18_form_templates
+        FOR ALL TO authenticated
+        USING (public.st_current_role() IN ('admin', 'section_admin', 'lab'))
+        WITH CHECK (public.st_current_role() IN ('admin', 'section_admin', 'lab'))
+    $p$;
+  END IF;
+END $$;
+
+-- ── sample_history INSERT: actor must be the caller (or admin) ─
+ALTER TABLE public.sample_history ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "sample_history authenticated insert" ON public.sample_history;
+CREATE POLICY "sample_history authenticated insert" ON public.sample_history
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    public.st_current_role() IS NOT NULL
+    AND (
+      public.st_is_admin()
+      OR (actor_id IS NOT NULL AND actor_id != '' AND actor_id = public.st_app_user_id())
+      OR (
+        actor_name IS NOT NULL AND btrim(actor_name) != ''
+        AND public.st_profile_name() IS NOT NULL
+        AND btrim(actor_name) = btrim(public.st_profile_name())
+      )
+    )
+  );
+
+NOTIFY pgrst, 'reload schema';
 </pre>
       </div>
     </div>
@@ -10532,6 +10714,9 @@ NOTIFY pgrst, 'reload schema';
               <div class="mf"><label>Wt. Wet Soil &amp; Bottle</label><input type="number" step="0.01" id="m_pl_wet" placeholder="30.00"></div>
               <div class="mf"><label>Wt. Dry Soil &amp; Bottle</label><input type="number" step="0.01" id="m_pl_dry" placeholder="29.01"></div>
               <div class="mf"><label>Wt. Bottle (Tare)</label><input type="number" step="0.01" id="m_pl_tare" placeholder="20.10"></div>
+              <div class="mf"><label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
+                <input type="checkbox" id="m_pl_np"> Non-plastic (NP)
+              </label></div>
             </div>
           </div>
 
@@ -11548,6 +11733,11 @@ NOTIFY pgrst, 'reload schema';
                     <div class="mf"><label>Wt. Wet Soil &amp; Bottle</label><input type="number" step="0.01" id="sl_pl_wet" placeholder="30.00"></div>
                     <div class="mf"><label>Wt. Dry Soil &amp; Bottle</label><input type="number" step="0.01" id="sl_pl_dry" placeholder="29.01"></div>
                     <div class="mf"><label>Wt. Bottle (Tare)</label><input type="number" step="0.01" id="sl_pl_tare" placeholder="20.10"></div>
+                    <div class="mf" style="display:flex;align-items:flex-end;gap:8px;">
+                      <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
+                        <input type="checkbox" id="sl_pl_np"> Non-plastic (NP)
+                      </label>
+                    </div>
                   </div>
                   <div class="sl-section-save">
                     <button type="button" class="btn btn-primary" style="font-size:10px;" onclick="slSaveLabSection('limits')">Save limits</button>
@@ -11798,6 +11988,10 @@ NOTIFY pgrst, 'reload schema';
         Edit aggregate gradation specs, Section 1001 soil borrow criteria, and soil sieve nest arrangements.
         Save locally for this browser, or push to the database so all lab stations share the same definitions.
       </p>
+      <div class="mf" style="margin:0 0 14px;max-width:360px;">
+        <label>Spec edition</label>
+        <input id="spec_edition" placeholder="DelDOT 2025/2026" value="">
+      </div>
       <div class="sl-spec-mgmt-tabs">
         <button type="button" class="sl-spec-tab active" data-tab="agg" onclick="specMgmtSwitchTab('agg')">Aggregate specs</button>
         <button type="button" class="sl-spec-tab" data-tab="soil" onclick="specMgmtSwitchTab('soil')">Soil borrow (1001)</button>
@@ -12424,7 +12618,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.10-eticket-fix';
+const APP_BUILD = '2026.12.11-soilagg';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -17231,53 +17425,309 @@ function formatEmailSendError(msg) {
   return text;
 }
 
-function atterbergPercents(lab) {
-  lab = lab || {};
-  function pct(block) {
-    const wet = parseFloat(block && block.wt_wet_soil_bottle) || 0;
-    const dryB = parseFloat(block && block.wt_dry_bottle) || 0;
-    const tare = parseFloat(block && block.wt_bottle) || 0;
-    const dry = dryB && tare ? dryB - tare : 0;
-    const water = wet && dryB ? wet - dryB : 0;
-    if (!dry || !water) return null;
-    return (water / dry) * 100;
-  }
-  const llPct = pct(lab.liquid_limit);
-  const plPct = pct(lab.plastic_limit);
-  return { llPct, piPct: (llPct != null && plPct != null) ? llPct - plPct : null };
+// ══════════════════════════════════════════════
+// SOIL / AGGREGATE CALC HELPERS (2026.12.11-soilagg)
+// ══════════════════════════════════════════════
+const T89_METHOD_B_FACTORS = {
+  20: 0.974, 21: 0.979, 22: 0.985, 23: 0.990, 24: 0.995,
+  25: 1.000, 26: 1.005, 27: 1.009, 28: 1.014, 29: 1.018, 30: 1.022
+};
+
+function roundHalfUp(n, decimals) {
+  if (n == null || !Number.isFinite(n)) return n;
+  const d = decimals == null ? 0 : decimals;
+  const sign = n < 0 ? -1 : 1;
+  const f = Math.pow(10, d);
+  return sign * Math.floor(Math.abs(n) * f + 0.5) / f;
 }
 
-// Same pass/fail the printed report uses. null means the lab data is not enough to judge.
+function t89MethodBFactor(n) {
+  const N = parseFloat(n);
+  if (!Number.isFinite(N) || N < 20 || N > 30) return null;
+  const lo = Math.floor(N);
+  const hi = Math.ceil(N);
+  const fLo = T89_METHOD_B_FACTORS[lo];
+  const fHi = T89_METHOD_B_FACTORS[hi];
+  if (fLo == null || fHi == null) return null;
+  if (lo === hi) return fLo;
+  return fLo + (fHi - fLo) * (N - lo);
+}
+
+function atterbergMoistureParts(block) {
+  const wet = parseFloat(block && block.wt_wet_soil_bottle);
+  const dryB = parseFloat(block && block.wt_dry_bottle);
+  const tare = parseFloat(block && block.wt_bottle);
+  if (!Number.isFinite(wet) || !Number.isFinite(dryB) || !Number.isFinite(tare)) {
+    return { raw: null, dry: null, water: null };
+  }
+  const dry = dryB - tare;
+  const water = wet - dryB;
+  if (!(dry > 0)) return { raw: null, dry, water };
+  return { raw: (water / dry) * 100, dry, water };
+}
+
+function atterbergCalc(inputs) {
+  const lab = inputs || {};
+  const llBlock = lab.liquid_limit || {};
+  const plBlock = lab.plastic_limit || {};
+  const notes = [];
+  const llM = atterbergMoistureParts(llBlock);
+  const plM = atterbergMoistureParts(plBlock);
+  const blowsRaw = llBlock.blows;
+  const blows = blowsRaw == null || blowsRaw === '' ? NaN : parseFloat(blowsRaw);
+  const hasBlows = Number.isFinite(blows);
+  const nonPlastic = !!(plBlock.non_plastic || plBlock.np || lab.non_plastic);
+
+  let ll = null;
+  let llValid = false;
+  let llDisplay = '';
+  if (llM.raw == null) {
+    llDisplay = '';
+    notes.push('LL not tested');
+  } else if (!hasBlows) {
+    llDisplay = 'N not recorded';
+    notes.push('N not recorded');
+  } else if (blows < 20 || blows > 30) {
+    llDisplay = 'RETEST (N must be 20–30)';
+    notes.push('RETEST (N must be 20–30)');
+  } else {
+    const factor = t89MethodBFactor(blows);
+    const corrected = llM.raw * (factor == null ? 1 : factor);
+    ll = roundHalfUp(corrected, 0);
+    llValid = true;
+    llDisplay = String(ll);
+  }
+
+  let pl = null;
+  let plDisplay = 'NT';
+  if (nonPlastic) {
+    plDisplay = 'NP';
+    notes.push('Non-plastic');
+  } else if (plM.raw == null) {
+    plDisplay = 'NT';
+  } else {
+    pl = roundHalfUp(plM.raw, 0);
+    plDisplay = String(pl);
+  }
+
+  let pi = null;
+  let piDisplay = 'NT';
+  if (nonPlastic) {
+    piDisplay = 'NP';
+  } else if (pl == null) {
+    piDisplay = 'NT';
+  } else if (!llValid || ll == null) {
+    piDisplay = 'NT';
+  } else if (pl >= ll) {
+    plDisplay = 'NP';
+    piDisplay = 'NP';
+    notes.push('PL ≥ LL');
+  } else {
+    pi = ll - pl;
+    if (pi < 0) {
+      pi = null;
+      piDisplay = 'NP';
+    } else {
+      piDisplay = String(pi);
+    }
+  }
+
+  return {
+    ll, pl, pi, llValid, notes,
+    llDisplay, plDisplay, piDisplay,
+    llRaw: llM.raw, plRaw: plM.raw,
+    llDry: llM.dry, llWater: llM.water,
+    plDry: plM.dry, plWater: plM.water,
+    blows: hasBlows ? blows : null,
+  };
+}
+
+function parseSieveEntry(v) {
+  if (v == null || v === '') return null;
+  if (typeof v === 'object') return parseSieveEntry(v.wt_retained);
+  const n = parseFloat(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function soilSieveEntry(sieves, newKey, legacyKey) {
+  sieves = sieves || {};
+  if (sieves[newKey] != null && sieves[newKey] !== '') return parseSieveEntry(sieves[newKey]);
+  if (legacyKey && sieves[legacyKey] != null && sieves[legacyKey] !== '') return parseSieveEntry(sieves[legacyKey]);
+  return null;
+}
+
+function sieveReportPrecision(key) {
+  const k = String(key || '');
+  return (k === 'no200' || k === '200' || /#?200/i.test(k)) ? 1 : 0;
+}
+
+function reportPctPass(pct, key) {
+  if (pct == null || !Number.isFinite(pct)) return null;
+  return roundHalfUp(pct, sieveReportPrecision(key));
+}
+
+function aggStatusFromSpec(pctPassReported, specMin, specMax) {
+  if (pctPassReported == null) return 'NT';
+  if (specMin == null && specMax == null) return 'NT';
+  if (specMin != null && pctPassReported < specMin) return 'FAIL';
+  if (specMax != null && pctPassReported > specMax) return 'FAIL';
+  return 'PASS';
+}
+
+let _labSpecEdition = '';
+
+function labSpecEdition() {
+  return _labSpecEdition || '';
+}
+
+function takeSpecSnapshot(kind, sample, lab) {
+  const taken_at = new Date().toISOString();
+  const edition = labSpecEdition();
+  lab = lab || {};
+  sample = sample || {};
+  if (kind === 'aggregate') {
+    const aggType = lab.agg_type || sample.agg_type;
+    const spec = (typeof AGG_TYPES !== 'undefined' && AGG_TYPES[aggType]) || {};
+    return {
+      taken_at,
+      kind: 'aggregate',
+      label: spec.label || aggType || '',
+      sieves: (spec.sieves || []).slice(),
+      limits: typeof labSpecClone === 'function' ? labSpecClone(spec.specs || {}) : JSON.parse(JSON.stringify(spec.specs || {})),
+      edition,
+    };
+  }
+  const nestId = lab.soil_sieve_nest || sample.soil_sieve_nest;
+  const nest = (typeof SOIL_SIEVE_NESTS !== 'undefined' && nestId && SOIL_SIEVE_NESTS[nestId])
+    || (typeof getSoilSieveNest === 'function' ? getSoilSieveNest(nestId) : null)
+    || {};
+  return {
+    taken_at,
+    kind: 'soil',
+    label: 'Section 1001 Borrow',
+    sieves: typeof labSpecClone === 'function' ? labSpecClone(nest) : JSON.parse(JSON.stringify(nest || {})),
+    limits: null,
+    borrow_types: typeof labSpecClone === 'function'
+      ? labSpecClone(typeof SOIL_BORROW_SPECS !== 'undefined' ? SOIL_BORROW_SPECS : {})
+      : JSON.parse(JSON.stringify(typeof SOIL_BORROW_SPECS !== 'undefined' ? SOIL_BORROW_SPECS : {})),
+    edition,
+  };
+}
+
+function resolveAggTypeSpec(aggType, snapshot) {
+  if (snapshot && snapshot.kind === 'aggregate' && (snapshot.sieves || snapshot.limits)) {
+    return {
+      label: snapshot.label || aggType || '',
+      sieves: snapshot.sieves || [],
+      specs: snapshot.limits || {},
+      fromSnapshot: true,
+    };
+  }
+  const spec = (typeof AGG_TYPES !== 'undefined' && AGG_TYPES[aggType]) || null;
+  if (!spec) return null;
+  return { label: spec.label, sieves: spec.sieves || [], specs: spec.specs || {}, fromSnapshot: false };
+}
+
+function specSnapshotNoteHtml(lab) {
+  const snap = lab && lab.spec_snapshot;
+  if (snap && snap.taken_at) {
+    let when = snap.taken_at;
+    try { when = new Date(snap.taken_at).toLocaleDateString('en-US'); } catch (e) {}
+    const ed = snap.edition ? String(snap.edition) : 'unspecified edition';
+    return 'Spec: ' + ed + ' · snapshot ' + when;
+  }
+  return 'Judged against current spec';
+}
+
+function aggCalcVerdict(calc) {
+  if (!calc || !Array.isArray(calc.results) || !calc.results.length) return 'pending';
+  if (calc.blockingErrors && calc.blockingErrors.length) return 'pending';
+  const statuses = calc.results.map(r => r.status || (r.passes ? 'PASS' : 'FAIL'));
+  if (statuses.some(s => s === 'FAIL')) return 'no';
+  if (statuses.some(s => s === 'NT' || s === 'pending')) return 'pending';
+  if (statuses.every(s => s === 'PASS' || s === 'NA')) return 'yes';
+  return 'pending';
+}
+
+function borrowTypeVerdict(type) {
+  const criteria = (type && type.criteria) || [];
+  if (!criteria.length) return { passes: false, incomplete: true, fails: false };
+  const chks = criteria.map(c => c.chk);
+  const fails = chks.some(c => c === 'FAIL');
+  const hasNt = chks.some(c => c === 'NT');
+  const passes = chks.every(c => c === 'PASS' || c === 'NA');
+  return { passes, incomplete: !fails && hasNt, fails };
+}
+
+function storedConformsFromJudged(judged) {
+  if (!judged) return 'pending';
+  if (judged.conforms === 'yes' || judged.conforms === true) return 'yes';
+  if (judged.conforms === 'no' || judged.conforms === false) return 'no';
+  return 'pending';
+}
+
+function confirmRetakeSpecSnapshot() {
+  return typeof confirm === 'function'
+    ? confirm('Saving this edit will re-judge the sample against current specs and replace the spec snapshot on the report. Continue?')
+    : true;
+}
+
+function atterbergPercents(lab) {
+  const r = atterbergCalc(lab || {});
+  return {
+    llPct: r.llValid ? r.ll : null,
+    piPct: r.pi,
+    plPct: r.pl,
+    llValid: r.llValid,
+    notes: r.notes,
+    llDisplay: r.llDisplay,
+    plDisplay: r.plDisplay,
+    piDisplay: r.piDisplay,
+  };
+}
+
+// Same pass/fail the printed report uses. null means pending / not judged.
 function sampleReportConforms(sample) {
   if (!sample) return null;
   const lab = (sample.lab_data && typeof sample.lab_data === 'object') ? sample.lab_data : {};
+  const snap = lab.spec_snapshot || null;
   const isAgg = (sample.test_category || '') === 'aggregate' || !!(lab.sieve_data && (lab.agg_type || sample.agg_type));
   if (isAgg) {
     const aggType = lab.agg_type || sample.agg_type;
     if (lab.sieve_data && aggType) {
       try {
-        const calc = calculateAggregate(lab.sieve_data, aggType);
-        if (calc && typeof calc.allPass === 'boolean') return !!calc.allPass;
+        const calc = calculateAggregate(lab.sieve_data, aggType, snap);
+        const v = aggCalcVerdict(calc);
+        if (v === 'yes') return true;
+        if (v === 'no') return false;
+        return null;
       } catch (e) { /* fall through */ }
     }
-    if (lab.calculated && typeof lab.calculated.allPass === 'boolean') return !!lab.calculated.allPass;
+    if (lab.calculated) {
+      const v = aggCalcVerdict(lab.calculated);
+      if (v === 'yes') return true;
+      if (v === 'no') return false;
+    }
     if (sample.conforms === 'no') return false;
     if (sample.conforms === 'yes') return true;
+    if (sample.conforms === 'pending') return null;
     return null;
   }
   if (lab.sieves || lab.total_sample_wt || lab.liquid_limit || lab.plastic_limit) {
     try {
-      const calc = calculateSieve(lab, sample.soil_sieve_nest || lab.soil_sieve_nest);
+      const at = atterbergCalc(lab);
+      const calc = calculateSieve(lab, sample.soil_sieve_nest || lab.soil_sieve_nest, at);
       if (calc) {
-        const at = atterbergPercents(lab);
-        const judged = autoConforms(sample.material_type, scoreBorrow(calc, at.llPct, at.piPct));
-        // The printed LB-44 shows an unrecognized material as conforming.
-        return judged.conforms !== false;
+        const judged = autoConforms(sample.material_type, scoreBorrow(calc, at.llValid ? at.ll : null, at.pi, snap));
+        if (judged.conforms === 'yes') return true;
+        if (judged.conforms === 'no') return false;
+        return null;
       }
     } catch (e) { /* fall through */ }
   }
   if (sample.conforms === 'no') return false;
   if (sample.conforms === 'yes') return true;
+  if (sample.conforms === 'pending') return null;
   return null;
 }
 
@@ -17291,7 +17741,7 @@ function reportEmailResult(sample) {
   const verdict = sampleReportConforms(sample);
   if (verdict === false) return 'DOES NOT CONFORM';
   if (verdict === true) return 'CONFORMS';
-  return 'PENDING REVIEW';
+  return 'NOT JUDGED';
 }
 
 async function autoEmailReport(sample) {
@@ -27204,6 +27654,7 @@ function generateFromManual() {
       wt_wet_soil_bottle: gn('m_pl_wet'),
       wt_dry_bottle:      gn('m_pl_dry'),
       wt_bottle:          gn('m_pl_tare'),
+      non_plastic:        !!document.getElementById('m_pl_np')?.checked,
     },
     organic: {
       bottle_no:          gv('m_org_bottle'),
@@ -27231,8 +27682,20 @@ function generateFromManual() {
 // ══════════════════════════════════════════════
 // SHARED FINISH — used by both AI and manual
 // ══════════════════════════════════════════════
-async function finishLabGeneration(parsed) {
+async function finishLabGeneration(parsed, opts) {
   lastLabData = parsed;
+  opts = opts || {};
+  const nestId = currentSample?.soil_sieve_nest || parsed.soil_sieve_nest;
+  const calcPreview = calculateSieve(parsed, nestId, atterbergCalc(parsed));
+  if (calcPreview && calcPreview.blockingErrors && calcPreview.blockingErrors.length) {
+    showToast(calcPreview.blockingErrors[0], 'error');
+    return;
+  }
+  if (!opts.snapshotConfirmed && currentSample && currentSample.status === 'complete') {
+    if (!confirmRetakeSpecSnapshot()) return;
+  }
+  parsed.spec_snapshot = takeSpecSnapshot('soil', currentSample, parsed);
+  parsed.classification = calcPreview && calcPreview.classification;
 
   const labData = {
     status: 'complete',
@@ -27245,7 +27708,10 @@ async function finishLabGeneration(parsed) {
     date_received: v('l_date_received'),
     date_tested:   v('l_date_tested'),
     date_reported: v('l_date_reported'),
-    conforms: sampleReportConforms({ ...currentSample, lab_data: parsed, test_category: currentSample?.test_category || 'soil' }) === false ? 'no' : 'yes',
+    conforms: (function () {
+      const v = sampleReportConforms({ ...currentSample, lab_data: parsed, test_category: currentSample?.test_category || 'soil' });
+      return v === true ? 'yes' : (v === false ? 'no' : 'pending');
+    })(),
     lab_remarks:   v('l_remarks'),
   };
 
@@ -27259,7 +27725,7 @@ async function finishLabGeneration(parsed) {
     await dbWrite('samples', 'update', labData, currentSample.id);
   }
   const reportLab = merged.lab_data || parsed;
-  const calc = calculateSieve(reportLab, currentSample?.soil_sieve_nest || reportLab.soil_sieve_nest);
+  const calc = calculateSieve(reportLab, currentSample?.soil_sieve_nest || reportLab.soil_sieve_nest, atterbergCalc(reportLab));
   currentSample = merged;
   await renderLB44(merged, reportLab, calc);
   switchView('report');
@@ -27342,9 +27808,12 @@ async function applyEditsAndRegenerate() {
     notes: lastLabData?.notes || ''
   };
 
+  if (currentSample && currentSample.status === 'complete') {
+    if (!confirmRetakeSpecSnapshot()) return;
+  }
   closeEditOverlay();
   document.getElementById('labStatus').textContent = '⏳ Regenerating report…';
-  await finishLabGeneration(edited);
+  await finishLabGeneration(edited, { snapshotConfirmed: true });
   document.getElementById('labStatus').textContent = '';
   showToast('Report updated with corrected values ✓', 'success');
 }
@@ -27360,10 +27829,10 @@ async function viewReport(id, opts) {
   slCurrentSample = sample;
   currentSample = sample;
   if (sample.test_category === 'aggregate') {
-    const aggCalc = calculateAggregate(sample.lab_data.sieve_data, sample.lab_data.agg_type || sample.agg_type);
+    const aggCalc = calculateAggregate(sample.lab_data.sieve_data, sample.lab_data.agg_type || sample.agg_type, sample.lab_data.spec_snapshot);
     await renderAggregateReport(sample, aggCalc);
   } else {
-    const calc = calculateSieve(sample.lab_data, sample.soil_sieve_nest || sample.lab_data?.soil_sieve_nest);
+    const calc = calculateSieve(sample.lab_data, sample.soil_sieve_nest || sample.lab_data?.soil_sieve_nest, atterbergCalc(sample.lab_data));
     await renderLB44(sample, sample.lab_data, calc);
   }
   switchView('report', opts);
@@ -27394,151 +27863,154 @@ async function viewQR(id) {
 // ══════════════════════════════════════════════
 // SIEVE CALCULATIONS
 // ══════════════════════════════════════════════
-function calculateSieve(d, nestId) {
+function calculateSieve(d, nestId, atterberg) {
   if (isNoWashSplitNest(resolveSieveNestId(nestId, d), d)) {
-    return calculateSieveNoWashSplit(d);
+    return calculateSieveNoWashSplit(d, atterberg);
   }
-  // Delaware DOT Two-Split Method
-  // Split 1 (dry, top stack): 2",1",3/8",#4,#10
-  //   - WT RT = individual weight retained on each sieve
-  //   - CUM WT RT = running cumulative from top (as recorded on form)
-  //   - % RET = individual WT RT / total * 100
-  //   - % PASS = 100 - (CUM WT RT / total * 100)
-  //
-  // Split 2 (wet, bottom stack): #40, #200
-  //   - CUM WT RT resets to zero after wash line (as recorded on form)
-  //   - WT RT = individual weight retained within split 2
-  //   - % RET (of total) = individual WT RT / washWt * pctPassWash
-  //   - % PASS (of total) = 100 - (cumulative %RET including everything above)
-  //
-  // Pass #200 weight = washWt - cum200_split2 (physical pan catch)
-
-  const total  = parseFloat(d.total_sample_wt) || 0;
-  const washWt = parseFloat(d.wash_sample_wt)  || 0;
+  d = d || {};
+  const total = parseSieveEntry(d.total_sample_wt);
+  const washWt = parseSieveEntry(d.wash_sample_wt);
   const sieves = d.sieves || {};
-  // Support both old key format (wt_retained object) and new flat format
-  function g(k) {
-    const v = sieves[k];
-    if (v == null) return 0;
-    if (typeof v === 'object') return parseFloat(v.wt_retained) || 0;
-    return parseFloat(v) || 0;
-  }
-  // Also support legacy key names
-  function gSieve(newKey, legacyKey) {
-    if (sieves[newKey] != null) return g(newKey);
-    if (legacyKey && sieves[legacyKey] != null) return g(legacyKey);
-    return 0;
+  const flags = [];
+  const blockingErrors = [];
+  if (total != null && washWt != null && washWt > total) {
+    const msg = 'Wash weight exceeds total sample weight';
+    flags.push({ key: 'wash', message: msg, blocking: true });
+    blockingErrors.push(msg);
   }
 
-  // Split 1 — values as recorded (CUMULATIVE within split 1)
-  const cum2   = gSieve('2in',     'in2');
-  const cum1   = gSieve('1in',     'in1');
-  const cum38  = gSieve('0.375in', 'in38');
-  const cum4   = gSieve('no4',     'no4');
-  const cum10  = gSieve('no10',    'no10');
+  const cum2 = soilSieveEntry(sieves, '2in', 'in2');
+  const cum1 = soilSieveEntry(sieves, '1in', 'in1');
+  const cum38 = soilSieveEntry(sieves, '0.375in', 'in38');
+  const cum4 = soilSieveEntry(sieves, 'no4', 'no4');
+  const cum10 = soilSieveEntry(sieves, 'no10', 'no10');
+  const cum40_s2 = soilSieveEntry(sieves, 'no40', 'no40');
+  const cum200_s2 = soilSieveEntry(sieves, 'no200', 'no200');
 
-  // Split 2 — values as recorded (CUMULATIVE within split 2, resets after wash)
-  const cum40_s2  = gSieve('no40',  'no40');
-  const cum200_s2 = gSieve('no200', 'no200');
+  const ret2 = cum2;
+  const ret1 = (cum1 != null && cum2 != null) ? cum1 - cum2 : null;
+  const ret38 = (cum38 != null && cum1 != null) ? cum38 - cum1 : null;
+  const ret4 = (cum4 != null && cum38 != null) ? cum4 - cum38 : null;
+  const ret10 = (cum10 != null && cum4 != null) ? cum10 - cum4 : null;
+  const ret40_s2 = cum40_s2;
+  const ret200_s2 = (cum200_s2 != null && cum40_s2 != null) ? cum200_s2 - cum40_s2 : null;
 
-  // Derive individual WT RT for split 1 (from cumulative)
-  const ret2   = cum2;
-  const ret1   = cum1  - cum2;
-  const ret38  = cum38 - cum1;
-  const ret4   = cum4  - cum38;
-  const ret10  = cum10 - cum4;
+  function flagNeg(key, val) {
+    if (val != null && val < -0.0001) {
+      const msg = (typeof SIEVE_LABELS !== 'undefined' && SIEVE_LABELS[key] ? SIEVE_LABELS[key] : key) + ' retained is non-monotonic';
+      flags.push({ key, message: msg, blocking: true });
+      blockingErrors.push(msg);
+    }
+  }
+  flagNeg('1in', ret1); flagNeg('0.375in', ret38); flagNeg('no4', ret4); flagNeg('no10', ret10); flagNeg('no200', ret200_s2);
+  [[cum2,'2in'],[cum1,'1in'],[cum38,'0.375in'],[cum4,'no4'],[cum10,'no10']].forEach(function (pair) {
+    const val = pair[0], key = pair[1];
+    if (total != null && val != null && val > total + 1e-9) {
+      const msg = (typeof SIEVE_LABELS !== 'undefined' && SIEVE_LABELS[key] ? SIEVE_LABELS[key] : key) + ' retained exceeds total sample weight';
+      flags.push({ key, message: msg, blocking: true });
+      blockingErrors.push(msg);
+    }
+  });
 
-  // Individual WT RT for split 2
-  const ret40_s2  = cum40_s2;               // first sieve after reset
-  const ret200_s2 = cum200_s2 - cum40_s2;   // second sieve
+  const cumPctRetAt10 = (total != null && total > 0 && cum10 != null) ? cum10 / total * 100 : null;
+  const pctPassWash = cumPctRetAt10 != null ? 100 - cumPctRetAt10 : null;
+  const pctRet40_ind = (washWt != null && washWt > 0 && ret40_s2 != null && pctPassWash != null) ? (ret40_s2 / washWt * pctPassWash) : null;
+  const pctRet200_ind = (washWt != null && washWt > 0 && ret200_s2 != null && pctPassWash != null) ? (ret200_s2 / washWt * pctPassWash) : null;
+  const cumPctRet_at40 = (cumPctRetAt10 != null && pctRet40_ind != null) ? cumPctRetAt10 + pctRet40_ind : null;
+  const cumPctRet_at200 = (cumPctRetAt10 != null && pctRet40_ind != null && pctRet200_ind != null) ? cumPctRetAt10 + pctRet40_ind + pctRet200_ind : null;
+  const pctPass40 = cumPctRet_at40 != null ? 100 - cumPctRet_at40 : null;
+  const pctPass200 = cumPctRet_at200 != null ? Math.min(100, Math.max(0, 100 - cumPctRet_at200)) : null;
+  const pass200_pan = (washWt != null && washWt > 0 && cum200_s2 != null) ? Math.max(0, washWt - cum200_s2) : null;
+  const pctSandGravel = cumPctRet_at200 != null ? Math.min(100, Math.max(0, cumPctRet_at200)).toFixed(1) : '';
+  const wtPass10 = (total != null && total > 0 && cum10 != null) ? (total - cum10).toFixed(0) : '';
 
-  // % passing wash line = % passing #10 relative to total
-  const cumPctRetAt10 = total > 0 ? cum10 / total * 100 : 0;
-  const pctPassWash   = 100 - cumPctRetAt10;  // e.g. 73.0%
-
-  // Split 2 individual % retained (of total)
-  const pctRet40_ind  = washWt > 0 ? (ret40_s2  / washWt * pctPassWash) : 0;
-  const pctRet200_ind = washWt > 0 ? (ret200_s2 / washWt * pctPassWash) : 0;
-
-  // Cumulative % retained at each split 2 sieve (includes all retained above)
-  const cumPctRet_at40  = cumPctRetAt10 + pctRet40_ind;
-  const cumPctRet_at200 = cumPctRetAt10 + pctRet40_ind + pctRet200_ind;
-
-  // % passing for split 2 sieves
-  const pctPass40  = 100 - cumPctRet_at40;
-  const pctPass200 = Math.min(100, Math.max(0, 100 - cumPctRet_at200));
-
-  // Pass #200 physical weight = pan catch from split 2
-  const pass200_pan = washWt > 0 ? Math.max(0, washWt - cum200_s2) : 0;
-
-  // % Sand & Gravel = everything retained on or above #200
-  const pctSandGravel = Math.min(100, Math.max(0, cumPctRet_at200)).toFixed(1);
-
-  // WT passing #10 (for summary box)
-  const wtPass10 = total > 0 ? (total - cum10).toFixed(0) : '';
-
-  // AASHTO classification
-  // Pass p40 and LL/PI — these come from labData, but calculateSieve doesn't have them
-  // We pass null here; renderLB44 will re-call aashto with full params after computing LL/PI
-  const classification = aashto(pctPass200, pctPassWash, null, null, null);
-
-  // Helper to build a result row
   function row(indRet, cumWt, pctRetInd, cumPctRet, pctPassVal, key) {
-    const hasMat = indRet > 0;
-    // Always show all split 1 sieves (even if 0 retained) so form looks complete
     const alwaysShow = ['in2','in1','in38','no4','no10'].includes(key);
+    const entered = cumWt != null;
+    const show = entered || alwaysShow;
     return {
-      ret:     (hasMat || alwaysShow) ? indRet.toFixed(1) : null,
-      cum:     (hasMat || alwaysShow) ? cumWt.toFixed(1)  : null,
-      pctRet:  (hasMat || alwaysShow) ? pctRetInd.toFixed(1)  : null,
-      pctPass: (hasMat || alwaysShow) ? pctPassVal.toFixed(1) : null,
+      ret: (show && indRet != null) ? Number(indRet).toFixed(1) : (show && alwaysShow && indRet == null ? '' : null),
+      cum: (show && cumWt != null) ? Number(cumWt).toFixed(1) : null,
+      pctRet: (show && pctRetInd != null) ? Number(pctRetInd).toFixed(1) : null,
+      pctPass: (show && pctPassVal != null) ? Number(pctPassVal).toFixed(1) : null,
+      entered: entered,
     };
   }
+  function split1Pct(ind, cum) {
+    const pctRet = (total != null && total > 0 && ind != null) ? ind / total * 100 : null;
+    const cumPct = (total != null && total > 0 && cum != null) ? cum / total * 100 : null;
+    const pctPass = cumPct != null ? 100 - cumPct : null;
+    return [pctRet, cumPct, pctPass];
+  }
+  const p2 = split1Pct(ret2, cum2);
+  const p1 = split1Pct(ret1, cum1);
+  const p38 = split1Pct(ret38, cum38);
+  const p4 = split1Pct(ret4, cum4);
+  const p10 = split1Pct(ret10, cum10);
 
   const results = {
-    in2:   row(ret2,  cum2,  total>0?ret2/total*100:0,  total>0?cum2/total*100:0,  total>0?100-cum2/total*100:100,  'in2'),
-    in1:   row(ret1,  cum1,  total>0?ret1/total*100:0,  total>0?cum1/total*100:0,  total>0?100-cum1/total*100:100,  'in1'),
-    in38:  row(ret38, cum38, total>0?ret38/total*100:0, total>0?cum38/total*100:0, total>0?100-cum38/total*100:100, 'in38'),
-    no4:   row(ret4,  cum4,  total>0?ret4/total*100:0,  total>0?cum4/total*100:0,  total>0?100-cum4/total*100:100,  'no4'),
-    no10:  row(ret10, cum10, total>0?ret10/total*100:0, total>0?cum10/total*100:0, total>0?100-cum10/total*100:100, 'no10'),
-    // Split 2 — CUM WT RT stays as split2 cumulative (resets after wash)
+    in2:   row(ret2,  cum2,  p2[0], p2[1], p2[2], 'in2'),
+    in1:   row(ret1,  cum1,  p1[0], p1[1], p1[2], 'in1'),
+    in38:  row(ret38, cum38, p38[0], p38[1], p38[2], 'in38'),
+    no4:   row(ret4,  cum4,  p4[0], p4[1], p4[2], 'no4'),
+    no10:  row(ret10, cum10, p10[0], p10[1], p10[2], 'no10'),
     no40:  row(ret40_s2,  cum40_s2,  pctRet40_ind,  cumPctRet_at40,  pctPass40,  'no40'),
     no200: row(ret200_s2, cum200_s2, pctRet200_ind, cumPctRet_at200, pctPass200, 'no200'),
   };
+  results['2in'] = results.in2;
+  results['1in'] = results.in1;
+  results['0.375in'] = results.in38;
+
+  const nest = typeof getSoilSieveNest === 'function' ? getSoilSieveNest(resolveSieveNestId(nestId, d)) : null;
+  const extraKeys = (nest ? [].concat(nest.split1 || [], nest.split2 || []) : []).concat(Object.keys(sieves || {}));
+  extraKeys.forEach(function (key) {
+    if (results[key]) return;
+    const cum = soilSieveEntry(sieves, key);
+    const pctPass = (total != null && total > 0 && cum != null) ? 100 - cum / total * 100 : null;
+    results[key] = {
+      ret: null,
+      cum: cum != null ? Number(cum).toFixed(1) : null,
+      pctRet: (total != null && total > 0 && cum != null) ? (cum / total * 100).toFixed(1) : null,
+      pctPass: pctPass != null ? Number(pctPass).toFixed(1) : null,
+      entered: cum != null,
+    };
+  });
 
   results.pass200 = {
-    wt:      pass200_pan > 0 ? pass200_pan.toFixed(1) : null,
-    pctPass: pctPass200  > 0 ? pctPass200.toFixed(1)  : null,
+    wt:      pass200_pan != null && pass200_pan > 0 ? pass200_pan.toFixed(1) : null,
+    pctPass: pctPass200 != null ? Number(pctPass200).toFixed(1) : null,
   };
+
+  const at = atterberg || atterbergCalc(d);
+  const classification = aashto(
+    pctPass200,
+    pctPassWash,
+    pctPass40,
+    at && at.llValid ? at.ll : null,
+    at && at.pi != null ? at.pi : null
+  );
 
   return {
     results,
-    pass200wt:      pass200_pan > 0 ? pass200_pan.toFixed(1) : null,
+    pass200wt:      pass200_pan != null && pass200_pan > 0 ? pass200_pan.toFixed(1) : null,
     pctSandGravel,
     classification,
     totalWt:        total,
     washWt,
     wtPass10,
     noWashSplit: false,
+    flags,
+    blockingErrors,
   };
 }
 
-function calculateSieveNoWashSplit(d) {
-  // Single continuous stack — all sieves cumulative on total sample weight (no wash split)
-  const total = parseFloat(d.total_sample_wt) || 0;
+function calculateSieveNoWashSplit(d, atterberg) {
+  d = d || {};
+  const total = parseSieveEntry(d.total_sample_wt);
   const sieves = d.sieves || {};
-  function g(k) {
-    const v = sieves[k];
-    if (v == null) return 0;
-    if (typeof v === 'object') return parseFloat(v.wt_retained) || 0;
-    return parseFloat(v) || 0;
-  }
-  function gSieve(newKey, legacyKey) {
-    if (sieves[newKey] != null) return g(newKey);
-    if (legacyKey && sieves[legacyKey] != null) return g(legacyKey);
-    return 0;
-  }
-
+  const flags = [];
+  const blockingErrors = [];
+  function gSieve(newKey, legacyKey) { return soilSieveEntry(sieves, newKey, legacyKey); }
   const cum2 = gSieve('2in', 'in2');
   const cum1 = gSieve('1in', 'in1');
   const cum38 = gSieve('0.375in', 'in38');
@@ -27546,29 +28018,40 @@ function calculateSieveNoWashSplit(d) {
   const cum10 = gSieve('no10', 'no10');
   const cum40 = gSieve('no40', 'no40');
   const cum200 = gSieve('no200', 'no200');
-
   const ret2 = cum2;
-  const ret1 = cum1 - cum2;
-  const ret38 = cum38 - cum1;
-  const ret4 = cum4 - cum38;
-  const ret10 = cum10 - cum4;
-  const ret40 = cum40 - cum10;
-  const ret200 = cum200 - cum40;
-
-  function row(indRet, cumWt, key) {
-    const hasMat = indRet > 0;
-    const alwaysShow = ['in2', 'in1', 'in38', 'no4', 'no10', 'no40', 'no200'].includes(key);
-    const pctRetInd = total > 0 ? indRet / total * 100 : 0;
-    const cumPctRet = total > 0 ? cumWt / total * 100 : 0;
-    const pctPassVal = total > 0 ? 100 - cumPctRet : 100;
-    return {
-      ret: (hasMat || alwaysShow) ? indRet.toFixed(1) : null,
-      cum: (hasMat || alwaysShow) ? cumWt.toFixed(1) : null,
-      pctRet: (hasMat || alwaysShow) ? pctRetInd.toFixed(1) : null,
-      pctPass: (hasMat || alwaysShow) ? pctPassVal.toFixed(1) : null,
-    };
+  const ret1 = (cum1 != null && cum2 != null) ? cum1 - cum2 : null;
+  const ret38 = (cum38 != null && cum1 != null) ? cum38 - cum1 : null;
+  const ret4 = (cum4 != null && cum38 != null) ? cum4 - cum38 : null;
+  const ret10 = (cum10 != null && cum4 != null) ? cum10 - cum4 : null;
+  const ret40 = (cum40 != null && cum10 != null) ? cum40 - cum10 : null;
+  const ret200 = (cum200 != null && cum40 != null) ? cum200 - cum40 : null;
+  [ret1,ret38,ret4,ret10,ret40,ret200].forEach(function (val, i) {
+    const keys = ['1in','0.375in','no4','no10','no40','no200'];
+    if (val != null && val < -0.0001) {
+      const msg = keys[i] + ' retained is non-monotonic';
+      flags.push({ key: keys[i], message: msg, blocking: true });
+      blockingErrors.push(msg);
+    }
+  });
+  if (total != null && cum200 != null && cum200 > total + 1e-9) {
+    blockingErrors.push('#200 retained exceeds total sample weight');
   }
 
+  function row(indRet, cumWt, key) {
+    const alwaysShow = ['in2', 'in1', 'in38', 'no4', 'no10', 'no40', 'no200'].includes(key);
+    const entered = cumWt != null;
+    const pctRetInd = (total != null && total > 0 && indRet != null) ? indRet / total * 100 : null;
+    const cumPctRet = (total != null && total > 0 && cumWt != null) ? cumWt / total * 100 : null;
+    const pctPassVal = cumPctRet != null ? 100 - cumPctRet : null;
+    const show = entered || alwaysShow;
+    return {
+      ret: (show && indRet != null) ? Number(indRet).toFixed(1) : null,
+      cum: (show && cumWt != null) ? Number(cumWt).toFixed(1) : null,
+      pctRet: (show && pctRetInd != null) ? Number(pctRetInd).toFixed(1) : null,
+      pctPass: (show && pctPassVal != null) ? Number(pctPassVal).toFixed(1) : null,
+      entered: entered,
+    };
+  }
   const results = {
     in2: row(ret2, cum2, 'in2'),
     in1: row(ret1, cum1, 'in1'),
@@ -27578,39 +28061,55 @@ function calculateSieveNoWashSplit(d) {
     no40: row(ret40, cum40, 'no40'),
     no200: row(ret200, cum200, 'no200'),
   };
-
-  const pctPass200 = results.no200.pctPass != null ? parseFloat(results.no200.pctPass) : 0;
-  const pass200_pan = total > 0 ? Math.max(0, total - cum200) : 0;
-  const cumPctRet_at200 = total > 0 ? cum200 / total * 100 : 0;
-  const pctSandGravel = Math.min(100, Math.max(0, cumPctRet_at200)).toFixed(1);
-  const wtPass10 = total > 0 ? (total - cum10).toFixed(0) : '';
-  const pctPassWash = results.no10?.pctPass != null ? parseFloat(results.no10.pctPass) : 100;
-
+  results['2in'] = results.in2;
+  results['1in'] = results.in1;
+  results['0.375in'] = results.in38;
+  const nest = typeof getSoilSieveNest === 'function' ? getSoilSieveNest(d.soil_sieve_nest) : null;
+  const extraKeys = (nest ? [].concat(nest.split1 || [], nest.split2 || []) : []).concat(Object.keys(sieves || {}));
+  extraKeys.forEach(function (key) {
+    if (results[key]) return;
+    const cum = soilSieveEntry(sieves, key);
+    const pctPass = (total != null && total > 0 && cum != null) ? 100 - cum / total * 100 : null;
+    results[key] = {
+      ret: null,
+      cum: cum != null ? Number(cum).toFixed(1) : null,
+      pctRet: (total != null && total > 0 && cum != null) ? (cum / total * 100).toFixed(1) : null,
+      pctPass: pctPass != null ? Number(pctPass).toFixed(1) : null,
+      entered: cum != null,
+    };
+  });
+  const pctPass200 = results.no200.pctPass != null ? parseFloat(results.no200.pctPass) : null;
+  const pass200_pan = (total != null && total > 0 && cum200 != null) ? Math.max(0, total - cum200) : null;
+  const cumPctRet_at200 = (total != null && total > 0 && cum200 != null) ? cum200 / total * 100 : null;
+  const pctSandGravel = cumPctRet_at200 != null ? Math.min(100, Math.max(0, cumPctRet_at200)).toFixed(1) : '';
+  const wtPass10 = (total != null && total > 0 && cum10 != null) ? (total - cum10).toFixed(0) : '';
+  const pctPassWash = results.no10 && results.no10.pctPass != null ? parseFloat(results.no10.pctPass) : null;
+  const pctPass40 = results.no40 && results.no40.pctPass != null ? parseFloat(results.no40.pctPass) : null;
   results.pass200 = {
-    wt: pass200_pan > 0 ? pass200_pan.toFixed(1) : null,
-    pctPass: pctPass200 > 0 ? pctPass200.toFixed(1) : null,
+    wt: pass200_pan != null && pass200_pan > 0 ? pass200_pan.toFixed(1) : null,
+    pctPass: pctPass200 != null ? Number(pctPass200).toFixed(1) : null,
   };
-
+  const at = atterberg || atterbergCalc(d);
   return {
     results,
-    pass200wt: pass200_pan > 0 ? pass200_pan.toFixed(1) : null,
+    pass200wt: pass200_pan != null && pass200_pan > 0 ? pass200_pan.toFixed(1) : null,
     pctSandGravel,
-    classification: aashto(pctPass200, pctPassWash, null, null, null),
+    classification: aashto(pctPass200, pctPassWash, pctPass40, at && at.llValid ? at.ll : null, at && at.pi != null ? at.pi : null),
     totalWt: total,
     washWt: 0,
     wtPass10,
     noWashSplit: true,
+    flags,
+    blockingErrors,
   };
 }
 
 function aashto(p200, p10, p40, ll, pi) {
-  // AASHTO M145 full classification
-  // p200, p40, p10 = % passing those sieves
-  // ll = liquid limit (numeric), pi = plasticity index (numeric)
-  // If ll/pi null (NV/NP), treat as 0 for classification purposes
+  // AASHTO M145. Missing LL/PI (NT / NP / not run) must not block a group:
+  // treat as nonplastic (0) and classify from grain size.
 
-  const LL = ll  != null ? ll  : 0;
-  const PI = pi  != null ? pi  : 0;
+  const LL = ll  != null && Number.isFinite(Number(ll)) ? Number(ll)  : 0;
+  const PI = pi  != null && Number.isFinite(Number(pi)) ? Number(pi)  : 0;
   const P200 = p200 != null ? p200 : 0;
   const P40  = p40  != null ? p40  : 100;
   const P10  = p10  != null ? p10  : 100;
@@ -27668,34 +28167,28 @@ function aashto(p200, p10, p40, ll, pi) {
 // ══════════════════════════════════════════════
 // SECTION 1001 BORROW SCORING
 // ══════════════════════════════════════════════
-function scoreBorrow(calc, llVal, piVal) {
-  const metrics = buildBorrowMetrics(calc, llVal, piVal);
-
-  function check(val, min, max) {
-    if (val == null) return 'NT';
-    if (min != null && val < min) return 'FAIL';
-    if (max != null && val > max) return 'FAIL';
-    return 'PASS';
-  }
-
+function scoreBorrow(calc, llVal, piVal, snapshot) {
+  const specs = (snapshot && snapshot.borrow_types) ? snapshot.borrow_types
+    : (typeof SOIL_BORROW_SPECS !== 'undefined' ? SOIL_BORROW_SPECS : {});
+  const metrics = buildBorrowMetrics(calc, llVal, piVal, snapshot);
   const types = {};
-  for (const [key, def] of Object.entries(SOIL_BORROW_SPECS)) {
+  for (const [key, def] of Object.entries(specs)) {
     const criteria = (def.criteria || []).map(c => {
       const chk = evalBorrowCriterion(c, metrics);
       let result = null;
       if (c.metric === 'll') result = llVal != null ? parseFloat(llVal) : null;
       else if (c.metric === 'pi') result = piVal != null ? parseFloat(piVal) : null;
-      else if (c.metric === 'pass200') result = metrics.pass200;
-      else if (c.metric === 'pass1in') result = metrics.pass1in;
-      else if (c.metric === 'pass25in') result = 100;
-      else if (c.metric === 'pass3in') result = 100;
+      else if (metrics[c.metric] != null) result = metrics[c.metric];
       return { name: c.name, spec: formatBorrowSpecDisplay(c), result, chk };
     });
+    const verdict = borrowTypeVerdict({ criteria });
     types[key] = {
       label: def.label || ('Type ' + key),
       sublabel: def.sublabel || '',
       criteria,
-      passes: criteria.every(c => c.chk === 'PASS' || c.chk === 'NA' || c.chk === 'NT'),
+      passes: verdict.passes,
+      incomplete: verdict.incomplete,
+      fails: verdict.fails,
     };
   }
   return types;
@@ -27711,10 +28204,10 @@ function renderBorrowSection(calc, llVal, piVal) {
 
   // Score cards
   let cards = Object.entries(types).map(([key, t]) => `
-    <div class="borrow-card ${t.passes ? 'pass' : 'fail'}">
+    <div class="borrow-card ${t.passes ? 'pass' : (t.incomplete ? 'pending' : 'fail')}">
       <div class="bc-type">${key}</div>
       <div class="bc-label">${t.sublabel || t.label}</div>
-      <div class="bc-status">${t.passes ? '✓ PASSES' : '✗ FAILS'}</div>
+      <div class="bc-status">${t.passes ? '✓ PASSES' : (t.incomplete ? '○ INCOMPLETE' : '✗ FAILS')}</div>
     </div>`).join('');
 
   // Criteria detail table
@@ -27733,8 +28226,14 @@ function renderBorrowSection(calc, llVal, piVal) {
     let measured = '—';
     if (criName === '% Pass #200') measured = pctPass200 != null ? pctPass200.toFixed(1)+'%' : 'NT';
     if (criName === '% Pass 1"')   measured = pctPass1in != null ? pctPass1in.toFixed(1)+'%' : 'NT';
-    if (criName === '% Pass 2.5"') measured = '100%*';
-    if (criName === '% Pass 3"')   measured = '100%*';
+    if (criName === '% Pass 2.5"') measured = (function () {
+      const v = calc.results['2.5in']?.pctPass != null ? parseFloat(calc.results['2.5in'].pctPass) : null;
+      return v != null ? v.toFixed(1) + '%' : 'NT';
+    })();
+    if (criName === '% Pass 3"')   measured = (function () {
+      const v = calc.results['3in']?.pctPass != null ? parseFloat(calc.results['3in'].pctPass) : null;
+      return v != null ? v.toFixed(1) + '%' : 'NT';
+    })();
     if (criName === 'Liquid Limit') measured = llVal != null ? String(llVal) : 'NV';
     if (criName === 'Plast. Index') measured = piVal != null ? String(piVal) : 'NP';
 
@@ -27821,14 +28320,17 @@ function renderInlineBorrow(calc, llVal, piVal, types) {
   const passing = Object.entries(types).filter(([,t]) => t.passes).map(([k]) => k);
 
   const cards = Object.entries(types).map(([key, t]) => `
-    <div class="ib-card ${t.passes ? 'pass' : 'fail'}">
+    <div class="ib-card ${t.passes ? 'pass' : (t.incomplete ? 'pending' : 'fail')}">
       <div class="ibc-type">${key}</div>
-      <div class="ibc-st">${t.passes ? '✓' : '✗'}</div>
+      <div class="ibc-st">${t.passes ? '✓' : (t.incomplete ? '○' : '✗')}</div>
     </div>`).join('');
 
+  const incomplete = Object.entries(types).filter(([,t]) => t.incomplete).map(([k]) => k);
   const passLine = passing.length > 0
     ? `<div class="ib-passing ok">PASSES: Type ${passing.join(', ')}</div>`
-    : `<div class="ib-passing none">NO BORROW TYPE PASSES</div>`;
+    : (incomplete.length
+      ? `<div class="ib-passing none">INCOMPLETE: Type ${incomplete.join(', ')}</div>`
+      : `<div class="ib-passing none">NO BORROW TYPE PASSES</div>`);
 
   return `<div class="inline-borrow">
     <div class="ib-cards">${cards}</div>
@@ -27848,13 +28350,20 @@ function populateAggSieveInputs(aggType) {
   const spec = AGG_TYPES[aggType];
   const container = document.getElementById('aggSieveInputs');
   if (!spec || !container) return;
-
-  let html2 = `<table class="sieve-manual-table"><thead><tr><th>SIEVE</th><th>ACCUM. WT. RETAINED (g)</th></tr></thead><tbody>`;
+  const isFine = aggType === 'fine';
+  let html2 = '';
+  if (isFine) {
+    html2 += `<div class="manual-grid two" style="margin-bottom:12px;">
+      <div class="mf"><label>Dry mass before washing (g)</label><input type="number" step="0.1" id="agg_wash_before"></div>
+      <div class="mf"><label>Dry mass after washing (g)</label><input type="number" step="0.1" id="agg_wash_after"></div>
+    </div>`;
+  }
+  html2 += `<table class="sieve-manual-table"><thead><tr><th>SIEVE</th><th>ACCUM. WT. RETAINED (g)</th></tr></thead><tbody>`;
   for (const key of spec.sieves) {
     const label = SIEVE_LABELS[key] || key;
-    const specRange = spec.specs[key];
+    const specRange = spec.specs && spec.specs[key];
     const specStr = specRange && specRange[0] !== null ? ` <span style="color:var(--muted);font-size:9px;">(spec: ${specRange[0]}-${specRange[1]}% pass)</span>` : '';
-    html2 += `<tr><td>${label}${specStr}</td><td><input type="number" step="0.1" id="agg_${key}" placeholder="0.0"></td></tr>`;
+    html2 += `<tr><td>${label}${specStr}</td><td><input type="number" step="0.1" id="agg_${key}" placeholder="blank = NT"></td></tr>`;
   }
   html2 += `</tbody></table>`;
   container.innerHTML = html2;
@@ -27875,21 +28384,33 @@ async function generateAggregateReport() {
 
   const spec = AGG_TYPES[aggType];
 
-  const panWt = parseFloat(document.getElementById('agg_pan')?.value) || 0;
-  if (!panWt) { showToast('Enter the PAN weight (total sample weight)', 'error'); return; }
+  const panWt = parseSieveEntry(document.getElementById('agg_pan')?.value);
+  if (panWt == null) { showToast('Enter the PAN weight (total sample weight)', 'error'); return; }
 
   const sieveData = { pan_weight: panWt };
   for (const key of spec.sieves) {
-    const val = parseFloat(document.getElementById('agg_' + key)?.value) || 0;
-    sieveData[key] = val;
+    const val = parseSieveEntry(document.getElementById('agg_' + key)?.value);
+    if (val != null) sieveData[key] = val;
   }
+  const washBefore = parseSieveEntry(document.getElementById('agg_wash_before')?.value);
+  const washAfter = parseSieveEntry(document.getElementById('agg_wash_after')?.value);
+  if (washBefore != null) sieveData.wash_before = washBefore;
+  if (washAfter != null) sieveData.wash_after = washAfter;
 
-  let calc = calculateAggregate(sieveData, aggType);
+  if (currentSample.status === 'complete') {
+    if (!confirmRetakeSpecSnapshot()) return;
+  }
+  const snap = takeSpecSnapshot('aggregate', currentSample, { agg_type: aggType, sieve_data: sieveData });
+  let calc = calculateAggregate(sieveData, aggType, snap);
   if (!calc) { showToast('Calculation error', 'error'); return; }
+  if (calc.blockingErrors && calc.blockingErrors.length) {
+    showToast(calc.blockingErrors[0], 'error');
+    return;
+  }
 
   const labData = {
     status: 'complete',
-    lab_data: { agg_type: aggType, sieve_data: sieveData, calculated: calc },
+    lab_data: { agg_type: aggType, sieve_data: sieveData, calculated: calc, spec_snapshot: snap },
     reported_by:   v('l_reported_by'),
     reviewed_by:   v('l_reviewed_by'),
     qa_supervisor: v('l_qa_sup'),
@@ -27898,7 +28419,7 @@ async function generateAggregateReport() {
     date_received: v('l_date_received'),
     date_tested:   v('l_date_tested'),
     date_reported: v('l_date_reported'),
-    conforms: calc.allPass ? 'yes' : 'no',
+    conforms: aggCalcVerdict(calc),
     lab_remarks: v('l_remarks'),
   };
 
@@ -27908,7 +28429,7 @@ async function generateAggregateReport() {
     if (!saved) return;
     savedSample = saved;
     slDirtySections = new Set();
-    const freshCalc = calculateAggregate((saved.lab_data && saved.lab_data.sieve_data) || sieveData, (saved.lab_data && saved.lab_data.agg_type) || aggType);
+    const freshCalc = calculateAggregate((saved.lab_data && saved.lab_data.sieve_data) || sieveData, (saved.lab_data && saved.lab_data.agg_type) || aggType, (saved.lab_data && saved.lab_data.spec_snapshot) || snap);
     if (freshCalc) calc = freshCalc;
   } else {
     await dbWrite('samples', 'update', labData, currentSample.id);
@@ -27973,11 +28494,20 @@ function ddRptApproval(conforms, remarksHtml, extraRightHtml, opts) {
   opts = opts || {};
   const rejectNote = opts.rejectNote || '';
   const reasonNote = opts.reasonNote || '';
+  const state = conforms === true || conforms === 'yes' ? 'yes'
+    : (conforms === false || conforms === 'no' ? 'no' : 'pending');
+  const box = state === 'yes' ? 'approved' : (state === 'no' ? 'rejected' : 'pending');
+  const main = state === 'yes'
+    ? 'This sample DOES<br>conform with the requirements of the<br>specifications.'
+    : (state === 'no'
+      ? 'This sample DOES NOT<br>conform with the requirements of the<br>specifications.'
+      : 'This sample is NOT JUDGED<br>against the requirements of the<br>specifications.');
+  const sub = state === 'yes' ? 'APPROVED' : (state === 'no' ? 'REJECTED' : 'NOT JUDGED');
   return `<div class="lb44-approval dd-rpt-approval">
     <div class="approval-left">
-      <div class="approval-box ${conforms ? 'approved' : 'rejected'}">
-        <div class="ab-main">This sample ${conforms ? 'DOES' : 'DOES NOT'}<br>conform with the requirements of the<br>specifications.</div>
-        <div class="ab-sub">Material represented by this sample has been<br><strong>${conforms ? 'APPROVED' : 'REJECTED'}</strong> for use.</div>
+      <div class="approval-box ${box}">
+        <div class="ab-main">${main}</div>
+        <div class="ab-sub">Material represented by this sample has been<br><strong>${sub}</strong> for use.</div>
         ${rejectNote ? `<div class="ab-note" style="font-size:7pt;margin-top:5px;color:#991b1b;line-height:1.35;">${rejectNote}</div>` : ''}
         ${reasonNote && !rejectNote ? `<div class="ab-note" style="font-size:7pt;margin-top:5px;color:#555;">${reasonNote}</div>` : ''}
       </div>
@@ -28254,20 +28784,34 @@ async function renderAggregateReport(sample, calc) {
     return fallback == null ? '—' : r18Esc(fallback);
   };
   const row = (label, value, fallback) => `<div class="car-row"><span>${label}</span><b>${show(value, fallback)}</b></div>`;
-  const specText = (r) => (r.specMin == null ? '—' : r18Esc(r.specMin + ' – ' + r.specMax));
-  const sieveRows = calc.results.map(r => `
-    <tr>
+  const specText = (r) => (r.specMin == null && r.specMax == null ? '—' : r18Esc(r.specMin + ' – ' + r.specMax));
+  const sieveRows = calc.results.map(r => {
+    const st = r.status || (r.passes ? 'PASS' : 'FAIL');
+    const cls = st === 'PASS' ? 'pass' : (st === 'FAIL' ? 'fail' : '');
+    const pct = r.pctPass === 'NT' || r.pctPass == null || r.pctPass === '' ? 'NT' : r18Esc(r.pctPass) + '%';
+    const icon = st === 'PASS' ? carIcon('check') : (st === 'FAIL' ? carIcon('x') : '');
+    return `<tr>
       <td>${r18Esc(r.label)}</td>
       <td>${r18Esc(r.accumRt)}</td>
-      <td class="car-pass-pct">${r18Esc(r.pctPass)}%</td>
+      <td class="car-pass-pct">${pct}</td>
       <td>${specText(r)}</td>
-      <td class="car-status ${r.passes ? 'pass' : 'fail'}">${carIcon(r.passes ? 'check' : 'x')} ${r.passes ? 'PASS' : 'FAIL'}</td>
-    </tr>`).join('');
+      <td class="car-status ${cls}">${icon} ${st}</td>
+    </tr>`;
+  }).join('');
   const lockup = (document.querySelector('.r18-side-logo') || document.querySelector('.r18-header-logo') || {}).src || '';
   const dateRpt = sample.date_reported || new Date().toISOString().slice(0, 10);
-  const reject = calc.allPass ? '' : `<div class="car-reject">${carIcon('x').replace('car-ico', 'car-ico car-x')}
+  const verdict = calc.verdict || aggCalcVerdict(calc);
+  const reject = verdict === 'no' ? `<div class="car-reject">${carIcon('x').replace('car-ico', 'car-ico car-x')}
       <div><strong>This sample DOES NOT conform with the requirements of the specifications.</strong>
-      <p>Material represented by this sample has been REJECTED for use.</p></div></div>`;
+      <p>Material represented by this sample has been REJECTED for use.</p></div></div>`
+    : (verdict === 'pending' ? `<div class="car-reject" style="border-color:#64748b;background:#f8fafc;color:#334155;">
+      <div><strong>This sample is NOT JUDGED against the requirements of the specifications.</strong>
+      <p>Blank sieves or empty spec limits are NT — complete the nest or fill spec limits.</p></div></div>` : '');
+  const title = calc.isFine ? 'FINE AGGREGATE REPORT' : 'COARSE AGGREGATE REPORT';
+  const fmBlock = calc.isFine ? `<div class="car-chips" style="margin-top:8px;">
+      <div class="car-chip">${carIcon('flask')} <span>Fineness modulus: <b>${calc.fm != null ? calc.fm : '—'}</b></span></div>
+      <div class="car-chip">${carIcon('flask')} <span>Finer than #200 by wash: <b>${calc.washPct != null ? calc.washPct.toFixed(1) + '%' : '—'}</b></span></div>
+    </div>` : '';
   const reportHTML = `<div class="dd-rpt car-rpt" data-form="LB-67">
     <header class="car-banner">
       ${lockup ? `<img class="car-lockup" alt="DelDOT" src="${lockup}">` : ''}
@@ -28277,7 +28821,7 @@ async function renderAggregateReport(sample, calc) {
     <div class="car-title">
       ${carIcon('cubes').replace('width="16" height="16"', 'width="36" height="36"').replace('class="car-ico"', 'class="car-mark"')}
       <div>
-        <h1>COARSE AGGREGATE REPORT</h1>
+        <h1>${title}</h1>
         <div class="car-sub">DELAWARE DEPARTMENT OF TRANSPORTATION | MATERIALS AND RESEARCH LABORATORY</div>
       </div>
       <div class="car-meta">
@@ -28323,8 +28867,9 @@ async function renderAggregateReport(sample, calc) {
         <thead><tr><th>SIEVE</th><th>ACCUM. RT. WT. (g)</th><th>% PASSING</th><th>SPECIFICATION</th><th>STATUS</th></tr></thead>
         <tbody>${sieveRows}</tbody>
       </table>
+      ${fmBlock}
     </section>
-    <div class="car-split${calc.allPass ? ' pass' : ''}">
+    <div class="car-split${verdict === 'yes' ? ' pass' : ''}">
       ${reject}
       <section class="car-card">
         <div class="car-remarks-head">${carIcon('chat')} REMARKS</div>
@@ -28336,7 +28881,7 @@ async function renderAggregateReport(sample, calc) {
     </div>
     ${r18ComplianceBlock(r18SoilLabReporter(sample), { coarse: true, report: 'car', record: sample })}
     <div class="car-sigs"><div><i></i><b>SOILS SUPERVISOR</b></div><div><i></i><b>GEOTECHNICAL ENGINEER</b></div></div>
-    <div class="car-foot"><span>AASHTO T-11 / T-27 • Section ${r18Esc(section)}</span>${typeof ltThisQrHtml === 'function' ? ltThisQrHtml('lab', sample.id) : ''}<span>Generated: ${ddRptGenerated()}</span></div>
+    <div class="car-foot"><span>AASHTO T-11 / T-27 • Section ${r18Esc(section)} · ${r18Esc(specSnapshotNoteHtml(lab))}</span>${typeof ltThisQrHtml === 'function' ? ltThisQrHtml('lab', sample.id) : ''}<span>Generated: ${ddRptGenerated()}</span></div>
   </div>`;
   if (out) out.innerHTML = reportHTML;
 }
@@ -29062,15 +29607,15 @@ const DEFAULT_AGG_TYPES = {
     label: 'Size #1',
     source_chart_material: '#3',
     section: '1004',
-    sieves: ['4in','3.5in','2.5in','2in','1.5in'],
-    specs:  { '4in':[100,100],'3.5in':[90,100],'2.5in':[35,70],'2in':[0,15],'1.5in':[0,5] }
+    sieves: ['4in','3.5in','2.5in','1.5in','0.75in'],
+    specs:  { '4in':[100,100],'3.5in':[90,100],'2.5in':[25,60],'1.5in':[0,15],'0.75in':[0,5] }
   },
   '2': {
     label: 'Size #2',
     source_chart_material: '#3',
     section: '1004',
-    sieves: ['3.5in','2.5in','2in','1.5in','0.5in'],
-    specs:  { '3.5in':[100,100],'2.5in':[90,100],'2in':[35,70],'1.5in':[0,15],'0.5in':[0,5] }
+    sieves: ['3in','2.5in','2in','1.5in','0.75in'],
+    specs:  { '3in':[100,100],'2.5in':[90,100],'2in':[35,70],'1.5in':[0,15],'0.75in':[0,5] }
   },
   '3': {
     label: 'Size #3',
@@ -29090,8 +29635,8 @@ const DEFAULT_AGG_TYPES = {
     label: 'Size #67',
     source_chart_material: '#57',
     section: '1004',
-    sieves: ['1in','0.75in','0.5in','no4','no8','no200'],
-    specs:  { '1in':[100,100],'0.75in':[90,100],'0.5in':[20,55],'no4':[0,10],'no8':[0,5],'no200':[0,2] }
+    sieves: ['1in','0.75in','0.375in','no4','no8','no200'],
+    specs:  { '1in':[100,100],'0.75in':[90,100],'0.375in':[20,55],'no4':[0,10],'no8':[0,5],'no200':[0,2] }
   },
   '8': {
     label: 'Size #8',
@@ -29100,6 +29645,7 @@ const DEFAULT_AGG_TYPES = {
     sieves: ['0.5in','0.375in','no4','no8','no16','no200'],
     specs:  { '0.5in':[100,100],'0.375in':[85,100],'no4':[10,30],'no8':[0,10],'no16':[0,5],'no200':[0,2] }
   },
+  // Mod #8 follows a South District special provision — leave the nest/limits as-is.
   'mod8': {
     label: 'Mod #8',
     source_chart_material: '#8',
@@ -29135,6 +29681,13 @@ const DEFAULT_AGG_TYPES = {
     sieves: ['1.5in','0.75in','no4','no100'],
     specs:  { '1.5in':[100,100],'0.75in':[50,95],'no4':[20,60],'no100':[2,20] }
   },
+  'fine': {
+    label: 'Fine aggregate, T 27/T 11',
+    source_chart_material: 'Fine',
+    section: '1004',
+    sieves: ['0.375in','no4','no8','no16','no30','no50','no100','no200'],
+    specs:  {}
+  },
   'cbf': {
     label: 'Channel Bed Fill (Heavy)',
     source_chart_material: 'CBF',
@@ -29160,9 +29713,9 @@ const DEFAULT_AGG_TYPES = {
 
 // Human-readable sieve labels
 const SIEVE_LABELS = {
-  '5in':'5"','4in':'4"','3.5in':'3½"','2.5in':'2½"','2in':'2"',
+  '5in':'5"','4in':'4"','3.5in':'3½"','3in':'3"','2.5in':'2½"','2in':'2"',
   '1.5in':'1½"','1in':'1"','0.75in':'¾"','0.5in':'½"','0.375in':'⅜"',
-  'no4':'#4','no8':'#8','no10':'#10','no16':'#16','no100':'#100','no200':'#200'
+  'no4':'#4','no8':'#8','no10':'#10','no16':'#16','no30':'#30','no50':'#50','no100':'#100','no200':'#200'
 };
 
 const SOIL_SIEVE_FIELD_IDS = {
@@ -29190,12 +29743,11 @@ const DEFAULT_SOIL_BORROW_SPECS = {
     ]
   },
   C: {
+    // Type C is sieve-only (no LL/PL/PI). Blank Atterberg is NA, not incomplete.
     label: 'Type C', sublabel: 'Backfill',
     criteria: [
       { name: '% Pass #200', metric: 'pass200', min: null, max: 25 },
       { name: '% Pass 1"', metric: 'pass1in', min: 85, max: 100 },
-      { name: 'Liquid Limit', metric: 'll', min: null, max: 40 },
-      { name: 'Plast. Index', metric: 'pi', min: null, max: 8 },
     ]
   },
   D: {
@@ -29245,6 +29797,7 @@ function labSpecClone(obj) { return JSON.parse(JSON.stringify(obj)); }
 
 function getDefaultLabSpecBundle() {
   return {
+    edition: '',
     aggTypes: labSpecClone(DEFAULT_AGG_TYPES),
     soilBorrowSpecs: labSpecClone(DEFAULT_SOIL_BORROW_SPECS),
     soilSieveNests: labSpecClone(DEFAULT_SOIL_SIEVE_NESTS),
@@ -29253,14 +29806,32 @@ function getDefaultLabSpecBundle() {
 
 function applyLabSpecBundle(bundle) {
   const base = getDefaultLabSpecBundle();
+  _labSpecEdition = (bundle && bundle.edition) || '';
   AGG_TYPES = bundle?.aggTypes || base.aggTypes;
   SOIL_BORROW_SPECS = bundle?.soilBorrowSpecs || base.soilBorrowSpecs;
   SOIL_SIEVE_NESTS = bundle?.soilSieveNests || base.soilSieveNests;
   Object.entries(base.soilSieveNests).forEach(([k, v]) => {
     if (!SOIL_SIEVE_NESTS[k]) SOIL_SIEVE_NESTS[k] = labSpecClone(v);
   });
+  Object.entries(base.aggTypes).forEach(([k, v]) => {
+    if (!AGG_TYPES[k]) AGG_TYPES[k] = labSpecClone(v);
+  });
+  Object.entries(base.soilBorrowSpecs).forEach(([k, def]) => {
+    if (!SOIL_BORROW_SPECS[k]) SOIL_BORROW_SPECS[k] = labSpecClone(def);
+    if (!borrowSpecRequiresAtterberg(def) && SOIL_BORROW_SPECS[k] && Array.isArray(SOIL_BORROW_SPECS[k].criteria)) {
+      SOIL_BORROW_SPECS[k].criteria = SOIL_BORROW_SPECS[k].criteria.filter(c => !isAtterbergBorrowMetric(c.metric));
+    }
+  });
+  const stored67 = AGG_TYPES['67'];
+  if (stored67 && Array.isArray(stored67.sieves) && stored67.sieves.indexOf('0.5in') >= 0 && stored67.sieves.indexOf('0.375in') < 0) {
+    AGG_TYPES['1'] = labSpecClone(base.aggTypes['1']);
+    AGG_TYPES['2'] = labSpecClone(base.aggTypes['2']);
+    AGG_TYPES['67'] = labSpecClone(base.aggTypes['67']);
+  }
   refreshAggTypeDropdowns();
   if (typeof slRenderSoilSieveTable === 'function') slRenderSoilSieveTable(getActiveSoilSieveNestId());
+  const edEl = document.getElementById('spec_edition');
+  if (edEl) edEl.value = _labSpecEdition;
 }
 
 function loadLabSpecConfig() {
@@ -29275,7 +29846,10 @@ function loadLabSpecConfig() {
 }
 
 function saveLabSpecConfigLocal() {
+  const edEl = document.getElementById('spec_edition');
+  if (edEl) _labSpecEdition = edEl.value.trim();
   const bundle = {
+    edition: _labSpecEdition || '',
     aggTypes: AGG_TYPES,
     soilBorrowSpecs: SOIL_BORROW_SPECS,
     soilSieveNests: SOIL_SIEVE_NESTS,
@@ -29377,7 +29951,7 @@ function slRenderSoilSieveTable(nestId) {
   const row = (key) => {
     const fid = soilSieveFieldId(key);
     const label = SIEVE_LABELS[key] || key;
-    return `<tr><td>${label}</td><td><input type="number" step="0.1" id="${fid}" placeholder="0.0"></td></tr>`;
+    return `<tr><td>${label}</td><td><input type="number" step="0.1" id="${fid}" oninput="slUpdateSoilSieveLive()"></td></tr>`;
   };
   let html = (nest.split1 || []).map(row).join('');
   if (!nest.noWashSplit) {
@@ -29385,6 +29959,20 @@ function slRenderSoilSieveTable(nestId) {
     html += (nest.split2 || []).map(row).join('');
   }
   tbody.innerHTML = html;
+  ['sl_total_wt', 'sl_wash_wt'].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el && !el.dataset.liveWired) {
+      el.addEventListener('input', slUpdateSoilSieveLive);
+      el.dataset.liveWired = '1';
+    }
+  });
+}
+
+function slUpdateSoilSieveLive() {
+  if (!slCurrentSample || slCurrentSample.test_category === 'aggregate') return;
+  const lab = slCollectSoilLab();
+  const calc = calculateSieve(lab, lab.soil_sieve_nest, atterbergCalc(lab));
+  slShowCalcFlags((calc && calc.blockingErrors) || []);
 }
 
 function slOnSoilNestChange() {
@@ -29415,25 +30003,55 @@ function formatBorrowSpecDisplay(c) {
   return '—';
 }
 
-function buildBorrowMetrics(calc, llVal, piVal) {
-  const pctPass200 = calc.results.no200?.pctPass != null ? parseFloat(calc.results.no200.pctPass) : null;
-  const pctPass1in = calc.results.in1?.pctPass != null ? parseFloat(calc.results.in1.pctPass) : 100;
-  const pctPass2in = calc.results.in2?.pctPass != null ? parseFloat(calc.results.in2.pctPass) : 100;
+function buildBorrowMetrics(calc, llVal, piVal, snapshot) {
+  calc = calc || { results: {} };
+  const r = calc.results || {};
+  function pct(row) {
+    if (!row || row.pctPass == null || row.pctPass === '') return null;
+    const n = parseFloat(row.pctPass);
+    return Number.isFinite(n) ? n : null;
+  }
+  function fromKey(key, alias) {
+    return pct(r[key]) != null ? pct(r[key]) : pct(r[alias]);
+  }
   return {
-    pass200: pctPass200,
-    pass25in: 100,
-    pass3in: 100,
-    pass1in: pctPass1in,
-    pass2in: pctPass2in,
+    pass200: fromKey('no200'),
+    pass25in: fromKey('2.5in') != null ? fromKey('2.5in') : fromKey('in25'),
+    pass3in: fromKey('3in') != null ? fromKey('3in') : fromKey('in3'),
+    pass1in: fromKey('1in', 'in1'),
+    pass2in: fromKey('2in', 'in2'),
     ll: llVal != null ? parseFloat(llVal) : null,
     pi: piVal != null ? parseFloat(piVal) : null,
   };
 }
 
+function isAtterbergBorrowMetric(m) {
+  return m === 'll' || m === 'pl' || m === 'pi';
+}
+
+function borrowCriterionHasLimits(c) {
+  if (!c) return false;
+  if (c.fixed === 'NA') return false;
+  if (c.fixed) return true;
+  return c.min != null || c.max != null;
+}
+
+function borrowSpecRequiresAtterberg(def) {
+  return ((def && def.criteria) || []).some(c =>
+    isAtterbergBorrowMetric(c.metric) && borrowCriterionHasLimits(c)
+  );
+}
+
 function evalBorrowCriterion(c, metrics) {
+  if (c.fixed === 'NA') return 'NA';
   if (c.fixed) return c.fixed;
   const val = metrics[c.metric];
-  if (val == null) return 'NT';
+  if (val == null) {
+    // Skipped LL/PL/PI is NA on every borrow type (A–F): they did not run the
+    // limit, so it does not fail or incomplete the type. Sieve still decides.
+    if (isAtterbergBorrowMetric(c.metric)) return 'NA';
+    return borrowCriterionHasLimits(c) ? 'NT' : 'NA';
+  }
   if (c.min != null && val < c.min) return 'FAIL';
   if (c.max != null && val > c.max) return 'FAIL';
   return 'PASS';
@@ -29444,6 +30062,8 @@ function openSlSpecMgmt() {
   _specMgmtSoilKey = Object.keys(SOIL_BORROW_SPECS)[0] || 'A';
   _specMgmtNestKey = Object.keys(SOIL_SIEVE_NESTS)[0] || 'deldot_two_split';
   document.getElementById('slSpecMgmtOverlay')?.classList.add('open');
+  const edEl = document.getElementById('spec_edition');
+  if (edEl) edEl.value = _labSpecEdition || '';
   specMgmtRender();
 }
 
@@ -29680,84 +30300,151 @@ function specMgmtRender() {
 }
 
 // ── AGGREGATE SIEVE CALCULATION
-function calculateAggregate(sieveData, aggType) {
-  const spec = AGG_TYPES[aggType];
+function calculateAggregate(sieveData, aggType, snapshot) {
+  const spec = resolveAggTypeSpec(aggType, snapshot);
   if (!spec) return null;
-  
-  const total = parseFloat(sieveData.pan_weight) || 0; // PAN = total sample weight
+  sieveData = sieveData || {};
+  const isFine = aggType === 'fine' || /fine aggregate/i.test(spec.label || '');
+  const flags = [];
+  const blockingErrors = [];
+  const before = parseSieveEntry(sieveData.wash_before != null ? sieveData.wash_before : sieveData.dry_before);
+  const after = parseSieveEntry(sieveData.wash_after != null ? sieveData.wash_after : sieveData.dry_after);
+  const panCatch = parseSieveEntry(sieveData.pan);
+  let total = parseSieveEntry(sieveData.pan_weight);
+  if (isFine && before != null) total = before;
+  const denom = (total != null && total > 0) ? total : null;
+  const keys = spec.sieves || [];
+  let prevAccum = null;
+  keys.forEach(function (key) {
+    const accumRt = parseSieveEntry(sieveData[key]);
+    if (accumRt == null) return;
+    if (prevAccum != null && accumRt + 1e-9 < prevAccum) {
+      const msg = ((typeof SIEVE_LABELS !== 'undefined' && SIEVE_LABELS[key]) || key) + ' retained is less than the sieve above';
+      flags.push({ key, message: msg, blocking: true });
+      blockingErrors.push(msg);
+    }
+    if (denom != null && accumRt > denom + 1e-9) {
+      const msg = ((typeof SIEVE_LABELS !== 'undefined' && SIEVE_LABELS[key]) || key) + ' retained exceeds total sample weight';
+      flags.push({ key, message: msg, blocking: true });
+      blockingErrors.push(msg);
+    }
+    prevAccum = accumRt;
+  });
+  let washPct = null;
+  let fm = null;
+  let sievingLossPct = null;
+  if (isFine && before != null && before > 0 && after != null) {
+    washPct = roundHalfUp((before - after) / before * 100, 1);
+  }
+  if (isFine && after != null && after > 0) {
+    let lastCum = null;
+    keys.forEach(function (key) {
+      const v = parseSieveEntry(sieveData[key]);
+      if (v != null) lastCum = v;
+    });
+    const sum = (lastCum != null ? lastCum : 0) + (panCatch != null ? panCatch : 0);
+    sievingLossPct = (after - sum) / after * 100;
+    if (Math.abs(sievingLossPct) > 0.3) {
+      flags.push({
+        key: 'sieving_loss',
+        message: 'Sieving loss ' + roundHalfUp(sievingLossPct, 2) + '% exceeds 0.3% (T 27)',
+        blocking: false,
+      });
+    }
+  }
   const results = [];
-  
-  for (const key of spec.sieves) {
-    const accumRt = parseFloat(sieveData[key]) || 0;
-    const pctPass = total > 0 ? Math.round((total - accumRt) / total * 100) : 100;
-    const specRange = spec.specs[key] || [null, null];
-    const passes = specRange[0] === null ? true :
-      (pctPass >= specRange[0] && pctPass <= specRange[1]);
-    
+  for (const key of keys) {
+    const accumRt = parseSieveEntry(sieveData[key]);
+    const specRange = (spec.specs || {})[key] || [null, null];
+    let pctExact = null;
+    if (accumRt != null && denom != null) pctExact = (denom - accumRt) / denom * 100;
+    const pctReported = reportPctPass(pctExact, key);
+    const status = aggStatusFromSpec(pctReported, specRange[0], specRange[1]);
+    const prec = sieveReportPrecision(key);
     results.push({
       key,
-      label: SIEVE_LABELS[key] || key,
-      accumRt: accumRt > 0 ? accumRt.toFixed(1) : '0.0',
-      pctPass: pctPass.toFixed(0),
+      label: (typeof SIEVE_LABELS !== 'undefined' && SIEVE_LABELS[key]) || key,
+      accumRt: accumRt != null ? Number(accumRt).toFixed(1) : '',
+      pctPass: pctReported == null ? 'NT' : (prec === 1 ? Number(pctReported).toFixed(1) : String(roundHalfUp(pctReported, 0))),
+      pctPassExact: pctExact,
       specMin: specRange[0],
       specMax: specRange[1],
-      specStr: specRange[0] === null ? '—' : specRange[0]+'-'+specRange[1],
-      passes
+      specStr: (specRange[0] == null && specRange[1] == null) ? '—' : (specRange[0] + '-' + specRange[1]),
+      passes: status === 'PASS',
+      status,
     });
   }
-  
-  const allPass = results.every(r => r.passes);
-  return { results, total, allPass };
+  if (isFine && denom != null) {
+    const fmKeys = ['no4', 'no8', 'no16', 'no30', 'no50', 'no100'];
+    let sumCumRetPct = 0;
+    let ok = true;
+    fmKeys.forEach(function (k) {
+      const accum = parseSieveEntry(sieveData[k]);
+      if (accum == null) { ok = false; return; }
+      sumCumRetPct += (accum / denom) * 100;
+    });
+    if (ok) fm = roundHalfUp(sumCumRetPct / 100, 2);
+  }
+  const out = { results, total: denom || 0, flags, blockingErrors, fm, washPct, sievingLossPct, isFine };
+  out.verdict = aggCalcVerdict(out);
+  out.allPass = out.verdict === 'yes';
+  return out;
 }
 
 // ══════════════════════════════════════════════
 // AUTO PASS/FAIL FROM MATERIAL TYPE
 // ══════════════════════════════════════════════
 function parseBorrowTypes(materialType) {
-  // Extract borrow type letters from material type field
-  // Examples: "209C" → ['C'], "209A,C,F" → ['A','C','F'], "ACF" → ['A','C','F']
-  // "209C" → C, "Type A" → A, "A,C" → A,C, "AC" → A,C
   if (!materialType) return [];
-  const upper = materialType.toUpperCase();
-  // Extract all standalone A,B,C,D,F letters
-  const matches = upper.match(/[ABCDF]/g);
-  if (!matches) return [];
-  // Deduplicate
-  return [...new Set(matches)];
+  const raw = String(materialType);
+  const found = [];
+  function add(ch) {
+    const u = String(ch).toUpperCase();
+    if (u >= 'A' && u <= 'F' && found.indexOf(u) < 0) found.push(u);
+  }
+  let m;
+  const typeRe = /\b(?:borrow\s+)?type\s+([A-Fa-f])\b/g;
+  while ((m = typeRe.exec(raw))) add(m[1]);
+  const specRe = /\b\d+[A-Za-z0-9-]*([A-Fa-f])\b/g;
+  while ((m = specRe.exec(raw))) add(m[1]);
+  const standRe = /(^|[,\/\s])([A-Fa-f])(?=$|[,\/\s])/g;
+  while ((m = standRe.exec(raw))) add(m[2]);
+  return found;
 }
 
 function autoConforms(materialType, borrowScoreTypes) {
-  // borrowScoreTypes = result of scoreBorrow()
-  // Returns approval when ANY required borrow type passes (partial approval allowed).
   const required = parseBorrowTypes(materialType);
   if (!required.length) {
     return {
-      conforms: null, required: [], passing: [], failing: [], approved: [], rejected: [],
+      conforms: 'pending', required: [], passing: [], failing: [], approved: [], rejected: [], incomplete: [],
       reason: 'Material type not recognized as borrow spec', rejectNote: '',
     };
   }
-  const passing = Object.entries(borrowScoreTypes)
-    .filter(([, t]) => t.passes).map(([k]) => k);
-
-  const approved = required.filter(r => passing.includes(r));
-  const rejected = required.filter(r => !passing.includes(r));
-
-  // Approve if at least one required borrow type passes
-  const conforms = approved.length > 0;
-
+  const passing = [];
+  const incomplete = [];
+  const rejected = [];
+  required.forEach(function (r) {
+    const t = borrowScoreTypes && borrowScoreTypes[r];
+    if (!t) { incomplete.push(r); return; }
+    if (t.passes) passing.push(r);
+    else if (t.fails) rejected.push(r);
+    else incomplete.push(r);
+  });
+  let conforms = 'pending';
+  if (required.length && required.every(function (r) { return passing.indexOf(r) >= 0; })) conforms = 'yes';
+  else if (rejected.length) conforms = 'no';
   let reason = '';
   let rejectNote = '';
-  if (conforms) {
-    reason = 'Approved for Type ' + approved.join(', ');
-    if (rejected.length) {
-      rejectNote = 'Type ' + rejected.join(', ') + ' does not meet specifications';
-    }
-  } else {
+  if (conforms === 'yes') {
+    reason = 'Approved for Type ' + passing.join(', ');
+  } else if (conforms === 'no') {
     reason = 'Fails Type ' + rejected.join(', ') + ' requirements';
+    rejectNote = 'Type ' + rejected.join(', ') + ' does not meet specifications';
+  } else {
+    reason = 'Not judged — missing criteria for Type ' + incomplete.join(', ');
   }
-
   return {
-    conforms, required, passing, failing: rejected, approved, rejected, reason, rejectNote,
+    conforms, required, passing, failing: rejected, approved: passing, rejected, incomplete, reason, rejectNote,
   };
 }
 
@@ -29776,19 +30463,16 @@ async function renderLB44(sample, labData, calc) {
   const pl  = labData.plastic_limit  || {};
   const org = labData.organic        || {};
 
-  // LL math
-  const llWetSoil=parseFloat(ll.wt_wet_soil_bottle)||0, llDryBotl=parseFloat(ll.wt_dry_bottle)||0, llBotl=parseFloat(ll.wt_bottle)||0;
-  const llDry=llDryBotl&&llBotl?(llDryBotl-llBotl).toFixed(1):'';
-  const llWater=llWetSoil&&llDryBotl?(llWetSoil-llDryBotl).toFixed(1):'';
-  const llPct=llDry&&llWater?((parseFloat(llWater)/parseFloat(llDry))*100).toFixed(1):'';
-
-  // PL math
-  const plWetSoil=parseFloat(pl.wt_wet_soil_bottle)||0, plDryBotl=parseFloat(pl.wt_dry_bottle)||0, plBotl=parseFloat(pl.wt_bottle)||0;
-  const plDry=plDryBotl&&plBotl?(plDryBotl-plBotl).toFixed(1):'';
-  const plWater=plWetSoil&&plDryBotl?(plWetSoil-plDryBotl).toFixed(1):'';
-  const plPct=plDry&&plWater?((parseFloat(plWater)/parseFloat(plDry))*100).toFixed(1):'';
-  const piPct=(llPct&&plPct)?(parseFloat(llPct)-parseFloat(plPct)).toFixed(1):'';
-  const llD=llPct?llPct:'NV', plD=plPct?plPct:'NP', piD=piPct?piPct:'NP';
+  const at = atterbergCalc(labData);
+  const llDry = at.llDry != null ? Number(at.llDry).toFixed(1) : '';
+  const llWater = at.llWater != null ? Number(at.llWater).toFixed(1) : '';
+  const llPct = at.llRaw != null ? Number(at.llRaw).toFixed(1) : '';
+  const plDry = at.plDry != null ? Number(at.plDry).toFixed(1) : '';
+  const plWater = at.plWater != null ? Number(at.plWater).toFixed(1) : '';
+  const plPct = at.plRaw != null ? Number(at.plRaw).toFixed(1) : '';
+  const llD = at.llDisplay || '';
+  const plD = at.plDisplay || 'NT';
+  const piD = at.piDisplay || 'NT';
 
   // Organic math (T-267 Loss on Ignition)
   // Row mapping: wt_wet_soil_bottle = Pre-ignition (Dish+Dry Soil)
@@ -29803,13 +30487,13 @@ async function renderLB44(sample, labData, calc) {
   const orgPct     = orgPre&&orgPost&&orgDish&&(orgPre-orgDish)>0
     ? ((orgPre-orgPost)/(orgPre-orgDish)*100).toFixed(2) : '';
 
-  // Auto-determine pass/fail from material type
-  const llScoreVal = llPct ? parseFloat(llPct) : null;
-  const piScoreVal = piPct ? parseFloat(piPct) : null;
-  const borrowTypes = scoreBorrow(calc, llScoreVal, piScoreVal);
+  // Auto-determine pass/fail from material type (snapshot when present)
+  const llScoreVal = at.llValid ? at.ll : null;
+  const piScoreVal = at.pi;
+  const snap = labData.spec_snapshot || null;
+  const borrowTypes = scoreBorrow(calc, llScoreVal, piScoreVal, snap);
   const conformsResult = autoConforms(sample.material_type, borrowTypes);
-  const conforms = conformsResult.conforms !== false; // null = unknown = show as pass
-  const approvalHtml = ddRptApproval(conforms, fv(sample.lab_remarks), `
+  const approvalHtml = ddRptApproval(conformsResult.conforms, fv(sample.lab_remarks), `
         <div class="r-lbl">GEOTECHNICAL ENGINEER:</div><div class="r-val">${fv(sample.geo_engineer)}</div>`, {
     rejectNote: conformsResult.rejectNote || '',
     reasonNote: (!conformsResult.rejectNote && conformsResult.reason) ? conformsResult.reason : '',
@@ -29878,7 +30562,7 @@ async function renderLB44(sample, labData, calc) {
         <div class="test-row" style="grid-template-columns:150px repeat(3,1fr);"><div class="row-lbl">WT. OF DRY SOIL:</div><div class="row-val">${llDry}</div><div class="row-val">${plDry}</div><div class="row-val">${orgDrySoil}</div></div>
         <div class="test-row" style="grid-template-columns:150px repeat(3,1fr);"><div class="row-lbl">PERCENT OF WATER / LOSS:</div><div class="row-val">${llPct?llPct+'%':''}</div><div class="row-val">${plPct?plPct+'%':''}</div><div class="row-val result">${orgPct?orgPct+'%':''}</div></div>
         <div class="test-row" style="grid-template-columns:150px repeat(3,1fr);"><div class="row-lbl">BLOWS FOR CLOSURE:</div><div class="row-val">${fn(ll.blows)}</div><div class="row-val"></div><div class="row-val"></div></div>
-        <div class="test-row" style="grid-template-columns:150px repeat(3,1fr);"><div class="row-lbl">CORRECTED LIQUID LIMIT %:</div><div class="row-val result">${llD!=='NV'?llD:''}</div><div class="row-val"></div><div class="row-val"></div></div>
+        <div class="test-row" style="grid-template-columns:150px repeat(3,1fr);"><div class="row-lbl">LIQUID LIMIT (T-89 B) %:</div><div class="row-val result">${llD}</div><div class="row-val"></div><div class="row-val"></div></div>
         ${washSampleRowHtml}
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;font-size:8pt;background:#f0f4f8;border-top:1px solid #999;border-bottom:1px solid #999;padding:3px 8px;gap:8px;font-style:italic;">
           <span>LIQUID LIMIT: <strong>${llD}</strong></span>
@@ -29915,8 +30599,8 @@ async function renderLB44(sample, labData, calc) {
           calc.results.no200?.pctPass != null ? parseFloat(calc.results.no200.pctPass) : 0,
           calc.results.no10?.pctPass  != null ? parseFloat(calc.results.no10.pctPass)  : 100,
           calc.results.no40?.pctPass  != null ? parseFloat(calc.results.no40.pctPass)  : 100,
-          llPct ? parseFloat(llPct) : null,
-          piPct ? parseFloat(piPct) : null
+          at.llValid ? at.ll : null,
+          at.pi
         )}</span></div>
         <div class="summary-divider">Section 1001 Borrow</div>
         __INLINE_BORROW__
@@ -29929,7 +30613,7 @@ async function renderLB44(sample, labData, calc) {
       <div class="sig-block"><div class="sig-line"></div><div class="sig-lbl">Geotechnical Engineer</div></div>
       <div class="sig-block"><div class="sig-line"></div><div class="sig-lbl">QA Supervisor</div></div>
     </div>
-    ${ddRptFooter('LB-44 (Rev 5/2003) • Doc # 55-08/04/07/20', typeof ltThisQrHtml === 'function' ? ltThisQrHtml('lab', sample.id) : '')}
+    ${ddRptFooter('LB-44 (Rev 5/2003) • Doc # 55-08/04/07/20 · ' + specSnapshotNoteHtml(labData), typeof ltThisQrHtml === 'function' ? ltThisQrHtml('lab', sample.id) : '')}
   </div>`;
 
   // Use already-computed borrow types and render inline
@@ -34445,6 +35129,11 @@ function slPrefill(labData, isAgg, sample, skipSections) {
       });
       const panEl = document.getElementById('sl_agg_pan');
       if (panEl && sd.pan_weight != null) panEl.value = sd.pan_weight;
+      const beforeEl = document.getElementById('sl_agg_wash_before');
+      if (beforeEl && (sd.wash_before != null || labData.wash_before != null)) beforeEl.value = sd.wash_before != null ? sd.wash_before : labData.wash_before;
+      const afterEl = document.getElementById('sl_agg_wash_after');
+      if (afterEl && (sd.wash_after != null || labData.wash_after != null)) afterEl.value = sd.wash_after != null ? sd.wash_after : labData.wash_after;
+      slUpdateSieveLive();
     }
   } else {
     // Soil: pre-fill all measurement fields
@@ -34458,6 +35147,8 @@ function slPrefill(labData, isAgg, sample, skipSections) {
       write('sl_ll_blows', ll.blows);
       write('sl_pl_bottle', pl.bottle_no);   write('sl_pl_wet', pl.wt_wet_soil_bottle);
       write('sl_pl_dry', pl.wt_dry_bottle);  write('sl_pl_tare', pl.wt_bottle);
+      const npEl = document.getElementById('sl_pl_np');
+      if (npEl) npEl.checked = !!(pl.non_plastic || pl.np);
     }
     if (!skip.has('organic')) {
       write('sl_org_bottle', org.bottle_no); write('sl_org_pre', org.wt_wet_soil_bottle);
@@ -34505,35 +35196,59 @@ function slPopulateAggSieves(aggType) {
   const spec      = AGG_TYPES[aggType];
   const container = document.getElementById('sl_agg_sieve_container');
   if (!spec || !container) return;
-  let html = `<table class="sieve-manual-table"><thead><tr>
+  const isFine = aggType === 'fine';
+  let html = '';
+  if (isFine) {
+    html += `<div class="manual-grid two" style="margin-bottom:12px;">
+      <div class="mf"><label>Dry mass before washing (g)</label><input type="number" step="0.1" id="sl_agg_wash_before" oninput="slUpdateSieveLive()"></div>
+      <div class="mf"><label>Dry mass after washing (g)</label><input type="number" step="0.1" id="sl_agg_wash_after" oninput="slUpdateSieveLive()"></div>
+    </div>`;
+  }
+  html += `<table class="sieve-manual-table"><thead><tr>
     <th>SIEVE</th>
     <th>ACCUM. WT. RETAINED (g)</th>
     <th style="min-width:110px;">% PASSING</th>
   </tr></thead><tbody>`;
   for (const key of spec.sieves) {
     const label    = SIEVE_LABELS[key] || key;
-    const specRange = spec.specs[key];
-    const specStr  = specRange && specRange[0] !== null
+    const specRange = spec.specs && spec.specs[key];
+    const specStr  = specRange && specRange[0] != null
       ? ` <span style="color:var(--muted);font-size:9px;">(${specRange[0]}–${specRange[1]}% pass)</span>`
       : '';
-    html += `<tr>
+    html += `<tr id="sl_agg_row_${key}">
       <td>${label}${specStr}</td>
-      <td><input type="number" step="0.1" id="sl_agg_${key}" placeholder="0.0"
+      <td><input type="number" step="0.1" id="sl_agg_${key}"
         oninput="slUpdateSieveLive()" style="width:100%;"></td>
       <td id="sl_agg_live_${key}" style="text-align:center;font-family:var(--mono);font-size:13px;font-weight:700;color:var(--muted);">—</td>
     </tr>`;
   }
-  html += `</tbody></table>`;
+  html += `</tbody></table><div class="sl-calc-flags" id="sl_agg_flags"></div>`;
   container.innerHTML = html;
+  const panLabel = document.querySelector('#sl_agg_pan')?.previousElementSibling;
+  if (panLabel) panLabel.textContent = isFine ? 'PAN (g)' : 'PAN WT. = TOTAL SAMPLE (g)';
 
-  // Also wire pan input for live updates
   const panEl = document.getElementById('sl_agg_pan');
   if (panEl && !panEl.dataset.liveWired) {
     panEl.addEventListener('input', slUpdateSieveLive);
     panEl.dataset.liveWired = '1';
   }
+  slUpdateSieveLive();
 }
 
+function slShowCalcFlags(msgs) {
+  let el = document.getElementById('sl_agg_flags') || document.getElementById('sl_soil_flags');
+  if (!el) {
+    const host = document.getElementById('sl_soil_sieve_tbody');
+    if (host && host.parentElement) {
+      el = document.createElement('div');
+      el.id = 'sl_soil_flags';
+      el.className = 'sl-calc-flags';
+      host.parentElement.insertAdjacentElement('afterend', el);
+    }
+  }
+  if (!el) return;
+  el.innerHTML = (msgs || []).map(m => String(m)).join('<br>');
+}
 
 // ── Live sieve % passing update ──────────────────────────────
 function slUpdateSieveLive() {
@@ -34541,31 +35256,27 @@ function slUpdateSieveLive() {
   const aggType = slCurrentSample.agg_type;
   const spec = aggType ? AGG_TYPES[aggType] : null;
   if (!spec) return;
-
-  const total = parseFloat(document.getElementById('sl_agg_pan')?.value) || 0;
+  const local = slCollectAggLab();
+  const calc = calculateAggregate(local.sieve_data, aggType);
+  const flagKeys = {};
+  (calc && calc.flags || []).forEach(f => { if (f.key) flagKeys[f.key] = f; });
+  slShowCalcFlags((calc && calc.flags || []).map(f => f.message));
 
   for (const key of spec.sieves) {
     const cell = document.getElementById('sl_agg_live_' + key);
+    const row = document.getElementById('sl_agg_row_' + key);
+    if (row) row.classList.toggle('sieve-flag-row', !!flagKeys[key]);
     if (!cell) continue;
-    const accumRt = parseFloat(document.getElementById('sl_agg_' + key)?.value) || 0;
-    const specRange = spec.specs[key];
-
-    if (!total) {
-      cell.textContent = '—';
+    const r = calc && calc.results && calc.results.find(x => x.key === key);
+    if (!r || r.status === 'NT' || r.pctPass === 'NT' || r.pctPass === '') {
+      cell.textContent = 'NT';
       cell.style.color = 'var(--muted)';
       continue;
     }
-
-    const pct = Math.round((total - accumRt) / total * 100);
-    const pctClamped = Math.max(0, Math.min(100, pct));
-    cell.textContent = pctClamped + '%';
-
-    if (specRange && specRange[0] !== null) {
-      const passes = pctClamped >= specRange[0] && pctClamped <= specRange[1];
-      cell.style.color = passes ? 'var(--green2)' : 'var(--red2)';
-    } else {
-      cell.style.color = 'var(--text)';
-    }
+    cell.textContent = String(r.pctPass) + '%';
+    if (r.status === 'FAIL' || flagKeys[key]) cell.style.color = 'var(--red2)';
+    else if (r.status === 'PASS') cell.style.color = 'var(--green2)';
+    else cell.style.color = 'var(--text)';
   }
 }
 // ─────────────────────────────────────────────────────────────
@@ -34655,6 +35366,18 @@ async function slFinishLab(parsed) {
   const nestId = getActiveSoilSieveNestId();
   parsed.soil_sieve_nest = nestId;
   if (isNoWashSplitNest(nestId)) parsed.wash_sample_wt = null;
+  const at = atterbergCalc(parsed);
+  const calcPreview = calculateSieve(parsed, nestId, at);
+  if (calcPreview && calcPreview.blockingErrors && calcPreview.blockingErrors.length) {
+    showToast(calcPreview.blockingErrors[0], 'error');
+    slShowCalcFlags(calcPreview.blockingErrors);
+    return;
+  }
+  if (slEditingComplete && slCurrentSample.status === 'complete') {
+    if (!confirmRetakeSpecSnapshot()) return;
+  }
+  parsed.spec_snapshot = takeSpecSnapshot('soil', slCurrentSample, parsed);
+  parsed.classification = calcPreview && calcPreview.classification;
   slLastLabData = parsed;
   const dirty = new Set(slDirtySections);
   const kept = await slPersistMergedSample(slCurrentSample.id, slSectionSaveUpdates(parsed), dirty);
@@ -34667,7 +35390,8 @@ async function slFinishLab(parsed) {
     return;
   }
   const fields = slReportFields();
-  const conforms = sampleReportConforms({ ...kept, lab_data: keptLab, test_category: kept.test_category || 'soil' }) === false ? 'no' : 'yes';
+  const judged = sampleReportConforms({ ...kept, lab_data: keptLab, test_category: kept.test_category || 'soil' });
+  const conforms = judged === true ? 'yes' : (judged === false ? 'no' : 'pending');
   const saved = await slPersistMergedSample(kept.id, Object.assign({ status: 'complete', lab_data: parsed, conforms: conforms }, fields), dirty);
   if (!saved) return;
   if (!sampleHasLabData(saved)) {
@@ -34679,7 +35403,7 @@ async function slFinishLab(parsed) {
   currentSample = saved;
   slCurrentSample = saved;
   const reportLab = saved.lab_data || keptLab;
-  const calc = calculateSieve(reportLab, reportLab.soil_sieve_nest || nestId);
+  const calc = calculateSieve(reportLab, reportLab.soil_sieve_nest || nestId, atterbergCalc(reportLab));
   await renderLB44(saved, reportLab, calc);
   switchView('report');
   showToast('LB-44 generated ✓', 'success');
@@ -34699,19 +35423,29 @@ async function slGenerateAggReport() {
   if (!aggType || !AGG_TYPES[aggType]) { showToast('No aggregate type on this sample', 'error'); return; }
 
   const local = slCollectAggLab();
+  const aggCalcPreview = calculateAggregate(local.sieve_data, local.agg_type || aggType);
+  if (aggCalcPreview && aggCalcPreview.blockingErrors && aggCalcPreview.blockingErrors.length) {
+    showToast(aggCalcPreview.blockingErrors[0], 'error');
+    slShowCalcFlags(aggCalcPreview.blockingErrors);
+    slUpdateSieveLive();
+    return;
+  }
+  if (slEditingComplete && slCurrentSample.status === 'complete') {
+    if (!confirmRetakeSpecSnapshot()) return;
+  }
+  local.spec_snapshot = takeSpecSnapshot('aggregate', slCurrentSample, local);
   const dirty = new Set(slDirtySections);
   const kept = await slPersistMergedSample(slCurrentSample.id, slSectionSaveUpdates(local), dirty);
   if (!kept) return;
   const keptLab = kept.lab_data || local;
-  const pan = (keptLab.sieve_data && keptLab.sieve_data.pan_weight) || keptLab.total_sample_wt;
+  const pan = (keptLab.sieve_data && (keptLab.sieve_data.pan_weight || keptLab.sieve_data.wash_before)) || keptLab.total_sample_wt;
   if (!pan) {
     slAcceptSectionSave(kept, dirty);
     showToast('Saved. Enter the pan weight before generating the report.', 'info');
     return;
   }
   const fields = slReportFields();
-  const aggCalcPreview = calculateAggregate(keptLab.sieve_data, keptLab.agg_type || aggType);
-  const conforms = aggCalcPreview && aggCalcPreview.allPass ? 'yes' : 'no';
+  const conforms = aggCalcVerdict(calculateAggregate(keptLab.sieve_data, keptLab.agg_type || aggType, local.spec_snapshot));
   const saved = await slPersistMergedSample(kept.id, Object.assign({ status: 'complete', lab_data: local, conforms: conforms }, fields), dirty);
   if (!saved) return;
   if (!sampleHasLabData(saved)) {
@@ -34721,7 +35455,7 @@ async function slGenerateAggReport() {
   logSampleHistory({ sampleId: saved.id, testNo: saved.test_no, action: 'lab_complete', details: { type: 'aggregate', status: 'complete', agg_type: aggType, testing_by: labTestingByLine(saved.lab_data) } });
   slDirtySections = new Set();
   const reportLab = saved.lab_data || keptLab;
-  const aggCalc = calculateAggregate(reportLab.sieve_data, reportLab.agg_type || aggType) || aggCalcPreview;
+  const aggCalc = calculateAggregate(reportLab.sieve_data, reportLab.agg_type || aggType, reportLab.spec_snapshot) || aggCalcPreview;
   currentSample = saved;
   slCurrentSample = saved;
   await renderAggregateReport(saved, aggCalc);
@@ -34740,10 +35474,10 @@ async function slViewReport() {
   if (!fresh || !sampleHasLabData(fresh)) { showToast('No lab data found', 'error'); return; }
   slCurrentSample = fresh;
   if (fresh.test_category === 'aggregate') {
-    const aggCalc = calculateAggregate(fresh.lab_data.sieve_data, fresh.lab_data.agg_type || fresh.agg_type);
+    const aggCalc = calculateAggregate(fresh.lab_data.sieve_data, fresh.lab_data.agg_type || fresh.agg_type, fresh.lab_data.spec_snapshot);
     await renderAggregateReport(fresh, aggCalc);
   } else {
-    const calc = calculateSieve(fresh.lab_data, fresh.soil_sieve_nest || fresh.lab_data?.soil_sieve_nest);
+    const calc = calculateSieve(fresh.lab_data, fresh.soil_sieve_nest || fresh.lab_data?.soil_sieve_nest, atterbergCalc(fresh.lab_data));
     await renderLB44(fresh, fresh.lab_data, calc);
   }
   currentSample = fresh;
@@ -35011,6 +35745,7 @@ function slCollectSoilLab() {
       wt_wet_soil_bottle: slFormNum('sl_pl_wet'),
       wt_dry_bottle: slFormNum('sl_pl_dry'),
       wt_bottle: slFormNum('sl_pl_tare'),
+      non_plastic: !!document.getElementById('sl_pl_np')?.checked,
     },
     organic: {
       bottle_no: slFormText('sl_org_bottle'),
@@ -35039,11 +35774,20 @@ function slCollectAggLab() {
     });
   }
   const pan = slFormNum('sl_agg_pan');
-  if (pan != null) sieveData.pan_weight = pan;
+  if (pan != null) {
+    sieveData.pan_weight = pan;
+    sieveData.pan = pan;
+  }
+  const before = slFormNum('sl_agg_wash_before');
+  const after = slFormNum('sl_agg_wash_after');
+  if (before != null) sieveData.wash_before = before;
+  if (after != null) sieveData.wash_after = after;
   return {
     agg_type: aggType,
     sieve_data: sieveData,
-    total_sample_wt: pan,
+    wash_before: before,
+    wash_after: after,
+    total_sample_wt: before != null ? before : pan,
     section_techs: cur.section_techs || {},
     notes: cur.notes || 'Manual entry — LabTrak soil lab',
   };
