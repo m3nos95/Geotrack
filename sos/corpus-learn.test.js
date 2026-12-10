@@ -295,16 +295,21 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sos-batch-'));
-const listFile = path.join(tmp, 'pdfs.txt');
-const outFile = path.join(tmp, 'out.jsonl');
-fs.writeFileSync(listFile, '');
-const py = spawnSync('python3', [path.join(__dirname, 'corpus-formpdf.py'), '--batch-inspect', listFile, outFile], { encoding: 'utf8' });
-const pyOk = py.status === 0 ? py : spawnSync('python', [path.join(__dirname, 'corpus-formpdf.py'), '--batch-inspect', listFile, outFile], { encoding: 'utf8' });
-assert.strictEqual(pyOk.status, 0, pyOk.stderr || pyOk.stdout || 'batch-inspect failed');
-assert.ok(fs.existsSync(outFile));
-assert.strictEqual(fs.readFileSync(outFile, 'utf8').trim(), '');
-fs.rmSync(tmp, { recursive: true, force: true });
+const pypdf = spawnSync('python3', ['-c', 'import pypdf'], { encoding: 'utf8' });
+if (pypdf.status !== 0) {
+  console.log('SKIP: pypdf not installed');
+} else {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sos-batch-'));
+  const listFile = path.join(tmp, 'pdfs.txt');
+  const outFile = path.join(tmp, 'out.jsonl');
+  fs.writeFileSync(listFile, '');
+  const py = spawnSync('python3', [path.join(__dirname, 'corpus-formpdf.py'), '--batch-inspect', listFile, outFile], { encoding: 'utf8' });
+  const pyOk = py.status === 0 ? py : spawnSync('python', [path.join(__dirname, 'corpus-formpdf.py'), '--batch-inspect', listFile, outFile], { encoding: 'utf8' });
+  assert.strictEqual(pyOk.status, 0, pyOk.stderr || pyOk.stdout || 'batch-inspect failed');
+  assert.ok(fs.existsSync(outFile));
+  assert.strictEqual(fs.readFileSync(outFile, 'utf8').trim(), '');
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
 
 const Learn = require('./corpus-learn.js');
 assert.ok(Learn.trainingJobsDir('C:\\SOS Program').replace(/\\/g, '/').endsWith('/jobs'));

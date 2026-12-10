@@ -260,7 +260,7 @@ assert.ok(cssBlock.includes('min-height: 48px') || cssBlock.includes('min-height
 assert.ok(cssBlock.includes('font-size: 16px') || cssBlock.includes('font-size:16px'));
 
 // 11. APP_BUILD / BORELOG_BUILD
-assert.ok(/const APP_BUILD = '2026\.12\.11-fieldflow1'/.test(html));
+assert.ok(/const APP_BUILD = '2026\.12\.12-sourcesupply1'/.test(html));
 assert.ok(/const BORELOG_BUILD = '2026\.12\.09-drive'/.test(html));
 
 console.log('field-control-flow.test.js ok');

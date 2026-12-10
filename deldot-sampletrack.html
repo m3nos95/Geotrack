@@ -9578,6 +9578,14 @@ NOTIFY pgrst, 'reload schema';
       <span><span style="color:#1e293b;">■</span> Untested</span>
     </div>
 
+    <div id="src-summary-strip" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-family:var(--mono);font-size:11px;">
+      <button type="button" class="btn" id="src-sum-expired" onclick="srcSetFilterMode('expired')" style="padding:6px 12px;font-size:11px;">Expired <strong id="src-count-expired">0</strong></button>
+      <button type="button" class="btn" id="src-sum-expiring" onclick="srcSetFilterMode('expiring')" style="padding:6px 12px;font-size:11px;">Expiring in 30 days <strong id="src-count-expiring">0</strong></button>
+      <button type="button" class="btn" id="src-sum-failed" onclick="srcSetFilterMode('failed')" style="padding:6px 12px;font-size:11px;">Failed <strong id="src-count-failed">0</strong></button>
+      <a href="#" id="src-clear-filter" onclick="srcSetFilterMode('');return false;" style="display:none;font-size:11px;color:var(--accent2);">Clear filter</a>
+      <button type="button" class="btn" style="margin-left:auto;padding:6px 12px;font-size:11px;" onclick="srcExportCsv()">Export CSV</button>
+    </div>
+
     <!-- Grid table -->
     <div style="overflow-x:auto;border-radius:10px;border:1px solid var(--border);">
       <table id="src-grid" style="width:100%;border-collapse:collapse;font-size:12px;min-width:900px;">
@@ -9604,10 +9612,10 @@ NOTIFY pgrst, 'reload schema';
         <div>
           <label style="font-family:var(--mono);font-size:9px;letter-spacing:1px;color:var(--muted);display:block;margin-bottom:4px;">Status</label>
           <select id="src-modal-status" class="form-input" style="width:100%;">
+            <option value="untested">Untested (clear)</option>
             <option value="approved">Approved</option>
             <option value="failed">Failed</option>
             <option value="none_on_site">None on Site</option>
-            <option value="untested">Untested (clear)</option>
           </select>
         </div>
         <div>
@@ -9625,7 +9633,7 @@ NOTIFY pgrst, 'reload schema';
         <div style="font-family:var(--mono);font-size:9px;letter-spacing:1px;color:var(--muted);margin-bottom:6px;">LINKED SAMPLE</div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
           <span id="src-modal-sample-desc" style="font-size:12px;color:var(--text);"></span>
-          <button onclick="srcViewLinkedSample()"
+          <button id="src-modal-sample-view-btn" onclick="srcViewLinkedSample()"
             style="background:rgba(46,204,120,0.15);border:1px solid rgba(46,204,120,0.4);
             color:var(--green2);font-family:var(--mono);font-size:10px;font-weight:700;
             padding:4px 12px;border-radius:4px;cursor:pointer;white-space:nowrap;flex-shrink:0;">
@@ -9633,6 +9641,10 @@ NOTIFY pgrst, 'reload schema';
           </button>
         </div>
       </div>
+      <details id="src-history-wrap" style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px;" ontoggle="if(this.open) srcLoadHistory()">
+        <summary style="cursor:pointer;font-family:var(--mono);font-size:10px;letter-spacing:1px;color:var(--muted);">History</summary>
+        <div id="src-history-body" style="margin-top:8px;font-size:11px;color:var(--muted);"></div>
+      </details>
       <div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end;">
         <button class="btn" style="font-size:11px;" onclick="srcCloseModal()">Cancel</button>
         <button class="btn btn-success" style="font-size:11px;" onclick="srcSaveCell()">💾 Save</button>
@@ -12594,7 +12606,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.11-fieldflow1';
+const APP_BUILD = '2026.12.12-sourcesupply1';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -17013,7 +17025,7 @@ function showPmLetterPanel(data) {
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;">' +
       '<h2 id="pmLetterTitle" style="margin:0;">Source letter</h2>' +
       '<button type="button" class="btn btn-ghost" onclick="closePmLetter()">Close</button></div>' +
-      '<iframe id="pmLetterFrame" title="Source letter" style="flex:1;width:100%;border:1px solid var(--border);background:#fff;border-radius:8px;"></iframe>' +
+      '<iframe id="pmLetterFrame" title="Source letter" sandbox="" style="flex:1;width:100%;border:1px solid var(--border);background:#fff;border-radius:8px;"></iframe>' +
       '</div>';
     document.body.appendChild(overlay);
   }
@@ -18004,76 +18016,92 @@ async function srcSyncFromSample(sample) {
   console.log('srcSyncFromSample firing — agg_type:', sample.agg_type,
     'supplied_by:', sample.supplied_by, 'sync_to_chart:', sample.sync_to_chart);
 
-  // Determine source name and material type based on sample category
   const isAgg = sample.test_category === 'aggregate';
   const sourceName  = isAgg ? (sample.supplied_by || sample.source) : sample.source;
-  // source_chart_material is set on every AGG_TYPES entry — always use the dropdown value
   const aggSpec = isAgg && sample.agg_type ? AGG_TYPES[sample.agg_type] : null;
-  const materialRaw = (aggSpec?.source_chart_material)  // from dropdown — definitive
-    || sample.material_type                              // fallback — free text
+  const materialRaw = (aggSpec?.source_chart_material)
+    || sample.material_type
     || '';
 
-  if (!sourceName || !materialRaw) return; // nothing to key off
+  if (!sourceName || !materialRaw) return;
 
-  // Normalize material type against known list
-  const knownMats = [
-    '209B','209C','GABC','Crushed Concrete','Millings','#3','#8','#57','CBF','CBF Light'
-  ];
-  // Try exact match first, then case-insensitive
-  const material = knownMats.find(m => m.toLowerCase() === materialRaw.trim().toLowerCase())
-    || materialRaw.trim();
+  const material = srcResolveMaterial(materialRaw);
+  const conforms = (typeof sampleReportConforms === 'function') ? sampleReportConforms(sample) : null;
+  if (conforms === null) {
+    showToast('Source chart not updated: report has no pass/fail yet');
+    return;
+  }
+  const status = conforms === true ? 'approved' : 'failed';
 
-  // Sample date and expire date
-  const sampleDate  = sample.date_sampled || new Date().toISOString().split('T')[0];
-  const expireDate  = (() => {
-    const d = new Date(sampleDate);
-    d.setDate(d.getDate() + 90);
-    return d.toISOString().split('T')[0];
-  })();
+  const sampleDate = srcIsoFromValue(sample.date_sampled || sample.test_date) || srcIsoFromValue(new Date());
+  let expireDate = null;
+  if (status === 'approved') {
+    const mat = (typeof srcMaterials !== 'undefined' && srcMaterials)
+      ? srcMaterials.find(m => m.id === material || m.name === material)
+      : null;
+    const days = (mat && mat.default_days != null && !isNaN(Number(mat.default_days)))
+      ? Number(mat.default_days) : 90;
+    expireDate = srcAddDays(sampleDate, days);
+  }
 
-  // Determine pass/fail from lab data
-  // A rejection means failed; approved means passed
-  const status = sample.dist_status === 'approved' ? 'approved' : 'failed';
-
-  // Look for existing record matching source + material
-  const { data: existing } = await db
-    .from('approved_sources')
-    .select('id')
-    .ilike('stockpile_location', sourceName.trim())
-    .eq('material_type', material)
-    .limit(1);
-
+  const key = srcStockpileKey(sourceName);
   const payload = {
-    stockpile_location: sourceName.trim(),
+    stockpile_location: srcNormalizeName(sourceName),
     material_type:      material,
     sample_date:        sampleDate,
     expire_date:        expireDate,
     status:             status,
     sample_no:          String(sample.test_no || ''),
+    sample_id:          sample.id || null,
     notes:              sample.special_requests || null,
     updated_by:         currentUser?.name || 'System',
     updated_at:         new Date().toISOString(),
   };
 
+  let existing = null;
+  let findErr = null;
+  const found = await db.from('approved_sources').select('id')
+    .eq('stockpile_key', key)
+    .eq('material_type', material)
+    .limit(1);
+  existing = found && found.data;
+  findErr = found && found.error;
+  if (findErr && srcIsMissingCol(findErr)) {
+    const fallback = await db.from('approved_sources').select('id,stockpile_location,material_type')
+      .eq('material_type', material);
+    existing = (fallback.data || []).filter(r => srcStockpileKey(r.stockpile_location) === key);
+  }
+
   let error;
   if (existing && existing.length > 0) {
-    // Update existing row
-    ({ error } = await db.from('approved_sources').update(payload).eq('id', existing[0].id));
+    ({ error } = await srcWriteApprovedSource('update', payload, existing[0].id));
   } else {
-    // Insert new row — source didn't exist yet
-    ({ error } = await db.from('approved_sources').insert({
-      ...payload,
-      source: null, // depot/location unknown at this point
-    }));
+    ({ error } = await srcWriteApprovedSource('insert', { ...payload, source: null }));
+    if (error && (error.code === '23505' || /duplicate|unique/i.test(String(error.message || '')))) {
+      let again = await db.from('approved_sources').select('id')
+        .eq('stockpile_key', key)
+        .eq('material_type', material)
+        .limit(1);
+      if (again.error && srcIsMissingCol(again.error)) {
+        const fb = await db.from('approved_sources').select('id,stockpile_location,material_type')
+          .eq('material_type', material);
+        again = { data: (fb.data || []).filter(r => srcStockpileKey(r.stockpile_location) === key) };
+      }
+      if (again.data && again.data.length) {
+        ({ error } = await srcWriteApprovedSource('update', payload, again.data[0].id));
+      }
+    }
   }
 
   if (error) {
     console.warn('srcSyncFromSample error:', error.message);
+    showToast('Source chart could not be updated: ' + (error.message || error), 'error');
   } else {
-    // Refresh the in-memory srcData if the sources module has been loaded
-    if (srcData && srcData.length > 0) {
+    const detail = status === 'approved' ? ('approved until ' + expireDate) : 'failed';
+    showToast('Source chart: ' + srcNormalizeName(sourceName) + ' · ' + material + ' ' + detail);
+    if (typeof srcData !== 'undefined' && srcData && srcData.length > 0) {
       const { data: refreshed } = await db.from('approved_sources').select('*').order('stockpile_location');
-      if (refreshed) { srcData = refreshed; srcBuildStockpiles(); }
+      if (refreshed) { srcData = refreshed; srcCacheWrite(srcData); srcBuildStockpiles(); }
     }
   }
 }
@@ -25315,33 +25343,35 @@ CREATE POLICY "contrak_books update" ON public.contrak_books
 DROP POLICY IF EXISTS "sos_letters staff read" ON public.sos_letters;
 DROP POLICY IF EXISTS "sos_letters staff insert" ON public.sos_letters;
 DROP POLICY IF EXISTS "sos_letters staff update" ON public.sos_letters;
+DROP POLICY IF EXISTS "sos_letters office insert" ON public.sos_letters;
+DROP POLICY IF EXISTS "sos_letters office update" ON public.sos_letters;
 DROP POLICY IF EXISTS "sos_letters pm read" ON public.sos_letters;
 DROP POLICY IF EXISTS "labtrak_sos_letters_all" ON public.sos_letters;
 CREATE POLICY "sos_letters staff read" ON public.sos_letters
   FOR SELECT TO authenticated USING (
     public.st_current_role() IS NOT NULL
-    AND public.st_current_role() NOT IN ('pm', 'supplier')
+    AND public.st_current_role() NOT IN ('pm', 'supplier', 'ccrl')
   );
-CREATE POLICY "sos_letters staff insert" ON public.sos_letters
-  FOR INSERT TO authenticated WITH CHECK (
-    public.st_current_role() IS NOT NULL
-    AND public.st_current_role() NOT IN ('pm', 'supplier')
-  );
-CREATE POLICY "sos_letters staff update" ON public.sos_letters
+CREATE POLICY "sos_letters office insert" ON public.sos_letters
+  FOR INSERT TO authenticated WITH CHECK (public.st_current_role() IN ('admin', 'section_admin', 'lab'));
+CREATE POLICY "sos_letters office update" ON public.sos_letters
   FOR UPDATE TO authenticated
-  USING (
-    public.st_current_role() IS NOT NULL
-    AND public.st_current_role() NOT IN ('pm', 'supplier')
-  )
-  WITH CHECK (
-    public.st_current_role() IS NOT NULL
-    AND public.st_current_role() NOT IN ('pm', 'supplier')
-  );
+  USING (public.st_current_role() IN ('admin', 'section_admin', 'lab'))
+  WITH CHECK (public.st_current_role() IN ('admin', 'section_admin', 'lab'));
+
+CREATE OR REPLACE FUNCTION public.contract_key(c TEXT)
+RETURNS TEXT LANGUAGE SQL IMMUTABLE
+AS $$ SELECT lower(regexp_replace(COALESCE(c, ''), '[\s\-]', '', 'g')) $$;
+GRANT EXECUTE ON FUNCTION public.contract_key(TEXT) TO authenticated;
+
+DROP POLICY IF EXISTS "sos_letters pm read" ON public.sos_letters;
 CREATE POLICY "sos_letters pm read" ON public.sos_letters
   FOR SELECT TO authenticated USING (
     public.st_current_role() = 'pm'
-    AND lower(btrim(contract)) IN (
-      SELECT lower(btrim(p.contract))
+    AND deleted_at IS NULL
+    AND public.contract_key(contract) <> ''
+    AND public.contract_key(contract) IN (
+      SELECT public.contract_key(p.contract)
       FROM public.projects p
       WHERE p.deleted_at IS NULL
         AND p.contract IS NOT NULL
@@ -25351,15 +25381,33 @@ CREATE POLICY "sos_letters pm read" ON public.sos_letters
 
 DROP POLICY IF EXISTS "labtrak_shared staff all" ON public.labtrak_shared;
 DROP POLICY IF EXISTS "labtrak_shared_all" ON public.labtrak_shared;
-CREATE POLICY "labtrak_shared staff all" ON public.labtrak_shared
-  FOR ALL TO authenticated
-  USING (
+DROP POLICY IF EXISTS "labtrak_shared staff read" ON public.labtrak_shared;
+DROP POLICY IF EXISTS "labtrak_shared staff insert" ON public.labtrak_shared;
+DROP POLICY IF EXISTS "labtrak_shared staff update" ON public.labtrak_shared;
+DROP POLICY IF EXISTS "labtrak_shared staff delete" ON public.labtrak_shared;
+CREATE POLICY "labtrak_shared staff read" ON public.labtrak_shared
+  FOR SELECT TO authenticated USING (
     public.st_current_role() IS NOT NULL
     AND public.st_current_role() NOT IN ('pm', 'supplier')
+    AND (id <> 'sos' OR public.st_current_role() IN ('admin', 'section_admin', 'lab'))
+  );
+CREATE POLICY "labtrak_shared staff insert" ON public.labtrak_shared
+  FOR INSERT TO authenticated WITH CHECK (
+    public.st_current_role() IS NOT NULL
+    AND public.st_current_role() NOT IN ('pm', 'supplier', 'ccrl')
+    AND (id <> 'sos' OR public.st_current_role() IN ('admin', 'section_admin', 'lab'))
+  );
+CREATE POLICY "labtrak_shared staff update" ON public.labtrak_shared
+  FOR UPDATE TO authenticated
+  USING (
+    public.st_current_role() IS NOT NULL
+    AND public.st_current_role() NOT IN ('pm', 'supplier', 'ccrl')
+    AND (id <> 'sos' OR public.st_current_role() IN ('admin', 'section_admin', 'lab'))
   )
   WITH CHECK (
     public.st_current_role() IS NOT NULL
-    AND public.st_current_role() NOT IN ('pm', 'supplier')
+    AND public.st_current_role() NOT IN ('pm', 'supplier', 'ccrl')
+    AND (id <> 'sos' OR public.st_current_role() IN ('admin', 'section_admin', 'lab'))
   );
 
 REVOKE ALL ON TABLE public.contrak_access FROM anon;
@@ -40474,36 +40522,243 @@ let srcModalCtx    = null; // {stockpile, source, material_type, record_id}
 
 const SRC_SEED = [{"stockpile_location": "Allan Myers - Cedar Hill", "source": null, "material_type": "209C", "sample_date": "2026-03-02", "expire_date": "2026-06-10", "status": "approved"}, {"stockpile_location": "Allan Myers - Cedar Hill", "source": null, "material_type": "GABC", "sample_date": "2026-03-02", "expire_date": "2026-06-10", "status": "approved"}, {"stockpile_location": "Allan Myers - Cedar Hill", "source": null, "material_type": "#3", "sample_date": null, "expire_date": null, "status": "failed"}, {"stockpile_location": "Allan Myers - Cedar Hill", "source": null, "material_type": "#8", "sample_date": "2026-03-02", "expire_date": "2026-06-10", "status": "approved"}, {"stockpile_location": "Allan Myers - Cedar Hill", "source": null, "material_type": "#57", "sample_date": "2026-03-24", "expire_date": "2026-07-02", "status": "approved"}, {"stockpile_location": "Allan Myers - Elk Mills", "source": null, "material_type": "209C", "sample_date": "2026-03-02", "expire_date": "2026-06-10", "status": "approved"}, {"stockpile_location": "Allan Myers - Elk Mills", "source": null, "material_type": "GABC", "sample_date": "2026-03-02", "expire_date": "2026-06-10", "status": "approved"}, {"stockpile_location": "Allan Myers - Elk Mills", "source": null, "material_type": "#3", "sample_date": "2026-03-06", "expire_date": "2026-06-14", "status": "approved"}, {"stockpile_location": "Allan Myers - Elk Mills", "source": null, "material_type": "#8", "sample_date": "2026-03-02", "expire_date": "2026-06-10", "status": "approved"}, {"stockpile_location": "Allan Myers - Elk Mills", "source": null, "material_type": "#57", "sample_date": "2026-03-02", "expire_date": "2026-06-10", "status": "approved"}, {"stockpile_location": "Allan Myers - Paradise", "source": null, "material_type": "209C", "sample_date": "2026-03-03", "expire_date": "2026-06-11", "status": "approved"}, {"stockpile_location": "Allan Myers - Paradise", "source": null, "material_type": "GABC", "sample_date": "2026-03-24", "expire_date": "2026-07-02", "status": "approved"}, {"stockpile_location": "Allan Myers - Paradise", "source": null, "material_type": "#8", "sample_date": "2026-03-03", "expire_date": "2026-06-11", "status": "approved"}, {"stockpile_location": "Allan Myers - Paradise", "source": null, "material_type": "#57", "sample_date": "2026-03-03", "expire_date": "2026-06-11", "status": "approved"}, {"stockpile_location": "Allan Myers - Talmage", "source": null, "material_type": "209C", "sample_date": "2026-05-11", "expire_date": "2026-08-19", "status": "approved"}, {"stockpile_location": "Allan Myers - Talmage", "source": null, "material_type": "GABC", "sample_date": "2026-03-31", "expire_date": "2026-07-09", "status": "approved"}, {"stockpile_location": "Allan Myers - Talmage", "source": null, "material_type": "#3", "sample_date": null, "expire_date": null, "status": "failed"}, {"stockpile_location": "Allan Myers - Talmage", "source": null, "material_type": "#8", "sample_date": "2026-03-31", "expire_date": "2026-07-09", "status": "approved"}, {"stockpile_location": "Allan Myers - Talmage", "source": null, "material_type": "#57", "sample_date": "2026-03-31", "expire_date": "2026-07-09", "status": "approved"}, {"stockpile_location": "Christiana Excavating Company", "source": null, "material_type": "Crushed Concrete", "sample_date": "2026-04-13", "expire_date": "2026-07-22", "status": "approved"}, {"stockpile_location": "Cirillo Bros", "source": null, "material_type": "Crushed Concrete", "sample_date": "2026-03-30", "expire_date": "2026-07-08", "status": "approved"}, {"stockpile_location": "Coker Concrete", "source": null, "material_type": "Crushed Concrete", "sample_date": "2026-04-08", "expire_date": "2026-07-17", "status": "approved"}, {"stockpile_location": "Contractors Materials", "source": "Martin Marietta", "material_type": "GABC", "sample_date": "2026-03-30", "expire_date": "2026-07-08", "status": "approved"}, {"stockpile_location": "Contractors Materials", "source": "Martin Marietta", "material_type": "Crushed Concrete", "sample_date": "2026-03-30", "expire_date": "2026-07-08", "status": "approved"}, {"stockpile_location": "Contractors Materials", "source": "Martin Marietta", "material_type": "Millings", "sample_date": "2026-03-30", "expire_date": "2026-07-08", "status": "approved"}, {"stockpile_location": "Diamond Materials - Harrington", "source": "Allan Myers Elk Mills", "material_type": "GABC", "sample_date": "2026-04-14", "expire_date": "2026-07-23", "status": "approved"}, {"stockpile_location": "Diamond Materials - Harrington", "source": "Allan Myers Elk Mills", "material_type": "#3", "sample_date": "2026-04-14", "expire_date": "2026-07-23", "status": "approved"}, {"stockpile_location": "Diamond Materials - Harrington", "source": "Allan Myers Elk Mills", "material_type": "#57", "sample_date": "2026-04-14", "expire_date": "2026-07-23", "status": "approved"}, {"stockpile_location": "Diamond Materials - Harrington", "source": "Elk Mills Harrington Blend", "material_type": "GABC", "sample_date": "2026-04-14", "expire_date": "2026-07-23", "status": "approved"}, {"stockpile_location": "Diamond Materials - Harrington", "source": "Penn Maryland", "material_type": "#3", "sample_date": null, "expire_date": null, "status": "failed"}, {"stockpile_location": "Diamond Materials - Harrington", "source": "York Principio", "material_type": "GABC", "sample_date": "2026-04-16", "expire_date": "2026-07-25", "status": "approved"}, {"stockpile_location": "Diamond Materials - Harrington", "source": "York Principio", "material_type": "#57", "sample_date": "2026-04-14", "expire_date": "2026-07-23", "status": "approved"}, {"stockpile_location": "Diamond Materials - Harrington", "source": "York Principio", "material_type": "CBF", "sample_date": null, "expire_date": null, "status": "failed"}, {"stockpile_location": "Diamond Materials - Harrington", "source": "York Principio", "material_type": "CBF Light", "sample_date": null, "expire_date": null, "status": "failed"}, {"stockpile_location": "Diamond Materials - Tri-County", "source": null, "material_type": "Crushed Concrete", "sample_date": "2026-04-14", "expire_date": "2026-07-23", "status": "approved"}, {"stockpile_location": "Diamond Materials - Tri-County", "source": null, "material_type": "Millings", "sample_date": null, "expire_date": null, "status": "none_on_site"}, {"stockpile_location": "Diamond Materials - Wilmington", "source": null, "material_type": "Crushed Concrete", "sample_date": "2026-03-25", "expire_date": "2026-07-03", "status": "approved"}, {"stockpile_location": "Diamond Materials - Wilmington", "source": null, "material_type": "Millings", "sample_date": "2026-03-25", "expire_date": "2026-07-03", "status": "approved"}, {"stockpile_location": "Diamond Materials - Wilmington", "source": null, "material_type": "#57", "sample_date": "2026-03-25", "expire_date": "2026-07-03", "status": "approved"}, {"stockpile_location": "Eastbay Aggregate", "source": "Machado", "material_type": "Crushed Concrete", "sample_date": "2026-04-14", "expire_date": "2026-07-23", "status": "approved"}, {"stockpile_location": "Eastbay Aggregate", "source": "Penn MD", "material_type": "GABC", "sample_date": "2026-04-14", "expire_date": "2026-07-23", "status": "approved"}, {"stockpile_location": "Eastbay Aggregate", "source": "York", "material_type": "GABC", "sample_date": "2026-04-14", "expire_date": "2026-07-23", "status": "approved"}, {"stockpile_location": "Eastbay Aggregate", "source": "York", "material_type": "#3", "sample_date": null, "expire_date": null, "status": "failed"}, {"stockpile_location": "Eastbay Aggregate", "source": "York", "material_type": "#8", "sample_date": "2026-04-14", "expire_date": "2026-07-23", "status": "approved"}, {"stockpile_location": "Eastbay Aggregate", "source": "York", "material_type": "#57", "sample_date": "2026-04-14", "expire_date": "2026-07-23", "status": "approved"}, {"stockpile_location": "Ellis Farms", "source": "Penn MD", "material_type": "GABC", "sample_date": "2026-05-14", "expire_date": "2026-08-22", "status": "approved"}, {"stockpile_location": "Ellis Farms", "source": "Penn MD", "material_type": "#57", "sample_date": "2026-04-17", "expire_date": "2026-07-26", "status": "approved"}, {"stockpile_location": "Georgetown Materials", "source": null, "material_type": "Crushed Concrete", "sample_date": "2026-04-14", "expire_date": "2026-07-23", "status": "approved"}, {"stockpile_location": "H&K - Dagsboro", "source": "birdsboro", "material_type": "209C", "sample_date": "2026-04-15", "expire_date": "2026-07-24", "status": "approved"}, {"stockpile_location": "H&K - Dagsboro", "source": "birdsboro", "material_type": "GABC", "sample_date": "2026-04-15", "expire_date": "2026-07-24", "status": "approved"}, {"stockpile_location": "H&K - Dagsboro", "source": "birdsboro", "material_type": "Crushed Concrete", "sample_date": "2026-04-15", "expire_date": "2026-07-24", "status": "approved"}, {"stockpile_location": "H&K - Dagsboro", "source": "birdsboro", "material_type": "#3", "sample_date": "2026-04-15", "expire_date": "2026-07-24", "status": "approved"}, {"stockpile_location": "H&K - Dagsboro", "source": "birdsboro", "material_type": "#8", "sample_date": "2026-04-15", "expire_date": "2026-07-24", "status": "approved"}, {"stockpile_location": "H&K - Dagsboro", "source": "birdsboro", "material_type": "#57", "sample_date": "2026-04-15", "expire_date": "2026-07-24", "status": "approved"}, {"stockpile_location": "H&K Pyramid", "source": null, "material_type": "GABC", "sample_date": "2026-03-05", "expire_date": "2026-06-13", "status": "approved"}, {"stockpile_location": "Hanson", "source": null, "material_type": "209C", "sample_date": "2026-03-26", "expire_date": "2026-07-04", "status": "approved"}, {"stockpile_location": "Hanson", "source": null, "material_type": "GABC", "sample_date": "2026-03-26", "expire_date": "2026-07-04", "status": "approved"}, {"stockpile_location": "Hanson", "source": null, "material_type": "#3", "sample_date": "2026-04-21", "expire_date": "2026-07-30", "status": "approved"}, {"stockpile_location": "Hanson", "source": null, "material_type": "#8", "sample_date": "2026-03-26", "expire_date": "2026-07-04", "status": "approved"}, {"stockpile_location": "Hanson", "source": null, "material_type": "#57", "sample_date": "2026-03-26", "expire_date": "2026-07-04", "status": "approved"}, {"stockpile_location": "Heritage Concrete - South Heald Street", "source": null, "material_type": "Crushed Concrete", "sample_date": "2026-02-26", "expire_date": "2026-06-06", "status": "approved"}, {"stockpile_location": "Martin Marietta", "source": null, "material_type": "209C", "sample_date": "2026-03-02", "expire_date": "2026-06-10", "status": "approved"}, {"stockpile_location": "Martin Marietta", "source": null, "material_type": "GABC", "sample_date": "2026-03-05", "expire_date": "2026-06-13", "status": "approved"}, {"stockpile_location": "Martin Marietta", "source": null, "material_type": "#3", "sample_date": "2026-03-02", "expire_date": "2026-06-10", "status": "approved"}, {"stockpile_location": "Martin Marietta", "source": null, "material_type": "#8", "sample_date": "2026-03-02", "expire_date": "2026-06-10", "status": "approved"}, {"stockpile_location": "Martin Marietta", "source": null, "material_type": "#57", "sample_date": "2026-03-02", "expire_date": "2026-06-10", "status": "approved"}, {"stockpile_location": "Middletown Materials I", "source": null, "material_type": "Crushed Concrete", "sample_date": "2026-03-30", "expire_date": "2026-07-08", "status": "approved"}, {"stockpile_location": "Middletown Materials II (Salem Church Rd)", "source": null, "material_type": "Crushed Concrete", "sample_date": "2026-03-30", "expire_date": "2026-07-08", "status": "approved"}, {"stockpile_location": "Middletown Materials II (Salem Church Rd)", "source": null, "material_type": "Millings", "sample_date": "2026-03-30", "expire_date": "2026-07-08", "status": "approved"}, {"stockpile_location": "Middletown Materials III (Dagsboro)", "source": null, "material_type": "Crushed Concrete", "sample_date": "2026-04-13", "expire_date": "2026-07-22", "status": "approved"}, {"stockpile_location": "Middletown Materials III (Dagsboro)", "source": null, "material_type": "Millings", "sample_date": "2026-04-13", "expire_date": "2026-07-22", "status": "approved"}, {"stockpile_location": "New Enterprise - Denver", "source": null, "material_type": "209C", "sample_date": "2026-03-10", "expire_date": "2026-06-18", "status": "approved"}, {"stockpile_location": "New Enterprise - Denver", "source": null, "material_type": "GABC", "sample_date": "2026-03-10", "expire_date": "2026-06-18", "status": "approved"}, {"stockpile_location": "New Enterprise - Denver", "source": null, "material_type": "#3", "sample_date": null, "expire_date": null, "status": "failed"}, {"stockpile_location": "New Enterprise - Denver", "source": null, "material_type": "#8", "sample_date": "2026-03-10", "expire_date": "2026-06-18", "status": "approved"}, {"stockpile_location": "New Enterprise - Denver", "source": null, "material_type": "#57", "sample_date": "2026-03-10", "expire_date": "2026-06-18", "status": "approved"}, {"stockpile_location": "New Enterprise - Ephrata", "source": null, "material_type": "209C", "sample_date": "2026-03-10", "expire_date": "2026-06-18", "status": "approved"}, {"stockpile_location": "New Enterprise - Ephrata", "source": null, "material_type": "#8", "sample_date": null, "expire_date": null, "status": "failed"}, {"stockpile_location": "New Enterprise - Ephrata", "source": null, "material_type": "#57", "sample_date": "2026-03-10", "expire_date": "2026-06-18", "status": "approved"}, {"stockpile_location": "Parker Block", "source": null, "material_type": "Crushed Concrete", "sample_date": "2026-04-13", "expire_date": "2026-07-22", "status": "approved"}, {"stockpile_location": "Patuxent Companies (FKA Goldsboro)", "source": null, "material_type": "Crushed Concrete", "sample_date": "2025-04-11", "expire_date": "2025-07-20", "status": "approved"}, {"stockpile_location": "Patuxent Companies (FKA Goldsboro)", "source": null, "material_type": "Millings", "sample_date": null, "expire_date": null, "status": "failed"}, {"stockpile_location": "Patuxent Companies (FKA Goldsboro)", "source": null, "material_type": "#57", "sample_date": "2025-04-11", "expire_date": "2025-07-20", "status": "approved"}, {"stockpile_location": "Penn MD", "source": null, "material_type": "209C", "sample_date": "2026-03-02", "expire_date": "2026-06-10", "status": "approved"}, {"stockpile_location": "Penn MD", "source": null, "material_type": "GABC", "sample_date": "2026-03-02", "expire_date": "2026-06-10", "status": "approved"}, {"stockpile_location": "Penn MD", "source": null, "material_type": "#3", "sample_date": "2026-03-02", "expire_date": "2026-06-10", "status": "approved"}, {"stockpile_location": "Penn MD", "source": null, "material_type": "#8", "sample_date": "2026-03-02", "expire_date": "2026-06-10", "status": "approved"}, {"stockpile_location": "Penn MD", "source": null, "material_type": "#57", "sample_date": "2026-03-06", "expire_date": "2026-06-14", "status": "approved"}, {"stockpile_location": "Pennsy Supply Dover", "source": "Contractors Materials", "material_type": "Crushed Concrete", "sample_date": "2026-04-17", "expire_date": "2026-07-26", "status": "approved"}, {"stockpile_location": "Pennsy Supply Dover", "source": "East Petersburg, PA", "material_type": "209C", "sample_date": "2026-04-17", "expire_date": "2026-07-26", "status": "approved"}, {"stockpile_location": "Pennsy Supply Dover", "source": "East Petersburg, PA", "material_type": "#8", "sample_date": "2026-04-17", "expire_date": "2026-07-26", "status": "approved"}, {"stockpile_location": "Pennsy Supply Dover", "source": "East Petersburg, PA", "material_type": "#57", "sample_date": "2026-04-17", "expire_date": "2026-07-26", "status": "approved"}, {"stockpile_location": "Pennsy Supply Dover", "source": "Elk Mills", "material_type": "GABC", "sample_date": "2026-04-17", "expire_date": "2026-07-26", "status": "approved"}, {"stockpile_location": "Pennsy Supply Dover", "source": "Elk Mills", "material_type": "#3", "sample_date": "2026-04-17", "expire_date": "2026-07-26", "status": "approved"}, {"stockpile_location": "Stockley Materials", "source": null, "material_type": "Crushed Concrete", "sample_date": null, "expire_date": null, "status": "none_on_site"}, {"stockpile_location": "Vulcan Seaford", "source": "Havre De Grace", "material_type": "GABC", "sample_date": "2026-04-17", "expire_date": "2026-07-26", "status": "approved"}, {"stockpile_location": "Vulcan Seaford", "source": "Havre De Grace", "material_type": "#3", "sample_date": "2026-04-17", "expire_date": "2026-07-26", "status": "approved"}, {"stockpile_location": "Vulcan Seaford", "source": "Havre De Grace", "material_type": "#8", "sample_date": "2026-04-17", "expire_date": "2026-07-26", "status": "approved"}, {"stockpile_location": "Vulcan Seaford", "source": "Havre De Grace", "material_type": "#57", "sample_date": "2026-04-17", "expire_date": "2026-07-26", "status": "approved"}, {"stockpile_location": "Vulcan Seaford", "source": "Occoquan", "material_type": "GABC", "sample_date": "2026-04-17", "expire_date": "2026-07-26", "status": "approved"}, {"stockpile_location": "York - Belvedere", "source": null, "material_type": "209B", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Belvedere", "source": null, "material_type": "CBF", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Belvedere", "source": null, "material_type": "CBF Light", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Cecil", "source": null, "material_type": "209B", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Cecil", "source": null, "material_type": "CBF", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Cecil", "source": null, "material_type": "CBF Light", "sample_date": "2026-04-08", "expire_date": "2026-07-17", "status": "approved"}, {"stockpile_location": "York - ESSG", "source": null, "material_type": "209B", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - ESSG", "source": null, "material_type": "CBF", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - ESSG", "source": null, "material_type": "CBF Light", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Lincoln (Thomasville)", "source": null, "material_type": "209B", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Lincoln (Thomasville)", "source": null, "material_type": "209C", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Lincoln (Thomasville)", "source": null, "material_type": "GABC", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Lincoln (Thomasville)", "source": null, "material_type": "#3", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Lincoln (Thomasville)", "source": null, "material_type": "#8", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Lincoln (Thomasville)", "source": null, "material_type": "#57", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Perryville", "source": null, "material_type": "209B", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Perryville", "source": null, "material_type": "CBF", "sample_date": "2026-04-01", "expire_date": "2026-07-10", "status": "approved"}, {"stockpile_location": "York - Perryville", "source": null, "material_type": "CBF Light", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Principio", "source": null, "material_type": "209B", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Principio", "source": null, "material_type": "209C", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Principio", "source": null, "material_type": "GABC", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Principio", "source": null, "material_type": "#8", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Principio", "source": null, "material_type": "#57", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Roosevelt", "source": null, "material_type": "209C", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Roosevelt", "source": null, "material_type": "GABC", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Roosevelt", "source": null, "material_type": "#8", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "York - Roosevelt", "source": null, "material_type": "#57", "sample_date": "2026-03-18", "expire_date": "2026-06-26", "status": "approved"}, {"stockpile_location": "Zac Construction Atlantic Cheswold", "source": null, "material_type": "Crushed Concrete", "sample_date": "2026-04-08", "expire_date": "2026-07-17", "status": "approved"}, {"stockpile_location": "Zac Construction Atlantic Harrington", "source": null, "material_type": "Crushed Concrete", "sample_date": "2026-04-14", "expire_date": "2026-07-23", "status": "approved"}, {"stockpile_location": "Zac Construction Atlantic Smyrna", "source": null, "material_type": "Crushed Concrete", "sample_date": "2026-04-08", "expire_date": "2026-07-17", "status": "approved"}];
 
+let srcFilterMode = '';
+let srcHistoryLoaded = false;
+let srcMigToastShown = false;
+const SRC_EXPIRING_DAYS = 30;
+const SRC_CACHE_KEY = 'st_src_chart_cache';
+
+function srcEsc(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function srcParseDay(iso) {
+  if (iso instanceof Date && !isNaN(iso.getTime())) {
+    return new Date(iso.getFullYear(), iso.getMonth(), iso.getDate());
+  }
+  if (!iso || typeof iso !== 'string') return null;
+  const m = String(iso).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+function srcToday() {
+  const n = new Date();
+  return new Date(n.getFullYear(), n.getMonth(), n.getDate());
+}
+
+function srcIsoFromValue(v) {
+  if (!v) return null;
+  if (typeof v === 'string') {
+    const m = v.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  }
+  const d = v instanceof Date ? v : srcParseDay(String(v));
+  if (!d || isNaN(d.getTime())) {
+    const parsed = new Date(v);
+    if (isNaN(parsed.getTime())) return null;
+    return srcIsoFromValue(new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate()));
+  }
+  const y = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + mo + '-' + day;
+}
+
+function srcAddDays(iso, days) {
+  const d = srcParseDay(iso);
+  if (!d) return null;
+  d.setDate(d.getDate() + Number(days || 0));
+  return srcIsoFromValue(d);
+}
+
+function srcNormalizeName(name) {
+  return String(name || '').trim().replace(/\s+/g, ' ');
+}
+
+function srcStockpileKey(name) {
+  return srcNormalizeName(name).toLowerCase();
+}
+
+function srcDefaultMaterials() {
+  return [
+    { id: '209B',             name: '209B',             default_days: 90 },
+    { id: '209C',             name: '209C',             default_days: 90 },
+    { id: 'GABC',             name: 'GABC',             default_days: 90 },
+    { id: 'Crushed Concrete', name: 'Crushed Concrete', default_days: 90 },
+    { id: 'Millings',         name: 'Millings',         default_days: 90 },
+    { id: '#3',               name: '#3',               default_days: 90 },
+    { id: '#8',               name: '#8',               default_days: 90 },
+    { id: '#57',              name: '#57',              default_days: 90 },
+    { id: 'CBF',              name: 'CBF',              default_days: 90 },
+    { id: 'CBF Light',        name: 'CBF Light',        default_days: 90 },
+    { id: 'Fine',             name: 'Fine',             default_days: 90 },
+  ];
+}
+
+function srcEnsureMaterialsLoaded() {
+  if (typeof srcMaterials === 'undefined' || !srcMaterials || !srcMaterials.length) {
+    srcMaterials = srcDefaultMaterials();
+    return srcMaterials;
+  }
+  if (!srcMaterials.some(m => m.id === 'Fine' || m.name === 'Fine')) {
+    srcMaterials.push({ id: 'Fine', name: 'Fine', default_days: 90 });
+  }
+  return srcMaterials;
+}
+
+function srcResolveMaterial(raw) {
+  const trimmed = String(raw || '').trim();
+  srcEnsureMaterialsLoaded();
+  const hit = srcMaterials.find(m =>
+    String(m.id).toLowerCase() === trimmed.toLowerCase()
+    || String(m.name).toLowerCase() === trimmed.toLowerCase()
+  );
+  if (hit) return hit.id;
+  srcMaterials.push({ id: trimmed, name: trimmed, default_days: 90 });
+  try { localStorage.setItem('src_materials', JSON.stringify(srcMaterials)); } catch (e) {}
+  return trimmed;
+}
+
+function srcIsMissingCol(err) {
+  const m = String((err && (err.message || err.details || err.hint)) || err || '');
+  const c = String((err && err.code) || '');
+  return c === 'PGRST204' || c === '42703'
+    || /could not find the '?(source|sample_id|stockpile_key)'? column/i.test(m)
+    || /column .*?(source|sample_id|stockpile_key).*does not exist/i.test(m);
+}
+
+function srcIsRlsError(err) {
+  const c = String((err && err.code) || '');
+  const m = String((err && err.message) || '');
+  return c === '42501' || c === 'PGRST301' || /permission denied|row-level security|not allowed/i.test(m);
+}
+
+function srcHistoryMissing(err) {
+  const m = String((err && (err.message || err.details || err.hint)) || err || '');
+  const c = String((err && err.code) || '');
+  return c === 'PGRST205' || c === '42P01' || /PGRST205|42P01|does not exist|relation .*approved_source_history/i.test(m);
+}
+
+function srcToastMigrationOnce() {
+  if (srcMigToastShown) return;
+  srcMigToastShown = true;
+  showToast('Run migration 20261212_source_supply_hardening.sql', 'error');
+}
+
+async function srcWriteApprovedSource(op, payload, id) {
+  let result;
+  if (op === 'update') result = await db.from('approved_sources').update(payload).eq('id', id);
+  else result = await db.from('approved_sources').insert(payload);
+  if (result && result.error && srcIsMissingCol(result.error)) {
+    srcToastMigrationOnce();
+    const slim = Object.assign({}, payload);
+    delete slim.sample_id;
+    delete slim.source;
+    if (op === 'update') result = await db.from('approved_sources').update(slim).eq('id', id);
+    else result = await db.from('approved_sources').insert(slim);
+  }
+  return result || { error: null };
+}
+
+function srcCacheWrite(rows) {
+  try {
+    localStorage.setItem(SRC_CACHE_KEY, JSON.stringify({
+      at: new Date().toISOString(),
+      rows: (rows || []).map(r => ({
+        stockpile_location: r.stockpile_location,
+        material_type: r.material_type,
+        status: r.status,
+        sample_date: r.sample_date,
+        expire_date: r.expire_date
+      }))
+    }));
+  } catch (e) {}
+}
+
+function srcCacheRead() {
+  try {
+    const raw = localStorage.getItem(SRC_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.rows)) return null;
+    return parsed;
+  } catch (e) { return null; }
+}
+
+function srcCacheDay(iso) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d.getTime())) return '';
+  return String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0');
+}
+
+function srcMd(iso) {
+  const d = srcParseDay(iso);
+  if (!d) return '';
+  return String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0');
+}
+
+function srcMdy(iso) {
+  const d = srcParseDay(iso);
+  if (!d) return '';
+  return srcMd(iso) + '/' + d.getFullYear();
+}
+
+function srcStatusRank(st) {
+  if (st === 'failed') return 0;
+  if (st === 'expired') return 1;
+  if (st === 'expiring') return 2;
+  if (st === 'untested') return 3;
+  if (st === 'approved') return 4;
+  return 5;
+}
+
+function srcWorstForSource(rows) {
+  let worst = null;
+  (rows || []).forEach(r => {
+    const st = srcGetStatus(r);
+    if (!worst || srcStatusRank(st) < srcStatusRank(worst.status)) {
+      worst = { status: st, row: r };
+    }
+  });
+  return worst;
+}
+
+function srcSampleMatchesMaterial(sample, matId) {
+  if (!sample) return false;
+  const cat = String(sample.test_category || '').toLowerCase();
+  const soil = matId === '209B' || matId === '209C' || matId === 'Fine';
+  if (soil) return !cat || cat === 'soil' || cat === 'borrow';
+  const aggMat = sample.material_type || (typeof AGG_TYPES !== 'undefined' && sample.agg_type && AGG_TYPES[sample.agg_type]
+    ? AGG_TYPES[sample.agg_type].source_chart_material : '');
+  if (aggMat && String(aggMat).toLowerCase() === String(matId).toLowerCase()) return true;
+  return cat === 'aggregate';
+}
+
 async function srcLoad() {
-  // Load materials config from localStorage
   const savedMats = localStorage.getItem('src_materials');
   if (savedMats) {
     try { srcMaterials = JSON.parse(savedMats); } catch { srcMaterials = null; }
   }
   if (!srcMaterials || !srcMaterials.length) {
-    srcMaterials = [
-      { id: '209B',             name: '209B',             default_days: 90 },
-      { id: '209C',             name: '209C',             default_days: 90 },
-      { id: 'GABC',             name: 'GABC',             default_days: 90 },
-      { id: 'Crushed Concrete', name: 'Crushed Concrete', default_days: 90 },
-      { id: 'Millings',         name: 'Millings',         default_days: 90 },
-      { id: '#3',               name: '#3',               default_days: 90 },
-      { id: '#8',               name: '#8',               default_days: 90 },
-      { id: '#57',              name: '#57',              default_days: 90 },
-      { id: 'CBF',              name: 'CBF',              default_days: 90 },
-      { id: 'CBF Light',        name: 'CBF Light',        default_days: 90 },
-    ];
+    srcMaterials = srcDefaultMaterials();
     localStorage.setItem('src_materials', JSON.stringify(srcMaterials));
   }
+  srcEnsureMaterialsLoaded();
   const remoteMats = await sharedOfficeLoad('src_materials');
   if (remoteMats && Array.isArray(remoteMats.materials) && remoteMats.materials.length) {
     srcMaterials = remoteMats.materials;
+    srcEnsureMaterialsLoaded();
     localStorage.setItem('src_materials', JSON.stringify(srcMaterials));
   } else if (srcMaterials.length) {
     sharedOfficeSave('src_materials', { materials: srcMaterials });
   }
 
-  // Load records from Supabase
   const { data, error } = await db.from('approved_sources').select('*').order('stockpile_location');
   if (error) {
     showToast('Error loading sources: ' + error.message, 'error');
@@ -40511,8 +40766,8 @@ async function srcLoad() {
   }
 
   srcData = data || [];
+  srcCacheWrite(srcData);
 
-  // First-time load — seed from Excel data silently
   if (srcData.length === 0) {
     await srcSeedData();
     return;
@@ -40524,23 +40779,48 @@ async function srcLoad() {
 }
 
 async function srcSeedData() {
-  // Insert in batches of 25 to avoid Supabase payload limits
+  const recount = await db.from('approved_sources').select('id', { count: 'exact', head: true });
+  if (!recount.error && (recount.count || 0) > 0) {
+    const { data } = await db.from('approved_sources').select('*').order('stockpile_location');
+    srcData = data || [];
+    srcCacheWrite(srcData);
+    srcBuildStockpiles();
+    srcPopulateFilters();
+    srcRender();
+    return;
+  }
   const batchSize = 25;
   for (let i = 0; i < SRC_SEED.length; i += batchSize) {
     const batch = SRC_SEED.slice(i, i + batchSize);
-    const { error } = await db.from('approved_sources').insert(batch);
-    if (error) { showToast('Seed error: ' + error.message, 'error'); return; }
+    let error;
+    ({ error } = await db.from('approved_sources').upsert(batch, {
+      onConflict: 'stockpile_key,material_type',
+      ignoreDuplicates: true
+    }));
+    if (error && (error.code === '23505' || srcIsMissingCol(error) || /on conflict|stockpile_key/i.test(String(error.message || '')))) {
+      for (const row of batch) {
+        const ins = await db.from('approved_sources').insert(row);
+        if (ins.error && ins.error.code !== '23505' && !/duplicate|unique/i.test(String(ins.error.message || ''))) {
+          showToast('Seed error: ' + ins.error.message, 'error');
+          return;
+        }
+      }
+      error = null;
+    } else if (error) {
+      showToast('Seed error: ' + error.message, 'error');
+      return;
+    }
   }
   const { data } = await db.from('approved_sources').select('*').order('stockpile_location');
   srcData = data || [];
+  srcCacheWrite(srcData);
   srcBuildStockpiles();
   srcPopulateFilters();
   srcRender();
-  // No toast — seeding happens silently in the background
 }
 
 function srcBuildStockpiles() {
-  srcBustNameCache(); // refresh typeahead cache when chart changes
+  srcBustNameCache();
   const seen = new Set();
   srcStockpiles = [];
   srcData.forEach(r => {
@@ -40557,7 +40837,7 @@ function srcPopulateFilters() {
   if (!sel) return;
   const cur = sel.value;
   sel.innerHTML = '<option value="">All Materials</option>' +
-    srcMaterials.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+    srcMaterials.map(m => `<option value="${srcEsc(m.id)}">${srcEsc(m.name)}</option>`).join('');
   if (cur) sel.value = cur;
 }
 
@@ -40565,12 +40845,14 @@ function srcGetStatus(record) {
   if (!record) return 'untested';
   if (record.status === 'failed') return 'failed';
   if (record.status === 'none_on_site') return 'none_on_site';
-  if (!record.expire_date) return record.status || 'untested';
-  const today = new Date(); today.setHours(0,0,0,0);
-  const exp = new Date(record.expire_date);
+  if (record.status === 'untested' || record.status === 'pending') return 'untested';
+  if (record.status === 'approved' && !record.expire_date) return 'untested';
+  const exp = srcParseDay(record.expire_date);
+  if (!exp) return record.status || 'untested';
+  const today = srcToday();
   if (exp < today) return 'expired';
-  const diff = (exp - today) / 86400000;
-  if (diff <= 30) return 'expiring';
+  const diff = Math.round((exp - today) / 86400000);
+  if (diff <= SRC_EXPIRING_DAYS) return 'expiring';
   return 'approved';
 }
 
@@ -40589,33 +40871,59 @@ const SRC_CELL_LABEL = {
   expired:      (r) => r.expire_date ? '✗ ' + r.expire_date.slice(5).replace('-','/') : '✗',
   failed:       () => 'FAILED',
   none_on_site: () => 'NONE',
-  untested:     () => '—',
+  untested:     (r) => (r && r.status === 'approved' && !r.expire_date) ? 'needs date' : '—',
 };
+
+function srcSetFilterMode(mode) {
+  srcFilterMode = mode || '';
+  const clear = document.getElementById('src-clear-filter');
+  if (clear) clear.style.display = srcFilterMode ? '' : 'none';
+  srcRender();
+}
+
+function srcUpdateSummaryCounts() {
+  let expired = 0, expiring = 0, failed = 0;
+  const seenExp = new Set(), seenExpiring = new Set(), seenFail = new Set();
+  (srcData || []).forEach(r => {
+    const st = srcGetStatus(r);
+    const key = r.stockpile_location;
+    if (st === 'expired' && !seenExp.has(key)) { seenExp.add(key); expired++; }
+    if (st === 'expiring' && !seenExpiring.has(key)) { seenExpiring.add(key); expiring++; }
+    if (st === 'failed' && !seenFail.has(key)) { seenFail.add(key); failed++; }
+  });
+  const set = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = n; };
+  set('src-count-expired', expired);
+  set('src-count-expiring', expiring);
+  set('src-count-failed', failed);
+}
 
 function srcRender() {
   const search = (document.getElementById('src-search')?.value || '').toLowerCase();
   const filterMat = document.getElementById('src-filter-mat')?.value || '';
-  const filterStatus = document.getElementById('src-filter-status')?.value || '';
+  const filterStatus = srcFilterMode || document.getElementById('src-filter-status')?.value || '';
 
   const thead = document.getElementById('src-thead');
   const tbody = document.getElementById('src-tbody');
+  srcUpdateSummaryCounts();
   if (!thead || !tbody) return;
 
-  // Visible materials after filter
   const visibleMats = filterMat ? srcMaterials.filter(m => m.id === filterMat) : srcMaterials;
 
-  // Header
   thead.innerHTML = `<tr>
     <th style="text-align:left;padding:8px 12px;font-family:var(--mono);font-size:9px;letter-spacing:1px;color:var(--muted);white-space:nowrap;position:sticky;left:0;background:var(--card2);z-index:2;border-bottom:1px solid var(--border);">SOURCE / DEPOT</th>
-    ${visibleMats.map(m => `<th style="text-align:center;padding:8px 6px;font-family:var(--mono);font-size:9px;letter-spacing:1px;color:var(--muted);white-space:nowrap;border-bottom:1px solid var(--border);">${m.name}</th>`).join('')}
+    ${visibleMats.map(m => `<th style="text-align:center;padding:8px 6px;font-family:var(--mono);font-size:9px;letter-spacing:1px;color:var(--muted);white-space:nowrap;border-bottom:1px solid var(--border);">${srcEsc(m.name)}</th>`).join('')}
     <th style="padding:8px 6px;border-bottom:1px solid var(--border);"></th>
   </tr>`;
 
-  // Filter stockpiles
   let rows = srcStockpiles.filter(sp => {
     if (search && !sp.name.toLowerCase().includes(search)) return false;
+    if (srcFilterMode) {
+      return visibleMats.some(m => {
+        const rec = srcData.find(r => r.stockpile_location === sp.name && r.material_type === m.id);
+        return srcGetStatus(rec) === srcFilterMode;
+      });
+    }
     if (filterStatus) {
-      // Check if any cell for this stockpile matches the status
       return visibleMats.some(m => {
         const rec = srcData.find(r => r.stockpile_location === sp.name && r.material_type === m.id);
         const st = srcGetStatus(rec);
@@ -40633,20 +40941,20 @@ function srcRender() {
       const style = SRC_CELL_STYLE[st] || SRC_CELL_STYLE.untested;
       const label = (SRC_CELL_LABEL[st] || SRC_CELL_LABEL.untested)(rec || {});
       const title = rec ? `Sample: ${rec.sample_date || '—'}\nExpires: ${rec.expire_date || '—'}\nSample No: ${rec.sample_no || '—'}${rec.notes ? '\nNotes: ' + rec.notes : ''}` : 'Untested — click to add';
-      return `<td style="text-align:center;padding:4px;" title="${title}">
-        <div onclick="srcOpenCell('${sp.name.replace(/'/g,"\\'")}','${m.id}')"
+      return `<td style="text-align:center;padding:4px;" title="${srcEsc(title)}">
+        <div data-sp="${srcEsc(sp.name)}" data-mat="${srcEsc(m.id)}" onclick="srcOpenCell(this.getAttribute('data-sp'), this.getAttribute('data-mat'))"
           style="cursor:pointer;border-radius:5px;padding:4px 6px;font-family:var(--mono);font-size:10px;font-weight:600;${style}transition:filter 0.15s;white-space:nowrap;"
-          onmouseover="this.style.filter='brightness(1.3)'" onmouseout="this.style.filter=''">${label}</div>
+          onmouseover="this.style.filter='brightness(1.3)'" onmouseout="this.style.filter=''">${srcEsc(label)}</div>
       </td>`;
     }).join('');
     return `<tr style="border-bottom:1px solid rgba(30,41,59,0.5);">
       <td style="padding:8px 12px;white-space:nowrap;position:sticky;left:0;background:var(--card);z-index:1;min-width:220px;">
-        <div style="font-weight:600;color:var(--text);font-size:12px;">${sp.name}</div>
-        ${sp.source ? `<div style="font-size:10px;color:var(--muted);margin-top:1px;">📍 ${sp.source}</div>` : ''}
+        <div style="font-weight:600;color:var(--text);font-size:12px;">${srcEsc(sp.name)}</div>
+        ${sp.source ? `<div style="font-size:10px;color:var(--muted);margin-top:1px;">📍 ${srcEsc(sp.source)}</div>` : ''}
       </td>
       ${cells}
       <td style="padding:4px 8px;">
-        <button onclick="srcDeleteStockpile('${sp.name.replace(/'/g,"\\'")}'"
+        <button data-sp="${srcEsc(sp.name)}" onclick="srcDeleteStockpile(this.getAttribute('data-sp'))"
           style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 4px;border-radius:4px;"
           title="Remove source" onmouseover="this.style.color='var(--red2)'" onmouseout="this.style.color='var(--muted)'">✕</button>
       </td>
@@ -40661,34 +40969,52 @@ function srcRender() {
 function srcOpenCell(stockpile, matId) {
   const rec = srcData.find(r => r.stockpile_location === stockpile && r.material_type === matId);
   const mat = srcMaterials.find(m => m.id === matId);
-  srcModalCtx = { stockpile, matId, record_id: rec?.id || null };
+  srcModalCtx = { stockpile, matId, record_id: rec?.id || null, sample_id: rec?.sample_id || null };
 
   document.getElementById('src-modal-mat').textContent  = matId + (mat ? ` — ${mat.default_days}-day approval` : '');
   document.getElementById('src-modal-loc').textContent  = stockpile;
   document.getElementById('src-modal-sample-date').value = rec?.sample_date || '';
   document.getElementById('src-modal-expire-date').value = rec?.expire_date || '';
-  document.getElementById('src-modal-status').value      = (rec?.status === 'failed' || rec?.status === 'none_on_site') ? rec.status : 'approved';
+  document.getElementById('src-modal-status').value      = rec?.status || 'untested';
   document.getElementById('src-modal-sample-no').value   = rec?.sample_no || '';
   document.getElementById('src-modal-notes').value       = rec?.notes || '';
 
-  // Find linked sample in allSamples by test_no
   const linkRow  = document.getElementById('src-modal-sample-link');
   const linkDesc = document.getElementById('src-modal-sample-desc');
+  const viewBtn  = document.getElementById('src-modal-sample-view-btn');
   const sampleNo = rec?.sample_no || '';
   let linkedSample = null;
-  if (sampleNo && allSamples) {
-    linkedSample = allSamples.find(s => String(s.test_no) === String(sampleNo));
+  if (rec?.sample_id && typeof allSamples !== 'undefined' && allSamples) {
+    linkedSample = allSamples.find(s => s.id === rec.sample_id) || null;
+  }
+  if (!linkedSample && sampleNo && typeof allSamples !== 'undefined' && allSamples) {
+    const matches = allSamples.filter(s => String(s.test_no) === String(sampleNo));
+    const catMatches = matches.filter(s => srcSampleMatchesMaterial(s, matId));
+    if (catMatches.length === 1) linkedSample = catMatches[0];
+    else if (matches.length === 1 && srcSampleMatchesMaterial(matches[0], matId)) linkedSample = matches[0];
   }
   if (linkedSample && linkRow && linkDesc) {
     const dateStr = linkedSample.date_sampled || '';
     const matStr  = linkedSample.material_type || linkedSample.agg_type || '';
     linkDesc.textContent = `Test ${linkedSample.test_no}  ·  ${matStr}  ·  ${dateStr}`;
     linkRow.style.display = '';
+    if (viewBtn) viewBtn.style.display = '';
     srcModalCtx.linkedSampleId = linkedSample.id;
+  } else if (sampleNo && linkRow && linkDesc) {
+    linkDesc.textContent = 'Sample no. ' + sampleNo + ' (not linked)';
+    linkRow.style.display = '';
+    if (viewBtn) viewBtn.style.display = 'none';
+    if (srcModalCtx) srcModalCtx.linkedSampleId = null;
   } else if (linkRow) {
     linkRow.style.display = 'none';
     if (srcModalCtx) srcModalCtx.linkedSampleId = null;
   }
+
+  const hist = document.getElementById('src-history-wrap');
+  const histBody = document.getElementById('src-history-body');
+  if (hist) { hist.open = false; hist.style.display = ''; }
+  if (histBody) histBody.innerHTML = '';
+  srcHistoryLoaded = false;
 
   const modal = document.getElementById('src-cell-modal');
   modal.style.display = 'flex';
@@ -40698,9 +41024,44 @@ function srcViewLinkedSample() {
   const id = srcModalCtx?.linkedSampleId;
   if (!id) return;
   srcCloseModal();
-  // Navigate to the soil lab report view
   switchView('soillab');
   setTimeout(() => slLoadSample(id), 200);
+}
+
+async function srcLoadHistory() {
+  if (!srcModalCtx || srcHistoryLoaded) return;
+  const wrap = document.getElementById('src-history-wrap');
+  const body = document.getElementById('src-history-body');
+  if (!body) return;
+  body.textContent = 'Loading…';
+  try {
+    const { data, error } = await db.from('approved_source_history').select('*')
+      .eq('stockpile_location', srcModalCtx.stockpile)
+      .eq('material_type', srcModalCtx.matId)
+      .order('changed_at', { ascending: false })
+      .limit(10);
+    if (error && srcHistoryMissing(error)) {
+      if (wrap) wrap.style.display = 'none';
+      return;
+    }
+    if (error) { body.textContent = ''; return; }
+    srcHistoryLoaded = true;
+    const rows = data || [];
+    if (!rows.length) { body.textContent = 'No history yet.'; return; }
+    body.innerHTML = rows.map(h => {
+      const when = h.changed_at ? new Date(h.changed_at).toLocaleString() : '';
+      const who = h.changed_by || '';
+      const st = h.status || '';
+      const exp = h.expire_date || '';
+      return `<div style="padding:4px 0;border-bottom:1px solid var(--border);">${srcEsc(when)} · ${srcEsc(st)}${exp ? ' · exp ' + srcEsc(exp) : ''} · ${srcEsc(who)}</div>`;
+    }).join('');
+  } catch (e) {
+    if (srcHistoryMissing(e)) {
+      if (wrap) wrap.style.display = 'none';
+      return;
+    }
+    body.textContent = '';
+  }
 }
 
 function srcAutoExpire() {
@@ -40708,20 +41069,19 @@ function srcAutoExpire() {
   if (!sd) return;
   const mat = srcMaterials.find(m => m.id === srcModalCtx?.matId);
   const days = mat?.default_days || 90;
-  const exp = new Date(sd);
+  const exp = srcParseDay(sd);
+  if (!exp) return;
   exp.setDate(exp.getDate() + days);
-  // Prompt to confirm validity period
   const userDays = prompt(`How long is this result valid for?\nDefault for ${srcModalCtx?.matId || 'this material'} is ${days} days.`, days);
-  if (userDays === null) { 
-    // Cancelled — still set default
-    document.getElementById('src-modal-expire-date').value = exp.toISOString().split('T')[0];
+  if (userDays === null) {
+    document.getElementById('src-modal-expire-date').value = srcIsoFromValue(exp);
     return;
   }
   const d = parseInt(userDays);
   if (isNaN(d) || d < 1) { showToast('Invalid number of days', 'error'); return; }
-  const customExp = new Date(sd);
+  const customExp = srcParseDay(sd);
   customExp.setDate(customExp.getDate() + d);
-  document.getElementById('src-modal-expire-date').value = customExp.toISOString().split('T')[0];
+  document.getElementById('src-modal-expire-date').value = srcIsoFromValue(customExp);
   if (d !== days) showToast(`Validity set to ${d} days (default is ${days})`, 'info');
 }
 
@@ -40733,14 +41093,27 @@ function srcCloseModal() {
 async function srcSaveCell() {
   if (!srcModalCtx) return;
   const { stockpile, matId, record_id } = srcModalCtx;
+  const status = document.getElementById('src-modal-status').value;
+  let sampleDate = document.getElementById('src-modal-sample-date').value || null;
+  let expireDate = document.getElementById('src-modal-expire-date').value || null;
+  if (status === 'approved') {
+    if (!sampleDate) { showToast('Sample date required for approved status', 'error'); return; }
+    sampleDate = srcIsoFromValue(sampleDate) || sampleDate;
+    if (!expireDate) {
+      const mat = srcMaterials.find(m => m.id === matId);
+      expireDate = srcAddDays(sampleDate, mat?.default_days || 90);
+      document.getElementById('src-modal-expire-date').value = expireDate || '';
+    }
+  }
 
   const payload = {
     stockpile_location: stockpile,
     material_type:      matId,
-    sample_date:        document.getElementById('src-modal-sample-date').value || null,
-    expire_date:        document.getElementById('src-modal-expire-date').value || null,
-    status:             document.getElementById('src-modal-status').value,
+    sample_date:        sampleDate,
+    expire_date:        expireDate,
+    status:             status,
     sample_no:          document.getElementById('src-modal-sample-no').value || null,
+    sample_id:          srcModalCtx.linkedSampleId || srcModalCtx.sample_id || null,
     notes:              document.getElementById('src-modal-notes').value || null,
     updated_by:         currentUser?.name || null,
     updated_at:         new Date().toISOString(),
@@ -40748,23 +41121,22 @@ async function srcSaveCell() {
 
   let error;
   if (record_id) {
-    ({ error } = await db.from('approved_sources').update(payload).eq('id', record_id));
+    ({ error } = await srcWriteApprovedSource('update', payload, record_id));
   } else {
-    ({ error } = await db.from('approved_sources').insert(payload));
+    ({ error } = await srcWriteApprovedSource('insert', payload));
   }
 
   if (error) { showToast('Save failed: ' + error.message, 'error'); return; }
 
-  // Refresh local data
   const { data } = await db.from('approved_sources').select('*').order('stockpile_location');
   srcData = data || [];
+  srcCacheWrite(srcData);
   srcBuildStockpiles();
   srcCloseModal();
   srcRender();
   showToast('Saved ✓', 'success');
 }
 
-// ── Add / Remove Stockpiles ──
 function srcOpenAddStockpile() {
   document.getElementById('src-new-loc').value    = '';
   document.getElementById('src-new-source').value = '';
@@ -40774,13 +41146,13 @@ function srcCloseAddStockpile() {
   document.getElementById('src-add-stockpile-modal').style.display = 'none';
 }
 async function srcConfirmAddStockpile() {
-  const loc = document.getElementById('src-new-loc').value.trim();
+  const loc = srcNormalizeName(document.getElementById('src-new-loc').value);
   if (!loc) { showToast('Source name required', 'error'); return; }
-  if (srcStockpiles.find(s => s.name.toLowerCase() === loc.toLowerCase())) {
-    showToast('Source already exists', 'error'); return;
+  const key = srcStockpileKey(loc);
+  if (srcStockpiles.find(s => srcStockpileKey(s.name) === key)) {
+    showToast('Source already exists (same name, ignoring extra spaces/case)', 'error'); return;
   }
-  // Add a placeholder record so the row shows up
-  const { error } = await db.from('approved_sources').insert({
+  const { error } = await srcWriteApprovedSource('insert', {
     stockpile_location: loc,
     source:             document.getElementById('src-new-source').value.trim() || null,
     material_type:      srcMaterials[0]?.id || '209B',
@@ -40791,6 +41163,7 @@ async function srcConfirmAddStockpile() {
   if (error) { showToast('Error: ' + error.message, 'error'); return; }
   const { data } = await db.from('approved_sources').select('*').order('stockpile_location');
   srcData = data || [];
+  srcCacheWrite(srcData);
   srcBuildStockpiles();
   srcCloseAddStockpile();
   srcRender();
@@ -40798,17 +41171,17 @@ async function srcConfirmAddStockpile() {
 }
 
 async function srcDeleteStockpile(loc) {
-  if (!confirm(`Remove source "${loc}" and all its approval records?`)) return;
+  if (!confirm(`Remove source "${loc}" and all its approval records? History of those changes is kept.`)) return;
   const { error } = await db.from('approved_sources').delete().eq('stockpile_location', loc);
   if (error) { showToast('Error: ' + error.message, 'error'); return; }
   const { data } = await db.from('approved_sources').select('*').order('stockpile_location');
   srcData = data || [];
+  srcCacheWrite(srcData);
   srcBuildStockpiles();
   srcRender();
   showToast(`${loc} removed`, 'success');
 }
 
-// ── Manage Materials ──
 function srcManageMaterials() {
   srcRenderMatList();
   document.getElementById('src-mat-modal').style.display = 'flex';
@@ -40822,7 +41195,7 @@ function srcRenderMatList() {
   const list = document.getElementById('src-mat-list');
   list.innerHTML = srcMaterials.map((m, i) => `
     <div style="display:flex;align-items:center;gap:8px;background:var(--card2);border-radius:6px;padding:8px 10px;">
-      <div style="flex:1;font-family:var(--mono);font-size:11px;color:var(--text);">${m.name}</div>
+      <div style="flex:1;font-family:var(--mono);font-size:11px;color:var(--text);">${srcEsc(m.name)}</div>
       <div style="font-size:10px;color:var(--muted);">${m.default_days}d</div>
       <button onclick="srcEditMatDays(${i})" style="background:none;border:none;color:var(--accent2);font-size:11px;cursor:pointer;font-family:var(--mono);">edit</button>
       <button onclick="srcRemoveMaterial(${i})" style="background:none;border:none;color:var(--red2);font-size:14px;cursor:pointer;">✕</button>
@@ -40863,37 +41236,109 @@ function srcAddMaterial() {
   srcRenderMatList();
   showToast(`${name} added`, 'success');
 }
-// ════════════════════════════════════════════════════════════════
-// END APPROVED SOURCES MODULE
-// ════════════════════════════════════════════════════════════════
 
+function srcCsvCell(val) {
+  let s = val == null ? '' : String(val);
+  if (/^[=+\-@]/.test(s)) s = "'" + s;
+  if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
 
-// ── Supplied By typeahead — pulls source names from approved_sources ──────
-let _srcNames = null; // cached list of unique source names
+function srcDaysLeft(iso) {
+  const exp = srcParseDay(iso);
+  if (!exp) return '';
+  return Math.round((exp - srcToday()) / 86400000);
+}
+
+function srcBuildCsv(rows) {
+  const header = ['source', 'material', 'status', 'sample date', 'expire date', 'days left', 'sample no', 'notes'];
+  const lines = [header.map(srcCsvCell).join(',')];
+  (rows || []).forEach(r => {
+    lines.push([
+      r.stockpile_location || '',
+      r.material_type || '',
+      srcGetStatus(r),
+      r.sample_date || '',
+      r.expire_date || '',
+      srcDaysLeft(r.expire_date),
+      r.sample_no || '',
+      r.notes || ''
+    ].map(srcCsvCell).join(','));
+  });
+  return lines.join('\n');
+}
+
+function srcExportCsv() {
+  let rows = srcData || [];
+  if (srcFilterMode) rows = rows.filter(r => srcGetStatus(r) === srcFilterMode);
+  const csv = srcBuildCsv(rows);
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'approved-sources.csv';
+  a.click();
+}
+
+let _srcNames = null;
+
+async function srcGetSourceRows() {
+  if (srcData && srcData.length > 0) {
+    srcCacheWrite(srcData);
+    return { rows: srcData, offlineFrom: null };
+  }
+  if (!db) {
+    const cached = srcCacheRead();
+    return cached ? { rows: cached.rows, offlineFrom: cached.at } : { rows: [], offlineFrom: null };
+  }
+  try {
+    const { data, error } = await db.from('approved_sources')
+      .select('stockpile_location,material_type,status,sample_date,expire_date')
+      .order('stockpile_location');
+    if (error) {
+      if (srcIsRlsError(error)) return { rows: [], offlineFrom: null };
+      const cached = srcCacheRead();
+      if (cached) return { rows: cached.rows, offlineFrom: cached.at };
+      return { rows: [], offlineFrom: null };
+    }
+    srcCacheWrite(data || []);
+    return { rows: data || [], offlineFrom: null };
+  } catch (e) {
+    if (srcIsRlsError(e)) return { rows: [], offlineFrom: null };
+    const cached = srcCacheRead();
+    if (cached) return { rows: cached.rows, offlineFrom: cached.at };
+    return { rows: [], offlineFrom: null };
+  }
+}
 
 async function srcGetSourceNames() {
   if (_srcNames) return _srcNames;
-  // Use already-loaded srcData if available
-  if (srcData && srcData.length > 0) {
-    const seen = new Set();
-    _srcNames = srcData
-      .map(r => r.stockpile_location)
-      .filter(n => n && !seen.has(n) && seen.add(n));
-    _srcNames.sort((a,b) => a.localeCompare(b));
-    return _srcNames;
-  }
-  // Otherwise fetch from DB
-  if (!db) return [];
-  const { data } = await db.from('approved_sources').select('stockpile_location').order('stockpile_location');
+  const { rows } = await srcGetSourceRows();
   const seen = new Set();
-  _srcNames = (data || [])
+  _srcNames = (rows || [])
     .map(r => r.stockpile_location)
     .filter(n => n && !seen.has(n) && seen.add(n));
+  _srcNames.sort((a,b) => a.localeCompare(b));
   return _srcNames;
 }
 
-// Call this whenever approved_sources changes to bust the cache
 function srcBustNameCache() { _srcNames = null; }
+
+function srcBadgeLabel(worst) {
+  const st = worst && worst.status;
+  const exp = worst && worst.row && worst.row.expire_date;
+  if (st === 'failed') return 'Failed';
+  if (st === 'expired') return 'Expired ' + srcMd(exp);
+  if (st === 'untested' || st === 'none_on_site') return 'No test';
+  if (st === 'expiring' || st === 'approved') return 'Approved · exp ' + srcMd(exp);
+  return 'No test';
+}
+
+function srcBadgeColor(st) {
+  if (st === 'failed' || st === 'expired') return '#ef4444';
+  if (st === 'expiring') return '#f59e0b';
+  if (st === 'approved') return '#22c55e';
+  return 'var(--muted)';
+}
 
 async function srcSuppliedBySearch(input) {
   const query = (input.value || '').toLowerCase().trim();
@@ -40901,33 +41346,85 @@ async function srcSuppliedBySearch(input) {
   const drop = document.getElementById(dropId);
   if (!drop) return;
 
-  const names = await srcGetSourceNames();
-  const matches = query
-    ? names.filter(n => n.toLowerCase().includes(query))
-    : names; // show all on focus if blank
+  const { rows, offlineFrom } = await srcGetSourceRows();
+  const byName = {};
+  (rows || []).forEach(r => {
+    if (!r.stockpile_location) return;
+    (byName[r.stockpile_location] || (byName[r.stockpile_location] = [])).push(r);
+  });
+  let names = Object.keys(byName).sort((a,b) => a.localeCompare(b));
+  const matches = query ? names.filter(n => n.toLowerCase().includes(query)) : names;
 
   if (!matches.length) { drop.style.display = 'none'; return; }
 
-  drop.innerHTML = matches.map(n => `
-    <div onclick="srcSuppliedBySelect('${input.id}', '${n.replace(/'/g, "\\'")}')"
-      style="padding:9px 12px;cursor:pointer;font-size:12px;color:var(--text);border-bottom:1px solid var(--border);"
+  const offlineNote = offlineFrom
+    ? `<div style="padding:6px 12px;font-size:10px;color:var(--muted);">(offline copy from ${srcCacheDay(offlineFrom)})</div>`
+    : '';
+  drop.innerHTML = offlineNote + matches.map(n => {
+    const worst = srcWorstForSource(byName[n]);
+    const badge = srcBadgeLabel(worst);
+    const color = srcBadgeColor(worst && worst.status);
+    return `
+    <div data-input="${srcEsc(input.id)}" data-name="${srcEsc(n)}" onclick="srcSuppliedBySelect(this.getAttribute('data-input'), this.getAttribute('data-name'))"
+      style="padding:9px 12px;cursor:pointer;font-size:12px;color:var(--text);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:8px;align-items:center;"
       onmouseover="this.style.background='rgba(196,124,42,0.1)'"
       onmouseout="this.style.background=''">
-      ${n}
-    </div>`).join('');
+      <span>${srcEsc(n)}</span>
+      <span style="font-family:var(--mono);font-size:10px;color:${color};white-space:nowrap;">${srcEsc(badge)}</span>
+    </div>`;
+  }).join('');
   drop.style.display = 'block';
+}
+
+function srcEnsureApprovalLine(input) {
+  const id = input.id + '_src_status';
+  let el = document.getElementById(id);
+  if (!el && input.parentElement) {
+    el = document.createElement('div');
+    el.id = id;
+    el.style.cssText = 'font-size:11px;margin-top:4px;font-family:var(--mono);';
+    input.parentElement.appendChild(el);
+  }
+  return el;
+}
+
+function srcShowApprovalLine(input, name) {
+  const el = srcEnsureApprovalLine(input);
+  if (!el) return;
+  const rows = (srcData || []).filter(r => srcStockpileKey(r.stockpile_location) === srcStockpileKey(name));
+  const cached = !rows.length ? (srcCacheRead() || { rows: [] }) : null;
+  const use = rows.length ? rows : (cached.rows || []).filter(r => srcStockpileKey(r.stockpile_location) === srcStockpileKey(name));
+  if (!use.length) { el.textContent = ''; return; }
+  const worst = srcWorstForSource(use);
+  const st = worst.status;
+  const mat = (worst.row && worst.row.material_type) || '';
+  let text = 'Approval: ';
+  let color = 'var(--muted)';
+  if (st === 'expired') { text += 'expired ' + srcMdy(worst.row.expire_date) + ' for ' + mat; color = '#ef4444'; }
+  else if (st === 'failed') { text += 'failed for ' + mat; color = '#ef4444'; }
+  else if (st === 'expiring') { text += 'expiring ' + srcMdy(worst.row.expire_date) + ' for ' + mat; color = '#f59e0b'; }
+  else if (st === 'approved') { text += 'approved until ' + srcMdy(worst.row.expire_date) + ' for ' + mat; color = '#22c55e'; }
+  else { text += 'no test' + (mat ? ' for ' + mat : ''); }
+  el.textContent = text;
+  el.style.color = color;
 }
 
 function srcSuppliedBySelect(inputId, name) {
   const input = document.getElementById(inputId);
-  if (input) input.value = name;
+  if (input) {
+    input.value = name;
+    srcShowApprovalLine(input, name);
+  }
   srcSuppliedByClose(inputId);
 }
 
 function srcSuppliedByClose(inputId) {
   const drop = document.getElementById(inputId + '_dropdown');
   if (drop) drop.style.display = 'none';
+  const input = document.getElementById(inputId);
+  if (input && input.value) srcShowApprovalLine(input, input.value);
 }
+
 // ──────────────────────────────────────────────────────────────────────────
 
 // ════════════════════════════════════════════════════════════════

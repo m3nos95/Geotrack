@@ -1,4 +1,17 @@
 'use strict';
+const RealDate = Date;
+const FROZEN = new RealDate('2026-08-01T12:00:00');
+class FakeDate extends RealDate {
+  constructor(...args) {
+    if (args.length === 0) super(FROZEN.getTime());
+    else super(...args);
+  }
+  static now() { return FROZEN.getTime(); }
+}
+FakeDate.UTC = RealDate.UTC;
+FakeDate.parse = RealDate.parse;
+global.Date = FakeDate;
+
 const assert = require('assert');
 const Lists = require('./sos-lists.js');
 const Engine = require('./sos-engine.js');
