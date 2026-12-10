@@ -123,6 +123,41 @@
     h2.remove();
   }
 
+  // 4d. Blank nuclear / LB-68 computed cells must never print NaN / Infinity / #VALUE / undefined.
+  {
+    const h3 = document.createElement('div'); h3.style.display = 'none'; document.body.appendChild(h3);
+    const putBlank = (id, tag) => { let el = document.getElementById(id); if (!el) { el = document.createElement(tag || 'input'); el.id = id; h3.appendChild(el); } if (el.tagName === 'INPUT' || el.tagName === 'SELECT') el.value = ''; else el.textContent = ''; };
+    ['nuc_wd1','nuc_wd2','nuc_wd3','nuc_dd1','nuc_dd2','nuc_dd3','nuc_m1','nuc_m2','nuc_m3','nuc_pmy1','nuc_pmy2','nuc_pmy3','nuc_D','nuc_E','nuc_G','nuc_H','nuc_N','nuc_O','nuc_K2','nuc_S','nuc_T','nuc_U'].forEach(id => putBlank(id));
+    ['nuc_A','nuc_B','nuc_C','nuc_F','nuc_I','nuc_J','nuc_K','nuc_L','nuc_M','nuc_P','nuc_Q','nuc_R','nuc_V','nuc_W','nuc_wd_tot','nuc_dd_tot','nuc_m_tot','nuc_pmy_tot'].forEach(id => putBlank(id, 'span'));
+    safe(() => calcNuclear());
+    const k = 888;
+    ['pct_opt_moisture','corr_max','pct_comp','moisture','opt_moisture','max_dry','gravel','dry_density','comp_req'].forEach(n => putBlank(`dr_${n}_${k}`));
+    const pass = document.createElement('td'); pass.id = `dr_pass_${k}`; h3.appendChild(pass);
+    safe(() => calcDenRow(k));
+    const texts = [];
+    h3.querySelectorAll('[id]').forEach(el => {
+      const t = (el.tagName === 'INPUT' || el.tagName === 'SELECT') ? el.value : el.textContent;
+      if (t) texts.push(String(t));
+    });
+    out.blank = { bad: texts.filter(t => /NaN|Infinity|#VALUE|undefined/i.test(t)) };
+    h3.remove();
+  }
+
+  // 8. State #2 (provisional) replay: the 15 real one-points (dry density @ moisture -> S/T the tech read).
+  // Records what the app's own picker returns; `dS` = picked S - tech S. See state2-family.json for the method.
+  if (typeof fcPickCurveFromOnePoint === 'function' && typeof FC_STATE2_FAMILY_ID !== 'undefined') {
+    const dd = (w, m) => w * (1 + m / 100);
+    out.state2 = { curves: fcOnePointFamilies().find(f => f.id === FC_STATE2_FAMILY_ID).curves.map(c => [c.maxDry, c.optMoist, c.slope, c.confidence]) };
+    out.state2.replay = [[118.9, 10.5, 120.3, 11.6], [119.9, 9.1, 122.8, 11.0], [119.8, 9.9, 121.7, 10.1], [120.3, 10.0, 121.9, 11.1], [117.0, 10.2, 119.1, 11.9],
+      [116.4, 10.3, 118.5, 12.1], [117.6, 10.2, 119.6, 11.8], [116.9, 12.4, 117.0, 12.6], [117.1, 9.9, 119.4, 11.8], [119.8, 9.9, 121.8, 11.2],
+      [116.0, 9.4, 119.0, 11.9], [117.8, 10.0, 119.9, 11.7], [116.41, 12.1, 117.0, 12.6], [116.47, 12.3, 116.9, 12.6], [116.29, 11.7, 117.3, 12.5]].map(([d, m, S, T]) => {
+      const r = safe(() => fcPickCurveFromOnePoint(dd(d, m), m, FC_STATE2_FAMILY_ID));
+      return r && r.fit ? { in: [d, m], paper: [S, T], got: [r.maxDry, r.optMoist], dS: +(r.maxDry - S).toFixed(2), blended: !!r.blended } : { in: [d, m], paper: [S, T], miss: r && r.reason };
+    });
+    const ok = out.state2.replay.filter(r => r.got && Math.abs(r.dS) <= 0.5).length;
+    out.state2.within05 = ok; // 14 of 15 incl. the #155 outlier row; the one miss is 116.0@9.4 (79 % of T, just outside the 80 % window)
+  }
+
   // 6. Proctor / one-point / Family of Curves (js/modules/proctor.js). Pure functions only.
   if (typeof fcHilfCorrectedMaxDry === 'function') {
     const P = out.proctor = {};
@@ -150,6 +185,15 @@
     Object.entries(peakCases).forEach(([k, v]) => {
       const r = safe(() => fcProctorComputePeak(v));
       P.peak[k] = r && !r.error ? { maxDry: r.maxDry, optMoist: r.optMoist, fit: r.fit ? r.fit.method : null } : r;
+    });
+    P.check = {};
+    Object.entries(peakCases).forEach(([k, v]) => {
+      const c = safe(() => fcProctorCurveCheck(v, {}));
+      P.check[k] = c && !c.error ? { usable: c.usable, minPoints: c.minPoints, bracketed: c.bracketed, dryCount: c.dryCount, wetCount: c.wetCount } : c;
+    });
+    P.check.saturated = safe(() => {
+      const c = fcProctorCurveCheck(pts([[10, 140], [12, 125], [8, 120], [14, 118]]), { zavGs: 2.70 });
+      return { n: (c.saturationFlags || []).length, bracketed: c.bracketed };
     });
     P.quad = safe(() => { const f = fcProctorQuadraticFit(peakCases.bracketed5); return f && { a: +f.a.toFixed(6), b: +f.b.toFixed(6), c: +f.c.toFixed(4) }; });
     P.spine = [10, 12.5, 0, '18'].map(om => safe(() => fcCurveSpineRange(om)));

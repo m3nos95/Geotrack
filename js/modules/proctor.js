@@ -55,9 +55,42 @@ const FC_DELDOT_HISTORICAL_CURVES = [
   { no: 13, maxDry: 109.5, optMoist: 15.4, slope: 2.20 },
 ];
 
+// ── State #2 (provisional) ───────────────────────────────────────────────
+// Fitted from real DelDOT LB-68 / DMF-68C sheets, NOT digitized from the paper chart.
+// Verify against the State #2 chart; an admin can override curves via family.adminCurves.
+// Model: peaks (S, T) sit on T = c0 + c1*u + c2*u^2 with u = (S-120)/10; each curve is a straight
+// dry-side line of slope FC_STATE2_SLOPE pcf per 1 % moisture through its peak.
+const FC_STATE2_FAMILY_ID = 'state-2';
+const FC_STATE2_VERSION = 1;
+const FC_STATE2_SLOPE = 1.27;
+const FC_STATE2_BOUNDARY = [11.671, -2.794, 0.637];
+const FC_STATE2_S_MIN = 108, FC_STATE2_S_MAX = 132, FC_STATE2_S_STEP = 1;
+const FC_STATE2_DATA_S = [116.3, 122.9]; // peaks inside this range are backed by real sheets
+const FC_DEFAULT_FAMILY_ID = FC_STATE2_FAMILY_ID;
+function fcState2PeakMoisture(S) {
+  const u = (S - 120) / 10;
+  return FC_STATE2_BOUNDARY[0] + FC_STATE2_BOUNDARY[1] * u + FC_STATE2_BOUNDARY[2] * u * u;
+}
+function fcState2Curves() {
+  const out = [];
+  for (let S = FC_STATE2_S_MIN; S <= FC_STATE2_S_MAX + 1e-9; S += FC_STATE2_S_STEP) {
+    const s = Math.round(S * 100) / 100;
+    const T = Math.round(fcState2PeakMoisture(s) * 100) / 100;
+    const sure = s >= FC_STATE2_DATA_S[0] - 0.5 && s <= FC_STATE2_DATA_S[1] + 0.5;
+    out.push({
+      id: 's2-' + s.toFixed(1), builtin: true, no: null,
+      label: 'S ' + s.toFixed(1) + ' / T ' + T.toFixed(1),
+      maxDry: s, optMoist: T, slope: FC_STATE2_SLOPE,
+      confidence: sure ? 'fitted' : 'extrapolated',
+      points: fcStraightSpinePoints(s, T, FC_STATE2_SLOPE),
+    });
+  }
+  return out;
+}
+
 let _fcCurvePickerContext = 'nuclear';
 let _fcCurvePickerSelected = null;
-let _fcSuggestedFamilyId = FC_HISTORICAL_FAMILY_ID;
+let _fcSuggestedFamilyId = FC_DEFAULT_FAMILY_ID;
 
 function fcCurveKey(c) {
   if (!c) return '';
@@ -108,20 +141,40 @@ function fcMergeBuiltinFamily(list) {
     createdAt: (existing && existing.createdAt) || '2026-11-04T00:00:00.000Z',
     updatedAt: (existing && existing.updatedAt) || '2026-11-04T00:00:00.000Z',
   };
-  return [rec].concat((list || []).filter(f => f && f.id !== FC_HISTORICAL_FAMILY_ID));
+  const ex2 = (list || []).find(f => f && f.id === FC_STATE2_FAMILY_ID);
+  const admin = ex2 && Array.isArray(ex2.adminCurves) && ex2.adminCurves.length ? ex2.adminCurves : null;
+  const verified = !!(ex2 && ex2.verifiedAgainstChart);
+  const s2 = {
+    id: FC_STATE2_FAMILY_ID,
+    name: verified ? 'State #2' : 'State #2 (provisional)',
+    builtin: true,
+    provisional: !verified,
+    builtinVersion: FC_STATE2_VERSION,
+    locked: false,
+    contract: (ex2 && ex2.contract) || '',
+    material: (ex2 && ex2.material) || '',
+    notes: (ex2 && ex2.notes) || 'PROVISIONAL — fitted from real DelDOT LB-68/DMF-68C sheets, not digitized from the paper chart. Verify against the State #2 chart before relying on it. Curves are labelled by peak (S pcf / T %), not by the chart numbers.',
+    adminCurves: admin,
+    verifiedAgainstChart: verified,
+    curves: admin || fcState2Curves(),
+    createdAt: (ex2 && ex2.createdAt) || '2026-12-10T00:00:00.000Z',
+    updatedAt: (ex2 && ex2.updatedAt) || '2026-12-10T00:00:00.000Z',
+  };
+  return [rec, s2].concat((list || []).filter(f => f && f.id !== FC_HISTORICAL_FAMILY_ID && f.id !== FC_STATE2_FAMILY_ID));
 }
 
 function fcOnePointFamilies() {
   const stored = fcLoadFamilies();
   const hist = stored.find(f => f.id === FC_HISTORICAL_FAMILY_ID);
-  const users = stored.filter(f => f && !f.builtin);
+  const state2 = stored.find(f => f.id === FC_STATE2_FAMILY_ID);
+  const users = stored.filter(f => f && !f.builtin && !f.deletedAt);
   const t99 = {
     id: FC_T99_FAMILY_ID,
     name: 'AASHTO T 99 reference',
     builtin: true,
     curves: FC_FAMILY_CURVES_T99.map(c => ({ ...c, id: 't99-' + c.no, label: 'Curve ' + c.no })),
   };
-  return [hist, t99].concat(users).filter(Boolean);
+  return [state2, hist, t99].concat(users).filter(Boolean);
 }
 
 function fcFamilyById(id) {
@@ -129,7 +182,9 @@ function fcFamilyById(id) {
 }
 
 function fcFamilySelectId(context) {
-  return context === 'density' ? 'den_curve_family' : 'nuc_curve_family';
+  if (context === 'density') return 'den_curve_family';
+  if (context === 'onepoint') return 'op_family';
+  return 'nuc_curve_family';
 }
 
 function fcCurveSelectId(context) {
@@ -140,12 +195,12 @@ function fcActiveFamilyId(context) {
   const el = document.getElementById(fcFamilySelectId(context || 'nuclear'));
   const id = el && el.value;
   if (id && fcFamilyById(id)) return id;
-  return FC_HISTORICAL_FAMILY_ID;
+  return FC_DEFAULT_FAMILY_ID;
 }
 
 function fcCurvesForFamily(familyId) {
   const fam = fcFamilyById(familyId);
-  return (fam && fam.curves) || [];
+  return ((fam && fam.curves) || []).filter(c => c && !c.deletedAt);
 }
 
 function fcNormalizeCurveNo(val, familyId) {
@@ -164,10 +219,10 @@ function fcNormalizeCurveNo(val, familyId) {
 function fcFillFamilySelect(context) {
   const el = document.getElementById(fcFamilySelectId(context));
   if (!el) return;
-  const prev = el.value || FC_HISTORICAL_FAMILY_ID;
+  const prev = el.value || FC_DEFAULT_FAMILY_ID;
   const fams = fcOnePointFamilies();
   el.innerHTML = fams.map(f => `<option value="${f.id}">${String(f.name || 'Family').replace(/</g, '&lt;')}</option>`).join('');
-  el.value = fams.some(f => f.id === prev) ? prev : FC_HISTORICAL_FAMILY_ID;
+  el.value = fams.some(f => f.id === prev) ? prev : FC_DEFAULT_FAMILY_ID;
 }
 
 function fcFillCurveSelect(context) {
@@ -186,9 +241,9 @@ function fcFillCurveSelect(context) {
 }
 
 function fcInitFamilyCurves() {
-  ['nuclear', 'density'].forEach(ctx => {
+  ['nuclear', 'density', 'onepoint'].forEach(ctx => {
     fcFillFamilySelect(ctx);
-    fcFillCurveSelect(ctx);
+    if (ctx !== 'onepoint') fcFillCurveSelect(ctx);
   });
 }
 
@@ -207,6 +262,14 @@ function fcHilfCorrectedMaxDry(maxDry, pctGravel) {
   if (!maxDry) return 0;
   if (!pctGravel || pctGravel <= 0) return maxDry;
   return Math.round((maxDry + (pctGravel / 100) * (130 - maxDry)) * 10) / 10;
+}
+
+/** Stub — not wired into nuclear U until Aaron picks T 224 vs DelDOT 130. */
+function proctorCorrectMaxDry(maxDry, pctOver, opts) {
+  opts = opts || {};
+  const method = opts.method || 'deldot130';
+  if (method === 't224') return fcProctorCorrectDryDensity(maxDry, pctOver, opts.gm);
+  return fcHilfCorrectedMaxDry(maxDry, pctOver);
 }
 
 /** Valid one-point moisture window per AASHTO T 272 / Earthworks Ch. 13 */
@@ -637,14 +700,15 @@ function fcApplyChartFrame(svg, frame) {
   svg.setAttribute('height', String(frame.H));
 }
 
-function fcRenderCurveChart() {
-  const svg = document.getElementById('fcCurveChartSvg');
-  const table = document.getElementById('fcCurveTable');
-  const pointInfo = document.getElementById('fcCurvePointInfo');
+function fcRenderCurveChart(opts) {
+  opts = opts || {};
+  const svg = document.getElementById(opts.svgId || 'fcCurveChartSvg');
+  const table = document.getElementById(opts.tableId || 'fcCurveTable');
+  const pointInfo = document.getElementById(opts.infoId || 'fcCurvePointInfo');
   if (!svg) return;
 
-  const context = _fcCurvePickerContext || 'nuclear';
-  const famId = fcActiveFamilyId(context);
+  const context = opts.context || _fcCurvePickerContext || 'nuclear';
+  const famId = opts.familyId || fcActiveFamilyId(context);
   const fam = fcFamilyById(famId);
   const famCurves = fcCurvesForFamily(famId);
   const title = document.getElementById('fcCurvePickerTitle');
@@ -665,9 +729,11 @@ function fcRenderCurveChart() {
   const xScale = frame.x;
   const yScale = frame.y;
 
-  let point = null;
-  const read = fcReadOnePoint('nuclear');
-  if (read) point = read;
+  let point = opts.point || null;
+  if (!point && !opts.svgId) {
+    const read = fcReadOnePoint('nuclear');
+    if (read) point = read;
+  }
 
   const grid = fcChartGrid(frame, xSpan.min, xSpan.max, ySpan.min, ySpan.max, 'Moisture, %', 'Wet Density (pcf)');
 
@@ -729,7 +795,8 @@ function fcRenderCurveChart() {
 // ══════════════════════════════════════════════════════════════
 const FC_PROCTORS_KEY = 'labtrak_proctors_v1';
 const FC_FOC_FAMILIES_KEY = 'labtrak_curve_families_v1';
-let _fcModuleMode = 'event'; // event | proctor | foc | core
+let _fcModuleMode = 'event'; // event | proctors | core  (proctor/foc/onepoint are aliases)
+let _fcProctorsTab = 'library'; // library | onepoint | foc
 let _fcProctorEditId = null;
 let _fcProctorLoadedPoints = [];
 let _fcFocEditId = null;
@@ -744,26 +811,110 @@ function fcUid() {
 
 let _fcProctorRaw = null;
 let _fcFamilyRaw = null;
+function fcAlive(list) {
+  return (list || []).filter(x => x && !x.deletedAt);
+}
+function fcIsoMs(iso) {
+  if (!iso) return 0;
+  const t = Date.parse(iso);
+  return isNaN(t) ? 0 : t;
+}
+/** Union by id; newer updatedAt wins; missing updatedAt = epoch. Tombstones {id, deletedAt, updatedAt} participate. */
+function fcMergeLists(local, remote) {
+  const map = new Map();
+  const add = (row) => {
+    if (!row || row.id == null || row.id === '') return;
+    const id = String(row.id);
+    const prev = map.get(id);
+    if (!prev) { map.set(id, row); return; }
+    const a = fcIsoMs(row.updatedAt || row.deletedAt);
+    const b = fcIsoMs(prev.updatedAt || prev.deletedAt);
+    if (a > b) map.set(id, row);
+    else if (a === b && row.deletedAt && !prev.deletedAt) map.set(id, row);
+  };
+  (remote || []).forEach(add);
+  (local || []).forEach(add);
+  return Array.from(map.values());
+}
+function fcTombstone(id, prev) {
+  const now = new Date().toISOString();
+  return { id, deletedAt: now, updatedAt: now, createdAt: (prev && prev.createdAt) || now };
+}
+
 function fcLoadProctors() {
   if (_fcProctorRaw) return _fcProctorRaw;
   try { _fcProctorRaw = JSON.parse(localStorage.getItem(FC_PROCTORS_KEY) || '[]'); } catch { _fcProctorRaw = []; }
+  if (!Array.isArray(_fcProctorRaw)) _fcProctorRaw = [];
   return _fcProctorRaw;
 }
 function fcSaveProctors(list) {
   _fcProctorRaw = list || [];
-  localStorage.setItem(FC_PROCTORS_KEY, JSON.stringify(_fcProctorRaw));
-  sharedOfficeSave('proctors', { list: _fcProctorRaw });
+  try { localStorage.setItem(FC_PROCTORS_KEY, JSON.stringify(_fcProctorRaw)); } catch (e) {}
+  fcSharedListCasWrite('proctors', _fcProctorRaw);
 }
 function fcLoadFamilies() {
   if (!_fcFamilyRaw) {
     try { _fcFamilyRaw = JSON.parse(localStorage.getItem(FC_FOC_FAMILIES_KEY) || '[]'); } catch { _fcFamilyRaw = []; }
+    if (!Array.isArray(_fcFamilyRaw)) _fcFamilyRaw = [];
   }
   return fcMergeBuiltinFamily(_fcFamilyRaw);
 }
 function fcSaveFamilies(list) {
   _fcFamilyRaw = list || [];
-  localStorage.setItem(FC_FOC_FAMILIES_KEY, JSON.stringify(_fcFamilyRaw));
-  sharedOfficeSave('curve_families', { list: _fcFamilyRaw });
+  try { localStorage.setItem(FC_FOC_FAMILIES_KEY, JSON.stringify(_fcFamilyRaw)); } catch (e) {}
+  fcSharedListCasWrite('curve_families', _fcFamilyRaw);
+}
+
+async function fcSharedListCasWrite(id, list) {
+  if (typeof sharedOfficeSave === 'function' && !window._officeSyncReady) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  if (typeof db === 'undefined' || !db || !window._dbConnected) {
+    if (typeof sharedOfficeSave === 'function') sharedOfficeSave(id, { list: list });
+    return;
+  }
+  const payload = { list: list };
+  const who = (typeof currentUser !== 'undefined' && currentUser && currentUser.name) || '';
+  let attempt = 0;
+  while (attempt < 3) {
+    attempt++;
+    try {
+      const { data: row, error: readErr } = await db.from('labtrak_shared').select('payload, updated_at').eq('id', id).maybeSingle();
+      if (readErr) throw readErr;
+      if (!row) {
+        const { error } = await db.from('labtrak_shared').upsert({
+          id, payload, updated_at: new Date().toISOString(), updated_by: who,
+        }, { onConflict: 'id' });
+        if (error) throw error;
+        return;
+      }
+      const remoteList = row.payload && Array.isArray(row.payload.list) ? row.payload.list : [];
+      const merged = fcMergeLists(list, remoteList);
+      const { data: updated, error } = await db.from('labtrak_shared')
+        .update({ payload: { list: merged }, updated_by: who })
+        .eq('id', id)
+        .eq('updated_at', row.updated_at)
+        .select('id');
+      if (error) throw error;
+      if (updated && updated.length) {
+        if (JSON.stringify(merged) !== JSON.stringify(list)) {
+          if (id === 'proctors') {
+            _fcProctorRaw = merged;
+            try { localStorage.setItem(FC_PROCTORS_KEY, JSON.stringify(merged)); } catch (e) {}
+          } else {
+            _fcFamilyRaw = merged;
+            try { localStorage.setItem(FC_FOC_FAMILIES_KEY, JSON.stringify(merged)); } catch (e) {}
+          }
+        }
+        return;
+      }
+    } catch (e) {
+      if (attempt >= 3) {
+        if (typeof showToast === 'function') showToast('Could not sync ' + (id === 'proctors' ? 'proctors' : 'families') + ' — saved on this device.', 'error');
+        return;
+      }
+    }
+  }
+  if (typeof showToast === 'function') showToast('Could not sync ' + (id === 'proctors' ? 'proctors' : 'families') + ' — saved on this device.', 'error');
 }
 
 function fcOpenProctorFromHub() {
@@ -801,14 +952,50 @@ function fcRefreshCoreScreen() {
   if (typeof fcRefreshCoreSessionNo === 'function') fcRefreshCoreSessionNo();
 }
 
+function fcProctorsTab(tab) {
+  if (tab) _fcProctorsTab = tab;
+  ['library', 'onepoint', 'foc'].forEach(t => {
+    const btn = document.getElementById('fcptab-' + t);
+    if (btn) btn.classList.toggle('active', t === _fcProctorsTab);
+  });
+  const lib = document.getElementById('fc_proctor_state');
+  const op = document.getElementById('fc_onepoint_state');
+  const foc = document.getElementById('fc_foc_state');
+  if (lib) lib.style.display = _fcProctorsTab === 'library' ? '' : 'none';
+  if (op) op.style.display = _fcProctorsTab === 'onepoint' ? '' : 'none';
+  if (foc) foc.style.display = _fcProctorsTab === 'foc' ? '' : 'none';
+  if (_fcProctorsTab === 'library') {
+    fcRenderProctorList();
+    if (!_fcProctorEditId) fcProctorNew();
+    else fcProctorLoad(_fcProctorEditId);
+  }
+  if (_fcProctorsTab === 'onepoint') fcRenderOnePointTab();
+  if (_fcProctorsTab === 'foc') {
+    if (!_fcFocEditId) _fcFocEditId = FC_DEFAULT_FAMILY_ID;
+    fcRenderFocFamilyList();
+    fcRenderFocDetail();
+  }
+}
+
 function fcSetModuleMode(mode) {
-  _fcModuleMode = mode || 'event';
-  ['event', 'proctor', 'foc', 'core'].forEach(m => {
+  const alias = mode || 'event';
+  if (alias === 'proctor') {
+    _fcModuleMode = 'proctors';
+    _fcProctorsTab = 'library';
+  } else if (alias === 'foc') {
+    _fcModuleMode = 'proctors';
+    _fcProctorsTab = 'foc';
+  } else if (alias === 'onepoint') {
+    _fcModuleMode = 'proctors';
+    _fcProctorsTab = 'onepoint';
+  } else {
+    _fcModuleMode = alias;
+  }
+  ['event', 'proctors', 'core'].forEach(m => {
     const btn = document.getElementById('fcmode-' + m);
     if (btn) btn.classList.toggle('active', m === _fcModuleMode);
   });
-  const proctorEl = document.getElementById('fc_proctor_state');
-  const focEl = document.getElementById('fc_foc_state');
+  const homeEl = document.getElementById('fc_proctors_home');
   const coreEl = document.getElementById('fc_core_state');
   const startEl = document.getElementById('fc_start_state');
   const activeEl = document.getElementById('fc_active_state');
@@ -816,8 +1003,7 @@ function fcSetModuleMode(mode) {
   const labonlyEl = document.getElementById('fc_labonly_state');
 
   const showLib = _fcModuleMode !== 'event';
-  if (proctorEl) proctorEl.style.display = _fcModuleMode === 'proctor' ? '' : 'none';
-  if (focEl) focEl.style.display = _fcModuleMode === 'foc' ? '' : 'none';
+  if (homeEl) homeEl.style.display = _fcModuleMode === 'proctors' ? '' : 'none';
   if (coreEl) coreEl.style.display = _fcModuleMode === 'core' ? '' : 'none';
 
   const banner = document.getElementById('fc_session_banner');
@@ -856,16 +1042,7 @@ function fcSetModuleMode(mode) {
     }
   }
 
-  if (_fcModuleMode === 'proctor') {
-    fcRenderProctorList();
-    if (!_fcProctorEditId) fcProctorNew();
-    else fcProctorLoad(_fcProctorEditId);
-  }
-  if (_fcModuleMode === 'foc') {
-    if (!_fcFocEditId) _fcFocEditId = FC_HISTORICAL_FAMILY_ID;
-    fcRenderFocFamilyList();
-    fcRenderFocDetail();
-  }
+  if (_fcModuleMode === 'proctors') fcProctorsTab(_fcProctorsTab);
   if (_fcModuleMode === 'core') fcRefreshCoreScreen();
 }
 
@@ -984,6 +1161,44 @@ function fcProctorQuadraticFit(pts) {
   return { a: M[0][3], b: M[1][3], c: M[2][3] };
 }
 
+function fcProctorCurveCheck(points, meta) {
+  meta = meta || {};
+  const pts = (points || [])
+    .map(p => ({
+      moisture: parseFloat(p.moisture != null ? p.moisture : p.m),
+      dryDensity: parseFloat(p.dryDensity != null ? p.dryDensity : p.d),
+    }))
+    .filter(p => !isNaN(p.moisture) && !isNaN(p.dryDensity) && p.dryDensity > 0)
+    .sort((a, b) => a.moisture - b.moisture);
+  const usable = pts.length;
+  const minPoints = 4;
+  let peakIdx = 0;
+  pts.forEach((p, i) => { if (p.dryDensity > pts[peakIdx].dryDensity) peakIdx = i; });
+  const peakM = pts.length ? pts[peakIdx].moisture : null;
+  const dryCount = peakM == null ? 0 : pts.filter(p => p.moisture < peakM - 1e-9).length;
+  const wetCount = peakM == null ? 0 : pts.filter(p => p.moisture > peakM + 1e-9).length;
+  const bracketed = usable >= 3 && dryCount >= 1 && wetCount >= 1;
+  const warnings = [];
+  if (usable < minPoints) warnings.push('Need at least ' + minPoints + ' points (mold + moisture cans) to complete');
+  if (!bracketed) {
+    if (dryCount < 1) warnings.push('Not bracketed — add a point on the dry side');
+    else if (wetCount < 1) warnings.push('Not bracketed — add a point on the wet side');
+    else warnings.push('Not bracketed — add a point on the dry/wet side');
+  }
+  const gs = fcProctorNum(meta.zavGs != null ? meta.zavGs : meta.soilGs);
+  const saturationFlags = [];
+  if (gs && gs > 1) {
+    pts.forEach((p, i) => {
+      const zav = (gs * 62.4) / (1 + (p.moisture / 100) * gs);
+      if (p.dryDensity > zav + 0.05) {
+        saturationFlags.push({ i, moisture: p.moisture, dryDensity: p.dryDensity, zav: Math.round(zav * 10) / 10 });
+      }
+    });
+    if (saturationFlags.length) warnings.push(saturationFlags.length + ' point(s) exceed 100% saturation (ZAV)');
+  }
+  return { usable, minPoints, bracketed, dryCount, wetCount, warnings, saturationFlags };
+}
+
 function fcProctorComputePeak(points) {
   const pts = (points || [])
     .map(p => ({
@@ -999,6 +1214,16 @@ function fcProctorComputePeak(points) {
   let maxDry = pts[peakIdx].dryDensity;
   let optMoist = pts[peakIdx].moisture;
   let fit = null;
+  const check = fcProctorCurveCheck(pts, {});
+  if (!check.bracketed || pts.length < 3) {
+    return {
+      maxDry: Math.round(maxDry * 10) / 10,
+      optMoist: Math.round(optMoist * 10) / 10,
+      points: pts,
+      fit: { method: 'unbracketed' },
+      check,
+    };
+  }
 
   // 1) Exact parabola through peak ± neighbors (standard Proctor peak fit)
   if (peakIdx > 0 && peakIdx < pts.length - 1) {
@@ -1041,6 +1266,7 @@ function fcProctorComputePeak(points) {
     optMoist: Math.round(optMoist * 10) / 10,
     points: pts,
     fit,
+    check,
   };
 }
 
@@ -1149,14 +1375,21 @@ function fcProctorUpdateCalcCells(points) {
 function fcProctorRecalc() {
   const points = fcProctorReadPointsFromForm();
   fcProctorUpdateCalcCells(points);
+  const meta = fcProctorMetaFromForm();
   const peak = fcProctorComputePeak(points);
+  const check = fcProctorCurveCheck(points, meta);
   const maxEl = document.getElementById('pr_max_dry');
   const optEl = document.getElementById('pr_opt_moist');
   if (maxEl) maxEl.textContent = peak.maxDry != null ? peak.maxDry.toFixed(1) + ' pcf' : '—';
   if (optEl) optEl.textContent = peak.optMoist != null ? peak.optMoist.toFixed(1) + ' %' : '—';
-  const meta = fcProctorMetaFromForm();
+  const warn = document.getElementById('pr_bracket_warn');
+  if (warn) {
+    const msgs = (check.warnings || []).slice();
+    warn.textContent = msgs.join(' · ');
+    warn.style.display = msgs.length ? '' : 'none';
+  }
   fcProctorDrawChart(peak, meta);
-  return { points, peak, meta };
+  return { points, peak, meta, check };
 }
 
 function fcProctorDrawChart(peak, meta) {
@@ -1273,7 +1506,7 @@ function fcProctorNew() {
 function fcRenderProctorList() {
   const el = document.getElementById('fcProctorList');
   if (!el) return;
-  const list = fcLoadProctors().slice().sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+  const list = fcAlive(fcLoadProctors()).slice().sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
   if (!list.length) {
     el.innerHTML = '<div class="hub-empty">No proctors yet. Tap New Proctor.</div>';
     return;
@@ -1292,7 +1525,7 @@ function fcRenderProctorList() {
 }
 
 function fcProctorLoad(id) {
-  const p = fcLoadProctors().find(x => x.id === id);
+  const p = fcAlive(fcLoadProctors()).find(x => x.id === id);
   if (!p) return;
   _fcProctorEditId = id;
   _fcProctorLoadedPoints = (p.points || []).slice(0, 6);
@@ -1374,9 +1607,15 @@ function fcProctorLoad(id) {
 function fcProctorSave(markComplete) {
   const name = (document.getElementById('pr_name')?.value || '').trim();
   if (!name) { showToast('Enter a proctor name / ID', 'error'); return; }
-  const { points, peak, meta } = fcProctorRecalc();
+  const { points, peak, meta, check } = fcProctorRecalc();
   const usable = points.filter(p => p.moisture != null && p.dryDensity != null);
   if (markComplete) {
+    if (!check || !check.bracketed || check.usable < check.minPoints) {
+      const msg = (check && check.warnings && check.warnings[0])
+        || 'Not bracketed — add a point on the dry/wet side';
+      showToast(msg, 'error');
+      return;
+    }
     if (peak.maxDry == null || peak.optMoist == null || usable.length < 3) {
       showToast('Need at least 3 completed points (mold + moisture cans) to complete', 'error');
       return;
@@ -1427,10 +1666,18 @@ function fcProctorDelete() {
   if (!_fcProctorEditId) { fcProctorNew(); return; }
   if (!confirm('Delete this proctor?')) return;
   const id = _fcProctorEditId;
-  fcSaveProctors(fcLoadProctors().filter(p => p.id !== id));
+  const list = fcLoadProctors().map(p => p.id === id ? fcTombstone(id, p) : p);
+  if (!list.some(p => p.id === id)) list.push(fcTombstone(id, null));
+  fcSaveProctors(list);
   const families = fcLoadFamilies();
   families.forEach(f => {
-    f.curves = (f.curves || []).filter(c => c.proctorId !== id);
+    (f.curves || []).forEach(c => {
+      if (c.proctorId === id) {
+        const now = new Date().toISOString();
+        c.deletedAt = now;
+        c.updatedAt = now;
+      }
+    });
   });
   fcSaveFamilies(families);
   _fcProctorEditId = null;
@@ -1451,8 +1698,8 @@ function fcFocCurveFromProctor(p) {
 
 /** Prefer live proctor data so family charts stay in sync after edits. */
 function fcFocResolveCurve(c) {
-  if (!c) return c;
-  const p = (fcLoadProctors() || []).find(x => x.id === c.proctorId);
+  if (!c || c.deletedAt) return c;
+  const p = fcAlive(fcLoadProctors() || []).find(x => x.id === c.proctorId);
   if (!p) return c;
   return {
     ...c,
@@ -1609,7 +1856,7 @@ function fcFocNewFamily() {
 function fcRenderFocFamilyList() {
   const el = document.getElementById('fcFocFamilyList');
   if (!el) return;
-  const all = fcLoadFamilies();
+  const all = fcAlive(fcLoadFamilies());
   const list = all.filter(f => f.builtin).concat(
     all.filter(f => !f.builtin).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
   );
@@ -1661,14 +1908,14 @@ function fcRenderFocDetail() {
   // available proctors
   const sel = document.getElementById('foc_add_proctor');
   if (sel) {
-    const used = new Set((family.curves || []).map(c => c.proctorId));
-    const avail = fcLoadProctors().filter(p => p.status === 'complete' && !used.has(p.id));
+    const used = new Set((family.curves || []).filter(c => c && !c.deletedAt).map(c => c.proctorId));
+    const avail = fcAlive(fcLoadProctors()).filter(p => p.status === 'complete' && !used.has(p.id));
     sel.innerHTML = avail.length
       ? avail.map(p => `<option value="${p.id}">${(p.name || 'Proctor').replace(/</g,'&lt;')} — ${p.maxDry} pcf @ ${p.optMoist}%</option>`).join('')
       : '<option value="">No completed proctors available</option>';
   }
   if (table) {
-    const curves = (family.curves || []).map(fcFocResolveCurve);
+    const curves = (family.curves || []).filter(c => c && !c.deletedAt).map(fcFocResolveCurve);
     if (!curves.length) {
       table.innerHTML = '<div class="hub-empty" style="padding:16px;">No curves yet — add a completed proctor below.</div>';
     } else {
@@ -1684,7 +1931,8 @@ function fcRenderFocDetail() {
         }).join('');
     }
   }
-  fcFocDrawFamilyChart({ ...family, curves: (family.curves || []).map(fcFocResolveCurve) });
+  fcFocDrawFamilyChart({ ...family, curves: (family.curves || []).filter(c => c && !c.deletedAt).map(fcFocResolveCurve) });
+  fcFocRenderAdminCurves(family);
 }
 
 function fcFocSaveMeta() {
@@ -1748,11 +1996,14 @@ function fcFocRemoveCurve(curveId) {
     showToast('Historical curves stay on DelDOT Historical Family', 'info');
     return;
   }
-  family.curves = (family.curves || []).filter(c => c.id !== curveId);
-  family.updatedAt = new Date().toISOString();
+  const now = new Date().toISOString();
+  (family.curves || []).forEach(c => {
+    if (c.id === curveId) { c.deletedAt = now; c.updatedAt = now; }
+  });
+  family.updatedAt = now;
   if (removed?.proctorId) {
     const proctors = fcLoadProctors();
-    const pr = proctors.find(p => p.id === removed.proctorId);
+    const pr = proctors.find(p => p.id === removed.proctorId && !p.deletedAt);
     if (pr && pr.familyId === family.id) pr.familyId = null;
     fcSaveProctors(proctors);
   }
@@ -1768,11 +2019,16 @@ function fcFocDeleteFamily() {
     showToast('DelDOT Historical Family stays in the library', 'info');
     return;
   }
+  if (current && current.builtin) {
+    showToast('Built-in families stay in the library', 'info');
+    return;
+  }
   if (!confirm('Delete this family of curves? Proctors are kept.')) return;
   const id = _fcFocEditId;
-  fcSaveFamilies(fcLoadFamilies().filter(f => f.id !== id));
+  const families = fcLoadFamilies().map(f => f.id === id ? Object.assign({}, f, fcTombstone(id, f)) : f);
+  fcSaveFamilies(families);
   const proctors = fcLoadProctors();
-  proctors.forEach(p => { if (p.familyId === id) p.familyId = null; });
+  proctors.forEach(p => { if (p.familyId === id && !p.deletedAt) { p.familyId = null; p.updatedAt = new Date().toISOString(); } });
   fcSaveProctors(proctors);
   _fcFocEditId = null;
   fcRenderFocFamilyList();
@@ -1843,3 +2099,188 @@ function fcFocDrawFamilyChart(family) {
   svg.innerHTML = g;
   fcApplyChartFrame(svg, frame);
 }
+
+function fcCanEditAdminCurves() {
+  const role = (typeof currentUser !== 'undefined' && currentUser && currentUser.role) || '';
+  return role === 'admin' || role === 'section_admin' || role === 'lab';
+}
+
+function fcFocRenderAdminCurves(family) {
+  const wrap = document.getElementById('fcFocAdminCurves');
+  if (!wrap) return;
+  const show = family && family.id === FC_STATE2_FAMILY_ID && fcCanEditAdminCurves();
+  wrap.style.display = show ? '' : 'none';
+  if (!show) return;
+  const verified = document.getElementById('foc_verified_chart');
+  if (verified) verified.checked = !!family.verifiedAgainstChart;
+  const table = document.getElementById('fcFocAdminTable');
+  if (!table) return;
+  const rows = (family.adminCurves && family.adminCurves.length) ? family.adminCurves : (family.curves || []).filter(c => c && !c.deletedAt);
+  table.innerHTML = `<table class="pr-data-tbl" style="width:100%;"><thead><tr><th>S (pcf)</th><th>T (%)</th><th>Slope</th><th></th></tr></thead><tbody>` +
+    rows.map((c, i) => {
+      const s = c.maxDry != null ? c.maxDry : '';
+      const t = c.optMoist != null ? c.optMoist : '';
+      const sl = c.slope != null ? c.slope : FC_STATE2_SLOPE;
+      return `<tr>
+        <td><input class="form-input foc-admin-s" data-i="${i}" type="number" step="0.1" value="${s}"></td>
+        <td><input class="form-input foc-admin-t" data-i="${i}" type="number" step="0.1" value="${t}"></td>
+        <td><input class="form-input foc-admin-sl" data-i="${i}" type="number" step="0.01" value="${sl}"></td>
+        <td><button type="button" class="btn btn-ghost" style="color:var(--red2);font-size:10px;" onclick="fcFocAdminRemoveRow(${i})">Remove</button></td>
+      </tr>`;
+    }).join('') + `</tbody></table>`;
+}
+
+function fcFocAdminReadRows() {
+  const ss = [...document.querySelectorAll('.foc-admin-s')];
+  return ss.map((el, i) => {
+    const s = fcProctorNum(el.value);
+    const t = fcProctorNum(document.querySelectorAll('.foc-admin-t')[i]?.value);
+    const sl = fcProctorNum(document.querySelectorAll('.foc-admin-sl')[i]?.value) || FC_STATE2_SLOPE;
+    if (s == null || t == null) return null;
+    return {
+      id: 's2-' + Number(s).toFixed(1),
+      builtin: true, no: null,
+      label: 'S ' + Number(s).toFixed(1) + ' / T ' + Number(t).toFixed(1),
+      maxDry: s, optMoist: t, slope: sl,
+      confidence: 'admin',
+      points: fcStraightSpinePoints(s, t, sl),
+    };
+  }).filter(Boolean);
+}
+
+function fcFocAdminAddRow() {
+  const table = document.getElementById('fcFocAdminTable');
+  if (!table) return;
+  const tbody = table.querySelector('tbody');
+  if (!tbody) return;
+  const i = tbody.children.length;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td><input class="form-input foc-admin-s" data-i="${i}" type="number" step="0.1"></td>
+    <td><input class="form-input foc-admin-t" data-i="${i}" type="number" step="0.1"></td>
+    <td><input class="form-input foc-admin-sl" data-i="${i}" type="number" step="0.01" value="${FC_STATE2_SLOPE}"></td>
+    <td><button type="button" class="btn btn-ghost" style="color:var(--red2);font-size:10px;" onclick="this.closest('tr').remove()">Remove</button></td>`;
+  tbody.appendChild(tr);
+}
+
+function fcFocAdminRemoveRow(i) {
+  const tbody = document.querySelector('#fcFocAdminTable tbody');
+  if (!tbody || !tbody.children[i]) return;
+  tbody.children[i].remove();
+}
+
+function fcFocSaveAdminCurves() {
+  const families = fcLoadFamilies();
+  let family = families.find(f => f.id === FC_STATE2_FAMILY_ID);
+  if (!family) {
+    family = { id: FC_STATE2_FAMILY_ID };
+    families.push(family);
+  }
+  family.adminCurves = fcFocAdminReadRows();
+  family.verifiedAgainstChart = !!document.getElementById('foc_verified_chart')?.checked;
+  family.updatedAt = new Date().toISOString();
+  fcSaveFamilies(families);
+  fcRenderFocFamilyList();
+  fcRenderFocDetail();
+  showToast(family.verifiedAgainstChart ? 'State #2 curves saved (verified)' : 'State #2 curves saved', 'success');
+}
+
+function fcOnePointWetDensity() {
+  const direct = fcProctorNum(document.getElementById('op_wet')?.value);
+  if (direct != null) return direct;
+  const ms = fcProctorNum(document.getElementById('op_mold_soil')?.value);
+  const m = fcProctorNum(document.getElementById('op_mold')?.value);
+  const spec = document.getElementById('op_spec')?.value;
+  const vol = fcProctorDefaultMoldVolume(spec);
+  if (ms == null || m == null || !vol) return null;
+  return fcProctorRound((ms - m) / vol, 1);
+}
+
+function fcOverlayOpen() {
+  return !!(document.getElementById('nuclearOverlay')?.classList.contains('open')
+    || document.getElementById('densityOverlay')?.classList.contains('open'));
+}
+
+function fcRenderOnePointTab() {
+  fcFillFamilySelect('onepoint');
+  const famId = document.getElementById('op_family')?.value || FC_DEFAULT_FAMILY_ID;
+  const fam = fcFamilyById(famId);
+  const note = document.getElementById('op_provisional_note');
+  if (note) {
+    const prov = fam && (fam.provisional || /provisional/i.test(fam.name || ''));
+    note.style.display = prov ? '' : 'none';
+    note.textContent = prov
+      ? (fam.notes || 'State #2 (provisional) — fitted from real DelDOT sheets, not digitized from the paper chart. Verify against the State #2 chart before relying on it.')
+      : '';
+  }
+  fcOnePointRecalc();
+}
+
+function fcOnePointRecalc() {
+  const wet = fcOnePointWetDensity();
+  const moist = fcProctorNum(document.getElementById('op_moist')?.value);
+  const famId = document.getElementById('op_family')?.value || fcActiveFamilyId('onepoint');
+  const out = document.getElementById('op_result');
+  const actions = document.getElementById('op_overlay_actions');
+  if (actions) actions.style.display = fcOverlayOpen() ? '' : 'none';
+  const point = (wet != null && moist != null) ? { wet, moist } : null;
+  if (out) {
+    if (!point) {
+      out.innerHTML = '<span style="color:var(--muted);">Enter wet density (or mold weights) and moisture.</span>';
+    } else {
+      const pick = fcPickCurveFromOnePoint(point.wet, point.moist, famId);
+      const fam = fcFamilyById(famId);
+      const curves = fcCurvesForFamily(famId);
+      const onSpine = curves.filter(c => fcIsMoistureOnSpine(point.moist, c.optMoist));
+      const spineTxt = onSpine.length
+        ? `Moisture ${point.moist.toFixed(1)}% is within 80–100% OMC for ${onSpine.length} curve${onSpine.length === 1 ? '' : 's'}.`
+        : `Moisture ${point.moist.toFixed(1)}% is outside the 80–100% OMC window for ${(fam && fam.name) || 'this family'}.`;
+      if (!pick || pick.fit === false) {
+        const miss = fcMissMessage(famId, pick);
+        const dist = pick && pick.best && isFinite(pick.best.score)
+          ? ` Nearest: ${pick.best.label || ('curve ' + fcCurveKey(pick.best))} (${Number(pick.best.score).toFixed(2)} pcf).`
+          : '';
+        out.innerHTML = `<div style="color:var(--red2);">${spineTxt} ${miss}${dist}</div>`;
+      } else {
+        const dist = (typeof pick.score === 'number') ? pick.score.toFixed(2) + ' pcf from the line' : '';
+        const label = pick.blended ? `between ${(pick.between || []).join(' & ')}` : (`curve ${pick.curveNo}`);
+        out.innerHTML = `<div>${spineTxt}</div><div style="margin-top:6px;"><strong>Nearest: ${label}</strong> · S ${pick.maxDry} pcf / T ${pick.optMoist}% · ${dist}</div>`;
+      }
+    }
+  }
+  fcRenderCurveChart({
+    svgId: 'opCurveSvg',
+    tableId: 'opCurveTable',
+    infoId: 'opCurveInfo',
+    familyId: famId,
+    point: point,
+    context: 'onepoint',
+  });
+}
+
+function fcOnePointCopyToOverlay() {
+  const wet = fcOnePointWetDensity();
+  const moist = fcProctorNum(document.getElementById('op_moist')?.value);
+  const famId = document.getElementById('op_family')?.value || fcActiveFamilyId('onepoint');
+  if (wet == null || moist == null) { showToast('Enter wet density and moisture first', 'error'); return; }
+  const pick = fcPickCurveFromOnePoint(wet, moist, famId);
+  if (!pick || pick.fit === false) {
+    showToast(fcMissMessage(famId, pick), 'error');
+    return;
+  }
+  const nucOpen = document.getElementById('nuclearOverlay')?.classList.contains('open');
+  const denOpen = document.getElementById('densityOverlay')?.classList.contains('open');
+  const famSet = document.getElementById(nucOpen ? 'nuc_curve_family' : 'den_curve_family');
+  if (famSet) famSet.value = famId;
+  if (nucOpen) {
+    fcFillCurveSelect('nuclear');
+    fcApplyCurveToNuclear(pick.curveNo, { maxDry: pick.maxDry, optMoist: pick.optMoist });
+    showToast('Copied S/T to nuclear worksheet', 'success');
+  } else if (denOpen) {
+    fcFillCurveSelect('density');
+    fcApplyCurveToDensity(pick.curveNo, { maxDry: pick.maxDry, optMoist: pick.optMoist });
+    showToast('Copied S/T to LB-68', 'success');
+  } else {
+    showToast('Open a nuclear or LB-68 overlay to copy', 'error');
+  }
+}
+
