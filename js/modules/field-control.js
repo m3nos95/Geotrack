@@ -346,15 +346,18 @@ function fcOfflineDraftCount() {
 }
 
 function fcUpdateStatusLine() {
-  const sync = document.getElementById('fc_status_sync');
-  const dot = document.getElementById('fc_status_dot');
   const offline = typeof labtrakSampleCreateIsOffline === 'function' && labtrakSampleCreateIsOffline();
   const n = fcOfflineDraftCount();
-  if (dot) dot.classList.toggle('is-offline', !!offline);
-  if (sync) {
-    if (offline) sync.textContent = n ? ('Offline · ' + n + ' waiting to sync') : 'Offline';
-    else sync.textContent = n ? ('Online · ' + n + ' waiting to sync') : 'Online';
-  }
+  // Field Control and Core Drill each carry the same status line (separate ids).
+  [['fc_status_sync', 'fc_status_dot'], ['cd_status_sync', 'cd_status_dot']].forEach(([syncId, dotId]) => {
+    const sync = document.getElementById(syncId);
+    const dot = document.getElementById(dotId);
+    if (dot) dot.classList.toggle('is-offline', !!offline);
+    if (sync) {
+      if (offline) sync.textContent = n ? ('Offline · ' + n + ' waiting to sync') : 'Offline';
+      else sync.textContent = n ? ('Online · ' + n + ' waiting to sync') : 'Online';
+    }
+  });
 }
 
 function fcSampledByIsMine(sampledBy) {
@@ -589,8 +592,14 @@ function updateFCSessionBanner() {
     banner.style.display = 'none';
     return;
   }
-  banner.style.display = 'flex';
   const intent = _fcIntent || header?._fc_intent || fcIntentFromRecord(linkedSample || densityRec || header);
+  if (intent === 'core') {
+    // Core sessions live in the Core Drill module; Field Control only shows a resume notice.
+    banner.style.display = 'none';
+    fcSyncCoreOpenNotice();
+    return;
+  }
+  banner.style.display = 'flex';
   if (intent === 'core') label.textContent = 'Core #' + fcGetCoreSessionDisplayNo();
   else if (activeFC_testNo) label.textContent = activeFC_testNo;
   else if (draftOpen) label.textContent = 'No number';
@@ -665,7 +674,7 @@ function initFC_View() {
   if (cdDateEl) cdDateEl.value = today;
   // Pre-fill tech name from logged-in user
   _autoFillTech();
-  if (activeFC_testNo && activeFC_sessionId) {
+  if (activeFC_testNo && activeFC_sessionId && !fcCoreSessionOpen()) {
     startEl.style.display  = 'none';
     activeEl.style.display = '';
     const header = fcGetCachedHeaderRecord() || fcGetCachedLinkedSample();
@@ -698,6 +707,13 @@ function initFC_View() {
     fcRefreshCoreSessionNo();
     fcRestorePrefs();
   }
+  fcSyncCoreOpenNotice();
+}
+
+// A core session is open somewhere (Core Drill module): Field Control shows one resume line, nothing else.
+function fcSyncCoreOpenNotice() {
+  const el = document.getElementById('fc_core_open_notice');
+  if (el) el.style.display = fcCoreSessionOpen() ? '' : 'none';
 }
 
 // ── FC user prefs — persist last-used intent + category ───────
@@ -770,7 +786,7 @@ async function startFC_Session(kind) {
   const intent = (kind || document.getElementById('fc_s_intent')?.value || _fcIntent || '').trim();
   if (!intent) { showToast('Tap Density test or Lab sample', 'error'); return; }
   if (intent === 'core' || fcCoreSessionOpen()) {
-    showToast('Core drill has its own screen.', 'info');
+    showToast(fcCoreSessionOpen() ? 'Finish the open core session in Core Drill first.' : 'Core Drill is its own module.', 'info');
     fcSetModuleMode('core');
     return;
   }
@@ -1544,14 +1560,66 @@ function fcClearFieldEventIntentUi() {
 }
 
 function fcShowCoreDrillStart() {
-  fcSetModuleMode('core');
+  switchView('coredrill');
   const coreNo = document.getElementById('fc_cd_coreno');
   if (coreNo && !fcCoreSessionOpen()) coreNo.focus({ preventScroll: true });
 }
 
 function fcOpenCoreDrillFromHub() {
-  switchView('fieldcontrol');
-  setTimeout(() => fcSetModuleMode('core'), 80);
+  switchView('coredrill');
+}
+
+// Core Drill module entry (switchView('coredrill')).
+function initCoreDrillView() {
+  fcRefreshCoreScreen();
+  fcUpdateStatusLine();
+  loadOpenCoreSessions();
+  const first = document.getElementById('fc_core_start_card');
+  if (first && !fcCoreSessionOpen() && typeof _autoFillTech === 'function') _autoFillTech();
+}
+
+// Open core sessions (field_tests rows with field_workflow = 'core_drill') the tech can resume.
+async function loadOpenCoreSessions() {
+  const card = document.getElementById('fc_core_open_card');
+  const list = document.getElementById('fc_core_open_list');
+  if (!list || !card) return;
+  if (!db || fcCoreSessionOpen()) { card.style.display = 'none'; return; }
+  try {
+    let rows;
+    try {
+      rows = await fetchAllLabtrakRows(() => db.from('field_tests')
+        .select('id,test_no,core_no,contract,location,sampled_by,field_workflow,test_category,created_at,status')
+        .eq('field_workflow', 'core_drill')
+        .eq('status', 'open'));
+    } catch (ftErr) {
+      if (!(fcSchemaMissingColumn(ftErr, 'status') || fcSchemaMissingColumn(ftErr, 'core_no'))) throw ftErr;
+      const data = await fetchAllLabtrakRows(() => db.from('field_tests')
+        .select('id,test_no,contract,location,sampled_by,field_workflow,test_category,created_at')
+        .eq('field_workflow', 'core_drill'));
+      rows = (data || []).filter(r => (r.status || 'open') !== 'closed');
+    }
+    rows = (rows || []).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+    fcRenderCoreOpenSessions(rows);
+  } catch (e) {
+    card.style.display = 'none';
+    console.warn('loadOpenCoreSessions:', e);
+  }
+}
+
+function fcRenderCoreOpenSessions(rows) {
+  const card = document.getElementById('fc_core_open_card');
+  const list = document.getElementById('fc_core_open_list');
+  if (!card || !list) return;
+  if (!rows || !rows.length || fcCoreSessionOpen()) { card.style.display = 'none'; list.innerHTML = ''; return; }
+  card.style.display = '';
+  list.innerHTML = rows.slice(0, 20).map(r => `
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+      <div style="flex:1;min-width:0;">
+        <div style="color:var(--text);font-weight:700;">Core # ${r.core_no || r.test_no || '—'}</div>
+        <div style="color:var(--muted);font-size:10px;">${[r.contract, r.location, r.sampled_by].filter(Boolean).join(' · ')}</div>
+      </div>
+      <button type="button" class="btn btn-ghost" style="font-size:10px;padding:6px 12px;" onclick="fcResumeSessionById('${r.id}')">RESUME</button>
+    </div>`).join('');
 }
 
 // ── Apply intent routing to tabs (show/hide + auto-navigate) ─
@@ -1629,6 +1697,19 @@ async function getLastTestNumber(category) {
   if (hit && (Date.now() - hit.at) < 60000) return hit.value;
   if (!db) return null;
   const startIso = getPeriodStart(cat).toISOString();
+  if (typeof coreOnlyUser === 'function' && coreOnlyUser()) {
+    // A core-only login cannot read samples. The shared test-number sequence comes from a
+    // SECURITY DEFINER helper that returns one number, so core sessions never collide with
+    // density or lab numbers.
+    try {
+      const { data, error } = await db.rpc('st_last_test_no', { p_category: cat, p_since: startIso });
+      if (!error) {
+        const value = Number(data) > 0 ? Number(data) : null;
+        _fcLastTestNoCache[cat] = { at: Date.now(), value };
+        return value;
+      }
+    } catch (e) { /* fall through to the table scan */ }
+  }
   let max = 0;
   const tables = ['samples', 'field_tests'];
   for (const table of tables) {
@@ -1720,7 +1801,7 @@ async function fcResumeSessionById(id) {
     let linked = null;
     if (fieldTest.sample_id) linked = await fcFetchRecord(fieldTest.sample_id, 'samples');
     const intent = fieldTest.field_workflow === 'core_drill' ? 'core' : (linked ? 'both' : 'density');
-    switchView('fieldcontrol');
+    switchView(intent === 'core' ? 'coredrill' : 'fieldcontrol');
     fcActivateSession({
       intent,
       category: fieldTest.test_category || 'soil',
@@ -2309,7 +2390,9 @@ async function loadOpenFieldSessions() {
     const ftIds = new Set((openTests || []).map(r => r.id));
     const labOnly = (openLab || []).filter(s => !s.field_test_id || !ftIds.has(s.field_test_id));
     const closed = (window.allFieldTests || []).filter(r => r.status === 'closed' && r.field_workflow !== 'core_drill');
-    _fcOpenTestsCache = { tests: openTests || [], lab: labOnly, closed };
+    // Core sessions are listed in the Core Drill module, not in Field Control's open tests.
+    const fieldOpen = (openTests || []).filter(r => r.field_workflow !== 'core_drill');
+    _fcOpenTestsCache = { tests: fieldOpen, lab: labOnly, closed };
     fcRenderOpenTests();
   } catch (e) {
     list.textContent = 'Could not load open sessions.';

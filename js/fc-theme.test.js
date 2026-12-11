@@ -25,8 +25,9 @@ assert.ok(html.indexOf(link) > html.lastIndexOf('</style>'), 'fc-theme.css loads
   /<div class="edit-overlay fc-theme" id="densityOverlay"/,
   /<div id="fcAddFamilyModal" class="fc-theme"/,
   /<div id="fcCurvePickerModal" class="fc-curve-modal fc-theme"/,
+  /<div class="view fc-theme" id="coredrill-view">/,
 ].forEach(re => assert.ok(re.test(html), 'scope class on ' + re));
-assert.strictEqual((html.match(/class="[^"]*\bfc-theme\b[^"]*"/g) || []).length, 5, 'exactly five .fc-theme containers');
+assert.strictEqual((html.match(/class="[^"]*\bfc-theme\b[^"]*"/g) || []).length, 6, 'exactly six .fc-theme containers (Field Control, Core Drill, two overlays, two modals)');
 
 // 3. every selector outside @media print is scoped to .fc-theme / Field Control
 const noComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
