@@ -9,4 +9,5 @@ done
 node tests/smoke/labtrak-smoke.mjs || fail=1
 node tests/smoke/labtrak-golden.mjs || fail=1
 node tests/smoke/fc-theme-smoke.mjs || fail=1
+node tests/smoke/foc-chart-smoke.mjs || fail=1
 exit $fail

@@ -3770,6 +3770,82 @@ table.fc-borrow-tbl tr.fc-borrow-detail-row td{background:var(--surface);border-
 .fc-curve-table button.active { border-color: var(--accent2); background: rgba(217,138,56,0.12); color: var(--accent2); }
 .fc-curve-table button:hover { border-color: var(--accent2); }
 .fc-curve-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* Family of Curves chart v2. New rules stay under .fc-chart2. */
+.fc-chart2.fc-curve-panel { width: min(1120px, calc(100vw - 24px)); height: min(780px, calc(100vh - 24px)); max-height: calc(100vh - 24px); display: flex; flex-direction: column; padding: 12px 14px; }
+.fc-chart2-main { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 14px; min-height: 0; flex: 1; }
+.fc-chart2-inline { margin: 8px 0 12px; min-height: 460px; }
+.fc-chart2-chartcard { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.fc-chart2-toolbar { display: flex; align-items: center; gap: 8px; padding: 0 2px 8px; flex-wrap: wrap; }
+.fc-chart2-tog { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 99px; padding: 0 14px; min-height: 44px; cursor: pointer; }
+.fc-chart2-tog .fc-chart2-sw { width: 30px; height: 18px; border-radius: 99px; background: #16365c; position: relative; }
+.fc-chart2-tog .fc-chart2-sw:after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #8ea0b5; }
+.fc-chart2-tog.on { color: var(--text); border-color: var(--accent2); }
+.fc-chart2-tog.on .fc-chart2-sw { background: var(--accent); }
+.fc-chart2-tog.on .fc-chart2-sw:after { left: 14px; background: #fff; }
+.fc-chart2-plot { position: relative; flex: 1; min-height: 280px; border-radius: 12px; overflow: hidden; background: linear-gradient(180deg, #0a2444, #061b34); border: 1px solid #17406c; }
+.fc-chart2-plot-foc { height: 420px; flex: none; }
+.fc-chart2-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; cursor: crosshair; }
+.fc-chart2-ylab { position: absolute; left: 0; top: 50%; transform: translateY(-50%) rotate(-90deg); transform-origin: center; font-size: 13px; font-weight: 600; color: #d6e0ee; letter-spacing: .3px; width: 140px; text-align: center; margin-left: -48px; pointer-events: none; }
+.fc-chart2-xlab { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 13px; font-weight: 600; color: #d6e0ee; pointer-events: none; }
+.fc-chart2-empty { position: absolute; left: 38%; top: 42%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; color: var(--text); }
+.fc-chart2-ring { width: 64px; height: 64px; border-radius: 50%; border: 2px dashed rgba(255, 177, 90, .6); margin: 0 auto 12px; display: grid; place-items: center; color: var(--gold); font-size: 26px; }
+.fc-chart2-empty b { font-family: var(--display); font-size: 20px; display: block; }
+.fc-chart2-empty span { font-size: 12.5px; color: var(--muted); }
+.fc-chart2-legend { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; padding: 8px 4px 0; font-size: 11.5px; color: var(--muted); }
+.fc-chart2-legend i { display: inline-block; width: 22px; height: 0; border-top: 2px solid; margin-right: 6px; vertical-align: middle; }
+.fc-chart2-legend .lg-peak { border-color: #ffb15a; }
+.fc-chart2-legend .lg-zav { border-color: rgba(142, 160, 181, .8); border-top-style: dashed; }
+.fc-chart2-legend .lg-fam { border-color: rgba(127, 166, 214, .55); }
+.fc-chart2-legend .lg-pick { border-color: #ff8d2a; border-top-width: 3px; }
+.fc-chart2-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+.fc-chart2-res { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.fc-chart2-eye { font-family: var(--mono); font-size: 10px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); }
+.fc-chart2-res-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.fc-chart2-curve { font-family: var(--display); font-size: 22px; font-weight: 600; line-height: 1.1; }
+.fc-chart2-curve small { display: block; font-family: var(--sans); font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 3px; }
+.fc-chart2-badge { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(255, 177, 90, .55); background: rgba(255, 177, 90, .1); color: var(--gold); font-family: var(--mono); font-size: 10px; letter-spacing: .4px; padding: 4px 9px; border-radius: 99px; white-space: nowrap; }
+.fc-chart2-big { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fc-chart2-stat { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
+.fc-chart2-stat .v { font-family: var(--display); font-weight: 700; font-size: 46px; line-height: 1; margin-top: 4px; }
+.fc-chart2-stat .v u { text-decoration: none; font-size: 16px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+.fc-chart2-stat.s .v { color: var(--gold); }
+.fc-chart2-stat.t .v { color: var(--blue2); }
+.fc-chart2-hero { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; background: var(--panel); }
+.fc-chart2-hero .row { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.fc-chart2-hero .v { font-family: var(--display); font-weight: 700; font-size: 64px; line-height: .95; }
+.fc-chart2-hero .v u { text-decoration: none; font-size: 24px; color: var(--muted); margin-left: 3px; font-weight: 600; }
+.fc-chart2-pill { font-family: var(--display); font-weight: 700; font-size: 18px; letter-spacing: 1.2px; padding: 7px 14px; border-radius: 99px; border: 1.5px solid var(--border); color: var(--muted); }
+.fc-chart2-pill.pass { color: var(--green2); border-color: var(--green2); background: rgba(46, 204, 120, .12); }
+.fc-chart2-pill.fail { color: var(--red2); border-color: var(--red2); background: rgba(224, 85, 85, .12); }
+.fc-chart2-meter { position: relative; height: 8px; border-radius: 99px; background: #102f55; margin-top: 12px; }
+.fc-chart2-meter b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: linear-gradient(90deg, var(--blue), var(--blue2)); }
+.fc-chart2-meter.pass b { background: linear-gradient(90deg, #1a6644, var(--green2)); }
+.fc-chart2-meter.fail b { background: linear-gradient(90deg, #8b2020, var(--red2)); }
+.fc-chart2-meter em { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); }
+.fc-chart2-meterlbl { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 6px; }
+.fc-chart2-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fc-chart2-mini > div { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; }
+.fc-chart2-mini .v { font-family: var(--display); font-weight: 600; font-size: 28px; line-height: 1.05; margin-top: 2px; }
+.fc-chart2-mini .v u { text-decoration: none; font-size: 13px; color: var(--muted); margin-left: 3px; }
+.fc-chart2-alert { border: 1px solid rgba(224, 85, 85, .6); background: rgba(224, 85, 85, .1); border-radius: var(--radius); padding: 12px 14px; }
+.fc-chart2-alert b { font-family: var(--display); font-size: 20px; color: #ffb3b3; display: block; }
+.fc-chart2-alert span { font-size: 12.5px; color: #f2c4c4; line-height: 1.4; }
+.fc-chart2-paper { font-family: var(--mono); font-size: 10.5px; color: var(--muted); border-top: 1px dashed var(--border); padding-top: 8px; }
+.fc-chart2 .btn { min-height: 44px; }
+.fc-chart2 .fc-curve-actions { position: static; background: transparent; padding-top: 0; }
+.fc-chart2 .fc-curve-table { max-height: 96px; overflow: auto; margin-top: 8px; flex: none; }
+.fc-chart2-caption { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-bottom: 6px; }
+.fc-chart2 svg .t-ax { font-family: var(--mono), ui-monospace, monospace; font-size: 12px; }
+.fc-chart2 svg .t-cv { font-family: var(--mono), ui-monospace, monospace; font-size: 9.5px; }
+.fc-chart2 svg .t-peak { font-family: var(--mono), ui-monospace, monospace; font-size: 9.5px; letter-spacing: 1.4px; }
+.fc-chart2 svg .t-zav { font-family: var(--mono), ui-monospace, monospace; font-size: 10.5px; }
+.fc-chart2 svg .t-tag { font-family: var(--mono), ui-monospace, monospace; font-size: 12px; }
+.fc-chart2 svg .t-read { font-family: var(--display), sans-serif; font-weight: 700; font-size: 16px; }
+@media (max-width: 900px) {
+  .fc-chart2-main { grid-template-columns: 1fr; }
+  .fc-chart2-plot { height: 56vh; flex: none; }
+  .fc-chart2.fc-curve-panel { height: auto; max-height: calc(100vh - 16px); }
+}
 .fc-lib-toolbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
 .fc-proctor-layout { display:grid; grid-template-columns:280px 1fr; gap:14px; }
 @media (max-width:900px){ .fc-proctor-layout { grid-template-columns:1fr; } }
@@ -9906,8 +9982,22 @@ NOTIFY pgrst, 'reload schema';
             <button type="button" class="btn btn-primary" onclick="fcStartProctorForFamily()">Run full proctor</button>
             <button type="button" class="btn btn-success" onclick="fcOnePointCopyToOverlay()">Copy to nuclear/LB-68</button>
           </div>
-          <div id="opCurveInfo" style="font-family:var(--mono);font-size:10px;color:var(--accent2);min-height:14px;margin-bottom:4px;"></div>
-          <div class="fc-foc-chart-box"><svg id="opCurveSvg" width="640" height="400" viewBox="0 0 640 400"></svg></div>
+          <div class="fc-chart2-main fc-chart2-inline">
+            <div class="fc-chart2-plot" id="opCurvePlot">
+              <svg id="opCurveSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+              <div class="fc-chart2-empty" id="opCurveEmpty" style="display:none"><div class="fc-chart2-ring">⊕</div><b>Place the one-point</b><span>Tap the chart, or type the readings</span></div>
+              <div class="fc-chart2-ylab">Dry density, pcf</div>
+              <div class="fc-chart2-xlab">Moisture content, %</div>
+            </div>
+            <div class="fc-chart2-side">
+              <div class="fc-chart2-toolbar">
+                <button type="button" class="fc-chart2-tog" id="opChart2Zoom" onclick="fcChart2Toggle('opCurveSvg','zoom')" aria-checked="false"><span class="fc-chart2-sw"></span>Zoom to point</button>
+                <button type="button" class="fc-chart2-tog on" id="opChart2Zav" onclick="fcChart2Toggle('opCurveSvg','zav')" aria-checked="true"><span class="fc-chart2-sw"></span>ZAV</button>
+              </div>
+              <div class="fc-chart2-res" id="opChartResults"></div>
+              <div id="opCurveInfo" style="font-family:var(--mono);font-size:12px;color:var(--accent2);min-height:16px;"></div>
+            </div>
+          </div>
           <div class="fc-curve-table" id="opCurveTable" style="margin-top:8px;"></div>
         </div>
       </div>
@@ -9932,9 +10022,13 @@ NOTIFY pgrst, 'reload schema';
               <div class="form-group"><label>Material</label><input type="text" id="foc_material" onchange="fcFocSaveMeta()"></div>
               <div class="form-group"><label>Notes</label><input type="text" id="foc_notes" onchange="fcFocSaveMeta()"></div>
             </div>
-            <div class="fc-foc-chart-box" id="fcFocChartWrap" style="display:none;">
-              <div style="font-family:var(--mono);font-size:10px;color:#64748b;margin-bottom:6px;">80%–100% of optimum moisture (spine only)</div>
-              <svg id="fcFocFamilySvg" width="640" height="400" viewBox="0 0 640 400"></svg>
+            <div class="fc-foc-chart-box fc-chart2" id="fcFocChartWrap" style="display:none;">
+              <div class="fc-chart2-caption" id="fcFocChartCaption">80%–100% of optimum moisture (spine only)</div>
+              <div class="fc-chart2-plot fc-chart2-plot-foc">
+                <svg id="fcFocFamilySvg" xmlns="http://www.w3.org/2000/svg"></svg>
+                <div class="fc-chart2-ylab">Dry density, pcf</div>
+                <div class="fc-chart2-xlab">Moisture content, %</div>
+              </div>
             </div>
             <div id="fcFocCurvesTable" style="display:none;margin-top:12px;"></div>
             <div id="fcFocAddRow" style="display:none;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
@@ -12691,22 +12785,44 @@ NOTIFY pgrst, 'reload schema';
 
 <!-- ── FAMILY OF CURVES PICKER (Field Control) ── -->
 <div id="fcCurvePickerModal" class="fc-curve-modal fc-theme" onclick="if(event.target===this)closeFcCurvePicker()">
-  <div class="fc-curve-panel" role="dialog" aria-label="Family of Curves">
+  <div class="fc-curve-panel fc-chart2" role="dialog" aria-label="Family of Curves">
     <div class="fc-curve-hdr">
       <div>
         <h3 id="fcCurvePickerTitle">Family of Curves</h3>
-        <p id="fcCurvePickerHint">Each curve shows only the valid one-point range: 80% to 100% of optimum moisture (the chart “spine”). Plot wet density vs moisture, then pick the matching curve.</p>
+        <p id="fcCurvePickerHint">Each curve shows only the valid one-point range: 80% to 100% of optimum moisture.</p>
       </div>
       <button type="button" class="fc-curve-close" onclick="closeFcCurvePicker()" aria-label="Close">✕</button>
     </div>
-    <div id="fcCurvePointInfo" style="font-family:var(--mono);font-size:10px;color:var(--accent2);min-height:14px;margin-bottom:4px;"></div>
-    <div class="fc-curve-chart-wrap"><svg id="fcCurveChartSvg" width="640" height="440" viewBox="0 0 640 440"></svg></div>
-    <div class="fc-curve-table" id="fcCurveTable"></div>
-    <div class="fc-curve-actions">
-      <button type="button" class="btn btn-success" onclick="fcApplyCurveFromPicker()">Apply Selected Curve</button>
-      <button type="button" class="btn btn-ghost" onclick="fcAutoPickFromOnePoint();fcRenderCurveChart();">Auto from One-Point</button>
-      <button type="button" class="btn btn-ghost" onclick="closeFcCurvePicker()">Cancel</button>
+    <div class="fc-chart2-main">
+      <section class="fc-chart2-chartcard">
+        <div class="fc-chart2-toolbar">
+          <button type="button" class="fc-chart2-tog" id="fcChart2Zoom" onclick="fcChart2Toggle('fcCurveChartSvg','zoom')" aria-checked="false"><span class="fc-chart2-sw"></span>Zoom to point</button>
+          <button type="button" class="fc-chart2-tog on" id="fcChart2Zav" onclick="fcChart2Toggle('fcCurveChartSvg','zav')" aria-checked="true"><span class="fc-chart2-sw"></span>ZAV</button>
+        </div>
+        <div class="fc-chart2-plot" id="fcCurvePlot">
+          <svg id="fcCurveChartSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+          <div class="fc-chart2-empty" id="fcCurveEmpty" style="display:none"><div class="fc-chart2-ring">⊕</div><b>Place the one-point</b><span>Tap the chart, or enter the readings</span></div>
+          <div class="fc-chart2-ylab" id="fcCurveYLab">Dry density, pcf</div>
+          <div class="fc-chart2-xlab">Moisture content, %</div>
+        </div>
+        <div class="fc-chart2-legend">
+          <span><i class="lg-peak"></i>Peak line (optimum)</span>
+          <span><i class="lg-zav"></i>Zero air voids</span>
+          <span><i class="lg-fam"></i>Family curves</span>
+          <span><i class="lg-pick"></i>Picked curve</span>
+        </div>
+      </section>
+      <aside class="fc-chart2-side">
+        <div class="fc-chart2-res" id="fcCurveResults"></div>
+        <div id="fcCurvePointInfo" style="font-family:var(--mono);font-size:12px;color:var(--accent2);min-height:16px;"></div>
+        <div class="fc-curve-actions">
+          <button type="button" class="btn btn-success" onclick="fcApplyCurveFromPicker()">Apply Selected Curve</button>
+          <button type="button" class="btn btn-ghost" onclick="fcAutoPickFromOnePoint();fcRenderCurveChart();">Auto from One-Point</button>
+          <button type="button" class="btn btn-ghost" onclick="closeFcCurvePicker()">Cancel</button>
+        </div>
+      </aside>
     </div>
+    <div class="fc-curve-table" id="fcCurveTable"></div>
   </div>
 </div>
 
@@ -12750,7 +12866,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.21-state2v2';
+const APP_BUILD = '2026.12.22-foc-chart';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -36647,8 +36763,8 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.21-state2v2"></script>
-<script src="js/modules/field-control.js?v=2026.12.21-state2v2"></script>
+<script src="js/modules/proctor.js?v=2026.12.22-foc-chart"></script>
+<script src="js/modules/field-control.js?v=2026.12.22-foc-chart"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -42581,7 +42697,7 @@ function openR18() {
 
 <script src="js/r18-methods.js?v=20261209c"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.21-state2v2"></script>
+<script src="js/modules/r18-app.js?v=2026.12.22-foc-chart"></script>
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -46365,7 +46481,7 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.21-state2v2">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.22-foc-chart">
 
 <script id="motion-js">
 (function () {
