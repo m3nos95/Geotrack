@@ -635,8 +635,8 @@ function updateFCSessionBanner() {
 
   const badge = document.getElementById('fc_intent_badge');
   if (badge) {
-    const labels = { density: '⚖️ DENSITY TEST — bag optional', lab: '🧪 LAB SAMPLE ONLY — no gauge', both: '⚡ DENSITY + LAB — fill gauge tabs and submit sample below', core: '◇ CORE DRILL — log pavement cores with GPS and thickness' };
-    badge.textContent = labels[intent] || '';
+    const labels = { density: '<i class="lti lti-nuclear-gauge" aria-hidden="true"></i> DENSITY TEST — bag optional', lab: '<i class="lti lti-flask-conical" aria-hidden="true"></i> LAB SAMPLE ONLY — no gauge', both: '<i class="lti lti-zap" aria-hidden="true"></i> DENSITY + LAB — fill gauge tabs and submit sample below', core: '◇ CORE DRILL — log pavement cores with GPS and thickness' };
+    badge.innerHTML = labels[intent] || '';
     badge.style.display = intent ? '' : 'none';
   }
   fcUpdateTabStatusIndicators();
@@ -1424,7 +1424,7 @@ function fcParseCoreNum(v) {
 
 function fcCoreIconHtml(size) {
   const cls = size === 'lg' ? 'fc-core-icon--lg' : (size === 'sm' ? 'fc-core-icon--sm' : 'fc-core-icon--md');
-  return `<span class="fc-core-icon ${cls}" aria-hidden="true"><img src="${FC_CORE_ICON_SRC}" alt=""></span>`;
+  return `<span class="fc-core-icon ${cls}" aria-hidden="true"><i class="lti lti-core-drill" aria-hidden="true"></i></span>`;
 }
 
 function fcCoreStartBtnHtml() {
@@ -2147,7 +2147,7 @@ function fcRenderCoreList() {
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0;">
         <button class="btn btn-ghost" style="font-size:9px;padding:4px 8px;" onclick="fcEditCore('${c.id}')">EDIT</button>
-        <button class="btn btn-ghost" style="font-size:9px;padding:4px 8px;color:var(--red2);" onclick="fcDeleteCore('${c.id}')">✕</button>
+        <button class="btn btn-ghost" style="font-size:9px;padding:4px 8px;color:var(--red2);" onclick="fcDeleteCore('${c.id}')"><i class="lti lti-x" aria-hidden="true"></i></button>
       </div>
     </div>`;
   }).join('');
@@ -2463,7 +2463,7 @@ function renderDensityRecords() {
 
     // LB-68 chip
     const lbChip = (r.density_data || r.lab_data)
-      ? '<span style="font-family:var(--mono);font-size:9px;padding:2px 8px;border-radius:10px;background:rgba(46,204,120,0.12);color:var(--green2);border:1px solid rgba(46,204,120,0.3);margin-left:6px;">✓ LB-68</span>'
+      ? '<span style="font-family:var(--mono);font-size:9px;padding:2px 8px;border-radius:10px;background:rgba(46,204,120,0.12);color:var(--green2);border:1px solid rgba(46,204,120,0.3);margin-left:6px;"><i class="lti lti-check" aria-hidden="true"></i> LB-68</span>'
       : '';
 
     const catColor = category === 'aggregate' ? 'var(--gold)' : 'var(--accent2)';
