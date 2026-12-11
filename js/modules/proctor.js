@@ -680,9 +680,9 @@ function openFcCurvePicker(context) {
   fcInitFamilyCurves();
   const cur = document.getElementById(context === 'density' ? 'den_family' : 'nuc_family');
   _fcCurvePickerSelected = fcNormalizeCurveNo(cur?.value) || null;
-  fcRenderCurveChart();
   const modal = document.getElementById('fcCurvePickerModal');
   if (modal) modal.style.display = 'flex';
+  fcRenderCurveChart();
 }
 
 function closeFcCurvePicker() {
@@ -767,85 +767,407 @@ function fcApplyChartFrame(svg, frame) {
   svg.setAttribute('height', String(frame.H));
 }
 
+/** Pure chart scale. view {x0,x1,y0,y1}, size {w,h}, pad {l,r,t,b}. No DOM. */
+function fcChartScale(view, size, pad) {
+  const w = (size && (size.w || size.W)) || 1;
+  const h = (size && (size.h || size.H)) || 1;
+  const l = pad.l, r = pad.r, t = pad.t, b = pad.b;
+  const plotW = Math.max(1, w - l - r);
+  const plotH = Math.max(1, h - t - b);
+  const xSpan = (view.x1 - view.x0) || 1;
+  const ySpan = (view.y1 - view.y0) || 1;
+  return {
+    px: m => l + ((m - view.x0) / xSpan) * plotW,
+    py: d => t + ((view.y1 - d) / ySpan) * plotH,
+    ix: x => view.x0 + ((x - l) / plotW) * xSpan,
+    iy: y => view.y1 - ((y - t) / plotH) * ySpan,
+  };
+}
+
+const _fcChartUi = {};
+function fcChart2Ui(svgId) {
+  if (!_fcChartUi[svgId]) _fcChartUi[svgId] = { zoom: false, zav: true };
+  return _fcChartUi[svgId];
+}
+function fcChart2Toggle(svgId, key) {
+  const st = fcChart2Ui(svgId);
+  st[key] = !st[key];
+  const btn = document.getElementById(svgId === 'opCurveSvg'
+    ? (key === 'zoom' ? 'opChart2Zoom' : 'opChart2Zav')
+    : (key === 'zoom' ? 'fcChart2Zoom' : 'fcChart2Zav'));
+  if (btn) {
+    btn.classList.toggle('on', !!st[key]);
+    btn.setAttribute('aria-checked', st[key] ? 'true' : 'false');
+  }
+  if (svgId === 'opCurveSvg' && typeof fcOnePointRecalc === 'function') fcOnePointRecalc();
+  else fcRenderCurveChart();
+}
+
+function fcChart2Ends(c, chartMode, win) {
+  if (!c || c.maxDry == null || c.optMoist == null) return null;
+  if (chartMode && c.slope != null && win && isFinite(win.densityMin)) {
+    let m0 = c.optMoist + (win.densityMin - c.maxDry) / c.slope;
+    if (m0 < win.moistureMin) m0 = win.moistureMin;
+    if (m0 > c.optMoist) m0 = c.optMoist;
+    return { m0, d0: c.maxDry + c.slope * (m0 - c.optMoist), m1: c.optMoist, d1: c.maxDry };
+  }
+  const spine = fcCurveSpineRange(c.optMoist);
+  if (c.slope != null) {
+    return { m0: spine.min, d0: c.maxDry + c.slope * (spine.min - c.optMoist), m1: c.optMoist, d1: c.maxDry };
+  }
+  return { m0: spine.min, d0: c.maxDry, m1: c.optMoist, d1: c.maxDry };
+}
+
+function fcChart2BaseView(familyId, curves, yAxis) {
+  const win = fcFamilyWindow(familyId);
+  const chartMode = win.mode === 'chart';
+  if (chartMode && isFinite(win.moistureMin) && isFinite(win.densityMin)) {
+    return { x0: win.moistureMin, x1: win.moistureMax, y0: win.densityMin, y1: win.densityMax, chartMode, win, yAxis: yAxis || 'dry' };
+  }
+  let m0 = Infinity, m1 = -Infinity, d0 = Infinity, d1 = -Infinity;
+  (curves || []).forEach(c => {
+    const seg = fcChart2Ends(c, false, win);
+    if (!seg) return;
+    [seg.m0, seg.m1].forEach(m => { if (isFinite(m)) { m0 = Math.min(m0, m); m1 = Math.max(m1, m); } });
+    [seg.d0, seg.d1].forEach(d => { if (isFinite(d)) { d0 = Math.min(d0, d); d1 = Math.max(d1, d); } });
+  });
+  if (!isFinite(m0)) { m0 = 6; m1 = 18; d0 = 100; d1 = 140; }
+  return { x0: m0 - 1, x1: m1 + 1, y0: d0 - 1, y1: d1 + 1, chartMode: false, win, yAxis: yAxis || 'dry' };
+}
+
+function fcChart2DryOf(wet, moist) {
+  if (!isFinite(wet) || !isFinite(moist)) return null;
+  return wet / (1 + moist / 100);
+}
+
+function fcChart2Markup(o) {
+  const view = o.view, size = o.size, pad = o.pad, scale = fcChartScale(view, size, pad);
+  const W = size.w, H = size.h;
+  const X0 = pad.l, X1 = W - pad.r, Y0 = pad.t, Y1 = H - pad.b;
+  const sid = String(o.svgId || 'chart').replace(/[^A-Za-z0-9_-]/g, '');
+  const n1 = v => (isFinite(v) ? Number(v).toFixed(1) : '');
+  const ok = v => isFinite(v);
+  let g = `<defs>
+    <clipPath id="clip${sid}"><rect x="${X0}" y="${Y0}" width="${Math.max(0, X1 - X0)}" height="${Math.max(0, Y1 - Y0)}"/></clipPath>
+    <linearGradient id="gValid${sid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a90e2" stop-opacity=".16"/><stop offset="1" stop-color="#2560a8" stop-opacity=".07"/></linearGradient>
+    <filter id="glow${sid}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>`;
+  const xs = view.x1 - view.x0, ys = view.y1 - view.y0;
+  const xMajor = xs > 8 ? 1 : 0.5, xMinor = xMajor === 1 ? 0.5 : 0.1;
+  const yMajor = ys > 14 ? 2 : 1, yMinor = yMajor === 2 ? 1 : 0.2;
+  const majorX = v => Math.abs(v / xMajor - Math.round(v / xMajor)) < 1e-6;
+  const majorY = v => Math.abs(v / yMajor - Math.round(v / yMajor)) < 1e-6;
+  for (let v = Math.ceil(view.x0 / xMinor) * xMinor; v <= view.x1 + 1e-6; v += xMinor) {
+    const major = majorX(v);
+    g += `<line x1="${scale.px(v)}" y1="${Y0}" x2="${scale.px(v)}" y2="${Y1}" stroke="rgba(142,160,181,${major ? 0.22 : 0.11})" stroke-width="1"/>`;
+  }
+  for (let v = Math.ceil(view.y0 / yMinor) * yMinor; v <= view.y1 + 1e-6; v += yMinor) {
+    const major = majorY(v);
+    g += `<line x1="${X0}" y1="${scale.py(v)}" x2="${X1}" y2="${scale.py(v)}" stroke="rgba(142,160,181,${major ? 0.22 : 0.11})" stroke-width="1"/>`;
+  }
+  const win = o.win || {};
+  if (o.chartMode && ok(win.moistureMin) && ok(win.densityMin) && typeof fcFamilyBoundaryMoisture === 'function') {
+    const dMax = win.densityMax, dMin = win.densityMin, mMin = win.moistureMin;
+    const bMax = fcFamilyBoundaryMoisture(o.familyId, dMax);
+    const bMin = fcFamilyBoundaryMoisture(o.familyId, dMin);
+    if (ok(bMax) && ok(bMin)) {
+      const vp = [[mMin, dMax], [bMax, dMax], [bMin, dMin], [mMin, dMin]];
+      const vpath = 'M ' + vp.map(([m, d]) => `${scale.px(m).toFixed(1)},${scale.py(d).toFixed(1)}`).join(' L ') + ' Z';
+      g += `<g clip-path="url(#clip${sid})"><path data-role="valid" d="${vpath}" fill="url(#gValid${sid})"/><path d="${vpath}" fill="none" stroke="rgba(74,144,226,.4)" stroke-width="1" stroke-dasharray="2 5"/></g>`;
+    }
+  }
+  const curves = o.curves || [];
+  const hot = new Set(o.hotKeys || []);
+  const labelBoxes = [];
+  const overlaps = (x, y, w, h) => labelBoxes.some(b => x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y);
+  let lines = '', labs = '';
+  curves.forEach((c, idx) => {
+    const seg = fcChart2Ends(c, o.chartMode, win);
+    if (!seg || !ok(seg.m0) || !ok(seg.d0) || !ok(seg.m1) || !ok(seg.d1)) return;
+    const key = fcCurveKey(c);
+    const on = hot.has(String(key));
+    const col = on ? '#ffb15a' : '#7fa6d6';
+    const op = o.point ? (on ? 1 : 0.34) : 0.42;
+    lines += `<line data-role="curve" data-key="${key}" x1="${scale.px(seg.m0).toFixed(1)}" y1="${scale.py(seg.d0).toFixed(1)}" x2="${scale.px(seg.m1).toFixed(1)}" y2="${scale.py(seg.d1).toFixed(1)}" stroke="${col}" stroke-width="${on ? 1.8 : 1.25}" stroke-linecap="round" opacity="${op}"/>`;
+    const text = n1(c.maxDry);
+    const bw = Math.max(28, text.length * 6.2), bh = 12;
+    const px1 = scale.px(seg.m1), py1 = scale.py(seg.d1);
+    const side = idx % 2 === 0 ? 1 : -1;
+    let lx = side > 0 ? px1 + 8 : px1 - 8 - bw;
+    let ly = py1 + 3;
+    if (lx < X0 + 2) lx = px1 + 8;
+    if (lx + bw > X1 - 2) lx = px1 - 8 - bw;
+    lx = Math.max(X0 + 2, Math.min(lx, X1 - bw - 2));
+    ly = Math.max(Y0 + bh, Math.min(ly, Y1 - 2));
+    let guard = 0;
+    while (overlaps(lx, ly - bh, bw, bh) && guard++ < 6) lx -= bw + 8;
+    if (lx < X0 + 2) lx = X0 + 2;
+    labelBoxes.push({ x: lx, y: ly - bh, w: bw, h: bh });
+    labs += `<text data-role="curve-label" class="t-cv" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" fill="${on ? '#ffb15a' : '#7fa6d6'}">${text}</text>`;
+  });
+  g += `<g clip-path="url(#clip${sid})">${lines}</g>`;
+  if (o.chartMode && typeof fcFamilyBoundaryMoisture === 'function' && ok(win.densityMin)) {
+    const a = win.densityMin, b = win.densityMax;
+    const ma = fcFamilyBoundaryMoisture(o.familyId, a), mb = fcFamilyBoundaryMoisture(o.familyId, b);
+    if (ok(ma) && ok(mb)) {
+      const pl = `M ${scale.px(mb).toFixed(1)},${scale.py(b).toFixed(1)} L ${scale.px(ma).toFixed(1)},${scale.py(a).toFixed(1)}`;
+      g += `<g clip-path="url(#clip${sid})"><path d="${pl}" stroke="#ffb15a" stroke-opacity=".28" stroke-width="7" fill="none"/><path data-role="peak" d="${pl}" stroke="#ffb15a" stroke-width="2.4" fill="none" stroke-linecap="round"/></g>`;
+    }
+  } else if (curves.filter(c => c.maxDry != null && c.optMoist != null).length >= 2) {
+    const pk = curves.filter(c => c.maxDry != null && c.optMoist != null).slice().sort((a, b) => a.maxDry - b.maxDry);
+    const d = pk.map(c => `${scale.px(c.optMoist).toFixed(1)},${scale.py(c.maxDry).toFixed(1)}`).join(' L ');
+    g += `<g clip-path="url(#clip${sid})"><path data-role="peak" d="M ${d}" stroke="#ffb15a" stroke-width="2.4" fill="none" stroke-linecap="round"/></g>`;
+  }
+  g += labs;
+  g += `<text data-role="peak-label" class="t-peak" x="${X0 + 8}" y="14" fill="#ffb15a">PEAK LINE · OPTIMUM</text>`;
+  if (o.showZav && o.zavGs) {
+    const gs = o.zavGs;
+    let d = '';
+    for (let m = view.x0; m <= view.x1 + 0.001; m += 0.15) {
+      const yd = gs * 62.4 / (1 + gs * m / 100);
+      if (!ok(yd)) continue;
+      d += (d ? ' L ' : 'M ') + `${scale.px(m).toFixed(1)},${scale.py(yd).toFixed(1)}`;
+    }
+    if (d) g += `<g clip-path="url(#clip${sid})"><path data-role="zav" d="${d}" fill="none" stroke="rgba(142,160,181,.55)" stroke-width="1.4" stroke-dasharray="6 5"/></g>`;
+    const lw = Math.min(view.x1 - 0.15, view.x0 + (view.x1 - view.x0) * 0.92);
+    const lv = gs * 62.4 / (1 + gs * lw / 100);
+    const zx = scale.px(lw) - 4, zy = scale.py(lv) - 8;
+    const zt = `ZAV · Gs ${gs.toFixed(2)}`;
+    if (ok(lv) && lv > view.y0 && lv < view.y1 && !overlaps(zx - zt.length * 6, zy - 12, zt.length * 6, 12)) {
+      g += `<text data-role="zav-label" class="t-zav" x="${zx}" y="${zy}" text-anchor="end" fill="#9fb0c6">${zt}</text>`;
+    }
+  }
+  g += `<rect x="${X0}" y="${Y0}" width="${Math.max(0, X1 - X0)}" height="${Math.max(0, Y1 - Y0)}" fill="none" stroke="rgba(142,160,181,.45)" stroke-width="1"/>`;
+  for (let v = Math.ceil(view.x0 / xMajor) * xMajor; v <= view.x1 + 1e-6; v += xMajor) {
+    const label = Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : v.toFixed(1);
+    g += `<text data-role="tick" class="t-ax" x="${scale.px(v)}" y="${Y1 + 16}" text-anchor="middle" fill="#aebbd0">${label}</text>`;
+  }
+  for (let v = Math.ceil(view.y0 / yMajor) * yMajor; v <= view.y1 + 1e-6; v += yMajor) {
+    const label = Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : v.toFixed(1);
+    g += `<text data-role="tick" class="t-ax" x="${X0 - 8}" y="${scale.py(v) + 4}" text-anchor="end" fill="#aebbd0">${label}</text>`;
+  }
+  const tag = (x, y, text, axis, fill) => {
+    const w = text.length * 7.2 + 12, h = 18;
+    const bx = axis === 'x' ? Math.max(X0 + 2, Math.min(x - w / 2, X1 - w - 2)) : X0 + 4;
+    const by = axis === 'x' ? Y1 - h - 4 : Math.max(Y0 + 2, Math.min(y - h / 2, Y1 - h - 2));
+    return `<g data-role="axis-tag"><rect x="${bx}" y="${by}" width="${w}" height="${h}" rx="5" fill="${fill}"/><text class="t-tag" x="${bx + w / 2}" y="${by + 13}" text-anchor="middle" fill="#041428">${text}</text></g>`;
+  };
+  const point = o.point;
+  if (point && ok(point.moist)) {
+    const dry = point.dry != null ? point.dry : fcChart2DryOf(point.wet, point.moist);
+    if (ok(dry)) {
+      const bad = !o.pick || o.pick.fit === false;
+      const col = bad ? '#e05555' : '#4a90e2';
+      const X = scale.px(point.moist), Y = scale.py(o.yAxis === 'wet' ? point.wet : dry);
+      if (!bad && o.pick && ok(o.pick.maxDry) && ok(o.pick.optMoist)) {
+        const hotS = o.pick.maxDry, hotT = o.pick.optMoist;
+        const slope = o.pickSlope;
+        let mA = hotT;
+        if (slope) {
+          const dMin = (win && win.densityMin) || (view.y0);
+          mA = hotT + (dMin - hotS) / slope;
+          if (o.chartMode && win && mA < win.moistureMin) mA = win.moistureMin;
+          if (mA > hotT) mA = hotT;
+        }
+        const dA = slope ? hotS + slope * (mA - hotT) : hotS;
+        if (ok(mA) && ok(dA)) {
+          g += `<g clip-path="url(#clip${sid})"><line data-role="match" x1="${scale.px(mA)}" y1="${scale.py(dA)}" x2="${scale.px(hotT)}" y2="${scale.py(hotS)}" stroke="#ff8d2a" stroke-width="2.6" stroke-linecap="round" filter="url(#glow${sid})"/></g>`;
+        }
+        g += `<line x1="${X}" y1="${Y}" x2="${scale.px(hotT)}" y2="${scale.py(hotS)}" stroke="#fff" stroke-width="1.6" stroke-dasharray="1 6" stroke-linecap="round"/>`;
+        g += `<circle cx="${scale.px(hotT)}" cy="${scale.py(hotS)}" r="5.5" fill="#ffb15a" stroke="#041428" stroke-width="2"/>`;
+        const txt1 = `S ${n1(hotS)}`, txt2 = `T ${n1(hotT)}%`;
+        const bw = 148, bh = 28;
+        // Dry side of the peak line, low in the plot, clear of the peak-end labels.
+        let by = Y1 - bh - 26;
+        let bx = X0 + 10;
+        if (typeof fcFamilyBoundaryMoisture === 'function') {
+          const dryAt = scale.iy(by + bh / 2);
+          const at = fcFamilyBoundaryMoisture(o.familyId, dryAt);
+          if (ok(at)) bx = Math.min(bx, scale.px(at) - bw - 16);
+        }
+        if (!ok(bx) || bx < X0 + 8) bx = X0 + 8;
+        if (by < Y0 + 4) by = Y0 + 4;
+        g += `<g data-role="pill"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="14" fill="#0b2748" stroke="#ffb15a" stroke-width="1.2"/><text data-role="pill" class="t-read" x="${bx + 12}" y="${by + 19}"><tspan fill="#ffb15a">${txt1}</tspan><tspan dx="8" fill="#4a90e2">${txt2}</tspan></text></g>`;
+      }
+      if (ok(X) && ok(Y)) {
+        g += `<line x1="${X0}" y1="${Y}" x2="${X}" y2="${Y}" stroke="${col}" stroke-opacity=".75" stroke-width="1" stroke-dasharray="3 4"/>`;
+        g += `<line x1="${X}" y1="${Y}" x2="${X}" y2="${Y1}" stroke="${col}" stroke-opacity=".75" stroke-width="1" stroke-dasharray="3 4"/>`;
+        g += tag(X, Y, n1(point.moist) + '%', 'x', col);
+        g += tag(X0, Y, n1(o.yAxis === 'wet' ? point.wet : dry), 'y', col);
+        g += `<circle cx="${X}" cy="${Y}" r="17" fill="${col}" fill-opacity=".16"/>`;
+        g += `<circle data-role="dot" cx="${X}" cy="${Y}" r="9.5" fill="${col}" stroke="#fff" stroke-width="2.5"/>`;
+        if (bad) g += `<path data-role="miss" d="M ${X - 4},${Y - 4} L ${X + 4},${Y + 4} M ${X + 4},${Y - 4} L ${X - 4},${Y + 4}" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`;
+      }
+    }
+  }
+  return { html: g, scale, size };
+}
+
+function fcChart2Results(fam, pick, point, familyId) {
+  const rootId = arguments[4];
+  const el = document.getElementById(rootId);
+  if (!el) return;
+  const n1 = v => (isFinite(v) ? Number(v).toFixed(1) : '—');
+  const gauge = parseFloat(document.getElementById('nuc_C') && document.getElementById('nuc_C').textContent);
+  const field = parseFloat(document.getElementById('nuc_K') && document.getElementById('nuc_K').textContent);
+  const reqEl = document.getElementById('dr_comp_req_0');
+  const req = reqEl && isFinite(parseFloat(reqEl.value)) && parseFloat(reqEl.value) > 0 ? parseFloat(reqEl.value) : 95;
+  const badge = fam && fam.adminNotice ? 'Edited curves' : (fam && fam.provisional ? (fam.name || 'Provisional') : '');
+  if (!point) {
+    el.innerHTML = `<div class="fc-chart2-res-top"><div><div class="fc-chart2-eye">Matched curve</div><div class="fc-chart2-curve">—<small>No one-point yet</small></div></div>${badge ? `<div class="fc-chart2-badge">${badge}</div>` : ''}</div>` +
+      `<div class="fc-chart2-big"><div class="fc-chart2-stat s"><div class="fc-chart2-eye">Max density · S</div><div class="v"><span>—</span><u>pcf</u></div></div><div class="fc-chart2-stat t"><div class="fc-chart2-eye">Optimum · T</div><div class="v"><span>—</span><u>%</u></div></div></div>` +
+      `<div class="fc-chart2-hero"><div class="fc-chart2-eye">% Compaction</div><div class="row"><div class="v"><span>—</span><u>%</u></div><div class="fc-chart2-pill">NO TEST</div></div></div>`;
+    return;
+  }
+  if (!pick || pick.fit === false) {
+    const msg = (typeof fcMissMessage === 'function' ? fcMissMessage(familyId, pick) : '');
+    const head = pick && pick.reason === 'chart' ? 'Outside chart' : 'No curve';
+    el.innerHTML = `<div class="fc-chart2-res-top"><div><div class="fc-chart2-eye">Matched curve</div><div class="fc-chart2-curve">No curve<small>Point is not on this chart</small></div></div>${badge ? `<div class="fc-chart2-badge">${badge}</div>` : ''}</div>` +
+      `<div class="fc-chart2-alert"><b>${head}</b><span>${String(msg).replace(/</g, '&lt;')}</span></div>` +
+      `<div class="fc-chart2-big"><div class="fc-chart2-stat s"><div class="fc-chart2-eye">Max density · S</div><div class="v"><span>—</span><u>pcf</u></div></div><div class="fc-chart2-stat t"><div class="fc-chart2-eye">Optimum · T</div><div class="v"><span>—</span><u>%</u></div></div></div>` +
+      `<div class="fc-chart2-hero"><div class="fc-chart2-eye">% Compaction</div><div class="row"><div class="v"><span>—</span><u>%</u></div><div class="fc-chart2-pill fail">OUTSIDE</div></div></div>`;
+    return;
+  }
+  let label = `Curve ${n1(pick.maxDry)}`;
+  if (pick.blended && pick.between && pick.between.length >= 2) {
+    const cs = fcCurvesForFamily(familyId);
+    const a = cs.find(c => fcCurveKey(c) === String(pick.between[0]));
+    const b = cs.find(c => fcCurveKey(c) === String(pick.between[1]));
+    if (a && b) label = `Curves ${n1(Math.min(a.maxDry, b.maxDry))} – ${n1(Math.max(a.maxDry, b.maxDry))}`;
+  }
+  const comp = (isFinite(gauge) && gauge > 0 && pick.maxDry) ? gauge / pick.maxDry * 100 : null;
+  const pctOpt = (isFinite(field) && field > 0 && pick.optMoist) ? field / pick.optMoist * 100 : null;
+  const pass = comp == null ? null : Math.round(comp * 10) / 10 >= req;
+  const pill = comp == null ? 'NO GAUGE' : (pass ? 'PASS' : 'FAIL');
+  const pos = v => Math.max(0, Math.min(100, (v - 85) / 20 * 100));
+  const reqPos = pos(req);
+  el.innerHTML = `<div class="fc-chart2-res-top"><div><div class="fc-chart2-eye">Matched curve</div><div class="fc-chart2-curve">${label}<small>${pick.blended ? 'Between the two nearest curves' : 'Nearest curve'}</small></div></div>${badge ? `<div class="fc-chart2-badge">${badge}</div>` : ''}</div>` +
+    `<div class="fc-chart2-big"><div class="fc-chart2-stat s"><div class="fc-chart2-eye">Max density · S</div><div class="v"><span>${n1(pick.maxDry)}</span><u>pcf</u></div></div><div class="fc-chart2-stat t"><div class="fc-chart2-eye">Optimum · T</div><div class="v"><span>${n1(pick.optMoist)}</span><u>%</u></div></div></div>` +
+    `<div class="fc-chart2-hero"><div class="fc-chart2-eye">% Compaction · gauge ÷ S</div><div class="row"><div class="v"><span>${comp == null ? '—' : n1(comp)}</span><u>%</u></div><div class="fc-chart2-pill ${pass == null ? '' : (pass ? 'pass' : 'fail')}">${pill}</div></div>` +
+    `<div class="fc-chart2-meter ${pass == null ? '' : (pass ? 'pass' : 'fail')}"><b style="width:${comp == null ? 0 : pos(comp)}%"></b><em style="left:calc(${reqPos}% - 1px)"></em></div><div class="fc-chart2-meterlbl"><span>85</span><span>${n1(req)} required</span><span>105</span></div></div>` +
+    `<div class="fc-chart2-mini"><div><div class="fc-chart2-eye">% of optimum</div><div class="v"><span>${pctOpt == null ? '—' : n1(pctOpt)}</span><u>%</u></div></div><div><div class="fc-chart2-eye">One-point</div><div class="v" style="font-size:22px"><span>${n1(point.dry)} @ ${n1(point.moist)}%</span></div></div></div>` +
+    `<div class="fc-chart2-paper">${isFinite(gauge) && gauge > 0 ? `Gauge ${n1(gauge)} pcf ÷ S ${n1(pick.maxDry)} pcf` : ''}</div>`;
+}
+
+function fcChart2Bind(svg) {
+  if (!svg || svg.dataset.chart2Bound) return;
+  svg.dataset.chart2Bound = '1';
+  let drag = false;
+  const place = (e) => {
+    const meta = svg._fcChart;
+    const box = svg.getBoundingClientRect();
+    if (!meta || !box.width || !box.height) return;
+    const x = (e.clientX - box.left) * (meta.size.w / box.width);
+    const y = (e.clientY - box.top) * (meta.size.h / box.height);
+    let m = meta.scale.ix(x);
+    let yv = meta.scale.iy(y);
+    if (!isFinite(m) || !isFinite(yv)) return;
+    m = Math.round(m * 10) / 10;
+    yv = Math.round(yv * 10) / 10;
+    const wet = meta.yAxis === 'wet' ? yv : Math.round(yv * (1 + m / 100) * 10) / 10;
+    if (svg.id === 'opCurveSvg') {
+      const wEl = document.getElementById('op_wet');
+      const mEl = document.getElementById('op_moist');
+      if (wEl) wEl.value = wet.toFixed(1);
+      if (mEl) mEl.value = m.toFixed(1);
+      if (typeof fcOnePointRecalc === 'function') fcOnePointRecalc();
+    } else {
+      const q = document.getElementById('nuc_Q');
+      const k2 = document.getElementById('nuc_K2');
+      if (q) q.textContent = wet.toFixed(1);
+      if (k2) k2.value = m.toFixed(1);
+      fcRenderCurveChart();
+    }
+  };
+  svg.addEventListener('pointerdown', e => { drag = true; try { svg.setPointerCapture(e.pointerId); } catch (err) {} place(e); });
+  svg.addEventListener('pointermove', e => { if (drag) place(e); });
+  svg.addEventListener('pointerup', () => { drag = false; });
+  svg.addEventListener('pointercancel', () => { drag = false; });
+}
+
+function fcChart2Size(svg) {
+  const plot = svg && svg.parentElement;
+  const w = plot ? plot.clientWidth : 0;
+  const h = plot ? plot.clientHeight : 0;
+  if (w >= 80 && h >= 80) return { w, h };
+  return { w: 760, h: 480, fallback: true };
+}
+
 function fcRenderCurveChart(opts) {
   opts = opts || {};
   const svg = document.getElementById(opts.svgId || 'fcCurveChartSvg');
   const table = document.getElementById(opts.tableId || 'fcCurveTable');
   const pointInfo = document.getElementById(opts.infoId || 'fcCurvePointInfo');
   if (!svg) return;
-
   const context = opts.context || _fcCurvePickerContext || 'nuclear';
   const famId = opts.familyId || fcActiveFamilyId(context);
   const fam = fcFamilyById(famId);
   const famCurves = fcCurvesForFamily(famId);
+  const yAxis = opts.yAxis === 'wet' ? 'wet' : 'dry';
+  const ui = fcChart2Ui(svg.id);
+  const base = fcChart2BaseView(famId, famCurves, yAxis);
   const title = document.getElementById('fcCurvePickerTitle');
-  if (title) title.textContent = fam ? fam.name : 'Family of Curves';
-
-  const samples = [];
-  famCurves.forEach(c => {
-    if (c.optMoist == null) return;
-    const spine = fcCurveSpineRange(c.optMoist);
-    samples.push({ m: spine.min, w: fcPredictedWet(c, spine.min) });
-    samples.push({ m: spine.max, w: fcPredictedWet(c, spine.max) });
-  });
-  const ms = samples.map(s => s.m).filter(v => v != null && !isNaN(v));
-  const ws = samples.map(s => s.w).filter(v => v != null && !isNaN(v));
-  const xSpan = fcChartSpan(ms, 1, 6, 18);
-  const ySpan = fcChartSpan(ws, 2, 100, 145);
-  const frame = fcSquareChartFrame(xSpan.min, xSpan.max, ySpan.min, ySpan.max);
-  const xScale = frame.x;
-  const yScale = frame.y;
-
+  if (title && svg.id === 'fcCurveChartSvg') title.textContent = (fam && fam.name) ? fam.name : 'Family of Curves';
+  const hint = document.getElementById('fcCurvePickerHint');
+  if (hint && svg.id === 'fcCurveChartSvg') {
+    hint.textContent = base.chartMode
+      ? `Inside the chart: moisture ${base.win.moistureMin}–${base.win.moistureMax} %, dry of the peak line, density ${base.win.densityMin}–${base.win.densityMax} pcf.`
+      : 'Each curve shows only the valid one-point range: 80% to 100% of optimum moisture.';
+  }
   let point = opts.point || null;
   if (!point && !opts.svgId) {
-    const read = fcReadOnePoint('nuclear');
+    const read = fcReadOnePoint(context === 'density' ? 'density' : 'nuclear');
     if (read) point = read;
   }
-
-  const grid = fcChartGrid(frame, xSpan.min, xSpan.max, ySpan.min, ySpan.max, 'Moisture, %', 'Wet Density (pcf)');
-
-  let curves = '';
-  famCurves.forEach(c => {
-    if (c.optMoist == null) return;
-    const key = fcCurveKey(c);
-    const spine = fcCurveSpineRange(c.optMoist);
-    const pts = [];
-    for (let m = spine.min; m <= spine.max + 1e-9; m += 0.15) {
-      const w = fcPredictedWet(c, m);
-      if (w == null || isNaN(w)) continue;
-      pts.push(`${xScale(m).toFixed(1)},${yScale(w).toFixed(1)}`);
-    }
-    if (pts.length < 2) return;
-    const sel = key === String(_fcCurvePickerSelected);
-    curves += `<path d="M ${pts.join(' L ')}" fill="none" stroke="${sel ? '#c47c2a' : '#64748b'}" stroke-width="${sel ? 2.8 : 1.5}" stroke-linecap="round" data-curve="${key}" style="cursor:pointer" onclick="fcSelectCurveInPicker('${key}')"/>`;
-    const x0 = xScale(spine.min), x1 = xScale(spine.max);
-    const y0 = yScale(fcPredictedWet(c, spine.min)), y1 = yScale(fcPredictedWet(c, spine.max));
-    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-    const ang = Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI;
-    curves += `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" font-size="9" font-weight="${sel ? 700 : 500}" fill="${sel ? '#c47c2a' : '#1e293b'}" text-anchor="middle" dominant-baseline="middle" stroke="#fff" stroke-width="3" paint-order="stroke" transform="rotate(${ang.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)})" style="cursor:pointer" onclick="fcSelectCurveInPicker('${key}')">${key}</text>`;
-  });
-
-  let marker = '';
-  if (point) {
-    const pick = fcPickCurveFromOnePoint(point.wet, point.moist, famId);
-    const fits = pick && pick.fit !== false;
-    marker = `<circle cx="${xScale(point.moist)}" cy="${yScale(point.wet)}" r="6" fill="${fits ? '#2563eb' : '#dc2626'}" stroke="#fff" stroke-width="2"/>`;
-    if (pointInfo) {
-      pointInfo.classList.toggle('is-fail', !fits);
-      pointInfo.style.color = '';
-      pointInfo.textContent = fits
-        ? `One-point: ${point.wet.toFixed(1)} pcf wet @ ${point.moist.toFixed(1)}% — curve ${pick.curveNo}`
-        : fcMissMessage(famId, pick);
-    }
-  } else if (pointInfo) {
-    pointInfo.classList.remove('is-fail');
-    pointInfo.style.color = '';
-    pointInfo.textContent = '';
+  if (point && point.moist != null && point.dry == null && point.wet != null) point = Object.assign({}, point, { dry: fcChart2DryOf(point.wet, point.moist) });
+  const pick = (point && point.wet && point.moist) ? fcPickCurveFromOnePoint(point.wet, point.moist, famId) : null;
+  const hotKeys = [];
+  let pickSlope = null;
+  if (pick && pick.fit !== false) {
+    (pick.between || [pick.curveNo]).forEach(k => { if (k != null) hotKeys.push(String(k)); });
+    const src = famCurves.find(c => hotKeys.indexOf(String(fcCurveKey(c))) >= 0 && c.slope != null);
+    pickSlope = src ? src.slope : null;
+    if (_fcCurvePickerSelected == null && svg.id === 'fcCurveChartSvg') _fcCurvePickerSelected = pick.curveNo;
   }
-
-  svg.innerHTML = `${grid}${curves}${marker}`;
-  fcApplyChartFrame(svg, frame);
-
+  const size = fcChart2Size(svg);
+  const pad = { l: 64, r: 16, t: 28, b: 36 };
+  let view = { x0: base.x0, x1: base.x1, y0: base.y0, y1: base.y1 };
+  if (ui.zoom && point && isFinite(point.dry)) {
+    const hx = 2.6;
+    const plotW = Math.max(1, size.w - pad.l - pad.r);
+    const plotH = Math.max(1, size.h - pad.t - pad.b);
+    const sy = hx * (plotH / plotW);
+    const fit = pick && pick.fit !== false && pick.maxDry != null;
+    const cx = fit ? (point.moist + pick.optMoist) / 2 : point.moist;
+    const cy = fit ? (point.dry + pick.maxDry) / 2 : point.dry;
+    view = { x0: cx - hx, x1: cx + hx, y0: cy - sy, y1: cy + sy };
+  }
+  const showZav = !!(base.chartMode && ui.zav);
+  const zavGs = opts.zavGs != null ? opts.zavGs : (base.chartMode ? 2.70 : null);
+  const drawn = fcChart2Markup({
+    svgId: svg.id, view, size, pad, curves: famCurves, familyId: famId, chartMode: base.chartMode, win: base.win,
+    point, pick, hotKeys, pickSlope, showZav, zavGs, yAxis,
+  });
+  svg.setAttribute('viewBox', `0 0 ${size.w} ${size.h}`);
+  svg.innerHTML = drawn.html;
+  svg._fcChart = { scale: drawn.scale, size, yAxis, view };
+  fcChart2Bind(svg);
+  const emptyId = svg.id === 'opCurveSvg' ? 'opCurveEmpty' : 'fcCurveEmpty';
+  const empty = document.getElementById(emptyId);
+  if (empty) empty.style.display = point ? 'none' : '';
+  const ylab = svg.parentElement && svg.parentElement.querySelector('.fc-chart2-ylab');
+  if (ylab) ylab.textContent = yAxis === 'wet' ? 'Wet density, pcf' : 'Dry density, pcf';
+  const zavBtn = document.getElementById(svg.id === 'opCurveSvg' ? 'opChart2Zav' : 'fcChart2Zav');
+  if (zavBtn) zavBtn.hidden = !base.chartMode;
+  const resId = svg.id === 'opCurveSvg' ? 'opChartResults' : (svg.id === 'fcCurveChartSvg' ? 'fcCurveResults' : '');
+  if (resId) fcChart2Results(fam, pick, point, famId, resId);
+  if (pointInfo) {
+    const fits = pick && pick.fit !== false;
+    pointInfo.classList.toggle('is-fail', !!point && !fits);
+    pointInfo.textContent = !point ? '' : (fits
+      ? `One-point: ${Number(point.wet).toFixed(1)} pcf wet @ ${Number(point.moist).toFixed(1)}% — curve ${pick.curveNo}`
+      : fcMissMessage(famId, pick));
+  }
   if (table) {
     table.innerHTML = famCurves.map(c => {
       const key = fcCurveKey(c);
@@ -855,6 +1177,10 @@ function fcRenderCurveChart(opts) {
         `<strong>${label}</strong><br>${c.maxDry != null ? c.maxDry : '—'} pcf · ${c.optMoist != null ? c.optMoist : '—'}%` +
         `</button>`;
     }).join('');
+  }
+  if (size.fallback && !opts._retried) {
+    const again = Object.assign({}, opts, { _retried: 1 });
+    requestAnimationFrame(() => fcRenderCurveChart(again));
   }
 }
 
@@ -2117,66 +2443,25 @@ function fcFocDeleteFamily() {
 
 function fcFocDrawFamilyChart(family) {
   const svg = document.getElementById('fcFocFamilySvg');
-  if (!svg) return;
-  const curves = family?.curves || [];
-  let xMin = 6, xMax = 20, yMin = 98, yMax = 140;
-  // Build spine polylines first so axis ranges match 80–100% only
-  const colors = ['#c47c2a', '#2563eb', '#16a34a', '#dc2626', '#7c3aed', '#0891b2', '#ca8a04', '#db2777'];
-  const spineSeries = curves.map((c, idx) => {
-    const spine = fcCurveSpineRange(c.optMoist);
-    const fitted = fcProctorSmoothSamples(c.points || [], {
-      maxDry: c.maxDry,
-      optMoist: c.optMoist,
-      xMin: spine.min,
-      xMax: spine.max,
-      step: 0.05,
-    });
-    const samples = (fitted.samples || []).map(s => ({ m: s.m, d: s.d }));
-    return { c, idx, spine, samples, color: colors[idx % colors.length] };
+  if (!svg || typeof fcChart2Markup !== 'function') return;
+  const famId = family && family.id;
+  const curves = (family && family.curves) || [];
+  const base = fcChart2BaseView(famId, curves, 'dry');
+  const cap = document.getElementById('fcFocChartCaption');
+  if (cap) cap.textContent = base.chartMode
+    ? 'Paper chart — dry of the peak line, inside the family window'
+    : '80%–100% of optimum moisture (spine only)';
+  const size = fcChart2Size(svg);
+  const pad = { l: 64, r: 16, t: 28, b: 36 };
+  const view = { x0: base.x0, x1: base.x1, y0: base.y0, y1: base.y1 };
+  const drawn = fcChart2Markup({
+    svgId: svg.id, view, size, pad, curves, familyId: famId, chartMode: base.chartMode, win: base.win,
+    point: null, pick: null, hotKeys: [], showZav: base.chartMode, zavGs: base.chartMode ? 2.70 : null, yAxis: 'dry',
   });
-  if (spineSeries.length) {
-    const ms = [];
-    const ds = [];
-    spineSeries.forEach(s => {
-      ms.push(s.spine.min, s.spine.max);
-      s.samples.forEach(pt => ds.push(pt.d));
-      if (s.c.maxDry != null) ds.push(s.c.maxDry);
-    });
-    if (ms.length) {
-      xMin = Math.max(0, Math.floor(Math.min(...ms) - 1));
-      xMax = Math.ceil(Math.max(...ms) + 1);
-    }
-    if (ds.length) {
-      yMin = Math.max(70, Math.floor(Math.min(...ds) - 2));
-      yMax = Math.ceil(Math.max(...ds) + 2);
-    }
-  }
-  xMin = Math.floor(xMin);
-  xMax = Math.ceil(xMax);
-  yMin = Math.floor(yMin);
-  yMax = Math.ceil(yMax);
-  const frame = fcSquareChartFrame(xMin, xMax, yMin, yMax);
-  const { W, H } = frame;
-  const xScale = frame.x;
-  const yScale = frame.y;
-  let g = fcChartGrid(frame, xMin, xMax, yMin, yMax, 'Moisture, %', 'Dry Density (pcf)');
-  spineSeries.forEach(s => {
-    const pts = s.samples.map(pt => `${xScale(pt.m).toFixed(1)},${yScale(pt.d).toFixed(1)}`);
-    if (pts.length > 1) {
-      g += `<path d="M ${pts.join(' L ')}" fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linecap="round"/>`;
-      const mid = s.samples[Math.floor(s.samples.length / 2)];
-      const mx = xScale(mid.m), my = yScale(mid.d);
-      const a0 = s.samples[0], a1 = s.samples[s.samples.length - 1];
-      const ang = Math.atan2(yScale(a1.d) - yScale(a0.d), xScale(a1.m) - xScale(a0.m)) * 180 / Math.PI;
-      const num = s.c.no != null ? s.c.no : (s.idx + 1);
-      g += `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" font-size="9" font-weight="600" fill="${s.color}" text-anchor="middle" dominant-baseline="middle" stroke="#fff" stroke-width="3" paint-order="stroke" transform="rotate(${ang.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)})">${num}</text>`;
-    }
-  });
-  if (!curves.length) {
-    g += `<text x="${W/2}" y="${H/2}" font-size="12" fill="#94a3b8" text-anchor="middle">Add completed proctors to plot the 80–100% spine</text>`;
-  }
-  svg.innerHTML = g;
-  fcApplyChartFrame(svg, frame);
+  svg.setAttribute('viewBox', `0 0 ${size.w} ${size.h}`);
+  svg.innerHTML = drawn.html;
+  const ylab = svg.parentElement && svg.parentElement.querySelector('.fc-chart2-ylab');
+  if (ylab) ylab.textContent = 'Dry density, pcf';
 }
 
 function fcCanEditAdminCurves() {
