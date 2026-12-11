@@ -1,0 +1,449 @@
+diff --git a/css/fc-theme.css b/css/fc-theme.css
+new file mode 100644
+index 0000000..b2f07d4
+--- /dev/null
++++ b/css/fc-theme.css
+@@ -0,0 +1,172 @@
++/* ══════════════════════════════════════════════════════════════════════
++   LabTrak · Field Control theme (T1: tokens, scoped base, print reset)
++   Approved look: docs/design/fc-theme/ (navy surfaces, orange actions,
++   gold highlights, blue entered values, green PASS / red FAIL).
++   STYLING ONLY. Every rule is scoped to the Field Control containers
++   marked .fc-theme, and is skipped for the light themes (paper, sun)
++   and the retro skin, so the rest of LabTrak is unchanged.
++   :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme = scope prefix (expanded at build time, see header comment in PR).
++   ══════════════════════════════════════════════════════════════════════ */
++
++/* ── 1. Tokens ─────────────────────────────────────────────────────── */
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme {
++  /* surfaces */
++  --fc-bg: #041428;  --fc-surface: #071e3a;  --fc-panel: #0b2748;  --fc-panel-2: #0f3058;
++  --fc-field: #061a33; --fc-border: #1e4a78; --fc-border-2: #2d6299;
++  /* text tiers (all >= 4.5:1 on --fc-panel) */
++  --fc-text: #eef3f8; --fc-text-2: #c5d3e2; --fc-muted: #9fb2c8;
++  /* accents */
++  --fc-accent: #f77706; --fc-accent-2: #ff8d2a; --fc-on-accent: #041428;
++  --fc-gold: #ffb15a; --fc-value: #9cc8ff; --fc-blue: #4a90e2;
++  /* status */
++  --fc-pass: #2ecc78; --fc-pass-bg: rgba(46,204,120,.14); --fc-pass-line: rgba(46,204,120,.55);
++  --fc-fail: #ff7a7a; --fc-fail-bg: rgba(224,85,85,.16);  --fc-fail-line: rgba(224,85,85,.6);
++  --fc-warn: #ffc46b; --fc-warn-bg: rgba(255,177,90,.14);
++  /* shape, space, type */
++  --fc-r-sm: 8px; --fc-r: 12px; --fc-r-lg: 16px; --fc-r-pill: 999px;
++  --fc-s1: 4px; --fc-s2: 8px; --fc-s3: 12px; --fc-s4: 16px; --fc-s5: 24px; --fc-s6: 32px;
++  --fc-touch: 48px;
++  --fc-fs-xs: 12px; --fc-fs-sm: 13px; --fc-fs: 15px; --fc-fs-lg: 17px; --fc-fs-xl: 22px;
++  --fc-fs-num: 28px; --fc-fs-hero: 46px;
++  --fc-font-sans: 'Inter', 'DM Sans', system-ui, sans-serif;
++  --fc-font-display: 'Roboto Condensed', 'Arial Narrow', sans-serif;
++  --fc-font-mono: 'DM Mono', ui-monospace, Menlo, monospace;
++  --fc-shadow: 0 4px 24px rgba(0,0,0,.45); --fc-shadow-sm: 0 2px 8px rgba(0,0,0,.3);
++
++  /* Re-point the app-wide variables inside Field Control so the hundreds of
++     inline style="...var(--panel)..." rules pick up the theme for free. */
++  --bg: var(--fc-bg); --surface: var(--fc-surface); --panel: var(--fc-panel); --panel-2: var(--fc-panel-2);
++  --border: var(--fc-border); --border-2: var(--fc-border-2);
++  --text: var(--fc-text); --text-2: var(--fc-text-2); --muted: var(--fc-muted); --muted-2: var(--fc-muted);
++  --accent: var(--fc-accent); --accent2: var(--fc-accent-2); --accent3: var(--fc-gold); --gold: var(--fc-gold);
++  --on-accent: var(--fc-on-accent);
++  --green: #1a6644; --green2: var(--fc-pass); --red: #8b2020; --red2: var(--fc-fail);
++  --blue: #2560a8; --blue2: var(--fc-blue);
++  --radius: var(--fc-r); --radius-sm: var(--fc-r-sm); --radius-lg: var(--fc-r-lg);
++  --metal-gold: linear-gradient(135deg, #f77706 0%, #ffb15a 50%, #f77706 100%);
++  --metal-glow-sm: 0 0 10px rgba(247,119,6,.27);
++  color: var(--fc-text);
++  font-family: var(--fc-font-sans);
++}
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) #fieldcontrol-view { background: var(--fc-bg); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .page-wide { background: transparent; }
++
++/* ── 2. Header strip (wordmark + breadcrumb, CSS-only via :has) ────── */
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-head { display:flex; align-items:center; gap: var(--fc-s4); min-height:56px; padding: 6px 4px 14px; border-bottom:1px solid var(--fc-border); margin-bottom: var(--fc-s4); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-head .fc-brand { font-family: var(--fc-font-display) !important; font-weight:700; letter-spacing:2px !important; color: var(--fc-accent-2); font-size:22px; white-space:nowrap; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-head .fc-brand small { font-family: var(--fc-font-mono) !important; font-weight:400; font-size:12px; letter-spacing:1px !important; color: var(--fc-muted); margin-left:8px; text-transform:uppercase !important; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-head .fc-crumb { font-family: var(--fc-font-display) !important; font-size:22px; font-weight:600; color: var(--fc-text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-head .fc-crumb::before { content:'›'; color: var(--fc-muted); margin-right:10px; font-weight:400; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-head .fc-crumb::after { content:'Field test'; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme:has(#fcmode-proctors.active):has(#fcptab-library.active) .fc-crumb::after { content:'Proctors · Library'; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme:has(#fcmode-proctors.active):has(#fcptab-onepoint.active) .fc-crumb::after { content:'Proctors · One-point'; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme:has(#fcmode-proctors.active):has(#fcptab-foc.active) .fc-crumb::after { content:'Proctors · Family of curves'; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme:has(#fcmode-core.active) .fc-crumb::after { content:'Core drill'; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme:has(#fcmode-event.active):has(#fc_labonly_state:not([style*="display:none"]):not([style*="display: none"])) .fc-crumb::after { content:'Lab sample'; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-head .fc-head-spacer { flex:1; }
++
++/* ── 3. Type ───────────────────────────────────────────────────────── */
++/* LabTrak's "quiet type" layer forces Inter on everything in #app with
++   !important; Field Control opts back in to display + mono where the
++   approved look uses them. Selectors include #app so they win the tie. */
++html:not([data-skin="retro"]) body #app #fieldcontrol-view.fc-theme :is(.card-title, .pr-sec-title, .fc-eyebrow, .fc-badge, .lab-mode-tab, .fc-mono),
++html:not([data-skin="retro"]) body :is(#nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme :is(.mf label, .fc-eyebrow, .fc-badge, th, .fc-mono) {
++  font-family: var(--fc-font-mono) !important;
++}
++html:not([data-skin="retro"]) body #app #fieldcontrol-view.fc-theme :is(.fc-lib-toolbar > div:first-child, .fc-display, .fc-num),
++html:not([data-skin="retro"]) body :is(#nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme :is(.edit-panel > h2, .fc-display, .fc-num) {
++  font-family: var(--fc-font-display) !important;
++}
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .card-title, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .pr-sec-title { font-size: var(--fc-fs-xs) !important; letter-spacing: 1.4px !important; text-transform: uppercase !important; color: var(--fc-gold) !important; font-weight:500 !important; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .edit-panel > h2 { font-size: 24px; font-weight:700; letter-spacing:.3px; color: var(--fc-text); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .edit-panel > p { color: var(--fc-muted); font-size: var(--fc-fs-sm); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme label, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .mf label, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .form-group label { font-size: var(--fc-fs-xs) !important; color: var(--fc-muted) !important; font-weight:500; letter-spacing:.3px; }
++/* safety net: no text under 12px anywhere in Field Control (inline styles included) */
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme [style*="font-size:8px"], :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme [style*="font-size:9px"], :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme [style*="font-size:10px"], :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme [style*="font-size:11px"],
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme [style*="font-size: 8px"], :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme [style*="font-size: 9px"], :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme [style*="font-size: 10px"], :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme [style*="font-size: 11px"] { font-size: 12px !important; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme [style*="color:var(--gold)"][style*="text-transform:uppercase"] { color: var(--fc-gold) !important; }
++
++/* ── 4. Tabs & segmented controls ──────────────────────────────────── */
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .lab-mode-tabs { display:flex; gap:4px; padding:4px; background: var(--fc-surface); border:1px solid var(--fc-border); border-radius: var(--fc-r-pill); overflow:visible; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .lab-mode-tabs .lab-mode-tab { flex:1; min-height: var(--fc-touch); border:0 !important; border-radius: var(--fc-r-pill) !important; background: transparent; color: var(--fc-text-2); font-size: var(--fc-fs-sm) !important; font-weight:600; letter-spacing:.6px !important; text-transform: uppercase !important; box-shadow:none; text-shadow:none; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .lab-mode-tabs .lab-mode-tab:hover:not(.active) { background: rgba(255,255,255,.05); color: var(--fc-text); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .lab-mode-tabs .lab-mode-tab.active { background: var(--fc-accent-2) !important; color: var(--fc-on-accent) !important; font-weight:700; box-shadow: 0 2px 12px rgba(247,119,6,.35); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .lab-mode-tabs.fc-seg-tabs { background: var(--fc-panel); border-radius: var(--fc-r-pill); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .lab-mode-tab:focus-visible, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .btn:focus-visible, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme button:focus-visible, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme input:focus-visible, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme select:focus-visible { outline: 3px solid var(--fc-gold); outline-offset: 2px; }
++
++/* ── 5. Cards & panels ─────────────────────────────────────────────── */
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .card { background: linear-gradient(180deg, var(--fc-panel) 0%, var(--fc-surface) 100%); border:1px solid var(--fc-border); border-radius: var(--fc-r-lg); box-shadow: var(--fc-shadow-sm); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .card .card { background: var(--fc-surface); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .edit-panel { background: var(--fc-surface); border:1px solid var(--fc-border); border-radius: var(--fc-r-lg); box-shadow: var(--fc-shadow); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme { color-scheme: dark; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#nuclearOverlay, #densityOverlay).fc-theme.edit-overlay { background: rgba(2,10,22,.9) !important; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
++
++
++/* ── 5b. Start tiles & the lab proctor sheet (was paper-white) ─────── */
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-start-big { text-transform: none !important; letter-spacing: 0 !important; border-radius: var(--fc-r-lg) !important; min-height: 88px; padding: 14px 18px !important; text-align:left; align-items:flex-start !important; flex-direction:column; justify-content:center !important; background: var(--fc-panel) !important; border:1px solid var(--fc-border-2) !important; color: var(--fc-text) !important; box-shadow:none !important; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-start-big.btn-success { background: linear-gradient(135deg, rgba(46,204,120,.22), rgba(46,204,120,.08)) !important; border-color: var(--fc-pass-line) !important; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-start-big.fc-start-labonly { border-color: rgba(255,177,90,.55) !important; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-start-big-title { font-size: var(--fc-fs-xl) !important; font-weight: 700; color: var(--fc-text) !important; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-start-big-sub { font-size: var(--fc-fs-sm) !important; color: var(--fc-text-2) !important; font-weight: 400; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .pr-sheet { background: var(--fc-surface); border-color: var(--fc-border); color: var(--fc-text); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .pr-sheet label, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .pr-sheet .pr-check, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .pr-note { color: var(--fc-muted); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .pr-data-tbl { color: var(--fc-text); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .pr-data-tbl th { color: var(--fc-muted); font-size: var(--fc-fs-xs); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .pr-data-tbl th, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .pr-data-tbl td { border-bottom-color: var(--fc-border); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .pr-data-tbl td.pr-row-lbl { color: var(--fc-text-2); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .pr-data-tbl input { background: var(--fc-field); border-color: var(--fc-border); color: var(--fc-value); min-height: 40px; font-size: 15px; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .pr-data-tbl .pr-calc { color: var(--fc-gold); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-proctor-item { background: var(--fc-panel); border:1px solid var(--fc-border); border-radius: var(--fc-r); color: var(--fc-text); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-proctor-item.active { border-color: var(--fc-accent-2); box-shadow: 0 0 0 1px var(--fc-accent-2) inset; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-proctor-item .meta { color: var(--fc-text-2); font-size: var(--fc-fs-xs); }
++
++/* ── 6. Inputs & selects ───────────────────────────────────────────── */
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme :is(input[type="text"], input[type="number"], input[type="date"], input[type="search"], input[type="tel"], input:not([type]), select, textarea):not([type="checkbox"]):not([type="radio"]) {
++  background-color: var(--fc-field); border:1px solid var(--fc-border); border-radius: var(--fc-r-sm);
++  color: var(--fc-value); font-size: 16px; min-height: var(--fc-touch); caret-color: var(--fc-gold);
++}
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme :is(input, select, textarea)::placeholder { color: #7f93ab; opacity:1; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme :is(input, select, textarea):focus { border-color: var(--fc-accent-2) !important; box-shadow: 0 0 0 3px rgba(255,141,42,.22) !important; outline: none; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme input[readonly], :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme input:disabled, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme select:disabled, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .mf input.calc-field { color: var(--fc-text) !important; background: rgba(255,255,255,.03) !important; border-style: dashed !important; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme input[type="checkbox"], :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme input[type="radio"] { accent-color: var(--fc-accent-2); width:22px; height:22px; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme select option { background: var(--fc-surface); color: var(--fc-text); }
++/* inputs that sit inside table cells keep the cell as their box */
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme td > input, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme td > select { min-height: 44px; border-color: transparent !important; background: transparent !important; border-radius: 0; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme td > input:focus { background: rgba(255,141,42,.08) !important; }
++
++/* ── 7. Buttons ────────────────────────────────────────────────────── */
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .btn { min-height: var(--fc-touch); border-radius: var(--fc-r-pill); padding: 0 22px; font-size: var(--fc-fs-sm) !important; font-weight:700; letter-spacing:.6px; text-transform: uppercase; transform:none !important; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .btn-primary { background: var(--fc-accent-2) !important; border:1px solid var(--fc-accent-2) !important; color: var(--fc-on-accent) !important; box-shadow: 0 2px 12px rgba(247,119,6,.35) !important; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .btn-primary:hover { background: var(--fc-gold) !important; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .btn-success { background: var(--fc-pass) !important; border:1px solid var(--fc-pass) !important; color: #03170c !important; box-shadow: 0 2px 12px rgba(46,204,120,.25) !important; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .btn-ghost, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .btn-secondary { background: var(--fc-panel) !important; border:1px solid var(--fc-border-2) !important; color: var(--fc-text) !important; box-shadow:none !important; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .btn-ghost:hover, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .btn-secondary:hover { border-color: var(--fc-gold) !important; color: var(--fc-gold) !important; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .btn-danger { background: transparent !important; border:1px solid var(--fc-fail-line) !important; color: var(--fc-fail) !important; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .btn-danger:hover { background: var(--fc-fail-bg) !important; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-curve-mini-btn { min-height: var(--fc-touch); min-width: 64px; border-radius: var(--fc-r-pill); background: var(--fc-panel); border:1px solid var(--fc-border-2); color: var(--fc-gold); font-size: var(--fc-fs-xs) !important; font-weight:600; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .btn:disabled, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme button:disabled { opacity:.5; cursor:not-allowed; }
++
++/* ── 8. Chips & badges ─────────────────────────────────────────────── */
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-badge { display:inline-flex; align-items:center; gap:6px; padding: 4px 10px; border-radius: var(--fc-r-pill); font-size: var(--fc-fs-xs) !important; letter-spacing: 1px; border:1px solid currentColor; font-weight:500; }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-badge.complete, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-chip-pass { color: var(--fc-pass); background: var(--fc-pass-bg); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-badge.draft { color: var(--fc-text-2); background: rgba(255,255,255,.05); border-color: var(--fc-border-2); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-chip-fail { color: var(--fc-fail); background: var(--fc-fail-bg); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-chip-warn, :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .fc-badge.provisional { color: var(--fc-warn); background: var(--fc-warn-bg); }
++:root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme .hub-empty { color: var(--fc-muted); font-size: var(--fc-fs-sm); padding: 28px 12px; border: 1px dashed var(--fc-border-2); border-radius: var(--fc-r); }
++
++/* ── 9. Print stays black on white ─────────────────────────────────── */
++@media print {
++  .fc-theme, .fc-theme * {
++    --bg:#fff; --surface:#fff; --panel:#fff; --panel-2:#fff; --border:#999; --border-2:#999;
++    --text:#000; --text-2:#000; --muted:#333; --accent:#000; --accent2:#000; --gold:#000;
++    --green2:#000; --red2:#000; --blue2:#000;
++    --fc-bg:#fff; --fc-surface:#fff; --fc-panel:#fff; --fc-panel-2:#fff; --fc-field:#fff; --fc-border:#999; --fc-border-2:#999;
++    --fc-text:#000; --fc-text-2:#000; --fc-muted:#333; --fc-value:#000; --fc-gold:#000; --fc-accent-2:#fff; --fc-on-accent:#000;
++    --fc-pass:#000; --fc-fail:#000; --fc-warn:#000;
++    box-shadow: none !important; text-shadow: none !important; color-scheme: light;
++  }
++  .fc-theme { background: #fff !important; color: #000 !important; }
++  .fc-theme .card, .fc-theme .edit-panel, .fc-theme .lab-mode-tabs { background: #fff !important; border-color: #999 !important; }
++  .fc-theme.edit-overlay { background: #fff !important; backdrop-filter: none !important; }
++  .fc-theme .fc-head { display: none !important; }
++}
+diff --git a/deldot-sampletrack.html b/deldot-sampletrack.html
+index 53fef12..5e0cb19 100644
+--- a/deldot-sampletrack.html
++++ b/deldot-sampletrack.html
+@@ -9693,8 +9693,9 @@ NOTIFY pgrst, 'reload schema';
+   </div>
+ 
+ 
+-  <div class="view" id="fieldcontrol-view">
++  <div class="view fc-theme" id="fieldcontrol-view">
+     <div class="page-wide">
++      <div class="fc-head" aria-hidden="true"><span class="fc-brand">DelDOT LabTrak<small>Field Control</small></span><span class="fc-crumb"></span><span class="fc-head-spacer"></span></div>
+       <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
+         <button type="button" class="concrete-guide-toggle" id="btnFieldGuidedModule" onclick="toggleFieldGuidedMode()"
+                 title="Turn Guided Mode on or off">
+@@ -12661,7 +12662,7 @@ NOTIFY pgrst, 'reload schema';
+ </div>
+ 
+ <!-- ── ADD PROCTOR TO FAMILY PROMPT ── -->
+-<div id="fcAddFamilyModal" onclick="if(event.target===this)fcCloseAddFamilyModal()">
++<div id="fcAddFamilyModal" class="fc-theme" onclick="if(event.target===this)fcCloseAddFamilyModal()">
+   <div class="fc-add-family-panel" role="dialog" aria-label="Add to Family of Curves">
+     <div style="font-family:var(--display);font-size:18px;font-weight:700;margin-bottom:6px;">Add to Family of Curves?</div>
+     <p id="fcAddFamilyMsg" style="font-family:var(--sans);font-size:13px;color:var(--muted);line-height:1.45;margin:0 0 14px;">This proctor is complete. Add it to a family?</p>
+@@ -12682,7 +12683,7 @@ NOTIFY pgrst, 'reload schema';
+ </div>
+ 
+ <!-- ── FAMILY OF CURVES PICKER (Field Control) ── -->
+-<div id="fcCurvePickerModal" class="fc-curve-modal" onclick="if(event.target===this)closeFcCurvePicker()">
++<div id="fcCurvePickerModal" class="fc-curve-modal fc-theme" onclick="if(event.target===this)closeFcCurvePicker()">
+   <div class="fc-curve-panel" role="dialog" aria-label="Family of Curves">
+     <div class="fc-curve-hdr">
+       <div>
+@@ -12742,7 +12743,7 @@ NOTIFY pgrst, 'reload schema';
+ // GLOBALS
+ // ══════════════════════════════════════════════
+ let db = null;
+-const APP_BUILD = '2026.12.17-proctor2';
++const APP_BUILD = '2026.12.18-fctheme1';
+ const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
+ const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
+ const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
+@@ -36295,7 +36296,7 @@ function slClearEntry() {
+     </div>
+   </div>
+   <!-- ── DMF-68C NUCLEAR DENSITY WORKSHEET OVERLAY ── -->
+-  <div class="edit-overlay" id="nuclearOverlay" style="background:rgba(0,0,0,0.95);">
++  <div class="edit-overlay fc-theme" id="nuclearOverlay" style="background:rgba(0,0,0,0.95);">
+     <div class="edit-panel" style="max-width:900px;">
+       <h2 data-r18-form="field_nuclear">DMF-68C — NUCLEAR DENSITY WORKSHEET (T-310)</h2>
+       <p style="margin-bottom:16px;">One-Point Proctor (T-272) / Nuclear Gauge (T-310) Field Calculation — linked to test <span id="nuc_testno" style="color:var(--accent2);font-weight:700;"></span></p>
+@@ -36588,7 +36589,7 @@ function slClearEntry() {
+   </div>
+ 
+   <!-- ── LB-68 DENSITY TEST OVERLAY ── -->
+-  <div class="edit-overlay" id="densityOverlay" style="background:rgba(0,0,0,0.92);">
++  <div class="edit-overlay fc-theme" id="densityOverlay" style="background:rgba(0,0,0,0.92);">
+     <div class="edit-panel" style="max-width:1100px;">
+       <h2 data-r18-form="field_nuclear">LB-68 — FIELD DENSITY TESTS (T-310 / T-272)</h2>
+       <p>Summary of Field Density Tests — linked to sample <span id="den_testno" style="color:var(--accent2);font-weight:700;"></span></p>
+@@ -36702,8 +36703,8 @@ function addCustomAgeRow() {
+ 
+ 
+ </script>
+-<script src="js/modules/proctor.js?v=2026.12.17-proctor2"></script>
+-<script src="js/modules/field-control.js?v=2026.12.17-proctor2"></script>
++<script src="js/modules/proctor.js?v=2026.12.18-fctheme1"></script>
++<script src="js/modules/field-control.js?v=2026.12.18-fctheme1"></script>
+ <script>
+ // ══════════════════════════════════════════════════════════════
+ // UNIFIED SAMPLE NAVIGATION
+@@ -58297,6 +58298,7 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
+   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
+ }
+ </style>
++<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.18-fctheme1">
+ 
+ <script id="motion-js">
+ (function () {
+diff --git a/js/fc-theme.test.js b/js/fc-theme.test.js
+new file mode 100644
+index 0000000..51fb5a0
+--- /dev/null
++++ b/js/fc-theme.test.js
+@@ -0,0 +1,64 @@
++'use strict';
++// Field Control theme (T1): the stylesheet is linked last with the build tag, every
++// rule is scoped to the .fc-theme containers, light themes/retro are excluded, and
++// print resets to black on white. Styling only: no ids or handlers change.
++const fs = require('fs');
++const path = require('path');
++const assert = require('assert');
++const { ROOT, EXPECTED_APP_BUILD, readLabtrakHtml } = require('./test-support/labtrak-source');
++
++const html = readLabtrakHtml();
++const cssPath = path.join(ROOT, 'css', 'fc-theme.css');
++assert.ok(fs.existsSync(cssPath), 'css/fc-theme.css exists');
++const css = fs.readFileSync(cssPath, 'utf8');
++
++// 1. linked once, with the build tag, after the last inline <style> block
++const link = '<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=' + EXPECTED_APP_BUILD + '">';
++assert.strictEqual(html.split(link).length - 1, 1, 'fc-theme.css linked once with ?v=APP_BUILD');
++assert.ok(html.indexOf(link) > html.lastIndexOf('</style>'), 'fc-theme.css loads after every inline <style>');
++
++// 2. the Field Control containers carry the scope class (ids unchanged)
++[
++  /<div class="view fc-theme" id="fieldcontrol-view">/,
++  /<div class="edit-overlay fc-theme" id="nuclearOverlay"/,
++  /<div class="edit-overlay fc-theme" id="densityOverlay"/,
++  /<div id="fcAddFamilyModal" class="fc-theme"/,
++  /<div id="fcCurvePickerModal" class="fc-curve-modal fc-theme"/,
++].forEach(re => assert.ok(re.test(html), 'scope class on ' + re));
++assert.strictEqual((html.match(/class="[^"]*\bfc-theme\b[^"]*"/g) || []).length, 5, 'exactly five .fc-theme containers');
++
++// 3. every selector outside @media print is scoped to .fc-theme / Field Control
++const noComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
++const printStart = noComments.indexOf('@media print');
++assert.ok(printStart > 0, '@media print block present');
++const screenCss = noComments.slice(0, printStart);
++const selectors = [];
++screenCss.replace(/([^{}]+)\{[^{}]*\}/g, (m, sel) => { selectors.push(sel.trim()); return m; });
++assert.ok(selectors.length > 40, 'parsed rules: ' + selectors.length);
++const splitTop = sel => { const out = []; let depth = 0, cur = '';
++  for (const ch of sel) { if (ch === '(') depth++; if (ch === ')') depth--; if (ch === ',' && !depth) { out.push(cur); cur = ''; } else cur += ch; }
++  out.push(cur); return out.map(x => x.trim()).filter(Boolean); };
++selectors.forEach(sel => splitTop(sel).forEach(s => {
++  assert.ok(/\.fc-theme|#fieldcontrol-view/.test(s), 'unscoped selector: ' + s);
++  assert.ok(/(:root|html):not\(\[data-skin="retro"\]\)/.test(s), 'selector not gated off for retro: ' + s);
++}));
++// light themes keep their own look
++selectors.flatMap(splitTop).filter(s => /^:root/.test(s)).forEach(s =>
++  assert.ok(s.includes(':not([data-theme="paper"]):not([data-theme="sun"])'), 'light themes excluded: ' + s.slice(0, 80)));
++
++// 4. print: Field Control resets to black on white
++const printCss = noComments.slice(printStart);
++assert.ok(/\.fc-theme\s*\{\s*background:\s*#fff !important;\s*color:\s*#000 !important;/.test(printCss), 'print: .fc-theme white bg / black text');
++assert.ok(/--fc-text:#000/.test(printCss) && /--text:#000/.test(printCss), 'print: text tokens are black');
++// the official report sheets are not touched by the theme
++['.dd-rpt', '.lb44', '#report-view', '.con-report'].forEach(s => assert.ok(!css.includes(s), 'theme must not style ' + s));
++
++// 5. no tiny type: no declared font-size below 12px in the theme
++(css.replace(/\[style\*="[^"]*"\]/g, '').match(/font-size:\s*(\d+(?:\.\d+)?)px/g) || []).forEach(d => {
++  const px = parseFloat(d.split(':')[1]);
++  assert.ok(px >= 12, 'font-size below 12px in theme: ' + d);
++});
++
++// 6. styling only: no handler/id rewrites introduced by the theme markup
++assert.ok(!/fc-theme[^>]*onclick="(?!if\(event\.target===this\))/.test(html), 'scope class added without new handlers');
++console.log('fc-theme: ok (' + selectors.length + ' rules)');
+diff --git a/js/test-support/labtrak-source.js b/js/test-support/labtrak-source.js
+index 1e13772..3ed0fff 100644
+--- a/js/test-support/labtrak-source.js
++++ b/js/test-support/labtrak-source.js
+@@ -15,7 +15,7 @@ const path = require('path');
+ const ROOT = path.join(__dirname, '..', '..');
+ const PAGE = path.join(ROOT, 'deldot-sampletrack.html');
+ 
+-const EXPECTED_APP_BUILD = '2026.12.17-proctor2';
++const EXPECTED_APP_BUILD = '2026.12.18-fctheme1';
+ const EXPECTED_BORELOG_BUILD = '2026.12.09-drive';
+ 
+ // Only these folders are "split-out LabTrak source". Older standalone helpers such as
+diff --git a/tests/run-all.sh b/tests/run-all.sh
+index 17e8a4d..90cd45f 100755
+--- a/tests/run-all.sh
++++ b/tests/run-all.sh
+@@ -8,4 +8,5 @@ for f in js/*.test.js sos/*.test.js; do
+ done
+ node tests/smoke/labtrak-smoke.mjs || fail=1
+ node tests/smoke/labtrak-golden.mjs || fail=1
++node tests/smoke/fc-theme-smoke.mjs || fail=1
+ exit $fail
+diff --git a/tests/smoke/cdp-page.mjs b/tests/smoke/cdp-page.mjs
+index b10299b..e0b51c0 100644
+--- a/tests/smoke/cdp-page.mjs
++++ b/tests/smoke/cdp-page.mjs
+@@ -82,7 +82,7 @@ export async function withLabtrakPage(root, fn, { page = 'deldot-sampletrack.htm
+       if (r.exceptionDetails) throw new Error('evaluate failed: ' + ((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text));
+       return r.result.value;
+     };
+-    const value = await fn({ evaluate, errors, blocked, missing404, origin });
++    const value = await fn({ evaluate, errors, blocked, missing404, origin, send: (m, p) => send(m, p, sessionId) });
+     return { value, errors, blocked: [...blocked].sort(), missing404 };
+   } finally {
+     try { ws && ws.close(); } catch {}
+diff --git a/tests/smoke/fc-theme-smoke.mjs b/tests/smoke/fc-theme-smoke.mjs
+new file mode 100644
+index 0000000..0da8f68
+--- /dev/null
++++ b/tests/smoke/fc-theme-smoke.mjs
+@@ -0,0 +1,80 @@
++#!/usr/bin/env node
++// Field Control theme smoke: Field Control renders themed, key text meets WCAG AA,
++// nothing outside Field Control changes, and print is black on white.
++// SKIPs with exit 0 when Chrome is missing (same as labtrak-smoke).
++import path from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { withLabtrakPage } from './cdp-page.mjs';
++
++const here = path.dirname(fileURLToPath(import.meta.url));
++const root = path.resolve(process.env.LABTRAK_ROOT || path.join(here, '..', '..'));
++
++const CONTRAST_JS = `
++  const parse = c => { const m = (c || '').match(/rgba?\\(([^)]+)\\)/); if (!m) return null;
++    const p = m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
++  const lum = ({ r, g, b }) => [r, g, b].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
++    .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
++  const blend = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 });
++  const bgOf = el => { const layers = [];
++    for (let n = el; n; n = n.parentElement) { const cs = getComputedStyle(n);
++      let c = parse(cs.backgroundColor);
++      if ((!c || c.a === 0) && /gradient/.test(cs.backgroundImage)) c = parse(cs.backgroundImage.replace(/^[^(]*\\(/, '').replace(/^[^,]*deg,\\s*/, ''));
++      if (c && c.a > 0) { layers.push(c); if (c.a >= 1) break; } }
++    return layers.reverse().reduce((acc, c) => blend(c, acc), { r: 4, g: 20, b: 40, a: 1 }); };
++  const ratio = el => { const fg = parse(getComputedStyle(el).color); const bg = bgOf(el);
++    const a = lum(blend(fg, bg)) + 0.05, b = lum(bg) + 0.05; return Math.max(a, b) / Math.min(a, b); };
++`;
++
++const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
++  await send('Emulation.setDeviceMetricsOverride', { width: 1180, height: 820, deviceScaleFactor: 1, mobile: false });
++  const outsideBefore = await evaluate(`(() => { const s = document.getElementById('fcThemeCss'); if (s && s.sheet) s.sheet.disabled = true;
++    const pick = ['#lab-view .card', '#lab-view .lab-mode-tab', '#home-view', '#concrete-view .btn-primary', '#editOverlay .edit-panel'];
++    const out = pick.map(q => { const e = document.querySelector(q); if (!e) return q + ':none'; const c = getComputedStyle(e); return q + ':' + c.backgroundColor + c.backgroundImage + c.color + c.fontFamily + c.borderRadius; });
++    if (s && s.sheet) s.sheet.disabled = false; return out; })()`);
++  const screen = await evaluate(`(async () => { ${CONTRAST_JS}
++    document.querySelectorAll('#setupOverlay,#userOverlay').forEach(e => e.style.display = 'none');
++    switchView('fieldcontrol'); fcSetModuleMode('event');
++    const view = document.getElementById('fieldcontrol-view');
++    const keys = {
++      activeTab: '#fcModuleModeTabs .lab-mode-tab.active', tab: '#fcModuleModeTabs .lab-mode-tab:not(.active)',
++      cardTitle: '#fc_start_state .card-title', label: '#fc_start_state label', input: '#fc_s_contract',
++      startTitle: '#fc_density_start .fc-start-big-title', startSub: '#fc_labonly_start .fc-start-big-sub', crumb: '.fc-head .fc-brand',
++    };
++    const res = {};
++    for (const [k, q] of Object.entries(keys)) { const e = document.querySelector(q); res[k] = e ? Number(ratio(e).toFixed(2)) : null; }
++    fcSetModuleMode('proctors'); fcProctorsTab('library');
++    const np = document.querySelector('#fc_proctor_state .btn-primary'); res.primaryBtn = np ? Number(ratio(np).toFixed(2)) : null;
++    const pt = document.querySelector('#fcProctorsSubTabs .lab-mode-tab.active'); res.subTab = pt ? Number(ratio(pt).toFixed(2)) : null;
++    const nuc = document.getElementById('nuclearOverlay'); nuc.classList.add('open');
++    const nl = nuc.querySelector('.mf label'); res.nucLabel = nl ? Number(ratio(nl).toFixed(2)) : null;
++    nuc.classList.remove('open'); fcSetModuleMode('event');
++    const cs = getComputedStyle(view);
++    return { ratios: res, themed: view.classList.contains('fc-theme'), visible: cs.display !== 'none',
++      bg: cs.backgroundColor, accent: cs.getPropertyValue('--accent2').trim(), minFont: Math.min(...[...view.querySelectorAll('label,.card-title,.lab-mode-tab,.btn')].map(e => parseFloat(getComputedStyle(e).fontSize))) };
++  })()`);
++  const outsideAfter = await evaluate(`(() => { const pick = ['#lab-view .card', '#lab-view .lab-mode-tab', '#home-view', '#concrete-view .btn-primary', '#editOverlay .edit-panel'];
++    return pick.map(q => { const e = document.querySelector(q); if (!e) return q + ':none'; const c = getComputedStyle(e); return q + ':' + c.backgroundColor + c.backgroundImage + c.color + c.fontFamily + c.borderRadius; }); })()`);
++  await send('Emulation.setEmulatedMedia', { media: 'print' });
++  const print = await evaluate(`(() => { const v = document.getElementById('fieldcontrol-view'); const c = getComputedStyle(v);
++    const card = getComputedStyle(v.querySelector('.card')); const n = getComputedStyle(document.getElementById('nuclearOverlay'));
++    return { bg: c.backgroundColor, color: c.color, card: card.backgroundColor + '|' + card.backgroundImage, nucText: n.getPropertyValue('--text').trim() }; })()`);
++  await send('Emulation.setEmulatedMedia', { media: '' });
++  return { screen, print, outsideBefore, outsideAfter };
++}, { settleMs: Number(process.env.SMOKE_SETTLE_MS || 4000) });
++
++if (run.skipped) { console.log('SKIP fc-theme-smoke: ' + run.skipped); process.exit(0); }
++const { screen, print, outsideBefore, outsideAfter } = run.value;
++const fails = [...run.errors];
++if (!screen.themed || !screen.visible) fails.push('Field Control not rendered with .fc-theme');
++if (screen.bg !== 'rgb(4, 20, 40)') fails.push('Field Control background not navy: ' + screen.bg);
++for (const [k, r] of Object.entries(screen.ratios)) {
++  if (r == null) fails.push('missing element for contrast check: ' + k);
++  else if (r < 4.5) fails.push(`contrast ${k} ${r} < 4.5 (WCAG AA)`);
++}
++if (screen.minFont < 12) fails.push('text under 12px in Field Control: ' + screen.minFont);
++outsideBefore.forEach((b, i) => { if (b !== outsideAfter[i]) fails.push('theme leaked outside Field Control: ' + b.split(':')[0]); });
++if (print.bg !== 'rgb(255, 255, 255)' || print.color !== 'rgb(0, 0, 0)') fails.push('print not black on white: ' + JSON.stringify(print));
++if (!/rgb\(255, 255, 255\)\|none/.test(print.card)) fails.push('print card not white: ' + print.card);
++console.log('fc-theme-smoke: ' + JSON.stringify(screen.ratios) + ' minFont=' + screen.minFont + ' print=' + print.bg + '/' + print.color);
++if (fails.length) { console.error('FAIL fc-theme-smoke\n  ' + fails.join('\n  ')); process.exit(1); }
++console.log('PASS fc-theme-smoke');
