@@ -60,8 +60,25 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
     fcSetModuleMode('proctors'); fcProctorsTab('library');
     const st = document.getElementById('pr_status_lbl');
     res.status = st ? Number(ratio(st).toFixed(2)) : null;
+    document.getElementById('densityOverlay').classList.add('open');
+    if (typeof buildDenRows === 'function') buildDenRows();
+    const setv = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setv('dr_moisture_0', '10'); setv('dr_opt_moisture_0', '12'); setv('dr_gravel_0', '0');
+    setv('dr_dry_density_0', '90'); setv('dr_max_dry_0', '120'); setv('dr_comp_req_0', '95');
+    if (typeof calcDenRow === 'function') calcDenRow(0);
+    const th = document.querySelector('#denTable thead th');
+    res.tableHead = th ? Number(ratio(th).toFixed(2)) : null;
+    const zebra = document.querySelector('#denTable tbody tr:nth-child(2) td');
+    res.zebra = zebra ? Number(ratio(zebra).toFixed(2)) : null;
+    const fail = document.getElementById('dr_pass_0');
+    res.failCell = fail ? Number(ratio(fail).toFixed(2)) : null;
+    const headSticky = th ? getComputedStyle(th).position : '';
+    document.getElementById('densityOverlay').classList.remove('open');
+    showToast('Saved in Field Control', 'success');
+    const toast = document.getElementById('toast');
+    res.toast = toast ? Number(ratio(toast).toFixed(2)) : null;
     const cs = getComputedStyle(view);
-    return { ratios: res, nucTiny, themed: view.classList.contains('fc-theme'), visible: cs.display !== 'none',
+    return { ratios: res, nucTiny, headSticky, themed: view.classList.contains('fc-theme'), visible: cs.display !== 'none',
       bg: cs.backgroundColor, accent: cs.getPropertyValue('--accent2').trim(), minFont: Math.min(...[...view.querySelectorAll('label,.card-title,.lab-mode-tab,.btn')].map(e => parseFloat(getComputedStyle(e).fontSize))) };
   })()`);
   const outsideAfter = await evaluate(`(() => { const pick = ['#lab-view .card', '#lab-view .lab-mode-tab', '#home-view', '#concrete-view .btn-primary', '#editOverlay .edit-panel'];
@@ -71,11 +88,28 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
     const card = getComputedStyle(v.querySelector('.card')); const n = getComputedStyle(document.getElementById('nuclearOverlay'));
     return { bg: c.backgroundColor, color: c.color, card: card.backgroundColor + '|' + card.backgroundImage, nucText: n.getPropertyValue('--text').trim() }; })()`);
   await send('Emulation.setEmulatedMedia', { media: '' });
-  return { screen, print, outsideBefore, outsideAfter };
+  const report = await evaluate(`(async () => {
+    const pick = () => {
+      const el = document.querySelector('#lb44Output .dd-rpt') || document.getElementById('report-view');
+      const cell = el.querySelector('td, th') || el;
+      const c = getComputedStyle(el), cc = getComputedStyle(cell);
+      return [c.backgroundColor, c.color, cc.backgroundColor, cc.color, cc.borderTopColor].join('|');
+    };
+    try {
+      await renderLB68({ id: 't', test_no: 'T-1', contract: 'C' }, { rows: [{ location: '1+00', density_no: '1', dry_density: '100', pct_comp: '90', comp_req: '95' }], agency: 'DelDOT' });
+    } catch (e) { return { error: String(e && e.message || e) }; }
+    const link = document.getElementById('fcThemeCss');
+    if (link && link.sheet) link.sheet.disabled = true;
+    const off = pick();
+    if (link && link.sheet) link.sheet.disabled = false;
+    const on = pick();
+    return { on, off, same: on === off, hasSheet: !!document.querySelector('#lb44Output .dd-rpt') };
+  })()`);
+  return { screen, print, outsideBefore, outsideAfter, report };
 }, { settleMs: Number(process.env.SMOKE_SETTLE_MS || 4000) });
 
 if (run.skipped) { console.log('SKIP fc-theme-smoke: ' + run.skipped); process.exit(0); }
-const { screen, print, outsideBefore, outsideAfter } = run.value;
+const { screen, print, outsideBefore, outsideAfter, report } = run.value;
 const fails = [...run.errors];
 if (!screen.themed || !screen.visible) fails.push('Field Control not rendered with .fc-theme');
 if (screen.bg !== 'rgb(4, 20, 40)') fails.push('Field Control background not navy: ' + screen.bg);
@@ -85,6 +119,10 @@ for (const [k, r] of Object.entries(screen.ratios)) {
 }
 if (screen.minFont < 12) fails.push('text under 12px in Field Control: ' + screen.minFont);
 if (screen.nucTiny) fails.push('nuclear overlay inline font-size under 12px: ' + screen.nucTiny);
+if (screen.headSticky !== 'sticky') fails.push('LB-68 header not sticky: ' + screen.headSticky);
+if (!report || report.error) fails.push('renderLB68 failed: ' + (report && report.error));
+else if (!report.hasSheet) fails.push('renderLB68 did not write .dd-rpt');
+else if (!report.same) fails.push('report sheet colors changed with the theme: ' + report.on + ' vs ' + report.off);
 outsideBefore.forEach((b, i) => { if (b !== outsideAfter[i]) fails.push('theme leaked outside Field Control: ' + b.split(':')[0]); });
 if (print.bg !== 'rgb(255, 255, 255)' || print.color !== 'rgb(0, 0, 0)') fails.push('print not black on white: ' + JSON.stringify(print));
 if (!/rgb\(255, 255, 255\)\|none/.test(print.card)) fails.push('print card not white: ' + print.card);
