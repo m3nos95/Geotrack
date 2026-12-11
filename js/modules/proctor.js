@@ -1190,7 +1190,7 @@ function fcRenderCurveChart(opts) {
 // ══════════════════════════════════════════════════════════════
 const FC_PROCTORS_KEY = 'labtrak_proctors_v1';
 const FC_FOC_FAMILIES_KEY = 'labtrak_curve_families_v1';
-let _fcModuleMode = 'event'; // event | proctors | core  (proctor/foc/onepoint are aliases)
+let _fcModuleMode = 'event'; // event | proctors  (proctor/foc/onepoint are aliases; 'core' now opens the Core Drill module)
 let _fcProctorsTab = 'library'; // library | onepoint | foc
 let _fcProctorEditId = null;
 let _fcProctorLoadedPoints = [];
@@ -1374,6 +1374,11 @@ function fcProctorsTab(tab) {
 
 function fcSetModuleMode(mode) {
   const alias = mode || 'event';
+  if (alias === 'core') {
+    // Core Drill is its own module now. Old callers (guide, search, map) land there.
+    switchView('coredrill');
+    return;
+  }
   if (alias === 'proctor') {
     _fcModuleMode = 'proctors';
     _fcProctorsTab = 'library';
@@ -1386,12 +1391,11 @@ function fcSetModuleMode(mode) {
   } else {
     _fcModuleMode = alias;
   }
-  ['event', 'proctors', 'core'].forEach(m => {
+  ['event', 'proctors'].forEach(m => {
     const btn = document.getElementById('fcmode-' + m);
     if (btn) btn.classList.toggle('active', m === _fcModuleMode);
   });
   const homeEl = document.getElementById('fc_proctors_home');
-  const coreEl = document.getElementById('fc_core_state');
   const startEl = document.getElementById('fc_start_state');
   const activeEl = document.getElementById('fc_active_state');
   const densWrap = document.getElementById('fc_density_records');
@@ -1399,7 +1403,6 @@ function fcSetModuleMode(mode) {
 
   const showLib = _fcModuleMode !== 'event';
   if (homeEl) homeEl.style.display = _fcModuleMode === 'proctors' ? '' : 'none';
-  if (coreEl) coreEl.style.display = _fcModuleMode === 'core' ? '' : 'none';
 
   const banner = document.getElementById('fc_session_banner');
   const link = document.getElementById('fc_module_test_link');
@@ -1438,7 +1441,7 @@ function fcSetModuleMode(mode) {
   }
 
   if (_fcModuleMode === 'proctors') fcProctorsTab(_fcProctorsTab);
-  if (_fcModuleMode === 'core') fcRefreshCoreScreen();
+  if (typeof fcSyncCoreOpenNotice === 'function') fcSyncCoreOpenNotice();
 }
 
 function fcProctorNum(v) {

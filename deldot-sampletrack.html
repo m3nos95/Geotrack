@@ -2077,6 +2077,9 @@ nav:not(#r18-nav), .nav-top-row { display: none !important; }
   font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:0.5px;
 }
 .fc-core-photo-btn:active { transform:scale(0.98); }
+/* Core-only login: no map (MapTrak is outside this role). */
+#app.core-mode #coredrill-view button[onclick*="openProjectMap"],
+#app.core-mode #coredrill-view button[onclick*="fcOpenSessionMap"] { display:none !important; }
 #fc_core_photo_preview { width:72px; height:72px; object-fit:cover; border-radius:8px; border:1px solid rgba(168,85,247,0.45); }
 #fc_core_camera_overlay {
   display:none; position:fixed; inset:0; z-index:10050;
@@ -3090,6 +3093,7 @@ body.concrete-guide-on #conchub-view { padding-bottom: 150px; }
 #fieldGuideDock.visible { display: block; }
 body.field-guide-on #fieldGuideDock.visible { animation: guideDockIn 0.25s ease; }
 body.field-guide-on #fieldcontrol-view,
+body.field-guide-on #coredrill-view,
 body.field-guide-on #fieldhub-view { padding-bottom: 150px; }
 @media (max-width: 720px) {
   #concreteGuideDock,
@@ -3099,6 +3103,7 @@ body.field-guide-on #fieldhub-view { padding-bottom: 150px; }
   body.concrete-guide-on #concrete-view,
   body.concrete-guide-on #conchub-view { padding-bottom: 180px; }
   body.field-guide-on #fieldcontrol-view,
+  body.field-guide-on #coredrill-view,
   body.field-guide-on #fieldhub-view { padding-bottom: 180px; }
 }
 
@@ -5033,7 +5038,7 @@ ALTER TABLE public.st_user_profiles
   ADD CONSTRAINT st_user_profiles_role_check
   CHECK (role IN (
     'admin', 'section_admin', 'field', 'lab', 'concrete',
-    'hotmix', 'precast', 'chemlab', 'supplier', 'pm', 'ccrl'
+    'hotmix', 'precast', 'chemlab', 'supplier', 'pm', 'ccrl', 'core'
   ));</pre>
       <pre id="siEmailTemplate" style="display:none;">Paste the Invite user block into Supabase → Authentication → Emails → Invite user → Body. Paste the Magic link block into Authentication → Emails → Magic link → Body. Save both.
 
@@ -7006,6 +7011,7 @@ NOTIFY pgrst, 'reload schema';</pre>
           <option value="concrete">Concrete Tech</option>
           <option value="supplier">Concrete Supplier</option>
           <option value="ccrl">CCRL Assessor</option>
+          <option value="core">Core Driller</option>
         </select>
         <select id="ap_app_user" style="grid-column:span 2;">
           <option value="">— Link to LabTrak user (optional) —</option>
@@ -7036,6 +7042,7 @@ NOTIFY pgrst, 'reload schema';</pre>
           <option value="concrete">Concrete Tech</option>
           <option value="supplier">Concrete Supplier</option>
           <option value="ccrl">CCRL Assessor</option>
+          <option value="core">Core Driller</option>
           <optgroup id="um_custom_role_options" label="Custom Teams"></optgroup>
         </select>
         <button class="btn-um-add" onclick="umAddUser()" style="grid-column:span 2;">+ ADD USER</button>
@@ -9028,6 +9035,14 @@ NOTIFY pgrst, 'reload schema';
       </div>
 
 
+      <!-- Core Drill — its own module -->
+      <div class="rail-item" data-view="coredrill" id="ri-coredrill" style="display:none;" onclick="switchView('coredrill')">
+        <div class="rail-icon-wrap">
+          <img class="rail-equip" src="docs/r18-reference/core-drill-icon-128.png" alt="Core Drill">
+        </div>
+        <div class="rail-label">Core Drill</div>
+      </div>
+
       <div class="rail-item" data-view="scan" id="ri-scan" onclick="switchView('scan')">
         <div class="rail-icon-wrap">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:#34d399;">
@@ -9252,6 +9267,15 @@ NOTIFY pgrst, 'reload schema';
             <span class="home-app-copy">
               <span class="home-app-name">Field Control</span>
               <span class="home-app-sub">Field reports and inspections</span>
+            </span>
+          </button>
+          <button type="button" class="home-app" id="home-app-core" data-view="coredrill" hidden onclick="switchView('coredrill')">
+            <span class="home-app-icon" aria-hidden="true">
+              <img src="docs/r18-reference/core-drill-icon-128.png" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:8px;">
+            </span>
+            <span class="home-app-copy">
+              <span class="home-app-name">Core Drill</span>
+              <span class="home-app-sub">Pavement cores</span>
             </span>
           </button>
           <button type="button" class="home-app" id="home-app-projects" data-view="projects" onclick="switchView('projects')">
@@ -9800,15 +9824,17 @@ NOTIFY pgrst, 'reload schema';
           <button onclick="clearFC_Session()" style="background:transparent;border:1px solid var(--border);color:var(--muted);padding:8px 12px;border-radius:var(--radius-sm);font-family:var(--sans);font-size:13px;cursor:pointer;" title="End this test">✕ END TEST</button>
         </div>
       </div>
+      <div id="fc_core_open_notice" class="fc-module-test-link" style="display:none;margin:0 0 14px;">
+        <button type="button" class="btn btn-ghost" onclick="switchView('coredrill')">A core session is open — resume it in Core Drill</button>
+      </div>
       <div id="fc_module_test_link" class="fc-module-test-link" style="display:none;margin:0 0 14px;">
         <button type="button" class="btn btn-ghost" onclick="fcSetModuleMode('event')">Test <span id="fc_module_test_no"></span> in progress — back</button>
       </div>
 
-      <!-- ══ MODULE MODE: Field Event / Proctors / Core drill ══ -->
+      <!-- ══ MODULE MODE: Field Event / Proctors ══ -->
       <div class="lab-mode-tabs" id="fcModuleModeTabs" data-guide="fc-modules" style="margin-bottom:16px;">
         <button type="button" class="lab-mode-tab active" id="fcmode-event" onclick="fcSetModuleMode('event')">⚡ FIELD TEST</button>
         <button type="button" class="lab-mode-tab" id="fcmode-proctors" onclick="fcSetModuleMode('proctors')">Proctors</button>
-        <button type="button" class="lab-mode-tab" id="fcmode-core" onclick="fcSetModuleMode('core')"><span class="fc-core-icon fc-core-icon--sm" aria-hidden="true"><img src="docs/r18-reference/core-drill-icon-128.png" alt=""></span> Core drill</button>
       </div>
 
       <div id="fc_proctors_home" style="display:none;">
@@ -10068,170 +10094,6 @@ NOTIFY pgrst, 'reload schema';
           </div>
         </div>
       </div>
-      </div>
-
-      <!-- ══ CORE DRILL — own screen, not part of a field event ══ -->
-      <div id="fc_core_state" data-guide="fc-core" style="display:none;">
-        <div class="fc-lib-toolbar">
-          <div style="font-family:var(--display);font-size:18px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:8px;">
-            <span class="fc-core-icon fc-core-icon--md" aria-hidden="true"><img src="docs/r18-reference/core-drill-icon-128.png" alt=""></span>
-            Core drill
-          </div>
-          <div style="flex:1"></div>
-          <div id="fc_core_session_label" style="display:none;font-family:var(--sans);font-size:15px;font-weight:650;color:#c084fc;"></div>
-          <button type="button" id="fc_core_end_btn" class="btn btn-ghost" style="display:none;" onclick="clearFC_Session()">End session</button>
-        </div>
-        <p style="font-family:var(--sans);font-size:13px;color:var(--muted);margin:-4px 0 14px;line-height:1.45;">
-          Pavement cores for this section. This screen is separate from field events.
-        </p>
-        <!-- ── CORE DRILL — separate subgroup (not mixed with density/lab intents) ── -->
-        <div class="card" id="fc_core_start_card" data-guide="fc-core-start" style="margin-top:14px;border:1px solid rgba(168,85,247,0.35);background:linear-gradient(135deg,rgba(168,85,247,0.08),rgba(168,85,247,0.02));">
-          <div class="card-title" style="color:#c084fc;"><span class="fc-core-icon fc-core-icon--md" aria-hidden="true"><img src="docs/r18-reference/core-drill-icon-128.png" alt=""></span> Core Drill</div>
-          <p style="font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.6;margin:-4px 0 14px;max-width:560px;">
-            Pavement core logging — thickness, layer, GPS, and photos. Separate from density / lab field events.
-          </p>
-
-          <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px;">CORE # &amp; HEADER</div>
-          <div class="form-grid" style="margin-bottom:12px;">
-            <div class="form-group">
-              <label>Test Category</label>
-              <select id="fc_cd_category" class="form-input">
-                <option value="soil">Soil / Geotechnical</option>
-                <option value="aggregate">Coarse Aggregate</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>Core # <span style="color:#c084fc;font-size:9px;" id="fc_cd_coreno_hint">(suggested: 1)</span></label>
-              <input type="text" id="fc_cd_coreno" class="form-input" autocomplete="off"
-                      style="border-color:rgba(168,85,247,0.45);"
-                      oninput="this.dataset.userTouched='1'"
-                      placeholder="1 or A1">
-            </div>
-            <div class="form-group">
-              <label>Contract No.</label>
-              <input type="text" id="fc_cd_contract" class="form-input" placeholder="T201109502" autocomplete="off" oninput="fcRefreshCoreSessionNo()">
-            </div>
-            <div class="form-group">
-              <label>Road / Location</label>
-              <input type="text" id="fc_cd_location" class="form-input" placeholder="Proposed Willow Grove" autocomplete="off">
-            </div>
-            <div class="form-group">
-              <label>Layer / Material</label>
-              <input type="text" id="fc_cd_material" class="form-input" placeholder="AC surface" autocomplete="off">
-            </div>
-            <div class="form-group">
-              <label>Technician</label>
-              <input type="text" id="fc_cd_tech" class="form-input" placeholder="Mills" autocomplete="off">
-            </div>
-            <div class="form-group">
-              <label>Road / Route</label>
-              <input type="text" id="fc_cd_road" class="form-input" placeholder="SR-1" autocomplete="off">
-            </div>
-            <div class="form-group">
-              <label>Date</label>
-              <input type="date" id="fc_cd_date" class="form-input">
-            </div>
-          </div>
-
-          <div class="btn-row" style="margin-bottom:18px;">
-            <button type="button" class="btn btn-core-start" style="font-size:13px;padding:12px 28px;letter-spacing:1.5px;background:linear-gradient(135deg,#7c3aed,#a855f7);border:none;color:#fff;border-radius:var(--radius);cursor:pointer;font-family:var(--mono);font-weight:700;" onclick="startFC_CoreSession()"><span class="fc-core-icon fc-core-icon--sm" aria-hidden="true"><img src="docs/r18-reference/core-drill-icon-128.png" alt=""></span> START CORE DRILL SESSION</button>
-          </div>
-
-          <div style="border-top:1px solid rgba(168,85,247,0.2);padding-top:14px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-              <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);">CORE TRACK</div>
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <input type="text" id="fc_core_filter_contract" class="form-input" placeholder="Contract…" style="font-size:11px;padding:5px 10px;width:140px;" oninput="renderCoreTrack()">
-                <input type="date" id="fc_core_filter_date" class="form-input" style="font-size:11px;padding:5px 10px;width:140px;" onchange="renderCoreTrack()">
-                <button type="button" onclick="loadCoreTrack()" style="background:transparent;border:1px solid var(--border);color:var(--muted);padding:3px 8px;border-radius:4px;font-family:var(--mono);font-size:8px;cursor:pointer;">↻</button>
-              </div>
-            </div>
-            <div id="fc_core_track_list" style="font-family:var(--mono);font-size:10px;color:var(--muted);">Loading…</div>
-          </div>
-        </div>
-
-        <!-- ④ CORE DRILL ─────────────────────────────────── -->
-        <div id="fcsub-core" style="display:none;" data-guide="fc-core-form">
-          <div class="card" style="margin-bottom:14px;">
-            <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
-              <div class="fc-core-icon fc-core-icon--lg" aria-hidden="true"><img src="docs/r18-reference/core-drill-icon-128.png" alt=""></div>
-              <div>
-                <div style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--text);margin-bottom:3px;">Core Drill Log</div>
-                <div style="font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.5;">Log pavement cores for this session — thickness, layer, GPS, and photo.</div>
-              </div>
-            </div>
-            <input type="hidden" id="fc_core_edit_id" value="">
-            <div class="form-grid" style="margin-bottom:12px;">
-              <div class="form-group">
-                <label>Core # <span style="color:var(--red2);">*</span></label>
-                <input type="text" id="fc_core_no" class="form-input" placeholder="1 or A1" autocomplete="off" oninput="this.dataset.userTouched='1'">
-              </div>
-              <div class="form-group">
-                <label>Station</label>
-                <input type="text" id="fc_core_station" class="form-input" placeholder="12+50" autocomplete="off">
-              </div>
-              <div class="form-group">
-                <label>Offset / Lane</label>
-                <input type="text" id="fc_core_lane" class="form-input" placeholder="CL / EB" autocomplete="off">
-              </div>
-              <div class="form-group">
-                <label>Layer <span style="color:var(--red2);">*</span></label>
-                <select id="fc_core_layer" class="form-input">
-                  <option value="">— select —</option>
-                  <option value="AC">AC (surface)</option>
-                  <option value="Binder">Binder</option>
-                  <option value="Base">Base</option>
-                  <option value="Subbase">Subbase</option>
-                  <option value="Subgrade">Subgrade</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label>Thickness (in) <span style="color:var(--red2);">*</span></label>
-                <input type="number" id="fc_core_thickness" class="form-input" placeholder="2.0" step="0.1" min="0" inputmode="decimal">
-              </div>
-              <div class="form-group">
-                <label>Hole Depth (in)</label>
-                <input type="number" id="fc_core_depth" class="form-input" placeholder="optional" step="0.1" min="0" inputmode="decimal">
-              </div>
-              <div class="form-group span2">
-                <label>GPS Coordinates</label>
-                <div style="display:flex;gap:6px;align-items:center;">
-                  <input type="text" id="fc_core_gps" class="form-input" placeholder="Tap to capture location" readonly style="flex:1;cursor:pointer;font-size:11px;" onclick="captureCoreGPS()">
-                  <button type="button" onclick="captureCoreGPS()" style="background:var(--accent);border:none;color:#fff;padding:9px 12px;border-radius:var(--radius);cursor:pointer;font-size:14px;flex-shrink:0;">📍</button>
-                </div>
-              </div>
-              <div class="form-group span2">
-                <label>Photo <span style="font-size:9px;color:var(--muted);">(compressed thumb)</span></label>
-                <div class="fc-core-photo-wrap">
-                  <input type="file" id="fc_core_photo_input" accept="image/*" capture="environment" style="display:none;" onchange="fcHandleCorePhoto(this)">
-                  <div class="fc-core-photo-actions">
-                    <button type="button" id="fc_core_photo_btn" class="fc-core-photo-btn" onclick="fcOpenCoreCamera()">📷 TAKE PHOTO</button>
-                    <img id="fc_core_photo_preview" alt="Core photo preview" style="display:none;">
-                    <button type="button" id="fc_core_photo_clear" onclick="fcClearCorePhoto()" style="display:none;background:transparent;border:1px solid var(--border);color:var(--muted);padding:6px 10px;border-radius:4px;font-family:var(--mono);font-size:9px;cursor:pointer;">✕ CLEAR</button>
-                  </div>
-                </div>
-              </div>
-              <div class="form-group span2">
-                <label>Remarks</label>
-                <input type="text" id="fc_core_remarks" class="form-input" placeholder="optional notes" autocomplete="off">
-              </div>
-            </div>
-            <div class="btn-row">
-              <button class="btn btn-primary" style="font-size:12px;padding:10px 20px;" onclick="fcSaveCore()">💾 SAVE CORE</button>
-              <button class="btn btn-ghost" style="font-size:12px;padding:10px 16px;" onclick="fcClearCoreForm()">CLEAR FORM</button>
-            </div>
-          </div>
-
-          <div class="card">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-              <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);">CORES THIS SESSION (<span id="fc_core_session_count">0</span>)</div>
-              <button type="button" class="btn btn-ghost" style="font-size:9px;padding:4px 10px;" onclick="fcOpenSessionMap()">🗺 MAP</button>
-            </div>
-            <div id="fc_core_session_list" style="font-family:var(--mono);font-size:10px;color:var(--muted);">No cores logged yet.</div>
-          </div>
-        </div>
-
       </div>
 
       <!-- ══ STATE A: NO ACTIVE TEST ══ -->
@@ -10687,6 +10549,187 @@ NOTIFY pgrst, 'reload schema';
           </div>
           <div class="hs-sheet-status" data-hs-status="aggregate"></div>
         </div>
+
+    </div>
+  </div>
+
+
+  <!-- ── CORE DRILL (own module; same ids and code as before, moved out of Field Control) ── -->
+  <div class="view fc-theme" id="coredrill-view">
+    <div class="page-wide">
+      <div class="fc-head" aria-hidden="true"><span class="fc-brand">DelDOT LabTrak<small>Core Drill</small></span><span class="fc-crumb"></span><span class="fc-head-spacer"></span></div>
+      <div id="cd_status_line" class="fc-status-line" data-guide="cd-status-line">
+        <span id="cd_status_dot" class="fc-status-dot" aria-hidden="true"></span>
+        <span id="cd_status_sync">Online</span>
+      </div>
+
+      <!-- ══ CORE DRILL — its own module (moved out of Field Control) ══ -->
+      <div id="fc_core_state" data-guide="fc-core">
+        <div class="fc-lib-toolbar">
+          <div style="font-family:var(--display);font-size:18px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:8px;">
+            <span class="fc-core-icon fc-core-icon--md" aria-hidden="true"><img src="docs/r18-reference/core-drill-icon-128.png" alt=""></span>
+            Core drill
+          </div>
+          <div style="flex:1"></div>
+          <div id="fc_core_session_label" style="display:none;font-family:var(--sans);font-size:15px;font-weight:650;color:#c084fc;"></div>
+          <button type="button" id="fc_core_end_btn" class="btn btn-ghost" style="display:none;" onclick="clearFC_Session()">End session</button>
+        </div>
+        <p style="font-family:var(--sans);font-size:13px;color:var(--muted);margin:-4px 0 14px;line-height:1.45;">
+          Pavement cores for this section. This screen is separate from field events.
+        </p>
+        <div class="card" id="fc_core_open_card" data-guide="fc-core-open" style="display:none;margin-bottom:14px;">
+          <div class="card-title">Open core sessions</div>
+          <div id="fc_core_open_list" style="font-family:var(--mono);font-size:10px;color:var(--muted);"></div>
+        </div>
+        <!-- ── CORE DRILL — separate subgroup (not mixed with density/lab intents) ── -->
+        <div class="card" id="fc_core_start_card" data-guide="fc-core-start" style="margin-top:14px;border:1px solid rgba(168,85,247,0.35);background:linear-gradient(135deg,rgba(168,85,247,0.08),rgba(168,85,247,0.02));">
+          <div class="card-title" style="color:#c084fc;"><span class="fc-core-icon fc-core-icon--md" aria-hidden="true"><img src="docs/r18-reference/core-drill-icon-128.png" alt=""></span> Core Drill</div>
+          <p style="font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.6;margin:-4px 0 14px;max-width:560px;">
+            Pavement core logging — thickness, layer, GPS, and photos. Separate from density / lab field events.
+          </p>
+
+          <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px;">CORE # &amp; HEADER</div>
+          <div class="form-grid" style="margin-bottom:12px;">
+            <div class="form-group">
+              <label>Test Category</label>
+              <select id="fc_cd_category" class="form-input">
+                <option value="soil">Soil / Geotechnical</option>
+                <option value="aggregate">Coarse Aggregate</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Core # <span style="color:#c084fc;font-size:9px;" id="fc_cd_coreno_hint">(suggested: 1)</span></label>
+              <input type="text" id="fc_cd_coreno" class="form-input" autocomplete="off"
+                      style="border-color:rgba(168,85,247,0.45);"
+                      oninput="this.dataset.userTouched='1'"
+                      placeholder="1 or A1">
+            </div>
+            <div class="form-group">
+              <label>Contract No.</label>
+              <input type="text" id="fc_cd_contract" class="form-input" placeholder="T201109502" autocomplete="off" oninput="fcRefreshCoreSessionNo()">
+            </div>
+            <div class="form-group">
+              <label>Road / Location</label>
+              <input type="text" id="fc_cd_location" class="form-input" placeholder="Proposed Willow Grove" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label>Layer / Material</label>
+              <input type="text" id="fc_cd_material" class="form-input" placeholder="AC surface" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label>Technician</label>
+              <input type="text" id="fc_cd_tech" class="form-input" placeholder="Mills" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label>Road / Route</label>
+              <input type="text" id="fc_cd_road" class="form-input" placeholder="SR-1" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label>Date</label>
+              <input type="date" id="fc_cd_date" class="form-input">
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-bottom:18px;">
+            <button type="button" class="btn btn-core-start" style="font-size:13px;padding:12px 28px;letter-spacing:1.5px;background:linear-gradient(135deg,#7c3aed,#a855f7);border:none;color:#fff;border-radius:var(--radius);cursor:pointer;font-family:var(--mono);font-weight:700;" onclick="startFC_CoreSession()"><span class="fc-core-icon fc-core-icon--sm" aria-hidden="true"><img src="docs/r18-reference/core-drill-icon-128.png" alt=""></span> START CORE DRILL SESSION</button>
+          </div>
+
+          <div style="border-top:1px solid rgba(168,85,247,0.2);padding-top:14px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+              <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);">CORE TRACK</div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <input type="text" id="fc_core_filter_contract" class="form-input" placeholder="Contract…" style="font-size:11px;padding:5px 10px;width:140px;" oninput="renderCoreTrack()">
+                <input type="date" id="fc_core_filter_date" class="form-input" style="font-size:11px;padding:5px 10px;width:140px;" onchange="renderCoreTrack()">
+                <button type="button" onclick="loadCoreTrack()" style="background:transparent;border:1px solid var(--border);color:var(--muted);padding:3px 8px;border-radius:4px;font-family:var(--mono);font-size:8px;cursor:pointer;">↻</button>
+              </div>
+            </div>
+            <div id="fc_core_track_list" style="font-family:var(--mono);font-size:10px;color:var(--muted);">Loading…</div>
+          </div>
+        </div>
+
+        <!-- ④ CORE DRILL ─────────────────────────────────── -->
+        <div id="fcsub-core" style="display:none;" data-guide="fc-core-form">
+          <div class="card" style="margin-bottom:14px;">
+            <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
+              <div class="fc-core-icon fc-core-icon--lg" aria-hidden="true"><img src="docs/r18-reference/core-drill-icon-128.png" alt=""></div>
+              <div>
+                <div style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--text);margin-bottom:3px;">Core Drill Log</div>
+                <div style="font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.5;">Log pavement cores for this session — thickness, layer, GPS, and photo.</div>
+              </div>
+            </div>
+            <input type="hidden" id="fc_core_edit_id" value="">
+            <div class="form-grid" style="margin-bottom:12px;">
+              <div class="form-group">
+                <label>Core # <span style="color:var(--red2);">*</span></label>
+                <input type="text" id="fc_core_no" class="form-input" placeholder="1 or A1" autocomplete="off" oninput="this.dataset.userTouched='1'">
+              </div>
+              <div class="form-group">
+                <label>Station</label>
+                <input type="text" id="fc_core_station" class="form-input" placeholder="12+50" autocomplete="off">
+              </div>
+              <div class="form-group">
+                <label>Offset / Lane</label>
+                <input type="text" id="fc_core_lane" class="form-input" placeholder="CL / EB" autocomplete="off">
+              </div>
+              <div class="form-group">
+                <label>Layer <span style="color:var(--red2);">*</span></label>
+                <select id="fc_core_layer" class="form-input">
+                  <option value="">— select —</option>
+                  <option value="AC">AC (surface)</option>
+                  <option value="Binder">Binder</option>
+                  <option value="Base">Base</option>
+                  <option value="Subbase">Subbase</option>
+                  <option value="Subgrade">Subgrade</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Thickness (in) <span style="color:var(--red2);">*</span></label>
+                <input type="number" id="fc_core_thickness" class="form-input" placeholder="2.0" step="0.1" min="0" inputmode="decimal">
+              </div>
+              <div class="form-group">
+                <label>Hole Depth (in)</label>
+                <input type="number" id="fc_core_depth" class="form-input" placeholder="optional" step="0.1" min="0" inputmode="decimal">
+              </div>
+              <div class="form-group span2">
+                <label>GPS Coordinates</label>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <input type="text" id="fc_core_gps" class="form-input" placeholder="Tap to capture location" readonly style="flex:1;cursor:pointer;font-size:11px;" onclick="captureCoreGPS()">
+                  <button type="button" onclick="captureCoreGPS()" style="background:var(--accent);border:none;color:#fff;padding:9px 12px;border-radius:var(--radius);cursor:pointer;font-size:14px;flex-shrink:0;">📍</button>
+                </div>
+              </div>
+              <div class="form-group span2">
+                <label>Photo <span style="font-size:9px;color:var(--muted);">(compressed thumb)</span></label>
+                <div class="fc-core-photo-wrap">
+                  <input type="file" id="fc_core_photo_input" accept="image/*" capture="environment" style="display:none;" onchange="fcHandleCorePhoto(this)">
+                  <div class="fc-core-photo-actions">
+                    <button type="button" id="fc_core_photo_btn" class="fc-core-photo-btn" onclick="fcOpenCoreCamera()">📷 TAKE PHOTO</button>
+                    <img id="fc_core_photo_preview" alt="Core photo preview" style="display:none;">
+                    <button type="button" id="fc_core_photo_clear" onclick="fcClearCorePhoto()" style="display:none;background:transparent;border:1px solid var(--border);color:var(--muted);padding:6px 10px;border-radius:4px;font-family:var(--mono);font-size:9px;cursor:pointer;">✕ CLEAR</button>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group span2">
+                <label>Remarks</label>
+                <input type="text" id="fc_core_remarks" class="form-input" placeholder="optional notes" autocomplete="off">
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" style="font-size:12px;padding:10px 20px;" onclick="fcSaveCore()">💾 SAVE CORE</button>
+              <button class="btn btn-ghost" style="font-size:12px;padding:10px 16px;" onclick="fcClearCoreForm()">CLEAR FORM</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+              <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);">CORES THIS SESSION (<span id="fc_core_session_count">0</span>)</div>
+              <button type="button" class="btn btn-ghost" style="font-size:9px;padding:4px 10px;" onclick="fcOpenSessionMap()">🗺 MAP</button>
+            </div>
+            <div id="fc_core_session_list" style="font-family:var(--mono);font-size:10px;color:var(--muted);">No cores logged yet.</div>
+          </div>
+        </div>
+
+      </div>
 
     </div>
   </div>
@@ -12260,10 +12303,6 @@ NOTIFY pgrst, 'reload schema';
           <span class="guide-toggle-label">Guided Mode</span>
         </button>
         <button type="button" class="hub-action-btn" id="btnFieldWeather" onclick="toggleFieldHubWeather()">Weather</button>
-        <button type="button" class="hub-action-btn hub-action-wide" data-guide="hub-core" onclick="fcOpenCoreDrillFromHub()">
-          <span class="fc-core-icon fc-core-icon--sm" aria-hidden="true"><img src="docs/r18-reference/core-drill-icon-128.png" alt=""></span>
-          Core drill
-        </button>
       </div>
 
       <div class="hub-panel hs-sheet-card">
@@ -12866,7 +12905,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.24-lttheme1';
+const APP_BUILD = '2026.12.25-core1';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -20032,6 +20071,12 @@ function updateSyncStatusChip() {
 }
 
 function kickoffLabtrakLiveLists() {
+  if (coreOnlyUser()) {
+    // Core Drill only: RLS gives this role core_drills + core field_tests, nothing else.
+    if (typeof loadDensityRecords === 'function') loadDensityRecords();
+    if (typeof loadAllCoreDrillsFromCloud === 'function') loadAllCoreDrillsFromCloud(true).catch(() => {});
+    return;
+  }
   if (samplesReadAllowed()) loadSamples();
   if (typeof loadProjects === 'function') loadProjects();
   if (typeof loadDensityRecords === 'function') loadDensityRecords();
@@ -21133,17 +21178,14 @@ const FIELD_GUIDE_STEPS = [
   },
   {
     id: 'core-start',
-    view: 'fieldcontrol',
+    view: 'coredrill',
     guide: 'fc-core-start',
-    moduleMode: 'core',
-    title: 'Core drill is its own screen',
-    body: 'Pavement cores are not a field event. Open the Core drill screen, enter the core number and header, then tap START CORE DRILL SESSION.'
+    title: 'Core drill is its own module',
+    body: 'Pavement cores are not a field event. Open Core Drill from the home screen, enter the core number and header, then tap START CORE DRILL SESSION.'
   },
   {
     id: 'core-log',
-    view: 'fieldcontrol',
-    moduleMode: 'core',
-    tab: 'core',
+    view: 'coredrill',
     guide: 'fc-core-form',
     title: 'Log each core',
     body: 'Enter layer, thickness, GPS, and a photo if needed, then tap SAVE CORE. Repeat for each core in the session.'
@@ -21161,8 +21203,8 @@ const FIELD_GUIDE_STEPS = [
     view: 'fieldcontrol',
     moduleMode: 'event',
     guide: 'fc-modules',
-    title: 'Field Event, Proctor, Family of Curves, Core drill',
-    body: 'At the top of Field Control, switch between Field Event (density and lab work), Proctor, Family of Curves, and Core drill. Core drill is its own screen for the core crew.'
+    title: 'Field Event, Proctor, Family of Curves',
+    body: 'At the top of Field Control, switch between Field Event (density and lab work), Proctor, and Family of Curves. Core drill is its own module, opened from the home screen.'
   },
   {
     id: 'proctor',
@@ -21285,7 +21327,7 @@ function updateFieldGuidedModeUI() {
   const dock = document.getElementById('fieldGuideDock');
   if (!dock) return;
   const view = typeof getActiveViewName === 'function' ? getActiveViewName() : '';
-  const onField = view === 'fieldcontrol' || view === 'fieldhub';
+  const onField = view === 'fieldcontrol' || view === 'fieldhub' || view === 'coredrill';
   if (on && onField) {
     dock.classList.add('visible');
     renderFieldGuideDock();
@@ -21890,7 +21932,7 @@ function applyPermissionUnlockUI() {
 // ── Scroll active view to top ──────────────────────────────────
 function scrollActiveViewTop() {
   requestAnimationFrame(() => {
-    ['concrete-view','fieldcontrol-view','home-view','dashboard-view','soillab-view','fieldhub-view','labhub-view','conchub-view','hotmix-view','precast-view','chemlab-view','appsources-view'].forEach(id => {
+    ['concrete-view','fieldcontrol-view','coredrill-view','home-view','dashboard-view','soillab-view','fieldhub-view','labhub-view','conchub-view','hotmix-view','precast-view','chemlab-view','appsources-view'].forEach(id => {
       const el = document.getElementById(id);
       if (el && el.classList.contains('active')) el.scrollTop = 0;
     });
@@ -21975,6 +22017,7 @@ function switchView(name, opts) {
   if (currentUser?.role === 'supplier' && name !== 'concrete') name = 'concrete';
   if (currentUser?.role === 'pm' && name !== 'projects' && name !== 'report') name = 'projects';
   if (currentUser?.role === 'ccrl' && name !== 'r18') name = 'r18';
+  if (currentUser?.role === 'core' && name !== 'coredrill') name = 'coredrill';
   if (name === 'labmap') name = 'maptrak';
   if ((name === 'soillab' || name === 'labhub') && !roleCanUseSoilModule()) {
     const hint = currentUser?.role === 'field' ? ' Finished reports are on Field Control.' : '';
@@ -22009,6 +22052,10 @@ function switchView(name, opts) {
   if (name === 'projects') { loadProjects(); loadSamples(); }
   if (name === 'fieldcontrol') {
     initFC_View();
+    if (typeof fieldGuideOnViewChange === 'function') fieldGuideOnViewChange();
+  }
+  if (name === 'coredrill') {
+    if (typeof initCoreDrillView === 'function') initCoreDrillView();
     if (typeof fieldGuideOnViewChange === 'function') fieldGuideOnViewChange();
   }
   if (name === 'concrete') {
@@ -22092,6 +22139,7 @@ function helpViewTitle(viewName) {
     calendar: 'Calendar',
     appsources: 'Approved Sources',
     fieldcontrol: 'Field Control',
+    coredrill: 'Core Drill',
     scan: 'QR Scanner',
     labarrival: 'Lab Sample Arrival',
     soillab: 'Soil & Aggregate Lab',
@@ -22104,7 +22152,6 @@ function helpViewTitle(viewName) {
     'concrete-report': 'Concrete report',
     'fieldcontrol-proctor': 'Proctor tests',
     'fieldcontrol-foc': 'Family of curves',
-    'fieldcontrol-core': 'Core drill',
     report: 'Soil lab report',
     labhub: 'Soil Lab Hub',
     fieldhub: 'Field Control Hub',
@@ -22301,7 +22348,7 @@ const CONTEXT_HELP_VIEWS = {
     title: 'Field event',
     intro: 'Start a density or lab-sample event, or resume one that is still open.',
     sections: [
-      { tour: 'field-start', title: 'Field event', body: 'Pick density, a lab sample, or both, then start the session. Proctor, family of curves, and core drill are the other tabs.' }
+      { tour: 'field-start', title: 'Field event', body: 'Pick density, a lab sample, or both, then start the session. Proctor and family of curves are the other tabs.' }
     ],
     fieldOrder: [
       'fc_intent_density', 'fc_intent_lab', 'fc_intent_both',
@@ -22391,7 +22438,7 @@ const CONTEXT_HELP_VIEWS = {
     title: 'Proctor tests',
     intro: 'Enter a moisture–density curve. Mark it complete to add it to a family of curves.',
     sections: [
-      { id: 'fcModuleModeTabs', title: 'Field Control tabs', body: 'This tab is Proctor. Field event, family of curves, and core drill are the other screens.' }
+      { id: 'fcModuleModeTabs', title: 'Field Control tabs', body: 'This tab is Proctor. Field event and family of curves are the other screens.' }
     ],
     fieldOrder: ['pr_name', 'pr_contract', 'pr_material', 'pr_source', 'pr_date', 'pr_tech', 'pr_curve_no', 'pr_spec']
   },
@@ -22403,11 +22450,11 @@ const CONTEXT_HELP_VIEWS = {
     ],
     fieldOrder: ['foc_name', 'foc_contract', 'foc_material', 'foc_notes']
   },
-  'fieldcontrol-core': {
+  coredrill: {
     title: 'Core drill',
-    intro: 'Log pavement cores: number, location, thickness, and photos. This is separate from a field event.',
+    intro: 'Log pavement cores: number, location, thickness, and photos. Core Drill is its own module, separate from Field Control.',
     sections: [
-      { id: 'fcModuleModeTabs', title: 'Field Control tabs', body: 'Core drill is its own screen. Field event is density and lab samples.' }
+      { id: 'fc_core_start_card', title: 'Start a core session', body: 'Enter the core number and header, then start the session. Open sessions can be resumed from the list above.' }
     ],
     fieldOrder: ['fc_cd_coreno', 'fc_cd_contract', 'fc_cd_location', 'fc_cd_material', 'fc_cd_tech', 'fc_cd_road', 'fc_cd_date', 'fc_core_station', 'fc_core_thickness']
   },
@@ -22424,7 +22471,7 @@ const CONTEXT_HELP_VIEWS = {
     title: 'Field Control Hub',
     intro: 'Field technician home — sessions, calendar, and quick actions.',
     sections: [
-      { tour: 'fieldhub-header', title: 'Field hub header', body: 'Open a new test, Proctor, family of curves, core drill, or lab arrival.' }
+      { tour: 'fieldhub-header', title: 'Field hub header', body: 'Open a new test, Proctor, family of curves, or lab arrival.' }
     ]
   },
   conchub: {
@@ -24973,10 +25020,13 @@ function openSearchRegistryRow(row) {
   const source = row._registrySource || '';
   const id = row._sourceId || row._concreteSetId || '';
   if (source === 'concrete') { openConcreteFromQueue(id); return; }
-  if (source === 'core' || source === 'field_test') {
+  if (source === 'core') {
+    switchView('coredrill');
+    return;
+  }
+  if (source === 'field_test') {
     switchView('fieldcontrol');
-    const mode = source === 'core' ? 'core' : 'event';
-    setTimeout(() => { if (typeof fcSetModuleMode === 'function') fcSetModuleMode(mode); }, 80);
+    setTimeout(() => { if (typeof fcSetModuleMode === 'function') fcSetModuleMode('event'); }, 80);
     return;
   }
   if (source === 'borelog' && typeof openBoreLog === 'function') {
@@ -25377,6 +25427,7 @@ function phoneNewSample() {
   if (role === 'concrete' || role === 'supplier') { switchView('concrete'); return; }
   if (role === 'pm') { switchView('projects'); return; }
   if (role === 'ccrl') { switchView('r18'); return; }
+  if (role === 'core') { switchView('coredrill'); return; }
   if (role === 'field') { switchView('fieldhub'); return; }
   if (typeof slOpenNewSample === 'function') slOpenNewSample();
 }
@@ -32271,8 +32322,7 @@ async function maptrakOpenCore(core) {
     if (typeof maptrakEditLoadedCore === 'function') maptrakEditLoadedCore(core.id);
     return;
   }
-  switchView('fieldcontrol');
-  if (typeof fcSetModuleMode === 'function') fcSetModuleMode('core');
+  switchView('coredrill');
   showToast('Opened core ' + (core.core_no || core.test_no || ''), 'info');
 }
 
@@ -32834,6 +32884,7 @@ async function navGoBack() {
 
 const VIEW_LABELS = {
   home: 'Home', projects: 'Projects', dashboard: 'Samples', fieldcontrol: 'Field Control',
+  coredrill: 'Core Drill',
   scan: 'Scan', labarrival: 'Arrival', soillab: 'Soil', concrete: 'Concrete', appsources: 'Sources',
   fieldhub: 'Field Control', labhub: 'Lab', conchub: 'Concrete', hotmix: 'Hot Mix',
   precast: 'Pre-Cast', chemlab: 'Chem', r18: 'R-18', labmap: 'MapTrak', maptrak: 'MapTrak', calendar: 'Calendar'
@@ -32846,6 +32897,7 @@ const MOBILE_NAV_ICONS = {
   labarrival: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
   dashboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
   fieldcontrol: '<img src="assets/icon-nuclear-gauge.png" alt="">',
+  coredrill: '<img src="docs/r18-reference/core-drill-icon-128.png" alt="">',
   soillab: '<img src="assets/icon-sieve-stack.png" alt="">',
   concrete: '<img src="assets/icon-compression-press.png" alt="">',
   appsources: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>',
@@ -32936,7 +32988,7 @@ function syncPhoneChrome() {
         : (titles[name] || (typeof VIEW_LABELS !== 'undefined' && VIEW_LABELS[name]) || 'LabTrak');
   const backBtn = document.querySelector('#phoneModuleBar > button');
   if (backBtn) {
-    const supplier = currentUser?.role === 'supplier' || currentUser?.role === 'pm' || currentUser?.role === 'ccrl';
+    const supplier = currentUser?.role === 'supplier' || currentUser?.role === 'pm' || currentUser?.role === 'ccrl' || currentUser?.role === 'core';
     backBtn.textContent = '‹';
     backBtn.style.visibility = supplier ? 'hidden' : '';
     backBtn.setAttribute('aria-label', 'Back');
@@ -32960,7 +33012,7 @@ function phoneOpenSettings() {
 }
 
 function phoneModuleBack() {
-  if (currentUser?.role === 'supplier' || currentUser?.role === 'pm' || currentUser?.role === 'ccrl') return;
+  if (currentUser?.role === 'supplier' || currentUser?.role === 'pm' || currentUser?.role === 'ccrl' || currentUser?.role === 'core') return;
   if (typeof isGlossaryScreenOpen === 'function' && isGlossaryScreenOpen()) {
     closeGlossaryScreen();
     return;
@@ -32981,7 +33033,7 @@ function phoneModuleBack() {
 }
 
 function openPhoneMore() {
-  if (currentUser?.role === 'ccrl') return;
+  if (currentUser?.role === 'ccrl' || currentUser?.role === 'core') return;
   const grid = document.getElementById('mobileMoreGrid');
   const items = [
     ['labhub', 'Soil & Agg'],
@@ -33019,10 +33071,11 @@ function setActiveView(name) {
     appEl.classList.toggle('supplier-mode', role === 'supplier');
     appEl.classList.toggle('pm-mode', role === 'pm');
     appEl.classList.toggle('ccrl-mode', role === 'ccrl');
+    appEl.classList.toggle('core-mode', role === 'core');
   }
   document.querySelectorAll('.rail-item').forEach(r => r.classList.toggle('active', r.dataset.view === name));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === name + '-view'));
-  const _sectionMap = {home:'',labmap:'MapTrak',maptrak:'MapTrak',projects:'Projects',dashboard:'All samples',calendar:'Calendar',fieldcontrol:'Field control',scan:'Scan QR',labarrival:'Lab arrival',soillab:'Soil & aggregate',concrete:'Concrete',fieldhub:'Field control',labhub:'Soil lab',conchub:'Concrete hub',lab:'Lab entry',report:'Report',hotmix:'Hot mix asphalt',precast:'Pre-cast concrete',chemlab:'Chemistry lab',r18:'R-18 compliance'};
+  const _sectionMap = {home:'',labmap:'MapTrak',maptrak:'MapTrak',projects:'Projects',dashboard:'All samples',calendar:'Calendar',fieldcontrol:'Field control',coredrill:'Core drill',scan:'Scan QR',labarrival:'Lab arrival',soillab:'Soil & aggregate',concrete:'Concrete',fieldhub:'Field control',labhub:'Soil lab',conchub:'Concrete hub',lab:'Lab entry',report:'Report',hotmix:'Hot mix asphalt',precast:'Pre-cast concrete',chemlab:'Chemistry lab',r18:'R-18 compliance'};
   const _sl = document.getElementById('ts-section-label');
   if (_sl) { const _lbl = _sectionMap[name]||''; _sl.textContent=_lbl; _sl.style.display=_lbl?'':'none'; }
   syncMobileNav();
@@ -33036,16 +33089,23 @@ function setActiveView(name) {
 // ══════════════════════════════════════════════════════════════
 
 const ROLE_DEFS = {
-  admin:         { label: 'Administrator',    color: '#e09848', tabs: ['home','projects','dashboard','fieldhub','labhub','conchub','hotmix','precast','chemlab','appsources','r18'] },
+  admin:         { label: 'Administrator',    color: '#e09848', tabs: ['home','projects','dashboard','fieldhub','coredrill','labhub','conchub','hotmix','precast','chemlab','appsources','r18'] },
   section_admin: { label: 'Section Admin',    color: '#fb923c', tabs: [] }, // tabs come from restricted_hubs
-  field:         { label: 'Field Technician', color: '#60a5fa', tabs: ['projects','fieldhub','labarrival','scan','r18'] },
+  field:         { label: 'Field Technician', color: '#60a5fa', tabs: ['projects','fieldhub','coredrill','labarrival','scan','r18'] },
   lab:           { label: 'Lab Technician',   color: '#34d399', tabs: ['projects','dashboard','labhub','labarrival','soillab','r18'] },
   concrete:      { label: 'Concrete Tech',    color: '#a78bfa', tabs: ['projects','conchub','concrete','r18'] },
   supplier:      { label: 'Concrete Supplier', color: '#d4a017', tabs: ['concrete'] },
   pm:            { label: 'Project Manager',  color: '#4a90e2', tabs: ['projects'] },
   ccrl:          { label: 'CCRL Assessor',    color: '#0f6e6a', tabs: ['r18'] },
+  core:          { label: 'Core Driller',     color: '#a855f7', tabs: ['coredrill'] },
 };
-const ROLE_HOME = { admin:'home', section_admin:'home', field:'home', lab:'home', concrete:'home', supplier:'concrete', pm:'projects', ccrl:'r18' };
+const ROLE_HOME = { admin:'home', section_admin:'home', field:'home', lab:'home', concrete:'home', supplier:'concrete', pm:'projects', ccrl:'r18', core:'coredrill' };
+
+// A core-only user sees the Core Drill module and nothing else (UI guard; RLS enforces the data side).
+function coreOnlyUser(user) {
+  const u = user || (typeof currentUser === 'object' ? currentUser : null);
+  return !!(u && u.role === 'core');
+}
 
 function ccrlAssessor() {
   return !!(currentUser && currentUser.role === 'ccrl');
@@ -33237,6 +33297,9 @@ async function showLabPicker() {
   if (users.some(u => u.role === 'ccrl')) {
     dynamicTiles.push({ role: 'ccrl', label: 'CCRL Assessor', icon: '', color: '#0f6e6a', img: 'assets/icon-sieve-stack.png' });
   }
+  if (users.some(u => u.role === 'core')) {
+    dynamicTiles.push({ role: 'core', label: 'Core Driller', icon: '', color: '#a855f7', img: 'docs/r18-reference/core-drill-icon-128.png' });
+  }
   customTeams.forEach(t => {
     if (users.some(u => u.role === t.id)) {
       dynamicTiles.push({ role: t.id, label: t.name, icon: t.icon || '', color: t.color || '#94a3b8', img: LAB_PICKER[0].img });
@@ -33269,6 +33332,7 @@ async function showUsersForLab(role) {
     { role:'supplier', label:'Concrete Supplier', icon:'', color:'#d4a017', img:'assets/icon-compression-press.png' },
     { role:'pm', label:'Project Manager', icon:'', color:'#4a90e2', img:'assets/icon-compression-press.png' },
     { role:'ccrl', label:'CCRL Assessor', icon:'', color:'#0f6e6a', img:'assets/icon-sieve-stack.png' },
+    { role:'core', label:'Core Driller', icon:'', color:'#a855f7', img:'docs/r18-reference/core-drill-icon-128.png' },
     ...customTeams.map(t => ({ role:t.id, label:t.name, icon:t.icon||'', color:t.color||'#94a3b8', img:LAB_PICKER[0].img }))
   ];
   const lab = allTiles.find(l => l.role === role) || { role, label: role, icon: '', color: 'var(--gold)', img: LAB_PICKER[0].img };
@@ -33372,6 +33436,7 @@ function applyRoleUI(role) {
   // section_admin and custom roles with restricted_hubs use per-user config
   let effectiveTabs = (rd.tabs || []).slice();
   if (role === 'ccrl') effectiveTabs = ['r18'];
+  else if (role === 'core') effectiveTabs = ['coredrill'];
   else if (currentUser && currentUser.restricted_hubs && currentUser.restricted_hubs.length > 0) {
     // Always include home + projects for navigation
     effectiveTabs = ['home', 'projects', ...currentUser.restricted_hubs];
@@ -33384,7 +33449,7 @@ function applyRoleUI(role) {
   // Map of view → rail item id
   const railMap = {
     home: 'ri-home', maptrak: 'ri-maptrak', projects: 'ri-projects', dashboard: 'ri-dashboard',
-    fieldcontrol: 'ri-fieldcontrol', scan: 'ri-scan', labarrival: 'ri-labarrival',
+    fieldcontrol: 'ri-fieldcontrol', coredrill: 'ri-coredrill', scan: 'ri-scan', labarrival: 'ri-labarrival',
     soillab: 'ri-soillab', concrete: 'ri-concrete', appsources: 'ri-appsources',
     fieldhub: 'ri-fieldhub', labhub: 'ri-labhub', conchub: 'ri-conchub',
     hotmix: 'ri-hotmix', precast: 'ri-precast', chemlab: 'ri-chemlab', r18: 'ri-r18',
@@ -33399,6 +33464,7 @@ function applyRoleUI(role) {
     'home-app-soil': ['labhub', 'soillab'],
     'home-app-concrete': ['conchub', 'concrete'],
     'home-app-field': ['fieldhub', 'fieldcontrol'],
+    'home-app-core': ['coredrill'],
     'home-app-projects': ['projects'],
     'home-app-sources': ['appsources'],
     'home-app-scan': ['scan'],
@@ -33432,7 +33498,7 @@ function applyRoleUI(role) {
   const settingsBtn = document.getElementById('btnAppSettings');
   const searchBtn = document.querySelector('.btn-cmd-search');
   if (settingsBtn) settingsBtn.hidden = role === 'ccrl';
-  if (searchBtn) searchBtn.hidden = role === 'ccrl';
+  if (searchBtn) searchBtn.hidden = role === 'ccrl' || role === 'core';
   if (typeof lockCcrlR18Writes === 'function') lockCcrlR18Writes();
 
   // Navigate to role home
@@ -33563,6 +33629,7 @@ const ALL_HUBS_LIST = [
   {id:'labhub',label:'Lab Hub'},{id:'soillab',label:'Soil Lab'},{id:'conchub',label:'Concrete'},
   {id:'concrete',label:'Concrete'},{id:'hotmix',label:'Hot Mix'},{id:'precast',label:'Pre-Cast'},
   {id:'chemlab',label:'Chem Lab'},{id:'r18',label:'R-18'},{id:'scan',label:'Scan QR'},
+  {id:'coredrill',label:'Core Drill'},
 ];
 
 async function renderHubRestrictions() {
@@ -36846,8 +36913,8 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.24-lttheme1"></script>
-<script src="js/modules/field-control.js?v=2026.12.24-lttheme1"></script>
+<script src="js/modules/proctor.js?v=2026.12.25-core1"></script>
+<script src="js/modules/field-control.js?v=2026.12.25-core1"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -42780,7 +42847,7 @@ function openR18() {
 
 <script src="js/r18-methods.js?v=20261209c"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.24-lttheme1"></script>
+<script src="js/modules/r18-app.js?v=2026.12.25-core1"></script>
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -45271,6 +45338,9 @@ html.comfort-mode .rail-label {
   #fieldcontrol-view input,
   #fieldcontrol-view select,
   #fieldcontrol-view textarea,
+  #coredrill-view input,
+  #coredrill-view select,
+  #coredrill-view textarea,
   #nuclearOverlay input,
   #nuclearOverlay select,
   #nuclearOverlay textarea,
@@ -45282,6 +45352,7 @@ html.comfort-mode .rail-label {
   }
   #fieldcontrol-view .btn,
   #fieldcontrol-view .lab-mode-tab,
+  #coredrill-view .btn,
   #nuclearOverlay .btn,
   #densityOverlay .btn {
     min-height: 48px;
@@ -46564,8 +46635,8 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.24-lttheme1">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.24-lttheme1">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.25-core1">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.25-core1">
 
 <script id="motion-js">
 (function () {
