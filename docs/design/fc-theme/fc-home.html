@@ -1,0 +1,28 @@
+<!doctype html><html lang="en" data-theme="night" data-skin="night"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Field Control home · Field Control theme mock</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fc-theme.css"><link rel="stylesheet" href="fc-mock-extra.css"></head><body>
+<div class="view fc-theme" id="fieldcontrol-view"><div class="page-wide">
+<div class="fc-head"><span class="fc-brand">DelDOT LabTrak<small>Field Control</small></span><span class="fc-crumb" style="--c:'Field test'"></span><span class="fc-head-spacer"></span><span class="fc-chip" style="color:#ffc46b;border-color:rgba(255,177,90,.5)">EXAMPLE DATA · MOCK</span><span class="fc-chip sync">● Online · synced</span></div>
+<style>.fc-head .fc-crumb::after{content:var(--c)!important}</style>
+<div class="lab-mode-tabs" id="fcModuleModeTabs"><button class="lab-mode-tab active">⚡ Field test</button><button class="lab-mode-tab">Proctors</button><button class="lab-mode-tab">Core drill</button></div>
+<div class="grid" style="grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)">
+<div class="card"><div class="card-title">⚡ Start new test <span class="chip draft">2 drafts waiting</span></div>
+<div class="grid g2" style="margin-bottom:16px">
+<button class="btn btn-success fc-start-big"><span class="fc-start-big-title">⚖️ Density test</span><span class="fc-start-big-sub">Gauge / LB-68 at this spot. You can add a bag later.</span></button>
+<button class="btn fc-start-big fc-start-labonly"><span class="fc-start-big-title">🧪 Lab sample</span><span class="fc-start-big-sub">Bag for the lab: source approval, borrow, aggregate. No gauge.</span></button></div>
+<div class="grid g2">
+<div class="fld"><label>Test category</label><select><option>Soil / Geotechnical</option></select></div>
+<div class="fld"><label>Test no.</label><div class="box"><input value="" placeholder="Next: 26-1187"><span class="u"></span></div></div>
+<div class="fld"><label>Contract no.</label><div class="box"><input value="T201609002" placeholder=""><span class="u"></span></div></div><div class="fld"><label>Road / location</label><div class="box"><input value="SR 1 · Sta 435+25" placeholder=""><span class="u"></span></div></div>
+<div class="fld"><label>Material type</label><div class="box"><input value="Select Borrow" placeholder=""><span class="u"></span></div></div><div class="fld"><label>Technician</label><div class="box"><input value="Mills" placeholder=""><span class="u"></span></div></div>
+</div></div>
+<div class="grid" style="align-content:start">
+<div class="card"><div class="card-title">Today · example</div>
+<div class="grid g2"><div class="stat"><div class="eyebrow">Tests</div><div class="v num">6</div></div><div class="stat"><div class="eyebrow">Passing</div><div class="v num green">5<u>/ 6</u></div></div></div></div>
+<div class="card"><div class="card-title">Recent tests</div>
+<div class="list-item"><div style="display:flex;justify-content:space-between"><b>EX-77 · 435+25 10' LT</b><span class="chip pass">PASS 96.0%</span></div><div class="meta">Select Borrow · State #2 · 9:42 AM</div></div>
+<div class="list-item"><div style="display:flex;justify-content:space-between"><b>EX-76 · 432+00 CL</b><span class="chip fail">FAIL 93.4%</span></div><div class="meta">Select Borrow · retest needed · 9:05 AM</div></div>
+<div class="list-item" style="margin:0"><div style="display:flex;justify-content:space-between"><b>EX-75 · Pit 12 bag</b><span class="chip draft">LAB BAG</span></div><div class="meta">Source approval · queued for lab</div></div>
+</div></div></div>
+</div></div></body></html>

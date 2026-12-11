@@ -82,7 +82,7 @@ export async function withLabtrakPage(root, fn, { page = 'deldot-sampletrack.htm
       if (r.exceptionDetails) throw new Error('evaluate failed: ' + ((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text));
       return r.result.value;
     };
-    const value = await fn({ evaluate, errors, blocked, missing404, origin });
+    const value = await fn({ evaluate, errors, blocked, missing404, origin, send: (m, p) => send(m, p, sessionId) });
     return { value, errors, blocked: [...blocked].sort(), missing404 };
   } finally {
     try { ws && ws.close(); } catch {}
