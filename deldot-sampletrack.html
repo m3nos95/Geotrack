@@ -11,7 +11,7 @@
 <title>DelDOT LabTrak — Materials &amp; Research Lab</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="js/lt-icons.js?v=2026.12.30-icons1"></script>
+<script src="js/lt-icons.js?v=2026.12.31-hub1"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -9241,7 +9241,6 @@ NOTIFY pgrst, 'reload schema';
             </span>
             <span class="home-app-copy">
               <span class="home-app-name">Soil &amp; Agg</span>
-              <span class="home-app-sub">Samples, tests, and analysis</span>
             </span>
           </button>
           <button type="button" class="home-app" id="home-app-concrete" data-view="conchub" onclick="switchView('conchub')">
@@ -9250,7 +9249,6 @@ NOTIFY pgrst, 'reload schema';
             </span>
             <span class="home-app-copy">
               <span class="home-app-name">Concrete</span>
-              <span class="home-app-sub">Mixes, cylinders, and strength</span>
             </span>
           </button>
           <button type="button" class="home-app" id="home-app-field" data-view="fieldhub" onclick="switchView('fieldhub')">
@@ -9259,7 +9257,6 @@ NOTIFY pgrst, 'reload schema';
             </span>
             <span class="home-app-copy">
               <span class="home-app-name">Field Control</span>
-              <span class="home-app-sub">Field reports and inspections</span>
             </span>
           </button>
           <button type="button" class="home-app" id="home-app-core" data-view="coredrill" hidden onclick="switchView('coredrill')">
@@ -9268,7 +9265,6 @@ NOTIFY pgrst, 'reload schema';
             </span>
             <span class="home-app-copy">
               <span class="home-app-name">Core Drill</span>
-              <span class="home-app-sub">Pavement cores</span>
             </span>
           </button>
           <button type="button" class="home-app" id="home-app-projects" data-view="projects" onclick="switchView('projects')">
@@ -9277,7 +9273,6 @@ NOTIFY pgrst, 'reload schema';
             </span>
             <span class="home-app-copy">
               <span class="home-app-name">Projects</span>
-              <span class="home-app-sub">Manage project data</span>
             </span>
           </button>
           <button type="button" class="home-app" id="home-app-sources" data-view="appsources" onclick="switchView('appsources')">
@@ -9286,7 +9281,6 @@ NOTIFY pgrst, 'reload schema';
             </span>
             <span class="home-app-copy">
               <span class="home-app-name">Sources</span>
-              <span class="home-app-sub">Quarries, pits, and suppliers</span>
             </span>
           </button>
           <button type="button" class="home-app" id="home-app-scan" data-view="scan" onclick="switchView('scan')">
@@ -9295,7 +9289,6 @@ NOTIFY pgrst, 'reload schema';
             </span>
             <span class="home-app-copy">
               <span class="home-app-name">Scan</span>
-              <span class="home-app-sub">QR code sample entry</span>
             </span>
           </button>
           <button type="button" class="home-app" id="home-app-map" data-view="maptrak" onclick="switchView('maptrak')">
@@ -9304,7 +9297,6 @@ NOTIFY pgrst, 'reload schema';
             </span>
             <span class="home-app-copy">
               <span class="home-app-name">MapTrak</span>
-              <span class="home-app-sub">Field locations and bore logs</span>
             </span>
           </button>
           <button type="button" class="home-app" id="home-app-contrak" data-admin-only="1" hidden onclick="openConTrak()">
@@ -9313,7 +9305,6 @@ NOTIFY pgrst, 'reload schema';
             </span>
             <span class="home-app-copy">
               <span class="home-app-name">ConTrak</span>
-              <span class="home-app-sub">Agreements, tasks, and invoices</span>
             </span>
           </button>
           <button type="button" class="home-app" id="home-app-geotrak" hidden onclick="openGeoTrak()">
@@ -9322,7 +9313,6 @@ NOTIFY pgrst, 'reload schema';
             </span>
             <span class="home-app-copy">
               <span class="home-app-name">GeoTrak</span>
-              <span class="home-app-sub">Soils, borings, and site screening</span>
             </span>
           </button>
           <button type="button" class="home-app" id="home-app-r18" data-view="r18" onclick="switchView('r18')">
@@ -9331,7 +9321,6 @@ NOTIFY pgrst, 'reload schema';
             </span>
             <span class="home-app-copy">
               <span class="home-app-name">R-18</span>
-              <span class="home-app-sub">Reports and compliance</span>
             </span>
           </button>
           <button type="button" class="home-app" id="home-app-samples" data-view="dashboard" onclick="switchView('dashboard')">
@@ -9340,7 +9329,6 @@ NOTIFY pgrst, 'reload schema';
             </span>
             <span class="home-app-copy">
               <span class="home-app-name">All Samples</span>
-              <span class="home-app-sub">Browse and search all laboratory samples</span>
             </span>
           </button>
           <button type="button" class="home-app" id="home-app-arrival" data-view="labarrival" onclick="switchView('labarrival')">
@@ -9349,7 +9337,6 @@ NOTIFY pgrst, 'reload schema';
             </span>
             <span class="home-app-copy">
               <span class="home-app-name">Lab Arrival</span>
-              <span class="home-app-sub">Log samples into the lab</span>
             </span>
           </button>
           <button type="button" class="home-app home-app-phone" id="home-app-dash" onclick="switchView('calendar')">
@@ -9358,7 +9345,6 @@ NOTIFY pgrst, 'reload schema';
             </span>
             <span class="home-app-copy">
               <span class="home-app-name">View Dashboard</span>
-              <span class="home-app-sub">Open the lab operations dashboard</span>
             </span>
           </button>
         </div>
@@ -12852,7 +12838,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.30-icons1';
+const APP_BUILD = '2026.12.31-hub1';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -19872,6 +19858,8 @@ async function pullSharedOfficeSettings() {
       }
     } catch (e) {}
   }
+  const homeOrder = await sharedOfficeLoad('home_tile_order');
+  if (typeof homeHubAdoptShared === 'function') homeHubAdoptShared(homeOrder);
   if (typeof pullLabTrakGlossary === 'function') {
     try { await pullLabTrakGlossary(); } catch (e) {}
   }
@@ -33370,6 +33358,7 @@ function applyRoleUI(role) {
   if (settingsBtn) settingsBtn.hidden = role === 'ccrl';
   if (searchBtn) searchBtn.hidden = role === 'ccrl' || role === 'core';
   if (typeof lockCcrlR18Writes === 'function') lockCcrlR18Writes();
+  if (typeof restoreHomeTileOrder === 'function') restoreHomeTileOrder();
 
   // Navigate to role home
   switchView(ROLE_HOME[role] || 'home', { skipHistory: true });
@@ -36783,8 +36772,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.30-icons1"></script>
-<script src="js/modules/field-control.js?v=2026.12.30-icons1"></script>
+<script src="js/modules/proctor.js?v=2026.12.31-hub1"></script>
+<script src="js/modules/field-control.js?v=2026.12.31-hub1"></script>
+<script src="js/modules/home-hub.js?v=2026.12.31-hub1"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -42716,11 +42706,11 @@ function openR18() {
 
 
 <script src="js/r18-methods.js?v=20261209c"></script>
-<script src="js/r18-scope.js?v=2026.12.30-icons1"></script>
-<script src="js/r18-checklists.js?v=2026.12.30-icons1"></script>
+<script src="js/r18-scope.js?v=2026.12.31-hub1"></script>
+<script src="js/r18-checklists.js?v=2026.12.31-hub1"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.30-icons1"></script>
-<script src="js/modules/r18-checklists-ui.js?v=2026.12.30-icons1"></script>
+<script src="js/modules/r18-app.js?v=2026.12.31-hub1"></script>
+<script src="js/modules/r18-checklists-ui.js?v=2026.12.31-hub1"></script>
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -44599,9 +44589,14 @@ html.comfort-mode .rail-label {
   border: 1px solid #2a3a52;
   border-radius: 18px;
   color: #eef3f8;
-  cursor: pointer;
+  cursor: grab;
   font-family: var(--sans);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
+.home-app.is-dragging { opacity: 0.7; cursor: grabbing; }
+.home-app.is-drag-over { border-color: #4d627f; }
 .home-app:hover,
 .home-app:focus-visible { border-color: #4d627f; }
 .home-app-icon {
@@ -44760,41 +44755,27 @@ html.comfort-mode .rail-label {
   #app.on-home .home-app {
     aspect-ratio: auto;
     min-height: 132px;
-    padding: 16px 14px 28px;
-    align-items: flex-start;
-    justify-content: flex-start;
+    padding: 16px 14px 18px;
+    align-items: center;
+    justify-content: center;
     gap: 8px;
-    text-align: left;
+    text-align: center;
     position: relative;
-  }
-  #app.on-home .home-app::after {
-    content: '›';
-    position: absolute;
-    right: 12px;
-    bottom: 8px;
-    color: #8ea0b5;
-    font-size: 22px;
-    line-height: 1;
   }
   #app.on-home .home-app-icon,
   #app.on-home .home-app-icon svg { width: 34px; height: 34px; }
-  #app.on-home .home-app-copy { align-items: flex-start; gap: 3px; }
-  #app.on-home .home-app-sub {
-    display: block;
-    color: #8ea0b5;
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1.3;
-  }
-  #app.on-home .home-app-name { font-size: 15px; text-align: left; }
+  #app.on-home .home-app-copy { align-items: center; gap: 0; }
+  #app.on-home .home-app-sub { display: none !important; }
+  #app.on-home .home-app-name { font-size: 15px; text-align: center; }
   #app.on-home #home-app-samples,
   #app.on-home #home-app-arrival,
   #app.on-home #home-app-dash {
     grid-column: 1 / -1;
     flex-direction: row;
     align-items: center;
+    justify-content: center;
     min-height: 76px;
-    padding: 14px 36px 14px 14px;
+    padding: 14px;
     gap: 12px;
   }
   #app.on-home #home-app-dash {
@@ -45829,7 +45810,6 @@ html:not([data-skin="retro"]) #cmdPalette button {
   .phone-tab.active { color: var(--accent2); }
   .home-search { background: var(--surface); border-color: var(--border); color: var(--muted); }
   .home-search input { color: var(--text); }
-  #app.on-home .home-app::after,
   #app.on-home .home-app-sub { color: var(--muted); }
   #app.on-home #home-app-dash {
     border-color: var(--accent2);
@@ -46508,9 +46488,9 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.30-icons1">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.30-icons1">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.30-icons1">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.31-hub1">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.31-hub1">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.31-hub1">
 
 <script id="motion-js">
 (function () {
