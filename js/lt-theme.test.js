@@ -9,6 +9,7 @@ const assert = require('assert');
 const { ROOT, EXPECTED_APP_BUILD, readLabtrakHtml } = require('./test-support/labtrak-source');
 
 const html = readLabtrakHtml();
+const sw = fs.readFileSync(path.join(ROOT, 'labtrak-sw.js'), 'utf8');
 const css = fs.readFileSync(path.join(ROOT, 'css', 'lt-theme.css'), 'utf8');
 const fcCss = fs.readFileSync(path.join(ROOT, 'css', 'fc-theme.css'), 'utf8');
 
@@ -17,7 +18,7 @@ const link = '<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=' 
 assert.strictEqual(html.split(link).length - 1, 1, 'lt-theme.css linked once with ?v=APP_BUILD');
 assert.ok(html.indexOf(link) > html.lastIndexOf('</style>'), 'lt-theme.css loads after every inline <style>');
 assert.ok(html.indexOf(link) < html.indexOf('id="fcThemeCss"'), 'lt-theme.css loads before fc-theme.css');
-assert.ok(html.includes("'css/lt-theme.css?v=${APP_BUILD}'"), 'lt-theme.css is in the offline file list');
+assert.ok(sw.includes('css/lt-theme.css?v=' + EXPECTED_APP_BUILD), 'lt-theme.css is in the offline file list');
 
 // 2. the gate's id list == the containers that carry .lt-theme in the markup
 const noComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
