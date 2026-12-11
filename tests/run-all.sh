@@ -11,5 +11,6 @@ node tests/smoke/labtrak-golden.mjs || fail=1
 node tests/smoke/fc-theme-smoke.mjs || fail=1
 node tests/smoke/foc-chart-smoke.mjs || fail=1
 node tests/smoke/lt-theme-smoke.mjs || fail=1
+node tests/smoke/r18-checklists-smoke.mjs || fail=1
 node tests/smoke/core-drill-smoke.mjs || fail=1
 exit $fail
