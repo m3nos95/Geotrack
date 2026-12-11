@@ -7,63 +7,63 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("../fonts/dm-mono-400.woff2?v=2026.12.23-borrowjudge") format("woff2");
+  src: url("../fonts/dm-mono-400.woff2?v=2026.12.24-lttheme1") format("woff2");
 }
 @font-face {
   font-family: "DM Mono";
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url("../fonts/dm-mono-500.woff2?v=2026.12.23-borrowjudge") format("woff2");
+  src: url("../fonts/dm-mono-500.woff2?v=2026.12.24-lttheme1") format("woff2");
 }
 @font-face {
   font-family: "Roboto Condensed";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("../fonts/roboto-condensed-400.woff2?v=2026.12.23-borrowjudge") format("woff2");
+  src: url("../fonts/roboto-condensed-400.woff2?v=2026.12.24-lttheme1") format("woff2");
 }
 @font-face {
   font-family: "Roboto Condensed";
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url("../fonts/roboto-condensed-600.woff2?v=2026.12.23-borrowjudge") format("woff2");
+  src: url("../fonts/roboto-condensed-600.woff2?v=2026.12.24-lttheme1") format("woff2");
 }
 @font-face {
   font-family: "Roboto Condensed";
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("../fonts/roboto-condensed-700.woff2?v=2026.12.23-borrowjudge") format("woff2");
+  src: url("../fonts/roboto-condensed-700.woff2?v=2026.12.24-lttheme1") format("woff2");
 }
 @font-face {
   font-family: "Inter";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("../fonts/inter-400.woff2?v=2026.12.23-borrowjudge") format("woff2");
+  src: url("../fonts/inter-400.woff2?v=2026.12.24-lttheme1") format("woff2");
 }
 @font-face {
   font-family: "Inter";
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url("../fonts/inter-500.woff2?v=2026.12.23-borrowjudge") format("woff2");
+  src: url("../fonts/inter-500.woff2?v=2026.12.24-lttheme1") format("woff2");
 }
 @font-face {
   font-family: "Inter";
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url("../fonts/inter-600.woff2?v=2026.12.23-borrowjudge") format("woff2");
+  src: url("../fonts/inter-600.woff2?v=2026.12.24-lttheme1") format("woff2");
 }
 @font-face {
   font-family: "Inter";
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("../fonts/inter-700.woff2?v=2026.12.23-borrowjudge") format("woff2");
+  src: url("../fonts/inter-700.woff2?v=2026.12.24-lttheme1") format("woff2");
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -79,17 +79,17 @@
 /* ── 1. Tokens ─────────────────────────────────────────────────────── */
 :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(#fieldcontrol-view, #nuclearOverlay, #densityOverlay, #fcCurvePickerModal, #fcAddFamilyModal).fc-theme {
   /* surfaces */
-  --fc-bg: #041428;  --fc-surface: #071e3a;  --fc-panel: #0b2748;  --fc-panel-2: #0f3058;
-  --fc-field: #061a33; --fc-border: #1e4a78; --fc-border-2: #2d6299;
+  --fc-bg: var(--lt-bg, #041428);  --fc-surface: var(--lt-surface, #071e3a);  --fc-panel: var(--lt-panel, #0b2748);  --fc-panel-2: var(--lt-panel-2, #0f3058);
+  --fc-field: var(--lt-field, #061a33); --fc-border: var(--lt-border, #1e4a78); --fc-border-2: var(--lt-border-2, #2d6299);
   /* text tiers (all >= 4.5:1 on --fc-panel) */
-  --fc-text: #eef3f8; --fc-text-2: #c5d3e2; --fc-muted: #9fb2c8;
+  --fc-text: var(--lt-text, #eef3f8); --fc-text-2: var(--lt-text-2, #c5d3e2); --fc-muted: var(--lt-muted, #9fb2c8);
   /* accents */
-  --fc-accent: #f77706; --fc-accent-2: #ff8d2a; --fc-on-accent: #041428;
-  --fc-gold: #ffb15a; --fc-value: #9cc8ff; --fc-blue: #4a90e2;
+  --fc-accent: var(--lt-accent, #f77706); --fc-accent-2: var(--lt-accent-2, #ff8d2a); --fc-on-accent: var(--lt-on-accent, #041428);
+  --fc-gold: var(--lt-gold, #ffb15a); --fc-value: var(--lt-value, #9cc8ff); --fc-blue: var(--lt-blue, #4a90e2);
   /* status */
-  --fc-pass: #2ecc78; --fc-pass-bg: rgba(46,204,120,.14); --fc-pass-line: rgba(46,204,120,.55);
-  --fc-fail: #ff7a7a; --fc-fail-bg: rgba(224,85,85,.16);  --fc-fail-line: rgba(224,85,85,.6);
-  --fc-warn: #ffc46b; --fc-warn-bg: rgba(255,177,90,.14);
+  --fc-pass: var(--lt-pass, #2ecc78); --fc-pass-bg: var(--lt-pass-bg, rgba(46,204,120,.14)); --fc-pass-line: var(--lt-pass-line, rgba(46,204,120,.55));
+  --fc-fail: var(--lt-fail, #ff7a7a); --fc-fail-bg: var(--lt-fail-bg, rgba(224,85,85,.16));  --fc-fail-line: var(--lt-fail-line, rgba(224,85,85,.6));
+  --fc-warn: var(--lt-warn, #ffc46b); --fc-warn-bg: var(--lt-warn-bg, rgba(255,177,90,.14));
   /* shape, space, type */
   --fc-r-sm: 8px; --fc-r: 12px; --fc-r-lg: 16px; --fc-r-pill: 999px;
   --fc-s1: 4px; --fc-s2: 8px; --fc-s3: 12px; --fc-s4: 16px; --fc-s5: 24px; --fc-s6: 32px;

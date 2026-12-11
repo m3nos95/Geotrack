@@ -1,0 +1,146 @@
+/* ══════════════════════════════════════════════════════════════════════
+   LabTrak theme (L1: tokens, shell, scoped base components, print reset)
+   Same look as Field Control (css/fc-theme.css): navy surfaces, orange
+   actions with dark text, gold section titles, blue entered values.
+   STYLING ONLY. Every screen rule is scoped to the LabTrak containers
+   marked .lt-theme (listed once in the gate below) and is skipped for the
+   light themes (paper, sun) and the retro skin.
+   NOT themed: Source (deldot-sos.html + #appsources-view and its src-*
+   modals), ConTrak (psa/), GeoTrak (geotrak/), and every printed report
+   sheet (the report view body, LB-44/LB-68 sheets). Field Control keeps
+   css/fc-theme.css; its --fc-* tokens alias the --lt-* tokens here.
+   Gate ($S) = :root:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) :is(<ids>).lt-theme
+   To theme a new LabTrak view: add class lt-theme to it and its id to
+   every $S list (tests/smoke/lt-theme-smoke.mjs + js/lt-theme.test.js check this).
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Palette (custom properties only; nothing is styled here) ───── */
+$ROOT {
+  --lt-bg: #041428;  --lt-surface: #071e3a;  --lt-panel: #0b2748;  --lt-panel-2: #0f3058;
+  --lt-field: #061a33; --lt-border: #1e4a78; --lt-border-2: #2d6299;
+  --lt-text: #eef3f8; --lt-text-2: #c5d3e2; --lt-muted: #9fb2c8;
+  --lt-accent: #f77706; --lt-accent-2: #ff8d2a; --lt-on-accent: #041428;
+  --lt-gold: #ffb15a; --lt-value: #9cc8ff; --lt-blue: #4a90e2;
+  --lt-pass: #2ecc78; --lt-pass-bg: rgba(46,204,120,.14); --lt-pass-line: rgba(46,204,120,.55);
+  --lt-fail: #ff7a7a; --lt-fail-bg: rgba(224,85,85,.16);  --lt-fail-line: rgba(224,85,85,.6);
+  --lt-warn: #ffc46b; --lt-warn-bg: rgba(255,177,90,.14);
+  --lt-r-sm: 8px; --lt-r: 12px; --lt-r-lg: 16px; --lt-r-pill: 999px;
+  --lt-touch: 48px;
+  --lt-fs-xs: 12px; --lt-fs-sm: 13px; --lt-fs: 15px; --lt-fs-lg: 17px; --lt-fs-xl: 22px;
+  --lt-font-sans: 'Inter', 'DM Sans', system-ui, sans-serif;
+  --lt-font-display: 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  --lt-font-mono: 'DM Mono', ui-monospace, Menlo, monospace;
+  --lt-shadow: 0 4px 24px rgba(0,0,0,.45); --lt-shadow-sm: 0 2px 8px rgba(0,0,0,.3);
+}
+
+/* ── 2. Scope: re-point the app variables inside LabTrak screens ───── */
+$S, $SHELL {
+  --bg: var(--lt-bg); --surface: var(--lt-surface); --panel: var(--lt-panel); --panel-2: var(--lt-panel-2);
+  --border: var(--lt-border); --border-2: var(--lt-border-2);
+  --text: var(--lt-text); --text-2: var(--lt-text-2); --muted: var(--lt-muted); --muted-2: var(--lt-muted);
+  --accent: var(--lt-accent); --accent2: var(--lt-accent-2); --accent3: var(--lt-gold); --gold: var(--lt-gold);
+  --on-accent: var(--lt-on-accent);
+  --green: #1a6644; --green2: var(--lt-pass); --red: #8b2020; --red2: var(--lt-fail);
+  --blue: #2560a8; --blue2: var(--lt-blue);
+  --radius: var(--lt-r); --radius-sm: var(--lt-r-sm); --radius-lg: var(--lt-r-lg);
+  --sans: var(--lt-font-sans); --display: var(--lt-font-display); --mono: var(--lt-font-mono);
+  --metal-gold: linear-gradient(135deg, #f77706 0%, #ffb15a 50%, #f77706 100%);
+  --metal-glow-sm: 0 0 10px rgba(247,119,6,.27);
+  color-scheme: dark;
+}
+$S { color: var(--lt-text); }
+$S.view { background: var(--lt-bg); }
+
+/* ── 3. Shell: top bar, rail, phone bars, toast (only while a LabTrak or
+        Field Control screen is the active view) ───────────────────────── */
+$GATE_SHELL #topbar { background: var(--lt-bg); border-bottom: 1px solid var(--lt-border); box-shadow: none; }
+$GATE_SHELL #topbar .topbar-wordmark { font-family: var(--lt-font-display) !important; font-weight: 700; letter-spacing: 1.5px; color: var(--lt-text); }
+$GATE_SHELL #topbar .topbar-stat-val { font-family: var(--lt-font-display) !important; color: var(--lt-text); }
+$GATE_SHELL #topbar .topbar-stat-lbl { font-family: var(--lt-font-mono) !important; font-size: 12px !important; letter-spacing: .8px; color: var(--lt-muted); text-transform: uppercase; }
+$GATE_SHELL :is(#navRail, #mobileNav, #phoneTabBar, #phoneModuleBar) { background: var(--lt-surface); border-color: var(--lt-border); }
+$GATE_SHELL #navRail .rail-item.active, $GATE_SHELL #mobileNav .active { color: var(--lt-accent-2); }
+$GATE_SHELL #navRail .rail-label { font-size: 12px !important; }
+$GATE_SHELL #toast.show { position: fixed; left: 50%; right: auto; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: #0f3058; border: 1px solid rgba(46,204,120,.55); color: #eef3f8 !important; padding: 12px 18px; border-radius: 999px; box-shadow: 0 4px 24px rgba(0,0,0,.45); font-family: 'Inter', system-ui, sans-serif !important; font-size: 14px; z-index: 99999; }
+$GATE_SHELL #toast.show::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: #2ecc78; flex: 0 0 10px; }
+$GATE_SHELL #toast.show.error { border-color: rgba(224,85,85,.6); }
+$GATE_SHELL #toast.show.error::before { background: #ff7a7a; }
+
+/* ── 4. Type ───────────────────────────────────────────────────────── */
+$S .card-title { font-family: var(--lt-font-mono) !important; font-size: var(--lt-fs-xs) !important; letter-spacing: 1.4px !important; text-transform: uppercase !important; color: var(--lt-gold) !important; font-weight: 500 !important; }
+$S :is(.edit-panel > h2, .sl-delete-modal-title, .cal-note-modal-title) { font-family: var(--lt-font-display) !important; font-weight: 700; letter-spacing: .3px; color: var(--lt-text); }
+$S :is(label, .form-group label, .mf label) { color: var(--lt-muted); }
+/* safety net: no text under 12px (inline styles included) */
+$S [style*="font-size:8px"], $S [style*="font-size:9px"], $S [style*="font-size:10px"], $S [style*="font-size:11px"],
+$S [style*="font-size: 8px"], $S [style*="font-size: 9px"], $S [style*="font-size: 10px"], $S [style*="font-size: 11px"],
+$S :is(.text-xs, .lab-mode-tab, label, .badge, .btn-sm) { font-size: 12px !important; }
+
+/* ── 5. Tabs ───────────────────────────────────────────────────────── */
+$S .lab-mode-tabs { display: flex; gap: 4px; padding: 4px; background: var(--lt-surface); border: 1px solid var(--lt-border); border-radius: var(--lt-r-pill); overflow: visible; }
+$S .lab-mode-tabs .lab-mode-tab { min-height: 44px; border: 0 !important; border-radius: var(--lt-r-pill) !important; background: transparent; color: var(--lt-text-2); font-family: var(--lt-font-mono) !important; font-weight: 600; letter-spacing: .6px !important; text-transform: uppercase; }
+$S .lab-mode-tabs .lab-mode-tab:hover:not(.active) { background: rgba(255,255,255,.05); color: var(--lt-text); }
+$S .lab-mode-tabs .lab-mode-tab.active { background: var(--lt-accent-2) !important; color: var(--lt-on-accent) !important; font-weight: 700; box-shadow: 0 2px 12px rgba(247,119,6,.35); }
+$S :is(.lab-mode-tab, .btn, button, input, select, textarea, a):focus-visible { outline: 3px solid var(--lt-gold); outline-offset: 2px; }
+
+/* ── 6. Cards, panels, modals ──────────────────────────────────────── */
+$S .card { background: linear-gradient(180deg, var(--lt-panel) 0%, var(--lt-surface) 100%); border: 1px solid var(--lt-border); border-radius: var(--lt-r-lg); box-shadow: var(--lt-shadow-sm); }
+$S .card .card { background: var(--lt-surface); }
+$S :is(.edit-panel, .sl-delete-modal-box, .cal-note-modal-box, .setup-card, .glossary-screen, .hs-review-card, .sample-hub-panel, .mobile-more-panel) { background: var(--lt-surface); border: 1px solid var(--lt-border); border-radius: var(--lt-r-lg); box-shadow: var(--lt-shadow); color: var(--lt-text); }
+$S.edit-overlay { background: rgba(2,10,22,.9) !important; }
+$S .hub-empty, $S .mix-empty { color: var(--lt-muted); }
+
+/* ── 7. Inputs ─────────────────────────────────────────────────────── */
+$S :is(input[type="text"], input[type="number"], input[type="date"], input[type="search"], input[type="tel"], input[type="email"], input[type="password"], input:not([type]), select, textarea, .form-input) {
+  background-color: var(--lt-field); border: 1px solid var(--lt-border); border-radius: var(--lt-r-sm); color: var(--lt-value); caret-color: var(--lt-gold);
+}
+$S :is(input, select, textarea)::placeholder { color: #7f93ab; opacity: 1; }
+$S :is(input, select, textarea):focus { border-color: var(--lt-accent-2) !important; box-shadow: 0 0 0 3px rgba(255,141,42,.22) !important; outline: none; }
+$S :is(input[readonly], input:disabled, select:disabled) { color: var(--lt-text) !important; background: rgba(255,255,255,.03) !important; border-style: dashed !important; }
+$S :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--lt-accent-2); }
+$S select option { background: var(--lt-surface); color: var(--lt-text); }
+
+/* ── 8. Buttons (orange = primary, dark text on orange) ────────────── */
+$S .btn { font-size: 13px !important; min-height: 44px; border-radius: var(--lt-r-pill) !important; font-family: var(--lt-font-sans) !important; font-weight: 700; letter-spacing: .5px; transform: none !important; }
+$S .btn-primary { background: var(--lt-accent-2) !important; border: 1px solid var(--lt-accent-2) !important; color: var(--lt-on-accent) !important; box-shadow: 0 2px 12px rgba(247,119,6,.35) !important; filter: none !important; }
+$S .btn-primary:hover { background: var(--lt-gold) !important; }
+/* .btn-success keeps each view's own colours (R-18 and Soil & Agg style it themselves);
+   Soil & Agg's orange main action gets dark text like every orange button */
+$S .sl-act-primary { color: var(--lt-on-accent) !important; }
+$S :is(.btn-ghost, .btn-secondary) { background: var(--lt-panel) !important; border: 1px solid var(--lt-border-2) !important; color: var(--lt-text) !important; box-shadow: none !important; }
+$S :is(.btn-ghost, .btn-secondary):hover { border-color: var(--lt-gold) !important; color: var(--lt-gold) !important; }
+$S .btn-danger { background: transparent !important; border: 1px solid var(--lt-fail-line) !important; color: var(--lt-fail) !important; }
+$S :is(.btn, button):disabled { opacity: .5; cursor: not-allowed; }
+/* report toolbar (the toolbar div itself carries .lt-theme; the sheet below it never does) */
+$S.report-toolbar > button { min-height: 44px; border-radius: var(--lt-r-pill); background: var(--lt-panel); border: 1px solid var(--lt-border-2); color: var(--lt-text); font-family: var(--lt-font-sans) !important; font-size: 13px; font-weight: 700; padding: 0 16px; }
+$S.report-toolbar > button:hover { border-color: var(--lt-gold); color: var(--lt-gold); }
+$S.report-toolbar > button:first-child { background: var(--lt-accent-2); border-color: var(--lt-accent-2); color: var(--lt-on-accent); }
+
+/* ── 9. Home launcher tiles ────────────────────────────────────────── */
+$S .home-app { background: linear-gradient(180deg, var(--lt-panel) 0%, var(--lt-surface) 100%); border: 1px solid var(--lt-border); border-radius: var(--lt-r-lg); color: var(--lt-text); }
+$S .home-app:hover { border-color: var(--lt-accent-2); }
+$S .home-app .home-app-icon { color: var(--lt-accent-2); }
+$S .home-app .home-app-name { font-family: var(--lt-font-display) !important; font-weight: 700; letter-spacing: .4px; color: var(--lt-text); }
+$S .home-app .home-app-sub { color: var(--lt-text-2); }
+
+/* ── 10. Tables ────────────────────────────────────────────────────── */
+$S table th { background: var(--lt-panel-2); color: var(--lt-muted); font-family: var(--lt-font-mono) !important; font-size: 12px !important; font-weight: 500; letter-spacing: .8px; text-transform: uppercase; border-color: var(--lt-border); }
+$S table td { border-color: var(--lt-border); color: var(--lt-text); }
+$S table tbody tr:nth-child(even) td { background: rgba(255,255,255,.025); }
+$S :is(.badge.pass, .is-pass) { color: var(--lt-pass) !important; }
+$S :is(.badge.fail, .is-fail) { color: var(--lt-fail) !important; }
+
+/* ── 11. Print stays black on white ────────────────────────────────── */
+@media print {
+  .lt-theme, .lt-theme * {
+    --bg:#fff; --surface:#fff; --panel:#fff; --panel-2:#fff; --border:#999; --border-2:#999;
+    --text:#000; --text-2:#000; --muted:#333; --accent:#000; --accent2:#000; --gold:#000;
+    --green2:#000; --red2:#000; --blue2:#000;
+    --lt-bg:#fff; --lt-surface:#fff; --lt-panel:#fff; --lt-panel-2:#fff; --lt-field:#fff; --lt-border:#999; --lt-border-2:#999;
+    --lt-text:#000; --lt-text-2:#000; --lt-muted:#333; --lt-value:#000; --lt-gold:#000; --lt-accent-2:#fff; --lt-on-accent:#000;
+    --lt-pass:#000; --lt-fail:#000; --lt-warn:#000;
+    box-shadow: none !important; text-shadow: none !important; color-scheme: light;
+  }
+  .lt-theme { background: #fff !important; color: #000 !important; }
+  .lt-theme :is(.card, .edit-panel, .lab-mode-tabs, .home-app, table, th, td) { background: #fff !important; color: #000 !important; border-color: #999 !important; }
+  .lt-theme.edit-overlay { background: #fff !important; }
+  .lt-theme :is(.lab-mode-tab.active, .btn-primary, .btn-success, .report-toolbar button) { background: #fff !important; color: #000 !important; border-color: #999 !important; box-shadow: none !important; }
+}
