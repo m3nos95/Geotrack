@@ -54,6 +54,7 @@ export async function withLabtrakPage(root, fn, { page = 'deldot-sampletrack.htm
       ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
     });
     const errors = []; const blocked = new Set(); const missing404 = [];
+    let failOrigin = false;
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
     listeners.push((msg) => {
@@ -67,7 +68,8 @@ export async function withLabtrakPage(root, fn, { page = 'deldot-sampletrack.htm
         missing404.push(msg.params.response.status + ' ' + msg.params.response.url.slice(origin.length));
       } else if (msg.method === 'Fetch.requestPaused') {
         const { requestId, request } = msg.params;
-        if (request.url.startsWith(origin) || /^(data|blob):/.test(request.url)) send('Fetch.continueRequest', { requestId }, sessionId).catch(() => {});
+        const localish = request.url.startsWith(origin) || /^(data|blob):/.test(request.url);
+        if (localish && !(failOrigin && request.url.startsWith(origin))) send('Fetch.continueRequest', { requestId }, sessionId).catch(() => {});
         else { blocked.add(new URL(request.url).host); send('Fetch.failRequest', { requestId, errorReason: 'InternetDisconnected' }, sessionId).catch(() => {}); }
       }
     });
@@ -82,7 +84,23 @@ export async function withLabtrakPage(root, fn, { page = 'deldot-sampletrack.htm
       if (r.exceptionDetails) throw new Error('evaluate failed: ' + ((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text));
       return r.result.value;
     };
-    const value = await fn({ evaluate, errors, blocked, missing404, origin, send: (m, p) => send(m, p, sessionId) });
+    const goOffline = () => { failOrigin = true; };
+    const reload = async () => {
+      const loaded = new Promise((resolve) => {
+        const fn = (msg) => {
+          if (msg.sessionId !== sessionId) return;
+          if (msg.method === 'Page.loadEventFired') {
+            const i = listeners.indexOf(fn);
+            if (i >= 0) listeners.splice(i, 1);
+            resolve();
+          }
+        };
+        listeners.push(fn);
+      });
+      await send('Page.reload', {}, sessionId);
+      await Promise.race([loaded, new Promise(r => setTimeout(r, 15000))]);
+    };
+    const value = await fn({ evaluate, errors, blocked, missing404, origin, goOffline, reload, send: (m, p) => send(m, p, sessionId) });
     return { value, errors, blocked: [...blocked].sort(), missing404 };
   } finally {
     try { ws && ws.close(); } catch {}

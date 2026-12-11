@@ -12905,7 +12905,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.29-lttheme3';
+const APP_BUILD = '2026.12.29-sw1';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -13505,86 +13505,8 @@ window.addEventListener('DOMContentLoaded', () => {
   purgeStaleBorelogMapGhosts().catch(() => {});
   // Register service worker for offline support
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('#', { scope: './' }).catch(() => {});
-    // Inline SW via blob since we're a single HTML file
-    const swCode = `
-const CACHE = 'labtrak-v1';
-const FONT_FILES = [
-  'fonts/dm-mono-400.woff2?v=${APP_BUILD}',
-  'fonts/dm-mono-500.woff2?v=${APP_BUILD}',
-  'fonts/roboto-condensed-400.woff2?v=${APP_BUILD}',
-  'fonts/roboto-condensed-600.woff2?v=${APP_BUILD}',
-  'fonts/roboto-condensed-700.woff2?v=${APP_BUILD}',
-  'fonts/inter-400.woff2?v=${APP_BUILD}',
-  'fonts/inter-500.woff2?v=${APP_BUILD}',
-  'fonts/inter-600.woff2?v=${APP_BUILD}',
-  'fonts/inter-700.woff2?v=${APP_BUILD}',
-  'css/lt-theme.css?v=${APP_BUILD}',
-  'css/fc-theme.css?v=${APP_BUILD}',
-  'css/r18-checklists.css?v=${APP_BUILD}'
-];
-const PRECACHE = [
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js',
-  'https://cdn.tailwindcss.com',
-  'https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&display=swap',
-].concat(FONT_FILES.map(function (p) { return new URL(p, self.registration.scope).href; }));
-self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(CACHE).then(c => {
-      return Promise.allSettled(PRECACHE.map(url => 
-        c.add(url).catch(() => {}) // don't fail install if one resource fails
-      ));
-    }).then(() => self.skipWaiting())
-  );
-});
-self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys().then(keys => Promise.all(
-      keys.filter(k => k !== CACHE).map(k => caches.delete(k))
-    )).then(() => self.clients.claim())
-  );
-});
-self.addEventListener('fetch', e => {
-  // Only intercept GET requests for external scripts
-  if (e.request.method !== 'GET') return;
-  const url = e.request.url;
-  const isExternal = PRECACHE.some(p => url.startsWith(p.split('?')[0]));
-  if (!isExternal) return;
-  e.respondWith(
-    caches.match(e.request).then(cached => {
-      if (cached) return cached;
-      return fetch(e.request).then(res => {
-        if (res.ok) {
-          const clone = res.clone();
-          caches.open(CACHE).then(c => c.put(e.request, clone));
-        }
-        return res;
-      }).catch(() => cached || new Response('', { status: 503 }));
-    })
-  );
-});`;
-    try {
-      const blob = new Blob([swCode], { type: 'application/javascript' });
-      const swUrl = URL.createObjectURL(blob);
-      navigator.serviceWorker.register(swUrl, { scope: './' })
-        .then(reg => {
-          // Trigger install/cache immediately if not yet installed
-          if (reg.installing) {
-            reg.installing.addEventListener('statechange', e => {
-              if (e.target.state === 'activated') {
-                console.log('LabTRAK: offline cache ready');
-              }
-            });
-          }
-        })
-        .catch(e => console.warn('SW registration failed:', e));
-    } catch(e) {
-      console.warn('SW blob registration not supported:', e);
-    }
+    navigator.serviceWorker.register('labtrak-sw.js?v=' + APP_BUILD, { scope: './' })
+      .catch(function (e) { console.warn('SW registration failed:', e); });
   }
 
   loadSupabaseSettings();
@@ -36914,8 +36836,8 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.29-lttheme3"></script>
-<script src="js/modules/field-control.js?v=2026.12.29-lttheme3"></script>
+<script src="js/modules/proctor.js?v=2026.12.29-sw1"></script>
+<script src="js/modules/field-control.js?v=2026.12.29-sw1"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -42847,11 +42769,11 @@ function openR18() {
 
 
 <script src="js/r18-methods.js?v=20261209c"></script>
-<script src="js/r18-scope.js?v=2026.12.29-lttheme3"></script>
-<script src="js/r18-checklists.js?v=2026.12.29-lttheme3"></script>
+<script src="js/r18-scope.js?v=2026.12.29-sw1"></script>
+<script src="js/r18-checklists.js?v=2026.12.29-sw1"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.29-lttheme3"></script>
-<script src="js/modules/r18-checklists-ui.js?v=2026.12.29-lttheme3"></script>
+<script src="js/modules/r18-app.js?v=2026.12.29-sw1"></script>
+<script src="js/modules/r18-checklists-ui.js?v=2026.12.29-sw1"></script>
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -46639,9 +46561,9 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.29-lttheme3">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.29-lttheme3">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.29-lttheme3">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.29-sw1">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.29-sw1">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.29-sw1">
 
 <script id="motion-js">
 (function () {

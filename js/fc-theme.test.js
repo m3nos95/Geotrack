@@ -9,6 +9,7 @@ const assert = require('assert');
 const { ROOT, EXPECTED_APP_BUILD, readLabtrakHtml } = require('./test-support/labtrak-source');
 
 const html = readLabtrakHtml();
+const sw = fs.readFileSync(path.join(ROOT, 'labtrak-sw.js'), 'utf8');
 const cssPath = path.join(ROOT, 'css', 'fc-theme.css');
 assert.ok(fs.existsSync(cssPath), 'css/fc-theme.css exists');
 const css = fs.readFileSync(cssPath, 'utf8');
@@ -87,9 +88,9 @@ faces.forEach(([family, weight, file]) => {
   assert.ok(css.includes('font-weight: ' + weight), 'weight ' + weight);
   assert.ok(css.includes('url("' + rel + '")'), 'versioned url ' + rel);
   assert.ok(fs.existsSync(path.join(ROOT, file)), file + ' exists');
-  assert.ok(html.includes("'" + file + "?v=${APP_BUILD}'"), 'service worker precaches ' + file);
+  assert.ok(sw.includes(file + '?v=' + EXPECTED_APP_BUILD), 'service worker precaches ' + file);
 });
-assert.ok(html.includes("'css/fc-theme.css?v=${APP_BUILD}'"), 'service worker precaches the theme stylesheet');
+assert.ok(sw.includes('css/fc-theme.css?v=' + EXPECTED_APP_BUILD), 'service worker precaches the theme stylesheet');
 const ofl = fs.readFileSync(path.join(ROOT, 'fonts', 'OFL.txt'), 'utf8');
 assert.ok(/SIL Open Font License, Version 1\.1/.test(ofl), 'OFL 1.1');
 assert.ok(/Inter Project Authors/.test(ofl) && /DM Mono Project Authors/.test(ofl) && /Roboto/.test(ofl), 'OFL names all three families');
