@@ -9693,8 +9693,9 @@ NOTIFY pgrst, 'reload schema';
   </div>
 
 
-  <div class="view" id="fieldcontrol-view">
+  <div class="view fc-theme" id="fieldcontrol-view">
     <div class="page-wide">
+      <div class="fc-head" aria-hidden="true"><span class="fc-brand">DelDOT LabTrak<small>Field Control</small></span><span class="fc-crumb"></span><span class="fc-head-spacer"></span></div>
       <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
         <button type="button" class="concrete-guide-toggle" id="btnFieldGuidedModule" onclick="toggleFieldGuidedMode()"
                 title="Turn Guided Mode on or off">
@@ -12661,7 +12662,7 @@ NOTIFY pgrst, 'reload schema';
 </div>
 
 <!-- ── ADD PROCTOR TO FAMILY PROMPT ── -->
-<div id="fcAddFamilyModal" onclick="if(event.target===this)fcCloseAddFamilyModal()">
+<div id="fcAddFamilyModal" class="fc-theme" onclick="if(event.target===this)fcCloseAddFamilyModal()">
   <div class="fc-add-family-panel" role="dialog" aria-label="Add to Family of Curves">
     <div style="font-family:var(--display);font-size:18px;font-weight:700;margin-bottom:6px;">Add to Family of Curves?</div>
     <p id="fcAddFamilyMsg" style="font-family:var(--sans);font-size:13px;color:var(--muted);line-height:1.45;margin:0 0 14px;">This proctor is complete. Add it to a family?</p>
@@ -12682,7 +12683,7 @@ NOTIFY pgrst, 'reload schema';
 </div>
 
 <!-- ── FAMILY OF CURVES PICKER (Field Control) ── -->
-<div id="fcCurvePickerModal" class="fc-curve-modal" onclick="if(event.target===this)closeFcCurvePicker()">
+<div id="fcCurvePickerModal" class="fc-curve-modal fc-theme" onclick="if(event.target===this)closeFcCurvePicker()">
   <div class="fc-curve-panel" role="dialog" aria-label="Family of Curves">
     <div class="fc-curve-hdr">
       <div>
@@ -12742,7 +12743,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.18-state2';
+const APP_BUILD = '2026.12.19-fctheme1';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -13346,6 +13347,18 @@ window.addEventListener('DOMContentLoaded', () => {
     // Inline SW via blob since we're a single HTML file
     const swCode = `
 const CACHE = 'labtrak-v1';
+const FONT_FILES = [
+  'fonts/dm-mono-400.woff2?v=${APP_BUILD}',
+  'fonts/dm-mono-500.woff2?v=${APP_BUILD}',
+  'fonts/roboto-condensed-400.woff2?v=${APP_BUILD}',
+  'fonts/roboto-condensed-600.woff2?v=${APP_BUILD}',
+  'fonts/roboto-condensed-700.woff2?v=${APP_BUILD}',
+  'fonts/inter-400.woff2?v=${APP_BUILD}',
+  'fonts/inter-500.woff2?v=${APP_BUILD}',
+  'fonts/inter-600.woff2?v=${APP_BUILD}',
+  'fonts/inter-700.woff2?v=${APP_BUILD}',
+  'css/fc-theme.css?v=${APP_BUILD}'
+];
 const PRECACHE = [
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js',
@@ -13354,7 +13367,7 @@ const PRECACHE = [
   'https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js',
   'https://cdn.tailwindcss.com',
   'https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&display=swap',
-];
+].concat(FONT_FILES.map(function (p) { return new URL(p, self.registration.scope).href; }));
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE).then(c => {
@@ -36295,7 +36308,7 @@ function slClearEntry() {
     </div>
   </div>
   <!-- ── DMF-68C NUCLEAR DENSITY WORKSHEET OVERLAY ── -->
-  <div class="edit-overlay" id="nuclearOverlay" style="background:rgba(0,0,0,0.95);">
+  <div class="edit-overlay fc-theme" id="nuclearOverlay" style="background:rgba(0,0,0,0.95);">
     <div class="edit-panel" style="max-width:900px;">
       <h2 data-r18-form="field_nuclear">DMF-68C — NUCLEAR DENSITY WORKSHEET (T-310)</h2>
       <p style="margin-bottom:16px;">One-Point Proctor (T-272) / Nuclear Gauge (T-310) Field Calculation — linked to test <span id="nuc_testno" style="color:var(--accent2);font-weight:700;"></span></p>
@@ -36588,7 +36601,7 @@ function slClearEntry() {
   </div>
 
   <!-- ── LB-68 DENSITY TEST OVERLAY ── -->
-  <div class="edit-overlay" id="densityOverlay" style="background:rgba(0,0,0,0.92);">
+  <div class="edit-overlay fc-theme" id="densityOverlay" style="background:rgba(0,0,0,0.92);">
     <div class="edit-panel" style="max-width:1100px;">
       <h2 data-r18-form="field_nuclear">LB-68 — FIELD DENSITY TESTS (T-310 / T-272)</h2>
       <p>Summary of Field Density Tests — linked to sample <span id="den_testno" style="color:var(--accent2);font-weight:700;"></span></p>
@@ -36702,8 +36715,8 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.18-state2"></script>
-<script src="js/modules/field-control.js?v=2026.12.18-state2"></script>
+<script src="js/modules/proctor.js?v=2026.12.19-fctheme1"></script>
+<script src="js/modules/field-control.js?v=2026.12.19-fctheme1"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -58297,6 +58310,7 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.19-fctheme1">
 
 <script id="motion-js">
 (function () {

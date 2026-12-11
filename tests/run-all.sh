@@ -8,4 +8,5 @@ for f in js/*.test.js sos/*.test.js; do
 done
 node tests/smoke/labtrak-smoke.mjs || fail=1
 node tests/smoke/labtrak-golden.mjs || fail=1
+node tests/smoke/fc-theme-smoke.mjs || fail=1
 exit $fail
