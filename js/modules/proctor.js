@@ -63,23 +63,34 @@ const FC_DELDOT_HISTORICAL_CURVES = [
 const FC_STATE2_FAMILY_ID = 'state-2';
 const FC_STATE2_VERSION = 1;
 const FC_STATE2_SLOPE = 1.27;
-const FC_STATE2_BOUNDARY = [11.671, -2.794, 0.637];
-const FC_STATE2_S_MIN = 108, FC_STATE2_S_MAX = 132, FC_STATE2_S_STEP = 1;
+// Boundary refit with the bottom end pinned to Aaron's confirmed chart: (S 108, T 15.0). A straight line fits the
+// 14 real S/T pairs as well as a curve (rms 0.05 %): T = a + b*S.
+const FC_STATE2_BOUNDARY = [11.696, -2.754];
+const FC_STATE2_BOUNDARY_A = 44.741, FC_STATE2_BOUNDARY_B = -0.275377; // T = A + B*S
+// Per-family one-point window. 'spine80' (default) = 80–100 % of optimum (T 272). 'chart' = inside the paper chart.
+const FC_STATE2_WINDOW = { mode: 'chart', moistureMin: 4, moistureMax: 15, densityMin: 108, densityMax: 132 };
+// 27 curves (Aaron counted the paper chart). Evenly spaced end to end: (132-108)/(27-1) = 0.923 pcf.
+const FC_STATE2_S_MIN = 108, FC_STATE2_S_MAX = 132, FC_STATE2_CURVE_COUNT = 27;
 const FC_STATE2_DATA_S = [116.3, 122.9]; // peaks inside this range are backed by real sheets
 const FC_DEFAULT_FAMILY_ID = FC_STATE2_FAMILY_ID;
 function fcState2PeakMoisture(S) {
   const u = (S - 120) / 10;
-  return FC_STATE2_BOUNDARY[0] + FC_STATE2_BOUNDARY[1] * u + FC_STATE2_BOUNDARY[2] * u * u;
+  return FC_STATE2_BOUNDARY[0] + FC_STATE2_BOUNDARY[1] * u;
+}
+/** Where the boundary sits in moisture for a given dry density: S = d on the boundary. */
+function fcState2BoundaryMoistureAtDensity(dry) {
+  return FC_STATE2_BOUNDARY_A + FC_STATE2_BOUNDARY_B * dry;
 }
 function fcState2Curves() {
   const out = [];
-  for (let S = FC_STATE2_S_MIN; S <= FC_STATE2_S_MAX + 1e-9; S += FC_STATE2_S_STEP) {
-    const s = Math.round(S * 100) / 100;
+  const step = (FC_STATE2_S_MAX - FC_STATE2_S_MIN) / (FC_STATE2_CURVE_COUNT - 1);
+  for (let k = 0; k < FC_STATE2_CURVE_COUNT; k++) {
+    const s = Math.round((FC_STATE2_S_MIN + k * step) * 100) / 100;
     const T = Math.round(fcState2PeakMoisture(s) * 100) / 100;
     const sure = s >= FC_STATE2_DATA_S[0] - 0.5 && s <= FC_STATE2_DATA_S[1] + 0.5;
     out.push({
-      id: 's2-' + s.toFixed(1), builtin: true, no: null,
-      label: 'S ' + s.toFixed(1) + ' / T ' + T.toFixed(1),
+      id: 's2-' + s.toFixed(2), builtin: true, no: null,
+      label: 'S ' + s.toFixed(2) + ' / T ' + T.toFixed(1),
       maxDry: s, optMoist: T, slope: FC_STATE2_SLOPE,
       confidence: sure ? 'fitted' : 'extrapolated',
       points: fcStraightSpinePoints(s, T, FC_STATE2_SLOPE),
@@ -150,6 +161,7 @@ function fcMergeBuiltinFamily(list) {
     builtin: true,
     provisional: !verified,
     builtinVersion: FC_STATE2_VERSION,
+    window: FC_STATE2_WINDOW,
     locked: false,
     contract: (ex2 && ex2.contract) || '',
     material: (ex2 && ex2.material) || '',
@@ -281,6 +293,32 @@ function fcCurveSpineRange(optMoist) {
 function fcIsMoistureOnSpine(moisture, optMoist) {
   const { min, max } = fcCurveSpineRange(optMoist);
   return moisture >= min && moisture <= max;
+}
+
+/** One-point window of a family: family.window, else 'spine80'. */
+function fcFamilyWindow(familyId) {
+  const fam = fcFamilyById(familyId);
+  return (fam && fam.window) || { mode: 'spine80' };
+}
+
+/** Is the one-point (wet density, moisture) inside the family's window?
+ *  Returns { ok, reason } — reason: 'moisture' | 'chart'. */
+function fcOnePointInWindow(wetDensity, moisture, familyId, curve) {
+  const w = fcFamilyWindow(familyId);
+  if (w.mode === 'chart') {
+    const dry = wetDensity / (1 + moisture / 100);
+    if (moisture < w.moistureMin || moisture > w.moistureMax) return { ok: false, reason: 'chart' };
+    if (moisture > fcState2BoundaryMoistureAtDensity(dry) + 1e-9) return { ok: false, reason: 'chart' }; // wet of the boundary
+    // density envelope: between the lowest and highest line of the family at this moisture (1 pcf tolerance)
+    const curves = fcCurvesForFamily(familyId).filter(c => c.slope != null);
+    if (curves.length) {
+      const ds = curves.map(c => c.maxDry + c.slope * (moisture - c.optMoist));
+      if (dry < Math.min(...ds) - FC_ONE_POINT_FIT_PCF || dry > Math.max(...ds) + FC_ONE_POINT_FIT_PCF) return { ok: false, reason: 'chart' };
+    }
+    if (dry < w.densityMin - 25 || dry > w.densityMax + 15) return { ok: false, reason: 'chart' };
+    return { ok: true };
+  }
+  return { ok: curve ? fcIsMoistureOnSpine(moisture, curve.optMoist) : true, reason: 'moisture' };
 }
 
 function fcWetDensityAtMoisture(maxDry, optMoist, moisture) {
@@ -437,10 +475,19 @@ function fcPickCurveFromOnePoint(wetDensity, moisture, familyId) {
   if (!wetDensity || !moisture) return null;
   const famId = familyId || fcActiveFamilyId('nuclear');
   const curves = fcCurvesForFamily(famId);
-  const eligible = curves.filter(c => fcIsMoistureOnSpine(moisture, c.optMoist));
+  const chartMode = fcFamilyWindow(famId).mode === 'chart';
+  let eligible;
+  if (chartMode) {
+    const chk = fcOnePointInWindow(wetDensity, moisture, famId, null);
+    if (!chk.ok) return { fit: false, reason: chk.reason, familyId: famId };
+    // a curve is usable if the point is on its dry side (moisture at or below its peak); lines are extended to the chart's left edge
+    eligible = curves.filter(c => moisture <= c.optMoist + 1e-9);
+  } else {
+    eligible = curves.filter(c => fcIsMoistureOnSpine(moisture, c.optMoist));
+  }
   if (!eligible.length) return { fit: false, reason: 'moisture', familyId: famId };
   const scored = eligible
-    .map(c => ({ ...c, score: fcScoreCurveForPoint(c, wetDensity, moisture) }))
+    .map(c => ({ ...c, score: chartMode ? Math.abs(wetDensity - fcPredictedWet(c, moisture)) : fcScoreCurveForPoint(c, wetDensity, moisture) }))
     .sort((a, b) => a.score - b.score);
   const best = scored[0];
   const inside = fcPointInsideCurveFan(scored, wetDensity, moisture);
@@ -554,6 +601,10 @@ function fcPointInsideCurveFan(scored, wet, moist) {
 function fcMissMessage(familyId, pick) {
   const fam = fcFamilyById(familyId);
   const name = fam ? fam.name : 'this family';
+  if (pick && pick.reason === 'chart') {
+    const w = fcFamilyWindow(familyId);
+    return `Outside chart: this one-point is outside the ${name} chart (moisture ${w.moistureMin}–${w.moistureMax} %, dry of the boundary line, density inside the family). Check the readings or run a full proctor.`;
+  }
   let near = '';
   if (pick && pick.best && isFinite(pick.best.score)) {
     near = ` The nearest line is curve ${fcCurveKey(pick.best)}, ${pick.best.score.toFixed(1)} pcf away.`;
