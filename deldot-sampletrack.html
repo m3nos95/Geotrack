@@ -9828,7 +9828,7 @@ NOTIFY pgrst, 'reload schema';
               <div class="pr-sec">
                 <div class="pr-sec-title">Test Data</div>
                 <p style="font-family:var(--sans);font-size:12px;color:#64748b;margin:0 0 8px;">Enter mold and moisture-can weights. Wet density, moisture, and corrected dry density calculate automatically.</p>
-                <div class="pr-data-wrap">
+                <div class="pr-data-wrap tbl-wrap">
                   <table class="pr-data-tbl" id="prDataTable">
                     <thead>
                       <tr>
@@ -12743,7 +12743,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.19-fctheme2';
+const APP_BUILD = '2026.12.19-fctheme3';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -29533,7 +29533,6 @@ function buildDenRows() {
   tbody.innerHTML = '';
   for (let i = 0; i < 5; i++) {
     const row = document.createElement('tr');
-    row.style.background = i % 2 === 0 ? 'var(--panel)' : 'var(--surface)';
     const fields = [
       {id:`dr_location_${i}`, type:'text',  wide:true},
       {id:`dr_density_no_${i}`, type:'text'},
@@ -36366,8 +36365,8 @@ function slClearEntry() {
 
       <!-- Density Count Table -->
       <div class="fc-eyebrow">DENSITY COUNT (3 Readings)</div>
-      <div style="overflow-x:auto;margin-bottom:12px">
-        <table style="width:100%;border-collapse:collapse;font-size:12px">
+      <div class="tbl-wrap" style="margin-bottom:12px">
+        <table class="fc-tbl" style="width:100%;border-collapse:collapse">
           <thead>
             <tr style="background:var(--panel)">
               <th style="padding:7px 10px;border:1px solid var(--border);font-family:var(--mono);color:var(--muted);width:60px">Reading</th>
@@ -36573,8 +36572,8 @@ function slClearEntry() {
 
       <!-- 5 Test rows -->
       <div class="fc-eyebrow">Test data — 5 rows</div>
-      <div style="overflow-x:auto;margin-bottom:16px;">
-        <table style="width:100%;border-collapse:collapse;font-size:11px;" id="denTable">
+      <div class="tbl-wrap" style="margin-bottom:16px;">
+        <table class="fc-tbl" style="width:100%;border-collapse:collapse;" id="denTable">
           <thead>
             <tr style="background:var(--panel);">
               <th style="padding:6px 8px;border:1px solid var(--border);font-family:var(--mono);font-size:9px;color:var(--muted);white-space:nowrap;">Location/<br>Station</th>
@@ -36641,8 +36640,8 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.19-fctheme2"></script>
-<script src="js/modules/field-control.js?v=2026.12.19-fctheme2"></script>
+<script src="js/modules/proctor.js?v=2026.12.19-fctheme3"></script>
+<script src="js/modules/field-control.js?v=2026.12.19-fctheme3"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -58236,7 +58235,7 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.19-fctheme2">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.19-fctheme3">
 
 <script id="motion-js">
 (function () {
