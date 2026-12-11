@@ -1,0 +1,1 @@
+Design mock for the Family of Curves (State #2) chart redesign. Open foc-mock.html in a browser; PNGs show default, 45%, outside-chart, empty and zoom states, and foc-before.png is the current chart. Reference only — not loaded by the app. Contains example data.
