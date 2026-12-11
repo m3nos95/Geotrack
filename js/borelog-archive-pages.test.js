@@ -9,7 +9,7 @@ const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 const sampletrack = readLabtrakSource();
 
-assert.ok(html.includes("BORELOG_BUILD = '2026.12.09-drive-fix'"));
+assert.ok(html.includes("BORELOG_BUILD = '2026.12.11-db'"));
 assert.ok(sampletrack.includes(`BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}'`));
 assert.ok(html.includes('from += batch.length'));
 assert.ok(!/const fallback = await makeQuery\(\)/.test(html), 'unpaginated range fallback would reintroduce the 30-row cap');
@@ -75,7 +75,27 @@ function rangeErrorThenPage(allRows, maxRows) {
   const small = await ctx.fetchAllBorelogRows(silentMaxRows(borings.slice(0, 12), 30));
   assert.strictEqual(small.length, 12);
 
-  console.log('borelog-archive-pages.test.js: 412 borings past a 30-row cap');
+  function statementTimeoutThenPage(allRows, maxRows) {
+    let failed = false;
+    return function makeQuery() {
+      const q = {
+        order: function () { return q; },
+        range: async function (from, to) {
+          const want = Math.max(0, to - from + 1);
+          if (!failed && want > maxRows) {
+            failed = true;
+            return { data: null, error: { code: '57014', message: 'statement timeout' } };
+          }
+          return { data: allRows.slice(from, from + Math.min(want, maxRows)), error: null };
+        }
+      };
+      return q;
+    };
+  }
+  const gotTimeout = await ctx.fetchAllBorelogRows(statementTimeoutThenPage(borings, 30));
+  assert.strictEqual(gotTimeout.length, 412, 'statement timeout on a fat page must shrink and page through all rows');
+
+  console.log('borelog-archive-pages.test.js: 412 borings past a 30-row cap and statement timeout');
 })().catch((err) => {
   console.error(err);
   process.exit(1);
