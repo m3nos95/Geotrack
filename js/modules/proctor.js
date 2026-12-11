@@ -58,29 +58,20 @@ const FC_DELDOT_HISTORICAL_CURVES = [
 // ── State #2 (provisional) ───────────────────────────────────────────────
 // Fitted from real DelDOT LB-68 / DMF-68C sheets, NOT digitized from the paper chart.
 // Verify against the State #2 chart; an admin can override curves via family.adminCurves.
-// Model: peaks (S, T) sit on T = c0 + c1*u + c2*u^2 with u = (S-120)/10; each curve is a straight
-// dry-side line of slope FC_STATE2_SLOPE pcf per 1 % moisture through its peak.
+// Model (v2): peaks (S, T) sit on the straight boundary T = A + B*S; each curve is a straight dry-side
+// line of slope FC_STATE2_SLOPE pcf per 1 % moisture through its peak. 27 curves, evenly spaced 108 -> 132 pcf
+// (Aaron counted 27 on the paper chart; chart covers 108-132 pcf and 4-15 % moisture).
 const FC_STATE2_FAMILY_ID = 'state-2';
-const FC_STATE2_VERSION = 1;
+const FC_STATE2_VERSION = 2;
 const FC_STATE2_SLOPE = 1.27;
-// Boundary refit with the bottom end pinned to Aaron's confirmed chart: (S 108, T 15.0). A straight line fits the
-// 14 real S/T pairs as well as a curve (rms 0.05 %): T = a + b*S.
-const FC_STATE2_BOUNDARY = [11.696, -2.754];
-const FC_STATE2_BOUNDARY_A = 44.741, FC_STATE2_BOUNDARY_B = -0.275377; // T = A + B*S
-// Per-family one-point window. 'spine80' (default) = 80–100 % of optimum (T 272). 'chart' = inside the paper chart.
+const FC_STATE2_BOUNDARY_A = 44.741, FC_STATE2_BOUNDARY_B = -0.275377; // T = A + B*S, pinned at (S 108, T 15.0)
+// Per-family one-point window. 'spine80' (default for every other family) = 80-100 % of optimum (T 272).
+// 'chart' = the point must lie inside the paper chart.
 const FC_STATE2_WINDOW = { mode: 'chart', moistureMin: 4, moistureMax: 15, densityMin: 108, densityMax: 132 };
-// 27 curves (Aaron counted the paper chart). Evenly spaced end to end: (132-108)/(27-1) = 0.923 pcf.
 const FC_STATE2_S_MIN = 108, FC_STATE2_S_MAX = 132, FC_STATE2_CURVE_COUNT = 27;
 const FC_STATE2_DATA_S = [116.3, 122.9]; // peaks inside this range are backed by real sheets
 const FC_DEFAULT_FAMILY_ID = FC_STATE2_FAMILY_ID;
-function fcState2PeakMoisture(S) {
-  const u = (S - 120) / 10;
-  return FC_STATE2_BOUNDARY[0] + FC_STATE2_BOUNDARY[1] * u;
-}
-/** Where the boundary sits in moisture for a given dry density: S = d on the boundary. */
-function fcState2BoundaryMoistureAtDensity(dry) {
-  return FC_STATE2_BOUNDARY_A + FC_STATE2_BOUNDARY_B * dry;
-}
+function fcState2PeakMoisture(S) { return FC_STATE2_BOUNDARY_A + FC_STATE2_BOUNDARY_B * S; }
 function fcState2Curves() {
   const out = [];
   const step = (FC_STATE2_S_MAX - FC_STATE2_S_MIN) / (FC_STATE2_CURVE_COUNT - 1);
@@ -167,6 +158,9 @@ function fcMergeBuiltinFamily(list) {
     material: (ex2 && ex2.material) || '',
     notes: (ex2 && ex2.notes) || 'PROVISIONAL — fitted from real DelDOT LB-68/DMF-68C sheets, not digitized from the paper chart. Verify against the State #2 chart before relying on it. Curves are labelled by peak (S pcf / T %), not by the chart numbers.',
     adminCurves: admin,
+    // A saved admin override is never replaced by a new built-in fit. Until an admin acknowledges v2 it shows a notice.
+    adminNotice: !!(admin && (ex2.adminAckVersion || 0) < FC_STATE2_VERSION),
+    adminAckVersion: (ex2 && ex2.adminAckVersion) || 0,
     verifiedAgainstChart: verified,
     curves: admin || fcState2Curves(),
     createdAt: (ex2 && ex2.createdAt) || '2026-12-10T00:00:00.000Z',
@@ -221,6 +215,13 @@ function fcNormalizeCurveNo(val, familyId) {
   const s = String(val);
   const exact = curves.find(c => fcCurveKey(c) === s);
   if (exact) return fcCurveKey(exact);
+  // Saved tests from State #2 v1 hold ids like 's2-119.0' (25 curves, 1 pcf apart). Map to the nearest v2 curve.
+  const leg = s.match(/^s2-(\d+(?:\.\d+)?)$/);
+  if (leg && familyId === FC_STATE2_FAMILY_ID) {
+    const S = parseFloat(leg[1]);
+    const near = curves.filter(c => c.maxDry != null).sort((a, b) => Math.abs(a.maxDry - S) - Math.abs(b.maxDry - S))[0];
+    return near && Math.abs(near.maxDry - S) <= 0.6 ? fcCurveKey(near) : '';
+  }
   const m = s.match(/(\d{1,2})/);
   if (!m) return '';
   const n = parseInt(m[1], 10);
@@ -301,14 +302,28 @@ function fcFamilyWindow(familyId) {
   return (fam && fam.window) || { mode: 'spine80' };
 }
 
-/** Is the one-point (wet density, moisture) inside the family's window?
- *  Returns { ok, reason } — reason: 'moisture' | 'chart'. */
+/** Moisture of the peak (boundary) line at a dry density, for a 'chart' family.
+ *  Built-in State #2 uses the fitted straight line; edited or other families interpolate their own peaks. */
+function fcFamilyBoundaryMoisture(familyId, dry) {
+  const fam = fcFamilyById(familyId);
+  if (fam && familyId === FC_STATE2_FAMILY_ID && !(fam.adminCurves && fam.adminCurves.length)) {
+    return FC_STATE2_BOUNDARY_A + FC_STATE2_BOUNDARY_B * dry;
+  }
+  const pk = fcCurvesForFamily(familyId).filter(c => c.maxDry != null && c.optMoist != null).sort((a, b) => a.maxDry - b.maxDry);
+  if (pk.length < 2) return Infinity;
+  let lo = pk[0], hi = pk[1];
+  for (let i = 1; i < pk.length; i++) { lo = pk[i - 1]; hi = pk[i]; if (dry <= pk[i].maxDry) break; }
+  if (hi.maxDry === lo.maxDry) return Math.max(lo.optMoist, hi.optMoist);
+  return lo.optMoist + (hi.optMoist - lo.optMoist) * (dry - lo.maxDry) / (hi.maxDry - lo.maxDry);
+}
+
+/** Is the one-point inside the family's window? { ok, reason } with reason 'moisture' | 'chart'. */
 function fcOnePointInWindow(wetDensity, moisture, familyId, curve) {
   const w = fcFamilyWindow(familyId);
   if (w.mode === 'chart') {
     const dry = wetDensity / (1 + moisture / 100);
     if (moisture < w.moistureMin || moisture > w.moistureMax) return { ok: false, reason: 'chart' };
-    if (moisture > fcState2BoundaryMoistureAtDensity(dry) + 1e-9) return { ok: false, reason: 'chart' }; // wet of the boundary
+    if (moisture > fcFamilyBoundaryMoisture(familyId, dry) + 1e-9) return { ok: false, reason: 'chart' }; // wet of the peak line
     // density envelope: between the lowest and highest line of the family at this moisture (1 pcf tolerance)
     const curves = fcCurvesForFamily(familyId).filter(c => c.slope != null);
     if (curves.length) {
@@ -603,7 +618,7 @@ function fcMissMessage(familyId, pick) {
   const name = fam ? fam.name : 'this family';
   if (pick && pick.reason === 'chart') {
     const w = fcFamilyWindow(familyId);
-    return `Outside chart: this one-point is outside the ${name} chart (moisture ${w.moistureMin}–${w.moistureMax} %, dry of the boundary line, density inside the family). Check the readings or run a full proctor.`;
+    return `Outside chart: this one-point is outside the ${name} chart (moisture ${w.moistureMin}-${w.moistureMax} %, dry of the peak line, density inside the family). Check the readings or run a full proctor.`;
   }
   let near = '';
   if (pick && pick.best && isFinite(pick.best.score)) {
@@ -2169,6 +2184,31 @@ function fcCanEditAdminCurves() {
   return role === 'admin' || role === 'section_admin' || role === 'lab';
 }
 
+const FC_STATE2_ADMIN_NOTICE = 'State #2 curves saved by an admin are in use. The built-in State #2 fit was updated to v2 (27 curves, 4-15 % chart window) and does not replace your saved curves. Admins: keep them, or reset to the built-in v2 fit on the family page.';
+
+function fcFocAdminAckNotice() {
+  const families = fcLoadFamilies();
+  const f = families.find(x => x.id === FC_STATE2_FAMILY_ID);
+  if (!f) return;
+  f.adminAckVersion = FC_STATE2_VERSION;
+  f.updatedAt = new Date().toISOString();
+  fcSaveFamilies(families);
+  fcRenderFocFamilyList(); fcRenderFocDetail();
+}
+
+function fcFocAdminResetToBuiltin() {
+  if (!confirm('Replace the saved State #2 curves with the built-in v2 fit (27 curves)? Your edited curves will be removed.')) return;
+  const families = fcLoadFamilies();
+  const f = families.find(x => x.id === FC_STATE2_FAMILY_ID);
+  if (!f) return;
+  f.adminCurves = null;
+  f.adminAckVersion = FC_STATE2_VERSION;
+  f.updatedAt = new Date().toISOString();
+  fcSaveFamilies(families);
+  fcRenderFocFamilyList(); fcRenderFocDetail();
+  showToast('State #2 reset to the built-in v2 fit', 'success');
+}
+
 function fcFocRenderAdminCurves(family) {
   const wrap = document.getElementById('fcFocAdminCurves');
   if (!wrap) return;
@@ -2177,6 +2217,8 @@ function fcFocRenderAdminCurves(family) {
   if (!show) return;
   const verified = document.getElementById('foc_verified_chart');
   if (verified) verified.checked = !!family.verifiedAgainstChart;
+  const nb = document.getElementById('fcFocAdminNotice');
+  if (nb) nb.style.display = family.adminNotice ? '' : 'none';
   const table = document.getElementById('fcFocAdminTable');
   if (!table) return;
   const rows = (family.adminCurves && family.adminCurves.length) ? family.adminCurves : (family.curves || []).filter(c => c && !c.deletedAt);
@@ -2240,6 +2282,7 @@ function fcFocSaveAdminCurves() {
     families.push(family);
   }
   family.adminCurves = fcFocAdminReadRows();
+  family.adminAckVersion = FC_STATE2_VERSION;
   family.verifiedAgainstChart = !!document.getElementById('foc_verified_chart')?.checked;
   family.updatedAt = new Date().toISOString();
   fcSaveFamilies(families);
@@ -2271,8 +2314,8 @@ function fcRenderOnePointTab() {
   const note = document.getElementById('op_provisional_note');
   if (note) {
     const prov = fam && (fam.provisional || /provisional/i.test(fam.name || ''));
-    note.style.display = prov ? '' : 'none';
-    note.textContent = prov
+    note.style.display = (prov || (fam && fam.adminNotice)) ? '' : 'none';
+    note.textContent = (fam && fam.adminNotice) ? FC_STATE2_ADMIN_NOTICE : prov
       ? (fam.notes || 'State #2 (provisional) — fitted from real DelDOT sheets, not digitized from the paper chart. Verify against the State #2 chart before relying on it.')
       : '';
   }
@@ -2295,7 +2338,10 @@ function fcOnePointRecalc() {
       const fam = fcFamilyById(famId);
       const curves = fcCurvesForFamily(famId);
       const onSpine = curves.filter(c => fcIsMoistureOnSpine(point.moist, c.optMoist));
-      const spineTxt = onSpine.length
+      const chartFam = fcFamilyWindow(famId).mode === 'chart';
+      const spineTxt = chartFam
+        ? (pick && pick.reason === 'chart' ? '' : `Inside the ${(fam && fam.name) || 'family'} chart.`)
+        : onSpine.length
         ? `Moisture ${point.moist.toFixed(1)}% is within 80–100% OMC for ${onSpine.length} curve${onSpine.length === 1 ? '' : 's'}.`
         : `Moisture ${point.moist.toFixed(1)}% is outside the 80–100% OMC window for ${(fam && fam.name) || 'this family'}.`;
       if (!pick || pick.fit === false) {

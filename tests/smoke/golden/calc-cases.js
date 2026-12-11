@@ -143,7 +143,7 @@
     h3.remove();
   }
 
-  // 8. State #2 (provisional) replay: the 15 real one-points (dry density @ moisture -> S/T the tech read).
+  // 8. State #2 v2 (27 curves, straight boundary, chart window) replay: the 15 real one-points (dry density @ moisture -> S/T the tech read).
   // Records what the app's own picker returns; `dS` = picked S - tech S. See state2-family.json for the method.
   if (typeof fcPickCurveFromOnePoint === 'function' && typeof FC_STATE2_FAMILY_ID !== 'undefined') {
     const dd = (w, m) => w * (1 + m / 100);
@@ -155,14 +155,36 @@
       return r && r.fit ? { in: [d, m], paper: [S, T], got: [r.maxDry, r.optMoist], dS: +(r.maxDry - S).toFixed(2), blended: !!r.blended } : { in: [d, m], paper: [S, T], miss: r && r.reason };
     });
     const ok = out.state2.replay.filter(r => r.got && Math.abs(r.dS) <= 0.5).length;
-    out.state2.within05 = ok; // 15 of 15 after the chart window replaced the 80 % window for State #2 (116.0@9.4 is 79 % of T and is now picked)
-    out.state2.window = fcOnePointFamilies().find(f => f.id === FC_STATE2_FAMILY_ID).window;
-    // Points outside the chart must be refused with reason 'chart'; other families keep the 80 % spine rule.
-    out.state2.outsideChart = [[116.0, 3.5], [100, 10], [116, 14.5], [140, 6]].map(([d, m]) => {
-      const r = safe(() => fcPickCurveFromOnePoint(dd(d, m), m, FC_STATE2_FAMILY_ID));
-      return { in: [d, m], reason: r && r.fit ? 'picked ' + r.maxDry : r && r.reason };
-    });
-    out.state2.outsideChartMessage = fcMissMessage(FC_STATE2_FAMILY_ID, { reason: 'chart' });
+    out.state2.within05 = ok; // v2 chart window: all 15 replayed one-points land within 0.5 pcf of the tech's S; 116.0@9.4 is now picked (the v1 80 % window missed it)
+    // v2 window: points outside the paper chart return reason 'chart' with the 'Outside chart' message; other families keep the 80 % rule.
+    const wetAt = (dry, m) => +(dry * (1 + m / 100)).toFixed(2);
+    const reason = (dry, m, fam) => { const r = safe(() => fcPickCurveFromOnePoint(wetAt(dry, m), m, fam)); return r && (r.fit ? 'fit' : r.reason); };
+    out.state2.window = {
+      curveCount: out.state2.curves.length,
+      first: out.state2.curves[0], last: out.state2.curves[out.state2.curves.length - 1],
+      inside: reason(118, 10.5, FC_STATE2_FAMILY_ID),
+      dryOfBoundaryLow: reason(110, 4.5, FC_STATE2_FAMILY_ID),
+      moistTooLow: reason(118, 3.5, FC_STATE2_FAMILY_ID),
+      moistTooHigh: reason(118, 15.5, FC_STATE2_FAMILY_ID),
+      wetOfBoundary: reason(125, 11, FC_STATE2_FAMILY_ID),
+      tooDense: reason(138, 6, FC_STATE2_FAMILY_ID),
+      tooLoose: reason(98, 10, FC_STATE2_FAMILY_ID),
+      historicalKeepsSpine80: reason(110, 6, FC_HISTORICAL_FAMILY_ID),
+      missText: safe(() => fcMissMessage(FC_STATE2_FAMILY_ID, { fit: false, reason: 'chart' })),
+    };
+    // Saved admin curves are kept (never clobbered by the built-in v2 fit) and raise a one-time notice; legacy v1 curve ids map to v2.
+    const savedRaw = _fcFamilyRaw;
+    try {
+      const oldAdmin = [110, 115, 120, 125].map(S => ({ id: 's2-' + S.toFixed(1), builtin: true, no: null, maxDry: S, optMoist: +(44.741 - 0.275377 * S + 0.8).toFixed(2), slope: 1.27 }));
+      _fcFamilyRaw = [{ id: FC_STATE2_FAMILY_ID, adminCurves: oldAdmin, updatedAt: '2026-12-11T00:00:00.000Z' }];
+      const kept = fcOnePointFamilies().find(f => f.id === FC_STATE2_FAMILY_ID);
+      _fcFamilyRaw = [{ id: FC_STATE2_FAMILY_ID, adminCurves: oldAdmin, adminAckVersion: FC_STATE2_VERSION }];
+      const acked = fcOnePointFamilies().find(f => f.id === FC_STATE2_FAMILY_ID);
+      out.state2.admin = { keptCount: kept.curves.length, keptIds: kept.curves.map(c => c.id), notice: kept.adminNotice, ackedNotice: acked.adminNotice, windowStill: kept.window && kept.window.mode };
+      out.state2.admin.pick = safe(() => { const r = fcPickCurveFromOnePoint(wetAt(117, 9.5), 9.5, FC_STATE2_FAMILY_ID); return r && (r.fit ? [r.maxDry, r.optMoist] : r.reason); });
+      _fcFamilyRaw = [];
+      out.state2.legacy = ['s2-119.0', 's2-108.0', 's2-132.0', 's2-140.0'].map(id => [id, fcNormalizeCurveNo(id, FC_STATE2_FAMILY_ID)]);
+    } finally { _fcFamilyRaw = savedRaw; }
   }
 
   // 6. Proctor / one-point / Family of Curves (js/modules/proctor.js). Pure functions only.
