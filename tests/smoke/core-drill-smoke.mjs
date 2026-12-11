@@ -80,8 +80,9 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
       const rail = visibleRail();
       switchView('fieldcontrol'); const afterFc = act();
       switchView('home'); const afterHome = act();
+      switchView('projects'); const afterProjects = act();
       switchView('coredrill'); const afterCore = act();
-      res[role] = { landed, rail, afterFc, afterHome, afterCore, coreTile: !document.getElementById('home-app-core').hidden,
+      res[role] = { landed, rail, afterFc, afterHome, afterProjects, afterCore, coreTile: !document.getElementById('home-app-core').hidden,
         search: !document.querySelector('.btn-cmd-search')?.hidden };
     }
     // section admin: follows the hub restrictions
@@ -167,7 +168,7 @@ const R = roles.error ? null : roles;
 if (R && !session.error && !look.error) {
 check(R.core.landed === 'coredrill-view', 'core role landed on ' + R.core.landed);
 check(JSON.stringify(R.core.rail) === JSON.stringify(['coredrill']), 'core role rail: ' + R.core.rail.join(','));
-check(R.core.afterFc === 'coredrill-view' && R.core.afterHome === 'coredrill-view', 'core role can leave Core Drill: ' + R.core.afterFc + ' / ' + R.core.afterHome);
+check(R.core.afterFc === 'coredrill-view' && R.core.afterHome === 'coredrill-view' && R.core.afterProjects === 'coredrill-view', 'core role can leave Core Drill: ' + R.core.afterFc + ' / ' + R.core.afterHome + ' / ' + R.core.afterProjects);
 check(R.core.search === false, 'core role still sees global search');
 ['field', 'admin'].forEach(r => {
   check(R[r].rail.includes('coredrill'), r + ' role cannot reach Core Drill from the rail');
