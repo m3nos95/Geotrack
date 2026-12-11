@@ -35,7 +35,8 @@ const VIEWS = [
   ['hotmix', 'hotmix-view'], ['scan', 'scan-view'], ['maptrak', 'maptrak-view'],
 ];
 const KEYS = ['.btn-primary', '.btn-ghost', '.btn', '.card-title', 'label', 'input[type="text"]', 'select', '.lab-mode-tab.active', '.lab-mode-tab:not(.active)',
-  '.home-app-name', '.home-app-sub', 'table th', 'h1, h2, h3', 'p', '.text-xs, .text-sm', '.hub-empty, .mix-empty'];
+  '.home-app-name', '.home-app-sub', 'table th', 'h1, h2, h3', 'p', '.text-xs, .text-sm', '.hub-empty, .mix-empty',
+  '.lt-title', '.lt-kicker', '.hub-action-btn', '.hub-greet', '.concrete-guide-toggle', '.sl-queue-title', '.sl-filter-btn.active', '.stat-card .s-lbl', '.setup-collapse-title'];
 const SOURCE = ['#appsources-view', '#appsources-view .btn-primary', '#appsources-view .btn', '#appsources-view input', '#appsources-view select',
   '#appsources-view .card', '#appsources-view div', '#src-cell-modal', '#src-add-stockpile-modal', '#src-mat-modal'];
 const STYLE_OF = `const sig = q => { const e = document.querySelector(q); if (!e) return q + ':none'; const c = getComputedStyle(e);
