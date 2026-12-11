@@ -11176,7 +11176,7 @@ function renderTrainingEvals(lab, root) {
   const active = split.roster;
   const selected = state.trainingSelectedUsers || [];
   const step = state.trainingStep || 1;
-  const sub = state.trainingSubTab === 'methods' ? 'methods' : 'people';
+  const sub = state.trainingSubTab === 'methods' ? 'methods' : state.trainingSubTab === 'checklists' ? 'checklists' : 'people';
   const methodsReady = state.methodsColumns === true;
   const sqlBanner = methodsReady ? '' : `
     <div class="r18-roster-note">
@@ -11190,7 +11190,18 @@ function renderTrainingEvals(lab, root) {
     <div class="border-b border-line mb-6 flex gap-1 flex-wrap">
       <button class="px-4 py-2 text-sm font-medium border-b-2 ${sub === 'people' ? 'tab-active' : 'border-transparent ink-2'}" onclick="r18_setTrainingSubTab('people')">People</button>
       <button class="px-4 py-2 text-sm font-medium border-b-2 ${sub === 'methods' ? 'tab-active' : 'border-transparent ink-2'}" onclick="r18_setTrainingSubTab('methods')">Accredited methods</button>
+      <button class="px-4 py-2 text-sm font-medium border-b-2 ${sub === 'checklists' ? 'tab-active' : 'border-transparent ink-2'}" onclick="r18_setTrainingSubTab('checklists')">Checklists</button>
     </div>`;
+
+  if (sub === 'checklists') {
+    root.innerHTML = `
+      <h1 class="r18-page-title mb-2">Training & Evaluations</h1>
+      <p class="r18-roster-intro">Check off each step on the iPad while the tech runs the test. Signing locks the record and it becomes the supporting document. No paper scan needed.</p>
+      ${tabs}
+      <div id="r18cl-mount"></div>`;
+    if (window.R18ChecklistUI) window.R18ChecklistUI.renderTab(document.getElementById('r18cl-mount'));
+    return;
+  }
 
   if (sub === 'methods') {
     const all = (state.methods || []).slice().sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0) || String(a.code || '').localeCompare(String(b.code || '')));
@@ -11303,8 +11314,8 @@ window.r18_toggleTrainingUser = (userId) => {
 };
 
 window.r18_setTrainingSubTab = (tab) => {
-  state.trainingSubTab = tab === 'methods' ? 'methods' : 'people';
-  if (tab !== 'methods') state.trainingStep = 1;
+  state.trainingSubTab = tab === 'methods' || tab === 'checklists' ? tab : 'people';
+  if (tab === 'people') state.trainingStep = 1;
   renderView();
 };
 window.r18_openMethodCatalog = () => {
@@ -11531,6 +11542,7 @@ window.r18_deleteUser = async (id) => {
 window.r18_openTrainingsModal = async (userId) => {
   const user = state.users.find(u => u.id === userId);
   const trainings = (await repo.query('trainings', 'userId', userId)).sort((a, b) => new Date(b.completedDate || 0) - new Date(a.completedDate || 0));
+  if (window.R18ChecklistUI) { try { await window.R18ChecklistUI.load(); } catch (e) {} }
   const methods = catalogMethods();
   const rows = personMethodRows(user);
   const methodOptions = methods.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.designation || m.code)}</option>`).join('');
@@ -11559,7 +11571,9 @@ window.r18_openTrainingsModal = async (userId) => {
             <div class="text-sm font-medium ink">${escapeHtml(t.testMethod || 'Method')} · ${escapeHtml(kind)}</div>
             <div class="text-xs ink-2 mt-0.5">Completed ${fmtDateShort(t.completedDate)}${t.certifiedBy ? ' · by ' + escapeHtml(t.certifiedBy) : ''}${t.expiresDate ? ' · expires ' + fmtDateShort(t.expiresDate) : ''}${t.result ? ' · ' + escapeHtml(t.result) : ''}</div>
           </div>
-          <div class="flex items-center gap-2">${expBadge}<button class="btn btn-danger text-xs" onclick="r18_deleteTraining('${t.id}', '${userId}')">Del</button></div>
+          <div class="flex items-center gap-2">${expBadge}${t.evaluationId
+            ? `<button class="btn btn-view text-xs" onclick="r18cl_openEval('${t.evaluationId}')">Checklist</button>`
+            : `<button class="btn btn-danger text-xs" onclick="r18_deleteTraining('${t.id}', '${userId}')">Del</button>`}</div>
         </div>`;
     }).join('')}` : '';
   showModal(`
@@ -11573,6 +11587,7 @@ window.r18_openTrainingsModal = async (userId) => {
       </div>
       ${matrix}
       ${records}
+      ${window.R18ChecklistUI ? window.R18ChecklistUI.trainingsBlock(userId) : ''}
       <div class="rule-thin mb-4 mt-4"></div>
       <div class="text-sm font-semibold ink mb-2">Add training or evaluation</div>
       <div class="grid grid-cols-2 gap-3">
