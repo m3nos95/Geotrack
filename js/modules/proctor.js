@@ -622,7 +622,8 @@ function fcShowOnePointMiss(context, familyId, pick) {
   }
   const info = document.getElementById('fcCurvePointInfo');
   if (info) {
-    info.style.color = 'var(--red2)';
+    info.classList.add('is-fail');
+    info.style.color = '';
     info.textContent = msg;
   }
   return msg;
@@ -815,13 +816,15 @@ function fcRenderCurveChart(opts) {
     const fits = pick && pick.fit !== false;
     marker = `<circle cx="${xScale(point.moist)}" cy="${yScale(point.wet)}" r="6" fill="${fits ? '#2563eb' : '#dc2626'}" stroke="#fff" stroke-width="2"/>`;
     if (pointInfo) {
-      pointInfo.style.color = fits ? 'var(--accent2)' : 'var(--red2)';
+      pointInfo.classList.toggle('is-fail', !fits);
+      pointInfo.style.color = '';
       pointInfo.textContent = fits
         ? `One-point: ${point.wet.toFixed(1)} pcf wet @ ${point.moist.toFixed(1)}% — curve ${pick.curveNo}`
         : fcMissMessage(famId, pick);
     }
   } else if (pointInfo) {
-    pointInfo.style.color = 'var(--accent2)';
+    pointInfo.classList.remove('is-fail');
+    pointInfo.style.color = '';
     pointInfo.textContent = '';
   }
 
@@ -1549,7 +1552,12 @@ function fcProctorNew() {
   }
   fcProctorRenderGrid([], { moldVolume: fcProctorDefaultMoldVolume('AASHTO T 99 Method C') });
   const st = document.getElementById('pr_status_lbl');
-  if (st) { st.textContent = 'Draft'; st.style.color = 'var(--muted)'; }
+  if (st) {
+    st.textContent = 'Draft';
+    st.classList.add('fc-badge', 'draft');
+    st.classList.remove('fc-chip-pass', 'complete');
+    st.style.color = '';
+  }
   fcProctorRecalc();
   fcRenderProctorList();
 }
@@ -1619,8 +1627,13 @@ function fcProctorLoad(id) {
   });
   const st = document.getElementById('pr_status_lbl');
   if (st) {
-    st.textContent = p.status === 'complete' ? 'Complete' : 'Draft';
-    st.style.color = p.status === 'complete' ? 'var(--green2)' : 'var(--muted)';
+    const complete = p.status === 'complete';
+    st.textContent = complete ? 'Complete' : 'Draft';
+    st.classList.add('fc-badge');
+    st.classList.toggle('fc-chip-pass', complete);
+    st.classList.toggle('complete', complete);
+    st.classList.toggle('draft', !complete);
+    st.style.color = '';
   }
   const result = fcProctorRecalc();
   // Overlay legacy computed values when no raw weights exist

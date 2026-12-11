@@ -613,13 +613,13 @@ function updateFCSessionBanner() {
     const items = [];
     if (intent === 'core') {
       const coreCount = (activeFC_sessionCores || []).length;
-      items.push(`<span title="Cores logged" style="font-family:var(--mono);font-size:9px;padding:2px 7px;border-radius:10px;background:${coreCount?'rgba(168,85,247,0.15)':'rgba(255,255,255,0.05)'};color:${coreCount?'#c084fc':'var(--muted)'};border:1px solid ${coreCount?'rgba(168,85,247,0.35)':'var(--border)'};">${coreCount} CORE${coreCount===1?'':'S'}</span>`);
+      items.push(`<span class="fc-session-chip${coreCount ? ' is-on' : ''}" title="Cores logged">${coreCount} CORE${coreCount===1?'':'S'}</span>`);
     } else {
       if (intent !== 'lab') {
-        items.push(`<span title="LB-68 compaction" style="font-family:var(--sans);font-size:13px;padding:4px 10px;border-radius:10px;background:${hasDensity?'rgba(46,204,120,0.15)':'rgba(255,255,255,0.05)'};color:${hasDensity?'var(--green2)':'var(--muted)'};border:1px solid ${hasDensity?'rgba(46,204,120,0.3)':'var(--border)'};">${hasDensity?'✓':' '} LB-68</span>`);
-        items.push(`<span title="Nuclear shot" style="font-family:var(--sans);font-size:13px;padding:4px 10px;border-radius:10px;background:${hasNuke?'rgba(46,204,120,0.15)':'rgba(255,255,255,0.05)'};color:${hasNuke?'var(--green2)':'var(--muted)'};border:1px solid ${hasNuke?'rgba(46,204,120,0.3)':'var(--border)'};">${hasNuke?'✓':' '} NUCLEAR</span>`);
+        items.push(`<span class="fc-session-chip${hasDensity ? ' is-on' : ''}" title="LB-68 compaction">${hasDensity?'✓':' '} LB-68</span>`);
+        items.push(`<span class="fc-session-chip${hasNuke ? ' is-on' : ''}" title="Nuclear shot">${hasNuke?'✓':' '} NUCLEAR</span>`);
       }
-      items.push(`<span title="Lab bag" style="font-family:var(--sans);font-size:13px;padding:4px 10px;border-radius:10px;background:${hasSample?'rgba(46,204,120,0.15)':'rgba(255,255,255,0.05)'};color:${hasSample?'var(--green2)':'var(--muted)'};border:1px solid ${hasSample?'rgba(46,204,120,0.3)':'var(--border)'};">${hasSample?'✓':' '} BAG</span>`);
+      items.push(`<span class="fc-session-chip${hasSample ? ' is-on' : ''}" title="Lab bag">${hasSample?'✓':' '} BAG</span>`);
     }
     chk.innerHTML = items.join('');
   }
@@ -751,11 +751,8 @@ function fcSetIntent(intent, fromRestore = false) {
     const btn = document.getElementById('fc_intent_' + k);
     if (!btn) return;
     const active = !!intent && k === intent;
-    btn.style.borderColor  = active ? 'var(--accent2)' : 'var(--border)';
-    btn.style.background   = active ? 'rgba(196,124,42,0.15)' : 'var(--panel)';
-    btn.style.boxShadow    = active ? '0 0 0 1px rgba(196,124,42,0.4)' : 'none';
-    const icon = btn.querySelector('div:first-child');
-    if (icon) icon.style.opacity = active ? '1' : '0.6';
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
   if (!fromRestore) {
     const hint = document.getElementById('fc_intent_last_hint');
@@ -1539,11 +1536,8 @@ function fcClearFieldEventIntentUi() {
   ['density', 'lab', 'both'].forEach(k => {
     const btn = document.getElementById('fc_intent_' + k);
     if (!btn) return;
-    btn.style.borderColor = 'var(--border)';
-    btn.style.background = 'var(--panel)';
-    btn.style.boxShadow = 'none';
-    const icon = btn.querySelector('div:first-child');
-    if (icon) icon.style.opacity = '0.6';
+    btn.classList.remove('is-active');
+    btn.setAttribute('aria-pressed', 'false');
   });
   const hint = document.getElementById('fc_intent_last_hint');
   if (hint) hint.style.display = 'none';
