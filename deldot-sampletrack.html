@@ -12905,7 +12905,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.28-lttheme2';
+const APP_BUILD = '2026.12.29-lttheme3';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -17333,7 +17333,7 @@ function showPmLetterPanel(data) {
   if (!overlay) {
     overlay = document.createElement('div');
     overlay.id = 'pmLetterOverlay';
-    overlay.className = 'edit-overlay';
+    overlay.className = 'edit-overlay lt-theme';
     overlay.innerHTML = '<div class="edit-panel" style="max-width:900px;width:100%;height:min(92vh,960px);display:flex;flex-direction:column;">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;">' +
       '<h2 id="pmLetterTitle" style="margin:0;">Source letter</h2>' +
@@ -21990,7 +21990,7 @@ function showPlannedModule(name) {
   let overlay = document.getElementById('plannedModuleOverlay');
   if (!overlay) {
     overlay = document.createElement('div');
-    overlay.className = 'edit-overlay';
+    overlay.className = 'edit-overlay lt-theme';
     overlay.id = 'plannedModuleOverlay';
     overlay.innerHTML = `
       <div class="edit-panel" style="max-width:620px;">
@@ -36914,8 +36914,8 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.28-lttheme2"></script>
-<script src="js/modules/field-control.js?v=2026.12.28-lttheme2"></script>
+<script src="js/modules/proctor.js?v=2026.12.29-lttheme3"></script>
+<script src="js/modules/field-control.js?v=2026.12.29-lttheme3"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -42775,7 +42775,7 @@ function openR18() {
 
 
   <!-- ── MAP OVERLAY ── -->
-  <div id="mapOverlay">
+  <div id="mapOverlay" class="lt-theme">
     <div class="map-overlay-header">
       <div>
         <h3 id="mapOverlayTitle">Project Map</h3>
@@ -42847,11 +42847,11 @@ function openR18() {
 
 
 <script src="js/r18-methods.js?v=20261209c"></script>
-<script src="js/r18-scope.js?v=2026.12.28-lttheme2"></script>
-<script src="js/r18-checklists.js?v=2026.12.28-lttheme2"></script>
+<script src="js/r18-scope.js?v=2026.12.29-lttheme3"></script>
+<script src="js/r18-checklists.js?v=2026.12.29-lttheme3"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.28-lttheme2"></script>
-<script src="js/modules/r18-checklists-ui.js?v=2026.12.28-lttheme2"></script>
+<script src="js/modules/r18-app.js?v=2026.12.29-lttheme3"></script>
+<script src="js/modules/r18-checklists-ui.js?v=2026.12.29-lttheme3"></script>
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -42862,7 +42862,7 @@ function openR18() {
 <button type="button" id="guideVoiceFab" class="guide-voice-fab" onclick="guideVoiceToggle()" aria-label="Speak value into field">🎤 Speak</button>
 
 <!-- Concrete Guided Mode coach (optional — off by default) -->
-<div id="concreteGuideDock" role="region" aria-label="Concrete guided mode" aria-live="polite">
+<div id="concreteGuideDock" class="lt-theme" role="region" aria-label="Concrete guided mode" aria-live="polite">
   <div class="cg-dock-top">
     <div class="cg-dock-badge" id="cgStepBadge">Step 1 of 1</div>
     <div class="cg-dock-copy">
@@ -42882,7 +42882,7 @@ function openR18() {
 </div>
 
 <!-- Field Control Guided Mode coach (optional — off by default) -->
-<div id="fieldGuideDock" role="region" aria-label="Field Control guided mode" aria-live="polite">
+<div id="fieldGuideDock" class="lt-theme" role="region" aria-label="Field Control guided mode" aria-live="polite">
   <div class="cg-dock-top">
     <div class="cg-dock-badge" id="fgStepBadge">Step 1 of 1</div>
     <div class="cg-dock-copy">
@@ -42901,7 +42901,7 @@ function openR18() {
   </div>
 </div>
 
-<div id="tourOverlay" aria-hidden="true">
+<div id="tourOverlay" class="lt-theme" aria-hidden="true">
   <svg id="tourMaskSvg" class="tour-mask-svg" aria-hidden="true">
     <defs>
       <mask id="tourSpotMask">
@@ -42913,7 +42913,7 @@ function openR18() {
   </svg>
   <div id="tourBackdrop"></div>
   <div id="tourSpotlight" class="hidden"></div>
-  <div id="tourCard" class="centered" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+  <div id="tourCard" class="centered lt-theme" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
     <div class="tour-step-badge" id="tourStepBadge">1 / 1</div>
     <div class="tour-title" id="tourTitle"></div>
     <div class="tour-body" id="tourBody"></div>
@@ -46639,9 +46639,9 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.28-lttheme2">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.28-lttheme2">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.28-lttheme2">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.29-lttheme3">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.29-lttheme3">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.29-lttheme3">
 
 <script id="motion-js">
 (function () {

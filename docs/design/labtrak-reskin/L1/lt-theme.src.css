@@ -295,6 +295,91 @@ $S :is(.user-select-wrap, .pin-wrap, .setup-card) {
 }
 $S .user-select-title { color: var(--lt-gold); font-size: 12px; }
 
+/* ── L3. Tables, remaining chrome, banners. Colours and type only. ── */
+$S :is(.sample-table, .r18-inv-table, .r18-method-table, .r18-cal-table, .r18-qm-table) th {
+  position: sticky; top: 0; z-index: 1;
+  background: var(--lt-panel-2);
+  color: var(--lt-muted);
+  font-family: var(--lt-font-mono) !important;
+  font-size: 12px !important;
+  font-weight: 500;
+  letter-spacing: .8px;
+  text-transform: uppercase;
+}
+$S :is(.sample-table, .r18-inv-table, .r18-method-table, .r18-cal-table, .r18-qm-table) td {
+  height: 48px;
+  color: var(--lt-text);
+  border-color: var(--lt-border);
+  font-variant-numeric: tabular-nums;
+}
+$S :is(.sample-table, .r18-inv-table, .r18-method-table, .r18-cal-table, .r18-qm-table) tbody tr:nth-child(even) td { background: rgba(255,255,255,.025); }
+$S :is(.sample-table, .r18-inv-table, .r18-method-table, .r18-cal-table, .r18-qm-table) :is(tr.selected, tr.sel, tr.active) td { background: rgba(255,141,42,.12); }
+$S :is(.badge.pass, .is-pass, .badge-complete, .badge-approved, .badge-synced, .badge-active) {
+  background: var(--lt-pass-bg);
+  color: var(--lt-pass) !important;
+  border-radius: var(--lt-r-pill);
+  font-size: 12px;
+}
+$S :is(.badge.fail, .is-fail, .badge-danger) {
+  background: var(--lt-fail-bg);
+  color: var(--lt-fail) !important;
+  border-radius: var(--lt-r-pill);
+  font-size: 12px;
+}
+
+/* Guide docks, tour card, map header. The map canvas is not restyled. */
+$S:is(#concreteGuideDock, #fieldGuideDock, #tourCard) {
+  background: var(--lt-surface);
+  border: 1px solid var(--lt-border);
+  color: var(--lt-text);
+  border-radius: var(--lt-r-lg);
+}
+$S :is(.cg-btn.primary, .tour-btn.primary),
+$S :is(.cg-btn.primary, .tour-btn.primary):hover {
+  background: var(--lt-accent-2);
+  border-color: var(--lt-accent-2);
+  color: var(--lt-on-accent);
+  filter: none;
+}
+$S .map-overlay-header { background: var(--lt-bg); border-bottom: 1px solid var(--lt-border); color: var(--lt-text); }
+$S .map-overlay-header h3 { font-family: var(--lt-font-display); color: var(--lt-text); }
+$S .mapboxgl-popup-content { background: var(--lt-panel); color: var(--lt-text); font-size: 13px; border-radius: var(--lt-r); }
+
+/* Command palette, sample hub, and the phone module sheet. */
+$S .sample-hub-kicker, $S .mobile-more-title { color: var(--lt-gold); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+$S .sample-hub-title { font-family: var(--lt-font-display); color: var(--lt-text); }
+$S .sample-hub-rows button { color: var(--lt-text); min-height: 48px; font-size: 15px; }
+$S #cmdResults, $S #cmdEmpty { color: var(--lt-text); font-size: 14px; }
+
+/* Runtime overlays. Their ids are not in the static gate: the markup test
+   only sees elements that exist in the HTML, and a stub would be reused
+   by getElementById and skip the real setup. */
+html:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) #plannedModuleOverlay.lt-theme,
+html:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) #pmLetterOverlay.lt-theme { background: rgba(2,10,22,.9); }
+html:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) #plannedModuleOverlay.lt-theme .edit-panel,
+html:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) #pmLetterOverlay.lt-theme .edit-panel {
+  background: var(--lt-surface); color: var(--lt-text); border: 1px solid var(--lt-border); border-radius: var(--lt-r-lg);
+}
+html:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) #plannedModuleOverlay.lt-theme .btn-primary,
+html:not([data-skin="retro"]):not([data-theme="paper"]):not([data-theme="sun"]) #pmLetterOverlay.lt-theme .btn-primary {
+  background: var(--lt-accent-2); color: var(--lt-on-accent); border-color: var(--lt-accent-2);
+}
+
+/* Shared banners, only while a LabTrak or Field Control view is active. */
+$GATE_SHELL #offlineBanner,
+$GATE_SHELL #labtrakSourceBanner {
+  background: var(--lt-surface);
+  border: 1px solid var(--lt-border);
+  color: var(--lt-text);
+  font-size: 13px;
+  border-radius: var(--lt-r-pill);
+}
+$GATE_SHELL #offlineBanner .offline-dot { background: var(--lt-accent-2); width: 10px; height: 10px; }
+$GATE_SHELL #labtrakSourceBanner::before {
+  content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--lt-fail); flex: 0 0 10px;
+}
+$GATE_SHELL #offlineSyncBtn { font-size: 13px; color: var(--lt-on-accent); background: var(--lt-accent-2); border-color: var(--lt-accent-2); }
+
 /* ── 11. Print stays black on white ────────────────────────────────── */
 @media print {
   .lt-theme, .lt-theme * {
@@ -307,7 +392,7 @@ $S .user-select-title { color: var(--lt-gold); font-size: 12px; }
     box-shadow: none !important; text-shadow: none !important; color-scheme: light;
   }
   .lt-theme { background: #fff !important; color: #000 !important; }
-  .lt-theme :is(.card, .edit-panel, .lab-mode-tabs, .home-app, table, th, td, .lt-banner, .hub-panel, .hub-kpi-card, .stat-card, .dash-cal-wrap, .hub-action-btn, .concrete-stat, .setup-collapse) { background: #fff !important; color: #000 !important; border-color: #999 !important; }
+  .lt-theme :is(.card, .edit-panel, .lab-mode-tabs, .home-app, table, th, td, .lt-banner, .hub-panel, .hub-kpi-card, .stat-card, .dash-cal-wrap, .hub-action-btn, .concrete-stat, .setup-collapse, #tourCard, #concreteGuideDock, #fieldGuideDock, .map-overlay-header, .mapboxgl-popup-content) { background: #fff !important; color: #000 !important; border-color: #999 !important; }
   .lt-theme.edit-overlay { background: #fff !important; }
   .lt-theme :is(.lab-mode-tab.active, .btn-primary, .btn-success, .report-toolbar button) { background: #fff !important; color: #000 !important; border-color: #999 !important; box-shadow: none !important; }
 }
