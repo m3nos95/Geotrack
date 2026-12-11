@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LabTrak · Family of Curves — redesign mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* LabTrak tokens, copied from deldot-sampletrack.html :root */
+:root{
+  --bg:#041428; --surface:#071e3a; --panel:#0b2748; --border:#1e4a78;
+  --accent:#f77706; --accent2:#ff8d2a; --gold:#ffb15a; --on-accent:#fff;
+  --green:#1a6644; --green2:#2ecc78; --red:#8b2020; --red2:#e05555;
+  --blue:#2560a8; --blue2:#4a90e2; --text:#eef3f8; --muted:#8ea0b5;
+  --mono:'DM Mono',ui-monospace,monospace; --sans:'Inter','DM Sans',system-ui,sans-serif; --display:'Roboto Condensed',sans-serif;
+  --radius:10px; --radius-sm:6px; --radius-lg:14px; --shadow:0 4px 24px rgba(0,0,0,.45); --shadow-sm:0 2px 8px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;overflow:hidden;-webkit-tap-highlight-color:transparent;
+  background-image:radial-gradient(1200px 500px at 15% -10%,rgba(37,96,168,.18),transparent 60%),radial-gradient(900px 500px at 100% 110%,rgba(247,119,6,.07),transparent 60%)}
+.app{height:100vh;display:grid;grid-template-rows:auto 1fr;padding:12px 16px 14px;gap:12px}
+/* top bar */
+.top{display:flex;align-items:center;gap:14px;min-height:46px}
+.brand{font-family:var(--display);font-weight:700;letter-spacing:2px;color:var(--accent2);font-size:20px}
+.brand small{font-family:var(--mono);font-weight:400;font-size:10px;letter-spacing:1px;color:var(--muted);margin-left:8px}
+.crumb{font-family:var(--display);font-size:20px;font-weight:600;letter-spacing:.3px}
+.crumb span{color:var(--muted);font-weight:400;margin:0 8px}
+.badge{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(255,177,90,.55);background:rgba(255,177,90,.1);color:var(--gold);
+  font-family:var(--mono);font-size:11px;letter-spacing:.5px;padding:5px 11px;border-radius:99px;white-space:nowrap}
+.badge i{width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px var(--gold)}
+.sp{flex:1}
+.chips{display:flex;gap:8px}
+.chip-btn{font-family:var(--mono);font-size:12px;letter-spacing:.4px;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:99px;padding:9px 15px;cursor:pointer;min-height:40px;transition:.15s}
+.chip-btn:hover{border-color:var(--accent2)} .chip-btn.on{background:rgba(247,119,6,.16);border-color:var(--accent2);color:var(--gold)}
+/* layout */
+.main{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:14px;min-height:0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);min-height:0}
+.chartcard{display:flex;flex-direction:column;padding:12px 12px 10px}
+.toolbar{display:flex;align-items:center;gap:10px;padding:2px 4px 10px}
+.toolbar h2{font-family:var(--display);font-size:16px;font-weight:600;letter-spacing:.4px}
+.toolbar .hint{font-size:12px;color:var(--muted)}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--border);border-radius:99px;padding:3px}
+.toolbar h2,.seg button,.tog{white-space:nowrap}
+.seg button{font-family:var(--sans);font-size:12px;font-weight:600;color:var(--muted);background:none;border:0;border-radius:99px;padding:8px 14px;cursor:pointer;min-height:34px}
+.seg button.on{background:var(--accent);color:var(--on-accent)}
+.tog{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--muted);background:var(--panel);border:1px solid var(--border);border-radius:99px;padding:0 13px;min-height:40px;cursor:pointer;user-select:none}
+.tog .sw{width:30px;height:18px;border-radius:99px;background:#16365c;position:relative;transition:.15s}
+.tog .sw:after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#8ea0b5;transition:.15s}
+.tog.on{color:var(--text);border-color:var(--accent2)} .tog.on .sw{background:var(--accent)} .tog.on .sw:after{left:14px;background:#fff}
+.plot{position:relative;flex:1;min-height:0;border-radius:12px;overflow:hidden;background:linear-gradient(180deg,#0a2444,#061b34);border:1px solid #17406c}
+#chart{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
+.legend{display:flex;gap:18px;flex-wrap:wrap;align-items:center;padding:9px 6px 0;font-size:11.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{display:inline-block;width:22px;height:0;border-top:2px solid}
+.empty-hint{position:absolute;left:34%;top:44%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+.empty-hint .ring{width:64px;height:64px;border-radius:50%;border:2px dashed rgba(255,177,90,.6);margin:0 auto 12px;display:grid;place-items:center;color:var(--gold);font-size:26px}
+.empty-hint b{font-family:var(--display);font-size:20px;display:block;letter-spacing:.3px}
+.empty-hint span{font-size:12.5px;color:var(--muted)}
+/* right column */
+.side{display:grid;grid-template-rows:1fr auto;gap:14px;min-height:0}
+.res{padding:14px 16px 14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;position:relative;overflow:hidden}
+.res .eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted)}
+.res-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.curvelabel{font-family:var(--display);font-size:22px;font-weight:600;line-height:1.1;margin-top:3px}
+.curvelabel small{display:block;font-family:var(--sans);font-size:12px;font-weight:400;color:var(--muted);margin-top:3px;letter-spacing:0}
+.big2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:11px 13px 10px}
+.stat .v{font-family:var(--display);font-weight:700;font-size:46px;line-height:1;letter-spacing:-.5px;margin-top:6px;font-variant-numeric:tabular-nums}
+.stat .v u{text-decoration:none;font-size:16px;font-weight:600;color:var(--muted);margin-left:4px;letter-spacing:0}
+.stat.s .v{color:var(--gold)} .stat.t .v{color:var(--blue2)}
+.hero{border-radius:var(--radius);padding:13px 15px 14px;border:1px solid var(--border);background:linear-gradient(135deg,rgba(11,39,72,1),rgba(7,30,58,1))}
+.hero .row{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+.hero .v{font-family:var(--display);font-weight:700;font-size:68px;line-height:.95;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.hero .v u{text-decoration:none;font-size:26px;color:var(--muted);margin-left:3px;font-weight:600}
+.pill{font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:1.5px;padding:7px 16px;border-radius:99px;border:1.5px solid;white-space:nowrap}
+.pill.pass{color:var(--green2);border-color:var(--green2);background:rgba(46,204,120,.12)}
+.pill.fail{color:var(--red2);border-color:var(--red2);background:rgba(224,85,85,.12)}
+.pill.na{color:var(--muted);border-color:var(--border)}
+.meter{position:relative;height:8px;border-radius:99px;background:#102f55;margin-top:13px}
+.meter b{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,var(--blue),var(--blue2))}
+.meter.pass b{background:linear-gradient(90deg,#1a6644,var(--green2))} .meter.fail b{background:linear-gradient(90deg,#8b2020,var(--red2))}
+.meter em{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--text);border-radius:2px;opacity:.9}
+.meterlbl{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:6px}
+.small2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mini{border:1px solid var(--border);border-radius:var(--radius);padding:9px 12px;background:rgba(11,39,72,.55)}
+.mini .v{font-family:var(--display);font-weight:600;font-size:28px;line-height:1.05;margin-top:3px;font-variant-numeric:tabular-nums}
+.mini .v u{text-decoration:none;font-size:13px;color:var(--muted);margin-left:3px}
+.paper{font-family:var(--mono);font-size:10.5px;color:var(--muted);border-top:1px dashed #1e4a78;padding-top:8px;line-height:1.5}
+.paper:empty{display:none}
+.paper b{color:var(--text);font-weight:500}
+.res.state-out .mini:last-child .v{color:var(--text)!important}
+.res.state-empty .stat .v,.res.state-empty .hero .v,.res.state-empty .mini .v,.res.state-out .stat .v,.res.state-out .hero .v,.res.state-out .mini .v{color:#3a5578}
+.alert{border:1px solid rgba(224,85,85,.6);background:rgba(224,85,85,.1);border-radius:var(--radius);padding:12px 14px;display:none;gap:11px}
+.alert .ic{flex:0 0 28px;height:28px;border-radius:50%;background:var(--red2);color:#1a0505;font-weight:800;display:grid;place-items:center;font-family:var(--display);font-size:18px}
+.alert b{font-family:var(--display);font-size:20px;letter-spacing:.3px;color:#ffb3b3;display:block}
+.alert span{font-size:12.5px;color:#f2c4c4;line-height:1.4;display:block;margin-top:2px}
+.res.state-out .alert{display:flex}
+.res.state-empty .alert{display:none}
+/* inputs */
+.inputs{padding:12px 14px 14px}
+.inputs h3{font-family:var(--mono);font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);font-weight:500;margin-bottom:9px;display:flex;justify-content:space-between}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px 10px}
+.fld label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:500}
+.fld .inp{display:flex;align-items:center;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-sm);height:44px;padding:0 11px;transition:.15s}
+.fld .inp:focus-within{border-color:var(--accent2);box-shadow:0 0 0 3px rgba(247,119,6,.15)}
+.fld input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font-family:var(--mono);font-size:17px;font-weight:500;width:100%}
+.fld .u{font-family:var(--mono);font-size:11px;color:var(--muted);margin-left:6px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="brand">DelDOT <span style="color:var(--text)">LabTrak</span><small>FIELD CONTROL</small></div>
+    <div class="crumb"><span>›</span>Family of Curves<span>·</span>One-point</div>
+    <div class="badge"><i></i>State #2 (provisional)</div>
+    <div class="sp"></div>
+    <div class="chips" id="examples">
+      <button class="chip-btn" data-ex="77">#77</button>
+      <button class="chip-btn" data-ex="45">#45</button>
+      <button class="chip-btn" data-ex="out">Outside chart</button>
+      <button class="chip-btn" data-ex="empty">Clear</button>
+    </div>
+  </div>
+  <div class="main">
+    <section class="card chartcard">
+      <div class="toolbar">
+        <h2>State #2 · 27 curves</h2>
+                <div class="sp"></div>
+        <div class="seg" id="mode"><button data-m="interp" class="on">Interpolate</button><button data-m="nearest">Nearest curve</button></div>
+        <div class="tog" id="zoomT" role="switch" aria-checked="false"><span class="sw"></span>Zoom to point</div>
+        <div class="tog on" id="zavT" role="switch" aria-checked="true"><span class="sw"></span>ZAV</div>
+      </div>
+      <div class="plot" id="plot">
+        <svg id="chart" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="empty-hint" id="emptyHint" style="display:none"><div class="ring">⊕</div><b>Place the one-point</b><span>Tap the chart, or type the readings below</span></div>
+      </div>
+      <div class="legend">
+        <span><i style="border-color:#ffb15a"></i>Peak line (optimum)</span>
+        <span><i style="border-color:rgba(142,160,181,.8);border-top-style:dashed"></i>Zero air voids · Gs 2.70</span>
+        <span><i style="border-color:rgba(127,166,214,.55)"></i>Family curves</span>
+        <span><i style="border-color:#ff8d2a;border-top-width:3px"></i>Picked curve</span>
+        <span style="margin-left:auto;font-family:var(--mono);font-size:10.5px">Tap or drag on the chart to move the point</span>
+      </div>
+    </section>
+    <aside class="side">
+      <section class="card res state-empty" id="res">
+        <div class="res-top">
+          <div><div class="eyebrow">Matched curve</div><div class="curvelabel" id="curveLbl">—<small id="curveSub">No one-point yet</small></div></div>
+          <div class="badge" style="padding:4px 9px;font-size:10px"><i></i>PROVISIONAL</div>
+        </div>
+        <div class="alert" id="alert"><div class="ic">!</div><div><b>Outside chart</b><span id="alertMsg"></span></div></div>
+        <div class="big2">
+          <div class="stat s"><div class="eyebrow">Max density · S</div><div class="v"><span id="vS">—</span><u>pcf</u></div></div>
+          <div class="stat t"><div class="eyebrow">Optimum · T</div><div class="v"><span id="vT">—</span><u>%</u></div></div>
+        </div>
+        <div class="hero" id="hero">
+          <div class="eyebrow">% Compaction · gauge ÷ S</div>
+          <div class="row"><div class="v"><span id="vC">—</span><u>%</u></div><div class="pill na" id="pill">NO TEST</div></div>
+          <div class="meter" id="meter"><b id="meterB" style="width:0"></b><em id="meterReq"></em></div>
+          <div class="meterlbl"><span>85</span><span id="reqLbl">95 required</span><span>105</span></div>
+        </div>
+        <div class="small2">
+          <div class="mini"><div class="eyebrow">% of optimum</div><div class="v"><span id="vW">—</span><u>%</u></div></div>
+          <div class="mini"><div class="eyebrow">One-point</div><div class="v" style="font-size:22px;padding-top:4px"><span id="vP">—</span></div></div>
+        </div>
+        <div class="paper" id="paper"></div>
+      </section>
+      <section class="card inputs">
+        <h3><span>Readings</span><span id="srcLbl"></span></h3>
+        <div class="fields">
+          <div class="fld"><label>One-point dry density</label><div class="inp"><input id="inDd" inputmode="decimal" autocomplete="off"><span class="u">pcf</span></div></div>
+          <div class="fld"><label>One-point moisture</label><div class="inp"><input id="inW" inputmode="decimal" autocomplete="off"><span class="u">%</span></div></div>
+          <div class="fld"><label>Gauge dry density (C)</label><div class="inp"><input id="inG" inputmode="decimal" autocomplete="off"><span class="u">pcf</span></div></div>
+          <div class="fld"><label>Field moisture (K)</label><div class="inp"><input id="inK" inputmode="decimal" autocomplete="off"><span class="u">%</span></div></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+<script>
+const FAMILY = {"id":"state-2","name":"State #2 (provisional)","provisional":true,"window":{"mode":"chart","moistureMin":4,"moistureMax":15,"densityMin":108,"densityMax":132},"model":{"slope":1.27,"boundary":"T = 44.741 - 0.275377*S (equivalently 11.696 - 2.754*u, u=(S-120)/10)"},"curves":[{"id":"s2-108.00","builtin":true,"no":null,"label":"S 108.00 / T 15.0","maxDry":108,"optMoist":15,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-108.92","builtin":true,"no":null,"label":"S 108.92 / T 14.8","maxDry":108.92,"optMoist":14.75,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-109.85","builtin":true,"no":null,"label":"S 109.85 / T 14.5","maxDry":109.85,"optMoist":14.49,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-110.77","builtin":true,"no":null,"label":"S 110.77 / T 14.2","maxDry":110.77,"optMoist":14.24,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-111.69","builtin":true,"no":null,"label":"S 111.69 / T 14.0","maxDry":111.69,"optMoist":13.98,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-112.62","builtin":true,"no":null,"label":"S 112.62 / T 13.7","maxDry":112.62,"optMoist":13.73,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-113.54","builtin":true,"no":null,"label":"S 113.54 / T 13.5","maxDry":113.54,"optMoist":13.48,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-114.46","builtin":true,"no":null,"label":"S 114.46 / T 13.2","maxDry":114.46,"optMoist":13.22,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-115.38","builtin":true,"no":null,"label":"S 115.38 / T 13.0","maxDry":115.38,"optMoist":12.97,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-116.31","builtin":true,"no":null,"label":"S 116.31 / T 12.7","maxDry":116.31,"optMoist":12.71,"slope":1.27,"confidence":"fitted"},{"id":"s2-117.23","builtin":true,"no":null,"label":"S 117.23 / T 12.5","maxDry":117.23,"optMoist":12.46,"slope":1.27,"confidence":"fitted"},{"id":"s2-118.15","builtin":true,"no":null,"label":"S 118.15 / T 12.2","maxDry":118.15,"optMoist":12.21,"slope":1.27,"confidence":"fitted"},{"id":"s2-119.08","builtin":true,"no":null,"label":"S 119.08 / T 11.9","maxDry":119.08,"optMoist":11.95,"slope":1.27,"confidence":"fitted"},{"id":"s2-120.00","builtin":true,"no":null,"label":"S 120.00 / T 11.7","maxDry":120,"optMoist":11.7,"slope":1.27,"confidence":"fitted"},{"id":"s2-120.92","builtin":true,"no":null,"label":"S 120.92 / T 11.4","maxDry":120.92,"optMoist":11.44,"slope":1.27,"confidence":"fitted"},{"id":"s2-121.85","builtin":true,"no":null,"label":"S 121.85 / T 11.2","maxDry":121.85,"optMoist":11.19,"slope":1.27,"confidence":"fitted"},{"id":"s2-122.77","builtin":true,"no":null,"label":"S 122.77 / T 10.9","maxDry":122.77,"optMoist":10.93,"slope":1.27,"confidence":"fitted"},{"id":"s2-123.69","builtin":true,"no":null,"label":"S 123.69 / T 10.7","maxDry":123.69,"optMoist":10.68,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-124.62","builtin":true,"no":null,"label":"S 124.62 / T 10.4","maxDry":124.62,"optMoist":10.42,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-125.54","builtin":true,"no":null,"label":"S 125.54 / T 10.2","maxDry":125.54,"optMoist":10.17,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-126.46","builtin":true,"no":null,"label":"S 126.46 / T 9.9","maxDry":126.46,"optMoist":9.92,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-127.38","builtin":true,"no":null,"label":"S 127.38 / T 9.7","maxDry":127.38,"optMoist":9.66,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-128.31","builtin":true,"no":null,"label":"S 128.31 / T 9.4","maxDry":128.31,"optMoist":9.41,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-129.23","builtin":true,"no":null,"label":"S 129.23 / T 9.2","maxDry":129.23,"optMoist":9.15,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-130.15","builtin":true,"no":null,"label":"S 130.15 / T 8.9","maxDry":130.15,"optMoist":8.9,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-131.08","builtin":true,"no":null,"label":"S 131.08 / T 8.6","maxDry":131.08,"optMoist":8.64,"slope":1.27,"confidence":"extrapolated"},{"id":"s2-132.00","builtin":true,"no":null,"label":"S 132.00 / T 8.4","maxDry":132,"optMoist":8.39,"slope":1.27,"confidence":"extrapolated"}]};
+(function(){
+'use strict';
+// ---------- model (from state2-family.json) ----------
+const M = FAMILY.model, SLOPE = M.slope;                       // 1.27 pcf per 1 %
+const BA = 44.741, BB = -0.275377;                               // boundary: T = BA + BB*S
+const CH = FAMILY.window;                                        // {moistureMin:4, moistureMax:15, densityMin:108, densityMax:132}
+const CURVES = FAMILY.curves.map(c => ({S:c.maxDry, T:c.optMoist}));
+const GS = 2.70, GW = 62.4, REQ_DEFAULT = 95;
+const zav = w => GS*GW/(1 + GS*w/100);
+const Tb = S => BA + BB*S;
+const Sb = T => (T - BA)/BB;
+const dryAt = (c, w) => c.S + SLOPE*(w - c.T);
+const solveS = (dd, w) => (dd - SLOPE*w + SLOPE*BA)/(1 - SLOPE*BB);   // exact line through the point
+// ---------- state ----------
+const st = {pt:null, gauge:null, field:null, req:REQ_DEFAULT, mode:'interp', zoom:false, zav:true, paper:null, label:''};
+const EX = {
+  '77': {dd:119.8, w:9.9, g:116.6, k:4.6, label:'#77 · 435+25 10\'LT · DMF-68C', paper:{S:121.8,T:11.2,V:95.7,W:41.1}},
+  '45': {dd:116.4, w:10.3, g:112.7, k:6.9, label:'#45 · 748+00 33\'RT · LB-68', paper:{S:118.5,T:12.1,V:95.1,W:57}},
+  'out':{dd:121.0, w:13.6, g:117.0, k:5.0, label:'Example: wet of the peak line', paper:null}
+};
+// ---------- view ----------
+const FULL = {x0:3, x1:16, y0:106, y1:134};
+let view = {...FULL}, anim = null;
+const svg = document.getElementById('chart'), plot = document.getElementById('plot');
+let W = 800, H = 600;
+const pad = {l:70, r:58, t:16, b:54};
+const px = w => pad.l + (w - view.x0)/(view.x1 - view.x0)*(W - pad.l - pad.r);
+const py = d => pad.t + (view.y1 - d)/(view.y1 - view.y0)*(H - pad.t - pad.b);
+const ix = x => view.x0 + (x - pad.l)/(W - pad.l - pad.r)*(view.x1 - view.x0);
+const iy = y => view.y1 - (y - pad.t)/(H - pad.t - pad.b)*(view.y1 - view.y0);
+const f1 = v => v.toFixed(1), f2 = v => v.toFixed(2);
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+// ---------- evaluation ----------
+function evaluate(){
+  const p = st.pt; if(!p) return {state:'empty'};
+  const {dd, w} = p;
+  const out = [];
+  if (w < CH.moistureMin || w > CH.moistureMax) out.push(`Moisture ${f1(w)} % is outside ${CH.moistureMin}–${CH.moistureMax} %.`);
+  const tb = Tb(dd);
+  if (w > tb + 1e-9 && !(w < CH.moistureMin || w > CH.moistureMax)) out.push(`Wet of the peak line (peak ${f1(tb)} %).`);
+  const lo = Math.min(...CURVES.map(c => dryAt(c, w))) - 1, hi = Math.max(...CURVES.map(c => dryAt(c, w))) + 1;
+  if (!out.length && (dd < lo || dd > hi)) out.push(`${f1(dd)} pcf is outside the curves at ${f1(w)} % (${f1(lo)}–${f1(hi)}).`);
+  if (out.length) return {state:'out', msg:out.join(' ')};
+  let S = solveS(dd, w), A=null, B=null, label;
+  const k = (S - CURVES[0].S)/((CURVES[CURVES.length-1].S - CURVES[0].S)/(CURVES.length-1));
+  const i0 = Math.max(0, Math.min(CURVES.length-2, Math.floor(k)));
+  A = CURVES[i0]; B = CURVES[i0+1];
+  if (st.mode === 'nearest') { const near = Math.abs(S-A.S) <= Math.abs(S-B.S) ? A : B; S = near.S; A = B = near; label = `Curve ${f1(near.S)}`; }
+  else label = `Curves ${f1(A.S)} – ${f1(B.S)}`;
+  const T = Tb(S);
+  const g = st.gauge, req = st.req;
+  const comp = (g > 0) ? g/S*100 : null;
+  const pctOpt = (st.field > 0) ? st.field/T*100 : null;
+  return {state:'ok', S, T, A, B, label, comp, pctOpt, pass: comp==null?null:Math.round(comp*10)/10 >= req};
+}
+// ---------- drawing ----------
+function draw(){
+  W = plot.clientWidth; H = plot.clientHeight;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const ev = evaluate(); window.__ev = ev;
+  const X0 = pad.l, X1 = W - pad.r, Y0 = pad.t, Y1 = H - pad.b;
+  let g = `<defs>
+    <clipPath id="clipPlot"><rect x="${X0}" y="${Y0}" width="${X1-X0}" height="${Y1-Y0}" rx="2"/></clipPath>
+    <linearGradient id="gValid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a90e2" stop-opacity=".16"/><stop offset="1" stop-color="#2560a8" stop-opacity=".07"/></linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="soft"><feDropShadow dx="0" dy="1.5" stdDeviation="2.5" flood-color="#000" flood-opacity=".55"/></filter>
+  </defs>`;
+  // minor + major grid
+  const xs = view.x1 - view.x0, ys = view.y1 - view.y0;
+  const xMajor = xs > 8 ? 1 : 0.5, xMinor = xMajor/ (xMajor===1?2:5);
+  const yMajor = ys > 14 ? 2 : 1, yMinor = yMajor/(yMajor===2?2:5);
+  let grid = '';
+  for (let v = Math.ceil(view.x0/xMinor)*xMinor; v <= view.x1+1e-9; v += xMinor) { const major = Math.abs(v/xMajor - Math.round(v/xMajor)) < 1e-6; grid += `<line x1="${px(v)}" y1="${Y0}" x2="${px(v)}" y2="${Y1}" stroke="rgba(142,160,181,${major?.2:.075})" stroke-width="${major?1:.8}"/>`; }
+  for (let v = Math.ceil(view.y0/yMinor)*yMinor; v <= view.y1+1e-9; v += yMinor) { const major = Math.abs(v/yMajor - Math.round(v/yMajor)) < 1e-6; grid += `<line x1="${X0}" y1="${py(v)}" x2="${X1}" y2="${py(v)}" stroke="rgba(142,160,181,${major?.2:.075})" stroke-width="${major?1:.8}"/>`; }
+  g += grid;
+  // shaded valid region (moisture >= 4, dry of peak line, density 108-132)
+  const vp = [[CH.moistureMin, CH.densityMax],[Tb(CH.densityMax), CH.densityMax],[Tb(CH.densityMin), CH.densityMin],[CH.moistureMin, CH.densityMin]];
+  const vpath = 'M ' + vp.map(([w,d]) => `${px(w).toFixed(1)},${py(d).toFixed(1)}`).join(' L ') + ' Z';
+  g += `<g clip-path="url(#clipPlot)"><path d="${vpath}" fill="url(#gValid)"/><path d="${vpath}" fill="none" stroke="rgba(74,144,226,.4)" stroke-width="1" stroke-dasharray="2 5"/></g>`;
+  // ZAV
+  if (st.zav) {
+    let d = ''; for (let w = view.x0; w <= view.x1+0.001; w += 0.1) { const v = zav(w); d += (d?' L ':'M ') + `${px(w).toFixed(1)},${py(v).toFixed(1)}`; }
+    g += `<g clip-path="url(#clipPlot)"><path d="${d}" fill="none" stroke="rgba(142,160,181,.55)" stroke-width="1.4" stroke-dasharray="6 5"/></g>`;
+    const lw = Math.min(view.x1 - 0.2, 15.9); let lv = zav(lw);
+    if (lv < view.y1 - 0.5 && lv > view.y0 + 0.5) g += `<text x="${px(lw)-4}" y="${py(lv)-8}" text-anchor="end" class="t-zav">ZAV · Gs ${GS.toFixed(2)}</text>`;
+  }
+  // curves (faded) + peak-end labels
+  const pick = ev.state === 'ok' ? [ev.A, ev.B] : [];
+  const isPick = c => pick.includes(c);
+  let cv = '', lab = '';
+  CURVES.forEach(c => {
+    const x0 = Math.max(CH.moistureMin, c.T - (c.S - CH.densityMin)/SLOPE);   // clip at 108 pcf
+    const y0 = dryAt(c, x0);
+    const hot = isPick(c);
+    const op = ev.state==='ok' ? (hot ? 1 : .3) : .42;
+    cv += `<line x1="${px(x0).toFixed(1)}" y1="${py(y0).toFixed(1)}" x2="${px(c.T).toFixed(1)}" y2="${py(c.S).toFixed(1)}" stroke="${hot?'#ffb15a':'#7fa6d6'}" stroke-width="${hot?1.8:1.25}" stroke-linecap="round" opacity="${op}"/>`;
+    const lx = px(c.T)+7, ly = py(c.S)+3.5;
+    if (lx < X1+pad.r-24 && ly > Y0-2 && ly < Y1+3 && (view.y1-view.y0) > 3) lab += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" class="t-cv${hot?' hot':''}">${c.S.toFixed(1)}</text>`;
+  });
+  g += `<g clip-path="url(#clipPlot)">${cv}</g>`;
+  // peak line
+  const pl = (() => { const a = CH.densityMin, b = CH.densityMax; return `M ${px(Tb(b)).toFixed(1)},${py(b).toFixed(1)} L ${px(Tb(a)).toFixed(1)},${py(a).toFixed(1)}`; })();
+  g += `<g clip-path="url(#clipPlot)"><path d="${pl}" stroke="#ffb15a" stroke-opacity=".28" stroke-width="7" fill="none" filter="url(#glow)"/><path d="${pl}" stroke="#ffb15a" stroke-width="2.4" fill="none" stroke-linecap="round"/></g>`;
+  g += lab;
+  // peak line label at its top end (above the curve labels)
+  { const ty = py(CH.densityMax) - 11; if (ty > Y0 + 8) g += `<text x="${px(Tb(CH.densityMax))+10}" y="${ty}" class="t-peak">PEAK LINE · OPTIMUM</text>`; }
+  // frame + axes
+  g += `<rect x="${X0}" y="${Y0}" width="${X1-X0}" height="${Y1-Y0}" fill="none" stroke="rgba(142,160,181,.45)" stroke-width="1"/>`;
+  for (let v = Math.ceil(view.x0/xMajor)*xMajor; v <= view.x1+1e-9; v += xMajor) g += `<text x="${px(v)}" y="${Y1+19}" text-anchor="middle" class="t-ax">${Number.isInteger(v)?v:v.toFixed(1)}</text>`;
+  for (let v = Math.ceil(view.y0/yMajor)*yMajor; v <= view.y1+1e-9; v += yMajor) g += `<text x="${X0-9}" y="${py(v)+4}" text-anchor="end" class="t-ax">${v}</text>`;
+  g += `<text x="${(X0+X1)/2}" y="${H-9}" text-anchor="middle" class="t-title">Moisture content, %</text>`;
+  g += `<text transform="translate(15,${(Y0+Y1)/2}) rotate(-90)" text-anchor="middle" class="t-title">Dry density, pcf</text>`;
+  // chart-edge chips
+  g += `<g class="t-edge"><text x="${px(CH.moistureMin)+6}" y="${Y0+14}">chart starts 4 %</text></g>`;
+  // one-point overlay
+  const p = st.pt;
+  if (p) {
+    const bad = ev.state === 'out';
+    const col = bad ? '#e05555' : '#4a90e2';
+    const X = px(p.w), Y = py(p.dd);
+    if (ev.state === 'ok') {
+      // interpolated line through the point (or nearest curve) up to the peak
+      const hotS = ev.S, hotT = ev.T;
+      const xa = Math.max(CH.moistureMin, hotT - (hotS - CH.densityMin)/SLOPE);
+      g += `<g clip-path="url(#clipPlot)"><line x1="${px(xa)}" y1="${py(dryAt({S:hotS,T:hotT},xa))}" x2="${px(hotT)}" y2="${py(hotS)}" stroke="#ff8d2a" stroke-width="2.6" stroke-linecap="round" filter="url(#glow)"/></g>`;
+      // dashed follow-up from point to peak (brighter)
+      g += `<line x1="${X}" y1="${Y}" x2="${px(hotT)}" y2="${py(hotS)}" stroke="#fff" stroke-width="1.8" stroke-dasharray="1 6" stroke-linecap="round"/>`;
+      // projections from peak to axes
+      g += `<line x1="${px(hotT)}" y1="${py(hotS)}" x2="${px(hotT)}" y2="${Y1}" stroke="#ffb15a" stroke-width="1.2" stroke-dasharray="2 4" opacity=".85"/>`;
+      g += `<line x1="${px(hotT)}" y1="${py(hotS)}" x2="${X0}" y2="${py(hotS)}" stroke="#ffb15a" stroke-width="1.2" stroke-dasharray="2 4" opacity=".85"/>`;
+      g += tag(px(hotT), Y1+1, f1(hotT)+'%', 'x', '#ffb15a', '#2a1a05');
+      g += tag(X0, py(hotS), f1(hotS), 'y', '#ffb15a', '#2a1a05');
+      // peak marker + readout pill
+      const rx = px(hotT), ry = py(hotS);
+      g += `<circle cx="${rx}" cy="${ry}" r="9" fill="rgba(255,177,90,.18)"/><circle cx="${rx}" cy="${ry}" r="5.5" fill="#ffb15a" stroke="#041428" stroke-width="2"/>`;
+      const txt1 = `S ${f1(hotS)}`, txt2 = `T ${f1(hotT)}%`;
+      const bw = 144, bh = 30; let by = ry - bh - 14; if (by < Y0 + 4) by = ry + 16; let bx = px(Tb(iy(by + bh/2))) - bw - 14; if (bx < X0 + 8) bx = X0 + 8;
+      g += `<g filter="url(#soft)"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="15" fill="#0b2748" stroke="#ffb15a" stroke-width="1.2"/><text x="${bx+14}" y="${by+20}" class="t-read"><tspan fill="#ffb15a">${txt1}</tspan><tspan dx="10" fill="#4a90e2">${txt2}</tspan></text></g>`;
+    }
+    // crosshair to the axes
+    g += `<line x1="${X0}" y1="${Y}" x2="${X}" y2="${Y}" stroke="${col}" stroke-opacity=".8" stroke-width="1" stroke-dasharray="3 4"/>`;
+    g += `<line x1="${X}" y1="${Y}" x2="${X}" y2="${Y1}" stroke="${col}" stroke-opacity=".8" stroke-width="1" stroke-dasharray="3 4"/>`;
+    if (!bad || (p.w >= view.x0 && p.w <= view.x1)) {
+      g += tag(X, Y1+1, f1(p.w)+'%', 'x', col, '#fff');
+      g += tag(X0, Y, f1(p.dd), 'y', col, '#fff');
+    }
+    // big dot
+    g += `<circle cx="${X}" cy="${Y}" r="17" fill="${col}" fill-opacity=".16"/><circle cx="${X}" cy="${Y}" r="9.5" fill="${col}" stroke="#fff" stroke-width="2.5" filter="url(#soft)"/>`;
+    if (bad) g += `<path d="M ${X-4},${Y-4} L ${X+4},${Y+4} M ${X+4},${Y-4} L ${X-4},${Y+4}" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`;
+    else g += `<circle cx="${X}" cy="${Y}" r="3" fill="#fff"/>`;
+  }
+  svg.innerHTML = g;
+}
+function X0pad(){ return pad.l; }
+function tag(x, y, text, axis, fill, ink){
+  const w = text.length*7.6 + 14, h = 20;
+  const bx = axis==='x' ? Math.max(X0pad()+2, x - w/2) : x + 3, by = axis==='x' ? y - h - 3 : y - h/2;
+  return `<g><rect x="${bx}" y="${by}" width="${w}" height="${h}" rx="5" fill="${fill}"/><text x="${bx+w/2}" y="${by+14}" text-anchor="middle" class="t-tag" fill="${ink}">${text}</text></g>`;
+}
+// ---------- results ----------
+const $ = id => document.getElementById(id);
+function render(){
+  const ev = evaluate(), res = $('res');
+  res.classList.remove('state-empty','state-out','state-ok'); res.classList.add('state-'+ev.state);
+  const set = (id, t) => $(id).textContent = t;
+  $('emptyHint').style.display = ev.state==='empty' ? '' : 'none';
+  if (ev.state === 'empty') {
+    ['vS','vT','vC','vW'].forEach(i => set(i,'—')); set('vP','—'); set('curveLbl','—'); $('curveLbl').innerHTML = '—<small>No one-point yet</small>';
+    set('pill','NO TEST'); $('pill').className='pill na'; $('meterB').style.width='0'; $('meter').className='meter'; $('paper').innerHTML = ''; setReq(); return;
+  }
+  set('vP', `${f1(st.pt.dd)} @ ${f1(st.pt.w)}%`);
+  if (ev.state === 'out') {
+    ['vS','vT','vC','vW'].forEach(i => set(i,'—'));
+    $('curveLbl').innerHTML = `No curve<small>Point is not on this chart</small>`; $('alertMsg').textContent = ev.msg;
+    set('pill','OUTSIDE'); $('pill').className='pill fail'; $('meterB').style.width='0'; $('meter').className='meter'; $('paper').innerHTML = `Re-check the readings, or try another family.`; setReq(); return;
+  }
+  set('vS', f1(ev.S)); set('vT', f1(ev.T));
+  $('curveLbl').innerHTML = `${esc(ev.label)}<small>${st.mode==='interp' ? 'Interpolated along the fitted lines' : 'Snapped to the nearest curve'}</small>`;
+  if (ev.comp != null) {
+    set('vC', f1(ev.comp)); const pass = ev.pass;
+    set('pill', pass ? 'PASS' : 'FAIL'); $('pill').className = 'pill ' + (pass?'pass':'fail');
+    const pos = v => Math.max(0, Math.min(100, (v-85)/20*100));
+    $('meterB').style.width = pos(ev.comp)+'%'; $('meter').className = 'meter ' + (pass?'pass':'fail');
+  } else { set('vC','—'); set('pill','NO GAUGE'); $('pill').className='pill na'; $('meterB').style.width='0'; $('meter').className='meter'; }
+  set('vW', ev.pctOpt!=null ? f1(ev.pctOpt) : '—');
+  setReq();
+  const pp = st.paper;
+  $('paper').innerHTML = pp ? `On the paper sheet · <b>S ${pp.S}</b> · <b>T ${pp.T}</b> · <b>${pp.V}%</b> compaction · <b>${pp.W}%</b> of opt.` : `Gauge ${st.gauge!=null?f1(st.gauge):'—'} pcf ÷ S ${f1(ev.S)} pcf`;
+}
+function setReq(){ const pos = (st.req-85)/20*100; $('meterReq').style.left = `calc(${pos}% - 1px)`; $('reqLbl').textContent = `${st.req} required`; }
+// ---------- input / sync ----------
+const num = s => { const v = parseFloat(String(s).replace(',','.')); return isNaN(v) ? null : v; };
+function syncInputs(){ $('inDd').value = st.pt ? f1(st.pt.dd) : ''; $('inW').value = st.pt ? f1(st.pt.w) : ''; $('inG').value = st.gauge!=null ? f1(st.gauge) : ''; $('inK').value = st.field!=null ? f1(st.field) : ''; $('srcLbl').textContent = st.label; }
+function readInputs(){ const dd = num($('inDd').value), w = num($('inW').value); st.pt = (dd && w) ? {dd, w} : null; st.gauge = num($('inG').value); st.field = num($('inK').value); st.label = ''; st.paper = null; $('srcLbl').textContent = ''; }
+['inDd','inW','inG','inK'].forEach(id => $(id).addEventListener('input', () => { readInputs(); update(); }));
+function update(){ if (st.zoom) retarget(false); render(); draw(); }
+function load(key){
+  if (key === 'empty') { st.pt = null; st.gauge = null; st.field = null; st.label=''; st.paper=null; }
+  else { const e = EX[key]; st.pt = {dd:e.dd, w:e.w}; st.gauge = e.g; st.field = e.k; st.label = e.label; st.paper = e.paper; }
+  document.querySelectorAll('#examples .chip-btn').forEach(b => b.classList.toggle('on', b.dataset.ex === key));
+  syncInputs(); retarget(true); render(); draw();
+}
+document.querySelectorAll('#examples .chip-btn').forEach(b => b.addEventListener('click', () => load(b.dataset.ex)));
+// ---------- zoom ----------
+function targetView(){
+  if (!st.zoom || !st.pt) return {...FULL};
+  const {dd, w} = st.pt; const ev = evaluate();
+  const cx = ev.state==='ok' ? (w + ev.T)/2 : w, cy = ev.state==='ok' ? (dd + ev.S)/2 : dd;
+  const hx = 2.6, hy = hx*(H - pad.t - pad.b)/(W - pad.l - pad.r)*(FULL.x1-FULL.x0)/(FULL.y1-FULL.y0)*(FULL.y1-FULL.y0)/(FULL.x1-FULL.x0);
+  const sx = hx, sy = hx*((H-pad.t-pad.b)/(W-pad.l-pad.r));  // keep ~1 % : 1 pcf*aspect
+  return {x0:cx-sx, x1:cx+sx, y0:cy-sy*1.0, y1:cy+sy*1.0};
+}
+function retarget(instant){
+  const t = targetView(); if (instant) { view = t; return; }
+  const from = {...view}, t0 = performance.now(); cancelAnimationFrame(anim);
+  const step = now => { const k = Math.min(1,(now-t0)/220), e = 1-Math.pow(1-k,3); view = {x0:from.x0+(t.x0-from.x0)*e,x1:from.x1+(t.x1-from.x1)*e,y0:from.y0+(t.y0-from.y0)*e,y1:from.y1+(t.y1-from.y1)*e}; draw(); if (k<1) anim = requestAnimationFrame(step); };
+  anim = requestAnimationFrame(step);
+}
+function toggle(id, key){ const el = $(id); el.addEventListener('click', () => { st[key] = !st[key]; el.classList.toggle('on', st[key]); el.setAttribute('aria-checked', st[key]); if (key==='zoom') { retarget(false); } else draw(); }); }
+toggle('zoomT','zoom'); toggle('zavT','zav');
+document.querySelectorAll('#mode button').forEach(b => b.addEventListener('click', () => { st.mode = b.dataset.m; document.querySelectorAll('#mode button').forEach(x => x.classList.toggle('on', x===b)); render(); draw(); }));
+// ---------- touch / mouse ----------
+let dragging = false;
+function place(e){
+  const r = svg.getBoundingClientRect(); const x = (e.clientX - r.left)*(W/r.width), y = (e.clientY - r.top)*(H/r.height);
+  const w = Math.round(ix(x)*10)/10, dd = Math.round(iy(y)*10)/10;
+  st.pt = {dd, w}; st.label = 'Tapped on chart'; st.paper = null; $('inDd').value = f1(dd); $('inW').value = f1(w); $('srcLbl').textContent = st.label;
+  document.querySelectorAll('#examples .chip-btn').forEach(b => b.classList.remove('on'));
+  render(); draw();
+}
+svg.addEventListener('pointerdown', e => { dragging = true; svg.setPointerCapture(e.pointerId); place(e); });
+svg.addEventListener('pointermove', e => { if (dragging) place(e); });
+svg.addEventListener('pointerup', e => { dragging = false; if (st.zoom) retarget(false); });
+svg.addEventListener('pointercancel', () => { dragging = false; });
+new ResizeObserver(() => { if (st.zoom) view = targetView(); draw(); }).observe(plot);
+window.mock = {load, state: st, evaluate, setView: v => { view = v; draw(); }};
+// css for svg text
+const sty = document.createElement('style');
+sty.textContent = `#chart text{font-family:var(--sans)} .t-ax{font-family:var(--mono)!important;font-size:12px;fill:#aebbd0}
+ .t-title{font-size:13px;font-weight:600;fill:#d6e0ee;letter-spacing:.3px}
+ .t-cv{font-family:var(--mono)!important;font-size:9.5px;fill:#7fa6d6;opacity:.75} .t-cv.hot{fill:#ffb15a;opacity:1;font-weight:500;font-size:10.5px}
+ .t-peak{font-family:var(--mono)!important;font-size:9.5px;letter-spacing:1.6px;fill:#ffb15a;opacity:.85}
+ .t-zav{font-family:var(--mono)!important;font-size:10.5px;fill:#9fb0c6}
+ .t-tag{font-family:var(--mono)!important;font-size:12px;font-weight:500}
+ .t-read{font-family:var(--display)!important;font-weight:700;font-size:16px;letter-spacing:.4px}
+ .t-edge text{font-family:var(--mono)!important;font-size:9.5px;fill:#6f8db0;letter-spacing:.8px;text-transform:uppercase}`;
+document.head.appendChild(sty);
+load('77');
+})();
+</script>
+</body>
+</html>
