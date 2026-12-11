@@ -155,7 +155,14 @@
       return r && r.fit ? { in: [d, m], paper: [S, T], got: [r.maxDry, r.optMoist], dS: +(r.maxDry - S).toFixed(2), blended: !!r.blended } : { in: [d, m], paper: [S, T], miss: r && r.reason };
     });
     const ok = out.state2.replay.filter(r => r.got && Math.abs(r.dS) <= 0.5).length;
-    out.state2.within05 = ok; // 14 of 15 incl. the #155 outlier row; the one miss is 116.0@9.4 (79 % of T, just outside the 80 % window)
+    out.state2.within05 = ok; // 15 of 15 after the chart window replaced the 80 % window for State #2 (116.0@9.4 is 79 % of T and is now picked)
+    out.state2.window = fcOnePointFamilies().find(f => f.id === FC_STATE2_FAMILY_ID).window;
+    // Points outside the chart must be refused with reason 'chart'; other families keep the 80 % spine rule.
+    out.state2.outsideChart = [[116.0, 3.5], [100, 10], [116, 14.5], [140, 6]].map(([d, m]) => {
+      const r = safe(() => fcPickCurveFromOnePoint(dd(d, m), m, FC_STATE2_FAMILY_ID));
+      return { in: [d, m], reason: r && r.fit ? 'picked ' + r.maxDry : r && r.reason };
+    });
+    out.state2.outsideChartMessage = fcMissMessage(FC_STATE2_FAMILY_ID, { reason: 'chart' });
   }
 
   // 6. Proctor / one-point / Family of Curves (js/modules/proctor.js). Pure functions only.
