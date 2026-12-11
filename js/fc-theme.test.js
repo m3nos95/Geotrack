@@ -93,4 +93,13 @@ const ofl = fs.readFileSync(path.join(ROOT, 'fonts', 'OFL.txt'), 'utf8');
 assert.ok(/SIL Open Font License, Version 1\.1/.test(ofl), 'OFL 1.1');
 assert.ok(/Inter Project Authors/.test(ofl) && /DM Mono Project Authors/.test(ofl) && /Roboto/.test(ofl), 'OFL names all three families');
 
+// 8. T2: intent styling is classes, and DMF-68C rows A–W keep their ids
+const fcJs = fs.readFileSync(path.join(ROOT, 'js/modules/field-control.js'), 'utf8');
+const intentFn = fcJs.slice(fcJs.indexOf('function fcSetIntent'), fcJs.indexOf('function startFC_Session'));
+assert.ok(intentFn.includes('classList.toggle'), 'fcSetIntent toggles a class');
+assert.ok(!/style\.borderColor/.test(intentFn) && !/style\.background/.test(intentFn), 'fcSetIntent does not write border/background');
+'ABCDEFGHIJKLMNOPQRSTUVW'.split('').forEach(letter => {
+  assert.ok(html.includes('id="nuc_' + letter + '"'), 'row ' + letter);
+});
+
 console.log('fc-theme: ok (' + selectors.length + ' rules)');

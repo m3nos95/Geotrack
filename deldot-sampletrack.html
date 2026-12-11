@@ -9710,9 +9710,9 @@ NOTIFY pgrst, 'reload schema';
       </div>
 
       <!-- ══ SESSION BANNER (active test indicator) ══ -->
-      <div id="fc_session_banner" data-guide="fc-session-banner" style="display:none;background:linear-gradient(135deg,rgba(196,124,42,0.13),rgba(196,124,42,0.04));border:1px solid rgba(196,124,42,0.42);border-radius:10px;padding:12px 16px;margin-bottom:16px;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <div id="fc_session_banner" class="fc-session" data-guide="fc-session-banner" style="display:none;">
         <div style="display:flex;align-items:center;gap:12px;">
-          <div style="width:9px;height:9px;border-radius:50%;background:#e09848;flex-shrink:0;animation:pulse-amber 1.5s infinite;"></div>
+          <div class="fc-session-dot" aria-hidden="true"></div>
           <div>
             <div style="font-family:var(--sans);font-size:13px;letter-spacing:0.4px;color:var(--muted);margin-bottom:2px;">ACTIVE TEST</div>
             <div style="font-family:var(--mono);font-size:20px;font-weight:700;background:var(--metal-gold);background-size:200% auto;-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:1px;filter:drop-shadow(0 0 6px rgba(232,168,74,0.4));" id="fc_session_testno">—</div>
@@ -9849,7 +9849,7 @@ NOTIFY pgrst, 'reload schema';
             <div class="fc-result-strip">
               <div><div class="lbl">MAX DRY DENSITY</div><div class="val" id="pr_max_dry">—</div></div>
               <div><div class="lbl">OPTIMUM MOISTURE</div><div class="val" id="pr_opt_moist">—</div></div>
-              <div><div class="lbl">STATUS</div><div class="val" id="pr_status_lbl" style="font-size:14px;color:var(--muted);">Draft</div></div>
+              <div><div class="lbl">STATUS</div><div class="val fc-badge draft" id="pr_status_lbl">Draft</div></div>
             </div>
             <div id="pr_bracket_warn" style="display:none;margin:10px 0 0;padding:10px 12px;border:1px solid var(--gold);border-radius:var(--radius-sm);font-family:var(--sans);font-size:13px;color:var(--gold);line-height:1.45;"></div>
             <div class="fc-foc-chart-box"><svg id="prCurveSvg" width="640" height="400" viewBox="0 0 640 400"></svg></div>
@@ -10174,7 +10174,7 @@ NOTIFY pgrst, 'reload schema';
           <div id="fc_intent_last_hint" style="display:none;"></div>
 
           <div id="fc_start_category_block">
-          <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px;">CATEGORY &amp; TEST NO.</div>
+          <div class="fc-eyebrow">Category &amp; test no.</div>
           <div class="form-grid" style="margin-bottom:16px;" data-guide="fc-header">
             <div class="form-group">
               <label>Test Category <span style="color:var(--red2);">*</span></label>
@@ -10193,7 +10193,7 @@ NOTIFY pgrst, 'reload schema';
             </div>
           </div>
 
-          <div style="font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px;">STEP 3 — TEST HEADER</div>
+          <div class="fc-eyebrow">Step 3 — test header</div>
           <div class="form-grid" style="margin-bottom:8px;" data-guide="fc-header-fields">
             <div class="form-group" style="position:relative;">
               <label>Contract No.</label>
@@ -12743,7 +12743,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.19-fctheme1';
+const APP_BUILD = '2026.12.19-fctheme2';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -29345,12 +29345,22 @@ function calcNuclear() {
   // Color V based on pass/fail (>=95%)
   const vEl = document.getElementById('nuc_V');
   if (vEl) {
+    vEl.classList.remove('is-pass', 'is-fail');
+    const chip = document.getElementById('fc_v_chip');
     if (V !== null) {
       vEl.textContent = V.toFixed(1);
-      vEl.style.color = V >= 95 ? 'var(--green2)' : 'var(--red2)';
+      const pass = V >= 95;
+      vEl.classList.toggle('is-pass', pass);
+      vEl.classList.toggle('is-fail', !pass);
+      if (chip) {
+        chip.hidden = false;
+        chip.textContent = pass ? 'PASS' : 'FAIL';
+        chip.classList.toggle('fc-chip-pass', pass);
+        chip.classList.toggle('fc-chip-fail', !pass);
+      }
     } else {
       vEl.textContent = '—';
-      vEl.style.color = 'var(--accent2)';
+      if (chip) chip.hidden = true;
     }
   }
   setCalc('nuc_W', W, 1);
@@ -29610,12 +29620,13 @@ function calcDenRow(i) {
   if (passTd && pctComp != null && isFinite(pctComp)) {
     const passes = pctComp >= compReq;
     passTd.textContent = passes ? '✓' : '✗';
-    passTd.style.color = passes ? 'var(--green2)' : 'var(--red2)';
-    passTd.style.background = passes ? 'rgba(46,125,82,0.1)' : 'rgba(168,48,48,0.1)';
+    passTd.classList.toggle('is-pass', passes);
+    passTd.classList.toggle('is-fail', !passes);
+    passTd.classList.toggle('fc-chip-pass', passes);
+    passTd.classList.toggle('fc-chip-fail', !passes);
   } else if (passTd) {
     passTd.textContent = '—';
-    passTd.style.background = '';
-    passTd.style.color = '';
+    passTd.classList.remove('is-pass', 'is-fail', 'fc-chip-pass', 'fc-chip-fail');
   }
 }
 
@@ -36308,34 +36319,34 @@ function slClearEntry() {
     </div>
   </div>
   <!-- ── DMF-68C NUCLEAR DENSITY WORKSHEET OVERLAY ── -->
-  <div class="edit-overlay fc-theme" id="nuclearOverlay" style="background:rgba(0,0,0,0.95);">
-    <div class="edit-panel" style="max-width:900px;">
+  <div class="edit-overlay fc-theme" id="nuclearOverlay">
+    <div class="edit-panel fc-nuc-panel">
+    <div class="fc-nuc-layout">
+    <div class="fc-nuc-main">
       <h2 data-r18-form="field_nuclear">DMF-68C — NUCLEAR DENSITY WORKSHEET (T-310)</h2>
-      <p style="margin-bottom:16px;">One-Point Proctor (T-272) / Nuclear Gauge (T-310) Field Calculation — linked to test <span id="nuc_testno" style="color:var(--accent2);font-weight:700;"></span></p>
-      <div id="nuc_gauge_carry" class="fc-gauge-carry" style="display:none;margin:-4px 0 12px;font-family:var(--sans);font-size:13px;color:var(--muted);"></div>
+      <p style="margin-bottom:16px">One-Point Proctor (T-272) / Nuclear Gauge (T-310) Field Calculation — linked to test <span id="nuc_testno" style="color:var(--accent2);font-weight:700"></span></p>
+      <div id="nuc_gauge_carry" class="fc-gauge-carry" style="display:none;margin:-4px 0 12px;font-family:var(--sans);font-size:13px;color:var(--muted)"></div>
 
       <!-- Header -->
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px;">
+      <div class="fc-form-grid">
         <div class="mf"><label>Contract #</label><input type="text" id="nuc_contract"></div>
         <div class="mf"><label>F.A. #</label><input type="text" id="nuc_fa"></div>
         <div class="mf"><label>Date</label><input type="date" id="nuc_date"></div>
         <div class="mf"><label>Type &amp; Use of Material</label><input type="text" id="nuc_material"></div>
-        <div class="mf" style="grid-column:span 2;"><label>Curve family</label>
+        <div class="mf" style="grid-column:span 2"><label>Curve family</label>
           <select id="nuc_curve_family" onchange="fcOnFamilySetChange('nuclear')"
-                  style="background:var(--panel);border:1px solid var(--border);color:var(--text);padding:9px 11px;border-radius:var(--radius);outline:none;font-size:13px;width:100%;">
+                 >
             <option value="deldot-historical">DelDOT Historical Family</option>
           </select>
         </div>
         <div class="mf"><label>Curve</label>
           <div class="fc-curve-picker-row">
             <select id="nuc_family" onchange="fcOnCurveSelect('nuclear')"
-                    style="background:var(--panel);border:1px solid var(--border);color:var(--text);padding:9px 11px;border-radius:var(--radius);outline:none;font-size:13px;">
+                   >
               <option value="">— Select curve —</option>
             </select>
-            <button type="button" class="fc-curve-mini-btn" onclick="openFcCurvePicker('nuclear')">Chart</button>
-            <button type="button" class="fc-curve-mini-btn" onclick="fcAutoPickFromOnePoint()">Auto</button>
           </div>
-          <div id="nuc_family_note" style="font-family:var(--sans);font-size:12px;color:var(--red2);margin-top:6px;line-height:1.4;"></div>
+          <div id="nuc_family_note" style="font-family:var(--sans);font-size:12px;color:var(--red2);margin-top:6px;line-height:1.4"></div>
         </div>
         <div class="mf"><label>Serial No. Gauge</label><input type="text" id="nuc_serial" placeholder="16363"></div>
         <div class="mf"><label>Density #</label><input type="text" id="nuc_density_no" placeholder="145"></div>
@@ -36343,227 +36354,142 @@ function slClearEntry() {
         <div class="mf"><label>Type of Test</label><input type="text" id="nuc_test_type" placeholder="F/C"></div>
         <div class="mf"><label>Standard C/M</label><input type="text" id="nuc_standard_cm"></div>
         <div class="mf"><label>Operator(s)</label><input type="text" id="nuc_operator" placeholder="Lorang"></div>
-        <div class="mf" style="grid-column:span 2;"><label>Road Name / Description</label><input type="text" id="nuc_road"></div>
+        <div class="mf" style="grid-column:span 2"><label>Road Name / Description</label><input type="text" id="nuc_road"></div>
       </div>
 
       <!-- Station / Offset / Elevation -->
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px;">
+      <div class="fc-form-grid">
         <div class="mf"><label>Station</label><input type="text" id="nuc_station" placeholder="503+20"></div>
         <div class="mf"><label>Offset</label><input type="text" id="nuc_offset" placeholder="10' RT B/L"></div>
         <div class="mf"><label>Elevation</label><input type="text" id="nuc_elevation" placeholder='13" BFG'></div>
       </div>
 
       <!-- Density Count Table -->
-      <div style="font-family:var(--mono);font-size:9px;color:var(--gold);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;border-bottom:1px solid var(--border);padding-bottom:5px;">DENSITY COUNT (3 Readings)</div>
-      <div style="overflow-x:auto;margin-bottom:12px;">
-        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+      <div class="fc-eyebrow">DENSITY COUNT (3 Readings)</div>
+      <div style="overflow-x:auto;margin-bottom:12px">
+        <table style="width:100%;border-collapse:collapse;font-size:12px">
           <thead>
-            <tr style="background:var(--panel);">
-              <th style="padding:7px 10px;border:1px solid var(--border);font-family:var(--mono);font-size:9px;color:var(--muted);width:60px;">Reading</th>
-              <th style="padding:7px 10px;border:1px solid var(--border);font-family:var(--mono);font-size:9px;color:var(--gold);">WD</th>
-              <th style="padding:7px 10px;border:1px solid var(--border);font-family:var(--mono);font-size:9px;color:var(--gold);">DD (X)</th>
-              <th style="padding:7px 10px;border:1px solid var(--border);font-family:var(--mono);font-size:9px;color:var(--muted);">M</th>
-              <th style="padding:7px 10px;border:1px solid var(--border);font-family:var(--mono);font-size:9px;color:var(--muted);">% M(Y)</th>
+            <tr style="background:var(--panel)">
+              <th style="padding:7px 10px;border:1px solid var(--border);font-family:var(--mono);color:var(--muted);width:60px">Reading</th>
+              <th style="padding:7px 10px;border:1px solid var(--border);font-family:var(--mono);color:var(--gold)">WD</th>
+              <th style="padding:7px 10px;border:1px solid var(--border);font-family:var(--mono);color:var(--gold)">DD (X)</th>
+              <th style="padding:7px 10px;border:1px solid var(--border);font-family:var(--mono);color:var(--muted)">M</th>
+              <th style="padding:7px 10px;border:1px solid var(--border);font-family:var(--mono);color:var(--muted)">% M(Y)</th>
             </tr>
           </thead>
           <tbody>
-            <tr><td style="border:1px solid var(--border);padding:4px 8px;text-align:center;color:var(--muted);font-family:var(--mono);font-size:11px;">1</td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_wd1" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_dd1" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_m1" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_pmy1" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
+            <tr><td style="border:1px solid var(--border);padding:4px 8px;text-align:center;color:var(--muted);font-family:var(--mono)">1</td>
+              <td style="border:1px solid var(--border);padding:2px"><input type="number" step="0.1" id="nuc_wd1" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none"></td>
+              <td style="border:1px solid var(--border);padding:2px"><input type="number" step="0.1" id="nuc_dd1" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none"></td>
+              <td style="border:1px solid var(--border);padding:2px"><input type="number" step="0.1" id="nuc_m1" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none"></td>
+              <td style="border:1px solid var(--border);padding:2px"><input type="number" step="0.1" id="nuc_pmy1" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none"></td>
             </tr>
-            <tr style="background:var(--panel);"><td style="border:1px solid var(--border);padding:4px 8px;text-align:center;color:var(--muted);font-family:var(--mono);font-size:11px;">2</td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_wd2" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_dd2" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_m2" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_pmy2" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
+            <tr style="background:var(--panel)"><td style="border:1px solid var(--border);padding:4px 8px;text-align:center;color:var(--muted);font-family:var(--mono)">2</td>
+              <td style="border:1px solid var(--border);padding:2px"><input type="number" step="0.1" id="nuc_wd2" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none"></td>
+              <td style="border:1px solid var(--border);padding:2px"><input type="number" step="0.1" id="nuc_dd2" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none"></td>
+              <td style="border:1px solid var(--border);padding:2px"><input type="number" step="0.1" id="nuc_m2" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none"></td>
+              <td style="border:1px solid var(--border);padding:2px"><input type="number" step="0.1" id="nuc_pmy2" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none"></td>
             </tr>
-            <tr><td style="border:1px solid var(--border);padding:4px 8px;text-align:center;color:var(--muted);font-family:var(--mono);font-size:11px;">3</td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_wd3" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_dd3" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_m3" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
-              <td style="border:1px solid var(--border);padding:2px;"><input type="number" step="0.1" id="nuc_pmy3" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none;"></td>
+            <tr><td style="border:1px solid var(--border);padding:4px 8px;text-align:center;color:var(--muted);font-family:var(--mono)">3</td>
+              <td style="border:1px solid var(--border);padding:2px"><input type="number" step="0.1" id="nuc_wd3" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none"></td>
+              <td style="border:1px solid var(--border);padding:2px"><input type="number" step="0.1" id="nuc_dd3" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none"></td>
+              <td style="border:1px solid var(--border);padding:2px"><input type="number" step="0.1" id="nuc_m3" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none"></td>
+              <td style="border:1px solid var(--border);padding:2px"><input type="number" step="0.1" id="nuc_pmy3" inputmode="decimal" oninput="calcNuclear()" style="width:100%;background:transparent;border:none;color:var(--text);font-family:var(--mono);padding:5px 8px;outline:none"></td>
             </tr>
-            <tr style="background:var(--panel);">
-              <td style="border:1px solid var(--border);padding:4px 8px;font-family:var(--mono);font-size:10px;color:var(--muted);">Total</td>
-              <td style="border:1px solid var(--border);padding:5px 8px;font-family:var(--mono);color:var(--accent2);" id="nuc_wd_tot">—</td>
-              <td style="border:1px solid var(--border);padding:5px 8px;font-family:var(--mono);color:var(--accent2);" id="nuc_dd_tot">—</td>
-              <td style="border:1px solid var(--border);padding:5px 8px;font-family:var(--mono);color:var(--accent2);" id="nuc_m_tot">—</td>
-              <td style="border:1px solid var(--border);padding:5px 8px;font-family:var(--mono);color:var(--accent2);" id="nuc_pmy_tot">—</td>
+            <tr style="background:var(--panel)">
+              <td style="border:1px solid var(--border);padding:4px 8px;font-family:var(--mono);color:var(--muted)">Total</td>
+              <td style="border:1px solid var(--border);padding:5px 8px;font-family:var(--mono);color:var(--accent2)" id="nuc_wd_tot">—</td>
+              <td style="border:1px solid var(--border);padding:5px 8px;font-family:var(--mono);color:var(--accent2)" id="nuc_dd_tot">—</td>
+              <td style="border:1px solid var(--border);padding:5px 8px;font-family:var(--mono);color:var(--accent2)" id="nuc_m_tot">—</td>
+              <td style="border:1px solid var(--border);padding:5px 8px;font-family:var(--mono);color:var(--accent2)" id="nuc_pmy_tot">—</td>
             </tr>
             <tr>
-              <td style="border:1px solid var(--border);padding:4px 8px;font-family:var(--mono);font-size:10px;color:var(--muted);">Avg</td>
-              <td style="border:1px solid var(--border);padding:5px 8px;font-family:var(--mono);font-weight:700;color:var(--text);" id="nuc_wd_avg">—</td>
-              <td style="border:1px solid var(--border);padding:5px 8px;font-family:var(--mono);font-weight:700;color:var(--text);" id="nuc_dd_avg">—</td>
-              <td style="border:1px solid var(--border);padding:5px 8px;font-family:var(--mono);font-weight:700;color:var(--text);" id="nuc_m_avg">—</td>
-              <td style="border:1px solid var(--border);padding:5px 8px;font-family:var(--mono);font-weight:700;color:var(--text);" id="nuc_pmy_avg">—</td>
+              <td style="border:1px solid var(--border);padding:4px 8px;font-family:var(--mono);color:var(--muted)">Avg</td>
+              <td style="border:1px solid var(--border);padding:5px 8px;font-family:var(--mono);font-weight:700;color:var(--text)" id="nuc_wd_avg">—</td>
+              <td style="border:1px solid var(--border);padding:5px 8px;font-family:var(--mono);font-weight:700;color:var(--text)" id="nuc_dd_avg">—</td>
+              <td style="border:1px solid var(--border);padding:5px 8px;font-family:var(--mono);font-weight:700;color:var(--text)" id="nuc_m_avg">—</td>
+              <td style="border:1px solid var(--border);padding:5px 8px;font-family:var(--mono);font-weight:700;color:var(--text)" id="nuc_pmy_avg">—</td>
             </tr>
           </tbody>
         </table>
       </div>
 
       <!-- Calculated rows A-M -->
-      <div style="font-family:var(--mono);font-size:9px;color:var(--gold);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;border-bottom:1px solid var(--border);padding-bottom:5px;">CALCULATED VALUES</div>
+      <div class="fc-eyebrow">CALCULATED VALUES</div>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
+      <div class="fc-nuc-rows">
 
         <!-- Row A -->
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">A</span>
-          <span style="font-size:11px;color:var(--muted);">Wet Dens. pcf — Average</span>
-          <span style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;" id="nuc_A">—</span>
-        </div>
+        <div class="fc-row is-calc"><span class="fc-row-key">A</span><span class="fc-row-desc">Wet Dens. pcf — Average</span><span class="fc-row-val fc-num" id="nuc_A">—</span></div>
 
         <!-- Row B -->
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">B</span>
-          <span style="font-size:11px;color:var(--muted);">Water pcf — Average M</span>
-          <span style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;" id="nuc_B">—</span>
-        </div>
+        <div class="fc-row is-calc"><span class="fc-row-key">B</span><span class="fc-row-desc">Water pcf — Average M</span><span class="fc-row-val fc-num" id="nuc_B">—</span></div>
 
         <!-- Row C -->
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:rgba(74,144,200,0.1);padding:6px 10px;border-radius:4px;border:1px solid var(--accent);">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">C</span>
-          <span style="font-size:11px;color:var(--text);font-weight:600;">Dry Density Total Material (A−B %M avg)</span>
-          <span style="font-family:var(--mono);font-size:14px;font-weight:700;color:var(--accent2);text-align:right;" id="nuc_C">—</span>
-        </div>
+        
 
         <!-- Spacer -->
-        <div></div>
 
         <!-- D, E, F -->
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">D</span>
-          <span style="font-size:11px;color:var(--muted);">Wt. of Sample + Container</span>
-          <input type="number" step="0.01" id="nuc_D" inputmode="decimal" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
-        </div>
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">E</span>
-          <span style="font-size:11px;color:var(--muted);">Wt. of Container (0 if negligible)</span>
-          <input type="number" step="0.01" id="nuc_E" inputmode="decimal" oninput="calcNuclear()" placeholder="0" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
-        </div>
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">F</span>
-          <span style="font-size:11px;color:var(--muted);">Wt. of Sample (D−E)</span>
-          <span style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;" id="nuc_F">—</span>
-        </div>
+        <div class="fc-row is-input"><span class="fc-row-key">D</span><span class="fc-row-desc">Wt. of Sample + Container</span><input class="fc-row-val fc-num" type="number" step="0.01" id="nuc_D" inputmode="decimal" oninput="calcNuclear()"></div>
+        <div class="fc-row is-input"><span class="fc-row-key">E</span><span class="fc-row-desc">Wt. of Container (0 if negligible)</span><input class="fc-row-val fc-num" type="number" step="0.01" id="nuc_E" inputmode="decimal" oninput="calcNuclear()" placeholder="0"></div>
+        <div class="fc-row is-calc"><span class="fc-row-key">F</span><span class="fc-row-desc">Wt. of Sample (D−E)</span><span class="fc-row-val fc-num" id="nuc_F">—</span></div>
 
         <!-- G, H, I -->
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">G</span>
-          <span style="font-size:11px;color:var(--muted);">Wet Wt. of +¾" Material</span>
-          <input type="number" step="0.01" id="nuc_G" inputmode="decimal" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
-        </div>
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">H</span>
-          <span style="font-size:11px;color:var(--muted);">% Moist. of +¾" (assume 1.5)</span>
-          <input type="number" step="0.1" id="nuc_H" inputmode="decimal" oninput="calcNuclear()" placeholder="1.5" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
-        </div>
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">I</span>
-          <span style="font-size:11px;color:var(--muted);">Dry Wt. of +¾" [G/(100+H)×100]</span>
-          <span style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;" id="nuc_I">—</span>
-        </div>
+        <div class="fc-row is-input"><span class="fc-row-key">G</span><span class="fc-row-desc">Wet Wt. of +¾" Material</span><input class="fc-row-val fc-num" type="number" step="0.01" id="nuc_G" inputmode="decimal" oninput="calcNuclear()"></div>
+        <div class="fc-row is-input"><span class="fc-row-key">H</span><span class="fc-row-desc">% Moist. of +¾" (assume 1.5)</span><input class="fc-row-val fc-num" type="number" step="0.1" id="nuc_H" inputmode="decimal" oninput="calcNuclear()" placeholder="1.5"></div>
+        <div class="fc-row is-calc"><span class="fc-row-key">I</span><span class="fc-row-desc">Dry Wt. of +¾" [G/(100+H)×100]</span><span class="fc-row-val fc-num" id="nuc_I">—</span></div>
 
         <!-- J, K, L, M -->
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">J</span>
-          <span style="font-size:11px;color:var(--muted);">Wet Wt. Minus ¾" Material (F−G)</span>
-          <span style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;" id="nuc_J">—</span>
-        </div>
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">K</span>
-          <span style="font-size:11px;color:var(--muted);">% Moist. of Total Material = avg %M(Y)</span>
-          <span style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;" id="nuc_K">—</span>
-        </div>
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">L</span>
-          <span style="font-size:11px;color:var(--muted);">Dry Wt. Total Minus ¾" [J/(100+K)×100]</span>
-          <span style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;" id="nuc_L">—</span>
-        </div>
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">M</span>
-          <span style="font-size:11px;color:var(--muted);">% of ¾" Material [I/(L+I)×100]</span>
-          <span style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;" id="nuc_M">—</span>
-        </div>
+        <div class="fc-row is-calc"><span class="fc-row-key">J</span><span class="fc-row-desc">Wet Wt. Minus ¾" Material (F−G)</span><span class="fc-row-val fc-num" id="nuc_J">—</span></div>
+        
+        <div class="fc-row is-calc"><span class="fc-row-key">L</span><span class="fc-row-desc">Dry Wt. Total Minus ¾" [J/(100+K)×100]</span><span class="fc-row-val fc-num" id="nuc_L">—</span></div>
+        <div class="fc-row is-calc"><span class="fc-row-key">M</span><span class="fc-row-desc">% of ¾" Material [I/(L+I)×100]</span><span class="fc-row-val fc-num" id="nuc_M">—</span></div>
       </div>
 
       <!-- One-Point Proctor Specimen -->
-      <div style="font-family:var(--mono);font-size:9px;color:var(--gold);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;border-bottom:1px solid var(--border);padding-bottom:5px;">ONE-POINT PROCTOR SPECIMEN</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">N</span>
-          <span style="font-size:11px;color:var(--muted);">Weight of Specimen and Mold</span>
-          <input type="number" step="0.01" id="nuc_N" inputmode="decimal" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
-        </div>
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">O</span>
-          <span style="font-size:11px;color:var(--muted);">Weight of Mold</span>
-          <input type="number" step="0.01" id="nuc_O" inputmode="decimal" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);outline:none;width:100%;">
-        </div>
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">P</span>
-          <span style="font-size:11px;color:var(--muted);">Wet Weight of Specimen (N−O)</span>
-          <span style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;" id="nuc_P">—</span>
-        </div>
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">Q</span>
-          <span style="font-size:11px;color:var(--muted);">Wet Density of Specimen (30×P)</span>
-          <span style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;" id="nuc_Q">—</span>
-        </div>
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">R</span>
-          <span style="font-size:11px;color:var(--muted);">Dry Density of Specimen [Q/(1+K₂/100)]</span>
-          <span style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;" id="nuc_R">—</span>
-        </div>
+      <div class="fc-eyebrow">ONE-POINT PROCTOR SPECIMEN</div>
+      <div class="fc-nuc-rows">
+        <div class="fc-row is-input"><span class="fc-row-key">N</span><span class="fc-row-desc">Weight of Specimen and Mold</span><input class="fc-row-val fc-num" type="number" step="0.01" id="nuc_N" inputmode="decimal" oninput="calcNuclear()"></div>
+        <div class="fc-row is-input"><span class="fc-row-key">O</span><span class="fc-row-desc">Weight of Mold</span><input class="fc-row-val fc-num" type="number" step="0.01" id="nuc_O" inputmode="decimal" oninput="calcNuclear()"></div>
+        <div class="fc-row is-calc"><span class="fc-row-key">P</span><span class="fc-row-desc">Wet Weight of Specimen (N−O)</span><span class="fc-row-val fc-num" id="nuc_P">—</span></div>
+        <div class="fc-row is-calc"><span class="fc-row-key">Q</span><span class="fc-row-desc">Wet Density of Specimen (30×P)</span><span class="fc-row-val fc-num" id="nuc_Q">—</span></div>
+        <div class="fc-row is-calc is-key"><span class="fc-row-key">R</span><span class="fc-row-desc">Dry Density of Specimen [Q/(1+K₂/100)]</span><span class="fc-row-val fc-num" id="nuc_R">—</span></div>
         <!-- K2 — specimen moisture (measured separately by tech) -->
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:rgba(154,124,46,0.1);padding:6px 10px;border-radius:4px;border:1px solid var(--gold);">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--gold);">K₂</span>
-          <span style="font-size:11px;color:var(--text);font-weight:600;">Specimen Moisture % (measured from moisture tin) → R &amp; LB-68 M/D Points</span>
-          <input type="number" step="0.1" id="nuc_K2" inputmode="decimal" oninput="calcNuclear()" placeholder="e.g. 10.3" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--gold);color:var(--gold);outline:none;width:100%;">
-        </div>
+        <div class="fc-row is-input"><span class="fc-row-key">K₂</span><span class="fc-row-desc">Specimen Moisture % (measured from moisture tin) → R &amp; LB-68 M/D Points</span><input class="fc-row-val fc-num" type="number" step="0.1" id="nuc_K2" inputmode="decimal" oninput="calcNuclear()" placeholder="e.g. 10.3"></div>
       </div>
 
       <!-- Curve Lookups + Final Results -->
-      <div style="font-family:var(--mono);font-size:9px;color:var(--gold);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;border-bottom:1px solid var(--border);padding-bottom:5px;">CURVE LOOKUPS &amp; FINAL RESULTS</div>
-      <p style="font-size:10px;color:var(--muted);margin:-4px 0 10px;line-height:1.5;">Select a <strong>Family of Curves</strong> above (or use <em>Chart / Auto</em>) to fill S, T, and U from the standard T-99 chart.</p>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;">
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">S</span>
-          <span style="font-size:11px;color:var(--muted);">Max Density (from curves) — pcf</span>
-          <input type="number" step="0.1" id="nuc_S" inputmode="decimal" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--gold);color:var(--gold);outline:none;width:100%;">
-        </div>
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">T</span>
-          <span style="font-size:11px;color:var(--muted);">Optimum Moisture (from curves) — %</span>
-          <input type="number" step="0.1" id="nuc_T" inputmode="decimal" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--gold);color:var(--gold);outline:none;width:100%;">
-        </div>
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:4px;">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">U</span>
-          <span style="font-size:11px;color:var(--muted);">Corrected Max Density (gravel correction) — pcf</span>
-          <input type="number" step="0.1" id="nuc_U" inputmode="decimal" oninput="calcNuclear()" style="font-family:var(--mono);font-size:13px;font-weight:700;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--gold);color:var(--gold);outline:none;width:100%;">
-        </div>
-        <div></div>
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:rgba(74,144,200,0.15);padding:8px 10px;border-radius:4px;border:1px solid var(--accent);">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">V</span>
-          <span style="font-size:12px;color:var(--text);font-weight:600;">% Compaction (C/U×100)</span>
-          <span style="font-family:var(--mono);font-size:16px;font-weight:700;color:var(--accent2);text-align:right;" id="nuc_V">—</span>
-        </div>
-        <div style="display:grid;grid-template-columns:24px 1fr 120px;align-items:center;gap:8px;background:rgba(74,144,200,0.15);padding:8px 10px;border-radius:4px;border:1px solid var(--accent);">
-          <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent2);">W</span>
-          <span style="font-size:12px;color:var(--text);font-weight:600;">% of Optimum Moisture (K/T×100)</span>
-          <span style="font-family:var(--mono);font-size:16px;font-weight:700;color:var(--accent2);text-align:right;" id="nuc_W">—</span>
-        </div>
+      <div class="fc-eyebrow">CURVE LOOKUPS &amp; FINAL RESULTS</div>
+      <p style="color:var(--muted);margin:-4px 0 10px;line-height:1.5">Select a <strong>Family of Curves</strong> above (or use <em>Chart / Auto</em>) to fill S, T, and U from the standard T-99 chart.</p>
+      <div class="fc-nuc-rows">
+        <div class="fc-row is-input"><span class="fc-row-key">S</span><span class="fc-row-desc">Max Density (from curves) — pcf</span><input class="fc-row-val fc-num" type="number" step="0.1" id="nuc_S" inputmode="decimal" oninput="calcNuclear()"></div>
+        
+        <div class="fc-row is-calc"><span class="fc-row-key">W</span><span class="fc-row-desc">% of Optimum Moisture (K/T×100)</span><span class="fc-row-val fc-num" id="nuc_W">—</span></div>
       </div>
-
+    
+    </div>
+    <aside class="fc-nuc-side">
+      <div class="fc-result"><div class="fc-eyebrow">% Compaction</div>
+        <div class="fc-result-main"><span class="fc-result-num fc-num" id="nuc_V">—</span><span class="fc-unit">%</span><span id="fc_v_chip" class="fc-chip-pass" hidden>PASS</span></div></div>
+      <div class="fc-nuc-rows">
+        <div class="fc-row is-calc is-key"><span class="fc-row-key">C</span><span class="fc-row-desc">Dry Density Total Material (A−B %M avg)</span><span class="fc-row-val fc-num" id="nuc_C">—</span></div>
+        <div class="fc-row is-calc is-key"><span class="fc-row-key">K</span><span class="fc-row-desc">% Moist. of Total Material = avg %M(Y)</span><span class="fc-row-val fc-num" id="nuc_K">—</span></div>
+        <div class="fc-row is-input"><span class="fc-row-key">T</span><span class="fc-row-desc">Optimum Moisture (from curves) — %</span><input class="fc-row-val fc-num" type="number" step="0.1" id="nuc_T" inputmode="decimal" oninput="calcNuclear()"></div>
+        <div class="fc-row is-input is-key"><span class="fc-row-key">U</span><span class="fc-row-desc">Corrected Max Density (gravel correction) — pcf</span><input class="fc-row-val fc-num" type="number" step="0.1" id="nuc_U" inputmode="decimal" oninput="calcNuclear()"></div>
+      </div>
+      <div class="fc-nuc-actions">
+        <button type="button" class="fc-curve-mini-btn" onclick="openFcCurvePicker('nuclear')">Chart</button>
+            <button type="button" class="fc-curve-mini-btn" onclick="fcAutoPickFromOnePoint()">Auto</button>
+      </div>
       <div class="btn-row fc-nuc-save-bar">
         <button class="btn btn-success" onclick="saveNuclearAndGenerate()">💾 SAVE &amp; GENERATE WORKSHEET</button>
         <button class="btn btn-ghost" onclick="document.getElementById('nuclearOverlay').classList.remove('open');scrollActiveViewTop()">CANCEL</button>
       </div>
+    </aside>
+    </div>
     </div>
   </div>
-
   <!-- ── PROJECT OVERLAY ── -->
   <div class="edit-overlay" id="projectOverlay">
     <div class="edit-panel" style="max-width:640px;">
@@ -36607,7 +36533,7 @@ function slClearEntry() {
       <p>Summary of Field Density Tests — linked to sample <span id="den_testno" style="color:var(--accent2);font-weight:700;"></span></p>
 
       <!-- Header fields -->
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;">
+      <div class="fc-form-grid">
         <div class="mf"><label>Testing Agency</label><input type="text" id="den_agency" value="DelDOT Materials &amp; Research"></div>
         <div class="mf"><label>F.A. Project</label><input type="text" id="den_fa_project"></div>
         <div class="mf"><label>Contractor</label><input type="text" id="den_contractor"></div>
@@ -36615,7 +36541,7 @@ function slClearEntry() {
         <div class="mf"><label>Type &amp; Use of Material</label><input type="text" id="den_material_type"></div>
         <div class="mf"><label>Date Tested</label><input type="date" id="den_date_tested"></div>
         <div class="mf"><label>Moisture Density Method</label>
-          <select id="den_method" style="background:var(--panel);border:1px solid var(--border);color:var(--text);padding:9px 11px;border-radius:var(--radius);outline:none;font-size:13px;">
+          <select id="den_method">
             <option value="T-99C">T-99C</option>
             <option value="T-99A">T-99A</option>
             <option value="T-180C">T-180C</option>
@@ -36624,14 +36550,14 @@ function slClearEntry() {
         </div>
         <div class="mf" style="grid-column:span 2;"><label>Curve family</label>
           <select id="den_curve_family" onchange="fcOnFamilySetChange('density')"
-                  style="background:var(--panel);border:1px solid var(--border);color:var(--text);padding:9px 11px;border-radius:var(--radius);outline:none;font-size:13px;width:100%;">
+                 >
             <option value="deldot-historical">DelDOT Historical Family</option>
           </select>
         </div>
         <div class="mf"><label>Curve</label>
           <div class="fc-curve-picker-row">
             <select id="den_family" onchange="fcOnCurveSelect('density')"
-                    style="background:var(--panel);border:1px solid var(--border);color:var(--text);padding:9px 11px;border-radius:var(--radius);outline:none;font-size:13px;">
+                   >
               <option value="">— Select curve —</option>
             </select>
             <button type="button" class="fc-curve-mini-btn" onclick="openFcCurvePicker('density')">Chart</button>
@@ -36646,7 +36572,7 @@ function slClearEntry() {
       </div>
 
       <!-- 5 Test rows -->
-      <div style="font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--gold);text-transform:uppercase;margin-bottom:8px;padding-bottom:5px;border-bottom:1px solid var(--border);">Test Data — 5 Rows</div>
+      <div class="fc-eyebrow">Test data — 5 rows</div>
       <div style="overflow-x:auto;margin-bottom:16px;">
         <table style="width:100%;border-collapse:collapse;font-size:11px;" id="denTable">
           <thead>
@@ -36715,8 +36641,8 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.19-fctheme1"></script>
-<script src="js/modules/field-control.js?v=2026.12.19-fctheme1"></script>
+<script src="js/modules/proctor.js?v=2026.12.19-fctheme2"></script>
+<script src="js/modules/field-control.js?v=2026.12.19-fctheme2"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -58310,7 +58236,7 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.19-fctheme1">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.19-fctheme2">
 
 <script id="motion-js">
 (function () {

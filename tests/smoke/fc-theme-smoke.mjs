@@ -47,9 +47,21 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
     const pt = document.querySelector('#fcProctorsSubTabs .lab-mode-tab.active'); res.subTab = pt ? Number(ratio(pt).toFixed(2)) : null;
     const nuc = document.getElementById('nuclearOverlay'); nuc.classList.add('open');
     const nl = nuc.querySelector('.mf label'); res.nucLabel = nl ? Number(ratio(nl).toFixed(2)) : null;
+    const w = document.getElementById('nuc_W'); res.nucCalc = w ? Number(ratio(w).toFixed(2)) : null;
+    const wd = document.getElementById('nuc_wd1'); res.nucEntered = wd ? Number(ratio(wd).toFixed(2)) : null;
+    const nucTiny = [...nuc.querySelectorAll('[style]')].filter(e => {
+      const m = (e.getAttribute('style') || '').match(/font-size:\\s*(\\d+(?:\\.\\d+)?)px/);
+      return m && parseFloat(m[1]) < 12;
+    }).length;
     nuc.classList.remove('open'); fcSetModuleMode('event');
+    if (typeof fcShowLabonlyState === 'function') fcShowLabonlyState(true);
+    const purpose = document.querySelector('#fc_labonly_purpose_row .fc-labonly-chip');
+    res.purpose = purpose ? Number(ratio(purpose).toFixed(2)) : null;
+    fcSetModuleMode('proctors'); fcProctorsTab('library');
+    const st = document.getElementById('pr_status_lbl');
+    res.status = st ? Number(ratio(st).toFixed(2)) : null;
     const cs = getComputedStyle(view);
-    return { ratios: res, themed: view.classList.contains('fc-theme'), visible: cs.display !== 'none',
+    return { ratios: res, nucTiny, themed: view.classList.contains('fc-theme'), visible: cs.display !== 'none',
       bg: cs.backgroundColor, accent: cs.getPropertyValue('--accent2').trim(), minFont: Math.min(...[...view.querySelectorAll('label,.card-title,.lab-mode-tab,.btn')].map(e => parseFloat(getComputedStyle(e).fontSize))) };
   })()`);
   const outsideAfter = await evaluate(`(() => { const pick = ['#lab-view .card', '#lab-view .lab-mode-tab', '#home-view', '#concrete-view .btn-primary', '#editOverlay .edit-panel'];
@@ -72,6 +84,7 @@ for (const [k, r] of Object.entries(screen.ratios)) {
   else if (r < 4.5) fails.push(`contrast ${k} ${r} < 4.5 (WCAG AA)`);
 }
 if (screen.minFont < 12) fails.push('text under 12px in Field Control: ' + screen.minFont);
+if (screen.nucTiny) fails.push('nuclear overlay inline font-size under 12px: ' + screen.nucTiny);
 outsideBefore.forEach((b, i) => { if (b !== outsideAfter[i]) fails.push('theme leaked outside Field Control: ' + b.split(':')[0]); });
 if (print.bg !== 'rgb(255, 255, 255)' || print.color !== 'rgb(0, 0, 0)') fails.push('print not black on white: ' + JSON.stringify(print));
 if (!/rgb\(255, 255, 255\)\|none/.test(print.card)) fails.push('print card not white: ' + print.card);
