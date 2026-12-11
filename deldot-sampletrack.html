@@ -11,7 +11,7 @@
 <title>DelDOT LabTrak — Materials &amp; Research Lab</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="js/lt-icons.js?v=2026.12.31-hub1"></script>
+<script src="js/lt-icons.js?v=2026.12.32-core1"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -10537,9 +10537,14 @@ NOTIFY pgrst, 'reload schema';
                       oninput="this.dataset.userTouched='1'"
                       placeholder="1 or A1">
             </div>
-            <div class="form-group">
-              <label>Contract No.</label>
-              <input type="text" id="fc_cd_contract" class="form-input" placeholder="T201109502" autocomplete="off" oninput="fcRefreshCoreSessionNo()">
+            <div class="form-group" style="position:relative;">
+              <label>Contract No. <span style="color:var(--red2);">*</span></label>
+              <input type="text" id="fc_cd_contract" class="form-input" placeholder="T201109502" autocomplete="off"
+                oninput="fcRefreshCoreSessionNo(); fcProjectSearch(this.value, 'fcCoreProjectDropdown')"
+                onblur="setTimeout(()=>{const d=document.getElementById('fcCoreProjectDropdown'); if(d) d.style.display='none';},200); fcCoreAttachContract(this.value)">
+              <div id="fcCoreProjectDropdown" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:999;
+                background:var(--panel);border:1px solid var(--border);border-radius:0 0 var(--radius) var(--radius);
+                max-height:220px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,0.5);"></div>
             </div>
             <div class="form-group">
               <label>Road / Location</label>
@@ -10595,6 +10600,10 @@ NOTIFY pgrst, 'reload schema';
               <div class="form-group">
                 <label>Core # <span style="color:var(--red2);">*</span></label>
                 <input type="text" id="fc_core_no" class="form-input" placeholder="1 or A1" autocomplete="off" oninput="this.dataset.userTouched='1'">
+              </div>
+              <div class="form-group">
+                <label>Contract No. <span style="color:var(--red2);">*</span></label>
+                <input type="text" id="fc_core_contract" class="form-input" placeholder="T201109502" autocomplete="off">
               </div>
               <div class="form-group">
                 <label>Station</label>
@@ -12838,7 +12847,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.31-hub1';
+const APP_BUILD = '2026.12.32-core1';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -18378,7 +18387,8 @@ function fcProjectSearch(query, dropdownId) {
 
   if (!matches.length) { dropdown.style.display = 'none'; return; }
 
-  const target = dropdownId === 'fcStartProjectDropdown' ? 'start' : 'lab';
+  const target = dropdownId === 'fcStartProjectDropdown' ? 'start'
+    : dropdownId === 'fcCoreProjectDropdown' ? 'core' : 'lab';
   dropdown.innerHTML = matches.map(p => `
     <div onclick="fcSelectProject('${String(p.contract || '').replace(/'/g, "\\'")}', '${target}')"
       style="padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--border);transition:background 0.1s;"
@@ -18393,7 +18403,9 @@ function fcProjectSearch(query, dropdownId) {
 }
 
 function fcSelectProject(contract, target) {
-  const proj = (allProjects || []).find(p => p.contract === contract);
+  const proj = (typeof fcFindProjectByContract === 'function'
+    ? fcFindProjectByContract(contract)
+    : (allProjects || []).find(p => p.contract === contract));
   if (!proj) return;
   if (target === 'start') {
     const inp = document.getElementById('fc_s_contract');
@@ -18402,6 +18414,14 @@ function fcSelectProject(contract, target) {
     if (dropdown) dropdown.style.display = 'none';
     autoFillFromProject(proj.contract);
     if (typeof fcCaptureJobFromStartForm === 'function') fcCaptureJobFromStartForm();
+    return;
+  }
+  if (target === 'core') {
+    const inp = document.getElementById('fc_cd_contract');
+    const dropdown = document.getElementById('fcCoreProjectDropdown');
+    if (inp) inp.value = proj.contract;
+    if (dropdown) dropdown.style.display = 'none';
+    if (typeof fcApplyCoreProject === 'function') fcApplyCoreProject(proj);
     return;
   }
   const inp = document.getElementById('f_project_search');
@@ -22080,7 +22100,8 @@ const HELP_FIELD_REGISTRY = {
   fc_s_date: { title: 'Field date', body: 'Date of field testing. Defaults to today; change for back-entered work.' },
   fc_cd_category: { title: 'Core test category', body: 'FY soil or CY aggregate category for pavement core logging (separate from density intents).' },
   fc_cd_coreno: { title: 'Core number', body: 'Pavement core ID for this drill location (e.g. 1, A1). Distinct from the global field test number.' },
-  fc_cd_contract: { title: 'Core contract', body: 'Contract under which the core was drilled. Used for core track list and map pins.' },
+  fc_cd_contract: { title: 'Core contract', body: 'DelDOT contract for this core session (e.g. T201109502). Required. Matches a LabTrak project by contract text and fills the road. Used on save, the core track list, and map pins.' },
+  fc_core_contract: { title: 'Core contract (this core)', body: 'Contract stored on this core. Copied from the session header; change it only if this core belongs to a different contract.' },
   fc_cd_location: { title: 'Core location', body: 'Where the core was taken — station, structure, or description.' },
   fc_cd_material: { title: 'Core material', body: 'Layer or mix type (e.g. AC surface, base, subgrade).' },
   fc_cd_tech: { title: 'Core technician', body: 'Technician who logged the core.' },
@@ -22213,7 +22234,7 @@ const CONTEXT_HELP_VIEWS = {
       'fc_s_category', 'fc_s_testno', 'fc_s_contract', 'fc_s_location', 'fc_s_material', 'fc_s_tech', 'fc_s_road', 'fc_s_date',
       'fc_cd_category', 'fc_cd_coreno', 'fc_cd_contract', 'fc_cd_location', 'fc_cd_material', 'fc_cd_tech', 'fc_cd_road', 'fc_cd_date',
       'fc_core_filter_contract', 'fc_core_filter_date', 'fc_resume_testno',
-      'fc_core_no', 'fc_core_station', 'fc_core_lane', 'fc_core_layer', 'fc_core_thickness', 'fc_core_depth', 'fc_core_gps', 'fc_core_remarks'
+      'fc_core_no', 'fc_core_contract', 'fc_core_station', 'fc_core_lane', 'fc_core_layer', 'fc_core_thickness', 'fc_core_depth', 'fc_core_gps', 'fc_core_remarks'
     ]
   },
   scan: {
@@ -22310,11 +22331,11 @@ const CONTEXT_HELP_VIEWS = {
   },
   coredrill: {
     title: 'Core drill',
-    intro: 'Log pavement cores: number, location, thickness, and photos. Core Drill is its own module, separate from Field Control.',
+    intro: 'Log pavement cores: number, contract, location, thickness, and photos. Core Drill is its own module, separate from Field Control.',
     sections: [
-      { id: 'fc_core_start_card', title: 'Start a core session', body: 'Enter the core number and header, then start the session. Open sessions can be resumed from the list above.' }
+      { id: 'fc_core_start_card', title: 'Start a core session', body: 'Enter the core number, contract, and header, then start the session. Open sessions can be resumed from the list above.' }
     ],
-    fieldOrder: ['fc_cd_coreno', 'fc_cd_contract', 'fc_cd_location', 'fc_cd_material', 'fc_cd_tech', 'fc_cd_road', 'fc_cd_date', 'fc_core_station', 'fc_core_thickness']
+    fieldOrder: ['fc_cd_coreno', 'fc_cd_contract', 'fc_cd_location', 'fc_cd_material', 'fc_cd_tech', 'fc_cd_road', 'fc_cd_date', 'fc_core_contract', 'fc_core_station', 'fc_core_thickness']
   },
   labhub: {
     title: 'Soil Lab Hub',
@@ -36772,9 +36793,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.31-hub1"></script>
-<script src="js/modules/field-control.js?v=2026.12.31-hub1"></script>
-<script src="js/modules/home-hub.js?v=2026.12.31-hub1"></script>
+<script src="js/modules/proctor.js?v=2026.12.32-core1"></script>
+<script src="js/modules/field-control.js?v=2026.12.32-core1"></script>
+<script src="js/modules/home-hub.js?v=2026.12.32-core1"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -42706,11 +42727,11 @@ function openR18() {
 
 
 <script src="js/r18-methods.js?v=20261209c"></script>
-<script src="js/r18-scope.js?v=2026.12.31-hub1"></script>
-<script src="js/r18-checklists.js?v=2026.12.31-hub1"></script>
+<script src="js/r18-scope.js?v=2026.12.32-core1"></script>
+<script src="js/r18-checklists.js?v=2026.12.32-core1"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.31-hub1"></script>
-<script src="js/modules/r18-checklists-ui.js?v=2026.12.31-hub1"></script>
+<script src="js/modules/r18-app.js?v=2026.12.32-core1"></script>
+<script src="js/modules/r18-checklists-ui.js?v=2026.12.32-core1"></script>
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -46488,9 +46509,9 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.31-hub1">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.31-hub1">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.31-hub1">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.32-core1">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.32-core1">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.32-core1">
 
 <script id="motion-js">
 (function () {

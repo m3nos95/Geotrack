@@ -40,4 +40,56 @@ assert.ok(!/DROP TABLE|DELETE FROM|TRUNCATE|ALTER TABLE public\.(samples|project
 // the client uses the helper only for a core-only login
 assert.ok(/coreOnlyUser\(\)[\s\S]{0,400}st_last_test_no/.test(src), 'getLastTestNumber uses st_last_test_no for core-only users');
 
+// Contract number is required on Core Drill entry + save; attach is by contract text.
+assert.ok(/id="fc_cd_contract"/.test(html) && /Contract No\.[\s\S]{0,180}id="fc_cd_contract"/.test(html),
+  'start form has a contract field');
+assert.ok(/id="fc_core_contract"/.test(html) && html.includes('fcCoreProjectDropdown'),
+  'log form has contract; start form has a project picker');
+assert.ok(/if \(!typedContract\) \{ showToast\('Contract number is required'/.test(src),
+  'startFC_CoreSession requires a contract');
+assert.ok(/if \(!contract\) \{ showToast\('Contract number is required'/.test(src),
+  'fcSaveCore requires a contract');
+assert.ok(!/core[\s\S]{0,80}\|\| ['"]Reference['"]/.test(src) && !src.includes("s.contract || 'Reference'"),
+  'does not default contract to Reference');
+
+function extractFn(srcText, sig) {
+  const i = srcText.indexOf(sig);
+  assert.ok(i >= 0, 'missing ' + sig);
+  const b = srcText.indexOf('{', i);
+  let depth = 0;
+  for (let j = b; j < srcText.length; j++) {
+    if (srcText[j] === '{') depth++;
+    else if (srcText[j] === '}') {
+      depth--;
+      if (depth === 0) return srcText.slice(i, j + 1);
+    }
+  }
+  throw new Error('unclosed ' + sig);
+}
+
+const keyFn = extractFn(src, 'function fcContractKey(value)');
+const eqFn = extractFn(src, 'function fcContractsEqual(a, b)');
+const findFn = extractFn(src, 'function fcFindProjectByContract(contract, projects)');
+const box = new Function(
+  keyFn + '\n' + eqFn + '\n' + findFn + '\n' +
+  'return { fcContractKey, fcContractsEqual, fcFindProjectByContract };'
+)();
+
+assert.strictEqual(box.fcContractKey('  T201109502 '), 't201109502');
+assert.strictEqual(box.fcContractKey(null), '');
+assert.ok(box.fcContractsEqual(' T201109502', 't201109502'));
+assert.ok(!box.fcContractsEqual('', 'Reference'));
+assert.ok(!box.fcContractsEqual(null, 'Reference'));
+
+const projects = [
+  { id: 'p-ref', contract: 'Reference', road: 'Reference' },
+  { id: 'p-t', contract: 'T201109502', road: 'SR-1' },
+];
+assert.strictEqual(box.fcFindProjectByContract('  t201109502 ', projects).id, 'p-t');
+assert.strictEqual(box.fcFindProjectByContract('', projects), null);
+assert.strictEqual(box.fcFindProjectByContract(null, projects), null);
+assert.strictEqual(box.fcFindProjectByContract('missing', projects), null);
+assert.strictEqual(box.fcFindProjectByContract('Reference', projects).id, 'p-ref',
+  'a typed Reference contract still matches that project; empty does not default to it');
+
 console.log('core-drill-module.test.js: ok');

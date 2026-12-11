@@ -52,7 +52,7 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
   const structure = await evaluate(`(() => {
     const cd = document.getElementById('coredrill-view');
     const fc = document.getElementById('fieldcontrol-view');
-    const coreIds = ['fc_core_state','fc_core_start_card','fcsub-core','fc_cd_coreno','fc_cd_contract','fc_core_no','fc_core_thickness',
+    const coreIds = ['fc_core_state','fc_core_start_card','fcsub-core','fc_cd_coreno','fc_cd_contract','fcCoreProjectDropdown','fc_core_no','fc_core_contract','fc_core_thickness',
       'fc_core_layer','fc_core_gps','fc_core_photo_btn','fc_core_session_list','fc_core_track_list','fc_core_filter_contract'];
     const hub = document.getElementById('fieldhub-view');
     return {
@@ -99,6 +99,14 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
     currentUser = { id: 'u-core', name: 'Core Tester', role: 'core' };
     applyRoleUI('core');
     const out = { startShown: vis('fc_core_start_card'), logHidden: !vis('fcsub-core'), status: document.getElementById('cd_status_sync').textContent };
+    const toasts = [];
+    const prevToast = typeof showToast === 'function' ? showToast : null;
+    showToast = (msg) => { toasts.push(String(msg || '')); };
+    document.getElementById('fc_cd_contract').value = '';
+    await startFC_CoreSession();
+    out.needContract = toasts.slice();
+    out.stillStart = vis('fc_core_start_card');
+    if (prevToast) showToast = prevToast;
     fcActivateSession({ intent: 'core', category: 'soil', table: 'field_tests', coreNo: '4',
       primary: { id: 'ft-smoke', test_no: '61', core_no: '4', field_workflow: 'core_drill', contract: 'T201109502', status: 'open' },
       fieldTest: { id: 'ft-smoke' } });
@@ -152,7 +160,7 @@ if (process.env.UPDATE_GOLDEN || !fs.existsSync(goldenFile)) {
 // 1. own view
 check(structure.hasView && structure.themed, 'Core Drill is not its own themed view (#coredrill-view.fc-theme)');
 check(structure.dup.length === 0, 'duplicate or missing core ids: ' + structure.dup.join(','));
-check(structure.idsInCore.length === 13, 'core ids missing from #coredrill-view: ' + structure.idsInCore.length + '/13');
+check(structure.idsInCore.length === 15, 'core ids missing from #coredrill-view: ' + structure.idsInCore.length + '/15');
 // 2. Field Control has none of it
 check(structure.idsInFc.length === 0, 'core ids still inside Field Control: ' + structure.idsInFc.join(','));
 check(structure.fcCoreNodes === 0, 'Field Control still has core nodes: ' + structure.fcCoreNodes);
@@ -180,6 +188,8 @@ check(R.core.search === false, 'core role still sees global search');
 check(R.sa_core.rail.includes('coredrill') && !R.sa_field.rail.includes('coredrill'), 'section admin hub restriction does not control Core Drill: ' + JSON.stringify([R.sa_core.rail, R.sa_field.rail]));
 // 5. session
 check(session.startShown && session.logHidden, 'Core Drill start card not shown before a session');
+check(session.needContract && session.needContract.some(t => /Contract number is required/i.test(t)) && session.stillStart,
+  'start without a contract: ' + JSON.stringify({ needContract: session.needContract, stillStart: session.stillStart }));
 check(session.afterStart.view === 'coredrill-view' && session.afterStart.startHidden && session.afterStart.logShown && session.afterStart.end && session.afterStart.label === 'Core #4', 'core session did not open in Core Drill: ' + JSON.stringify(session.afterStart));
 check(!session.inFieldControl.banner && session.inFieldControl.notice && session.inFieldControl.start && !session.inFieldControl.active, 'Field Control with an open core session: ' + JSON.stringify(session.inFieldControl));
 check(session.noticeTarget === 'coredrill-view' && session.aliasTarget === 'coredrill-view', 'resume notice / fcSetModuleMode(core) alias target: ' + session.noticeTarget + ' / ' + session.aliasTarget);
