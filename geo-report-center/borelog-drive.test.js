@@ -95,6 +95,7 @@ check('BoreLog schedules a Drive overlay write and does not pull GeoTrak paging 
   assert.ok(borelog.includes('connectBorelogDrive'));
   assert.ok(borelog.includes('geo-report-center/borelog-drive.js'));
   assert.ok(borelog.includes('blDriveChip'));
+  assert.ok(borelog.includes('Does not import Drive files into this list'));
   assert.ok(borelog.includes('warmBorelogDrive'));
   assert.strictEqual(borelog.includes('fetchAllGeotrakRows'), false);
   assert.strictEqual(borelog.includes('buildGeotrakWorkingDb'), false);

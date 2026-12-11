@@ -10,7 +10,7 @@ const html = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'ut
 const sampletrack = readLabtrakSource();
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261206_borelog_source.sql'), 'utf8');
 
-assert.ok(html.includes("BORELOG_BUILD = '2026.12.11-db'"));
+assert.ok(html.includes("BORELOG_BUILD = '2026.12.11-list'"));
 assert.ok(sampletrack.includes(`BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}'`));
 assert.ok(sampletrack.includes('supabase/migrations/20261206_borelog_source.sql'));
 assert.ok(sql.includes('created_by'));
@@ -25,6 +25,11 @@ assert.ok(html.includes('buildBorelogWorkingStoreFromCloud'));
 assert.ok(html.includes('setBorelogSourceState'));
 assert.ok(html.includes('setBorelogSourceFromError'));
 assert.ok(html.includes('borelogBannerTitle'));
+assert.ok(html.includes('borelogListVsDriveCopy'));
+assert.ok(html.includes('bl-source-banner hint'));
+assert.ok(html.includes('Does not import Drive files into this list'));
+assert.ok(html.includes('does not scan the shared Drive folder'));
+assert.ok(!/listDriveGeo|downloadDriveGeo|importDriveGeo/i.test(html), 'do not invent a Drive .GEO scan');
 assert.ok(html.includes("updateBlSyncChip('pending', 'CACHE')"));
 assert.ok(html.includes("updateBlSyncChip('err', 'SIGN-IN')"));
 assert.ok(!html.includes("updateBlSyncChip('pending', 'OFFLINE')"));
@@ -70,6 +75,7 @@ vm.runInContext(
   html.slice(classStart, classEnd) +
   '\nthis.borelogUnreachableMessage = borelogUnreachableMessage;' +
   '\nthis.borelogBannerTitle = borelogBannerTitle;' +
+  '\nthis.borelogListVsDriveCopy = borelogListVsDriveCopy;' +
   '\nthis.borelogIsCacheError = borelogIsCacheError;' +
   '\nthis.borelogIsAuthError = borelogIsAuthError;' +
   '\nthis.borelogIsRlsError = borelogIsRlsError;',
@@ -189,7 +195,18 @@ vm.runInContext(html.slice(buildStart, buildEnd) + '\nthis.buildBorelogWorkingSt
   const driveLeak = classCtx.borelogUnreachableMessage(new Error('Google Drive could not be reached. Check the network, then tap DRIVE again.'));
   assert.ok(!/lab database is unreachable/i.test(driveLeak), 'Drive network wording must not become a lab UNREACHABLE banner');
 
-  console.log('borelog-source.test.js: cloud working list, leftover not shown, honest errors, 412 past timeout');
+  const copy = classCtx.borelogListVsDriveCopy();
+  assert.ok(/lab database/i.test(copy.title) && /this list/i.test(copy.title));
+  assert.ok(/does not fill this list/i.test(copy.body));
+  assert.ok(/IMPORT \.GEO/i.test(copy.body));
+  assert.ok(/Google Drive files are not this list/i.test(copy.notDrive));
+  assert.ok(/not the shared Drive folder/i.test(copy.emptyArchive));
+  assert.ok(/does not scan the shared Drive folder/i.test(copy.importSub));
+  assert.ok(/~4GB refs/i.test(copy.importSub));
+  assert.ok(/Does not import Drive files/i.test(copy.driveTitle));
+  assert.ok(!/download the 4GB|download refs/i.test(copy.body + copy.importSub));
+
+  console.log('borelog-source.test.js: cloud working list, leftover not shown, honest errors, 412 past timeout, list vs Drive');
 })().catch((err) => {
   console.error(err);
   process.exit(1);

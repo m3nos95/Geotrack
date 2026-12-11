@@ -9,12 +9,14 @@ const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 const sampletrack = readLabtrakSource();
 
-assert.ok(html.includes("BORELOG_BUILD = '2026.12.11-db'"));
+assert.ok(html.includes("BORELOG_BUILD = '2026.12.11-list'"));
 assert.ok(sampletrack.includes(`BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}'`));
 assert.ok(html.includes('from += batch.length'));
 assert.ok(!/const fallback = await makeQuery\(\)/.test(html), 'unpaginated range fallback would reintroduce the 30-row cap');
 assert.ok(html.includes('A short page is not "the last page"'));
 assert.ok(html.includes('migrateLocalArchivePacksToCloud()'));
+assert.ok(html.includes('Archive is not the shared Drive folder'));
+assert.ok(html.includes('Lab-database projects taken off the open list — not Google Drive'));
 
 const start = html.indexOf('const BORELOG_PAGE =');
 const end = html.indexOf('async function pushBorelogRows(');

@@ -97,6 +97,8 @@ nav{background:var(--surface);border-bottom:1px solid var(--border);box-shadow:0
 .bl-source-banner strong{display:block;margin-bottom:6px;color:var(--red2);font-family:var(--display);letter-spacing:.5px;}
 .bl-source-banner.loading{background:rgba(37,96,168,.18);border-color:var(--blue2);}
 .bl-source-banner.loading strong{color:var(--blue2);}
+.bl-source-banner.hint{background:rgba(37,96,168,.14);border-color:var(--blue2);}
+.bl-source-banner.hint strong{color:var(--blue2);}
 .list-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);
   padding:18px 22px;margin-bottom:10px;cursor:pointer;transition:all .15s;display:flex;justify-content:space-between;align-items:center;}
 .list-card:hover{border-color:var(--accent2);background:var(--panel);}
@@ -589,7 +591,7 @@ html.comfort-mode .hab-pulse{animation:none !important;box-shadow:none !importan
       <button type="button" class="btn-comfort-mode" id="btnComfortMode" onclick="toggleComfortMode()"
               title="Comfort mode — softer visuals for long sessions" aria-pressed="false" aria-label="Comfort mode">☾</button>
       <span id="blSyncChip" class="bl-sync-chip pending" title="Uses LabTrak Supabase settings">LOADING</span>
-      <span id="blDriveChip" class="bl-sync-chip pending" style="cursor:pointer" title="New borings with a map location go to GeoTrak. Tap to write the shared Drive overlay." onclick="connectBorelogDrive()">DRIVE</span>
+      <span id="blDriveChip" class="bl-sync-chip pending" style="cursor:pointer" title="Writes mapped borings to borelog-map.json on Drive. Does not import Drive files into this list." onclick="connectBorelogDrive()">DRIVE</span>
       <button type="button" class="btn btn-ghost btn-sm" onclick="syncBorelogNow()" id="blSyncBtn">☁ SYNC</button>
     </div>
   </nav>
@@ -598,10 +600,10 @@ html.comfort-mode .hab-pulse{animation:none !important;box-shadow:none !importan
     <!-- PROJECTS -->
     <div class="view active" id="view-projects">
       <div class="page-head">
-        <div><h2>Projects</h2><div class="ph-sub">Top-level container for borings</div></div>
+        <div><h2>Projects</h2><div class="ph-sub">Lab database — not Google Drive</div></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button class="btn btn-ghost" onclick="openGeoImport()" title="Drop several .GEO folders or zips, or one folder that holds them">⬆ IMPORT .GEO</button>
-          <button class="btn btn-ghost" id="archiveToggleBtn" onclick="toggleProjectArchive()" title="Projects kept off the open list">VIEW ARCHIVE</button>
+          <button class="btn btn-ghost" onclick="openGeoImport()" title="Drop a .GEO folder or zip. BoreLog does not scan Google Drive.">⬆ IMPORT .GEO</button>
+          <button class="btn btn-ghost" id="archiveToggleBtn" onclick="toggleProjectArchive()" title="Lab-database projects taken off the open list — not Google Drive">VIEW ARCHIVE</button>
           <button class="btn btn-ghost" onclick="syncBorelogNow()" title="Pull from LabTrak cloud and push local changes">☁ SYNC NOW</button>
           <button class="btn btn-primary" onclick="openProjectModal()">+ NEW PROJECT</button>
         </div>
@@ -1005,19 +1007,19 @@ html.comfort-mode .hab-pulse{animation:none !important;box-shadow:none !importan
 <div id="geoImportOverlay">
   <div class="geo-modal">
     <div class="gm-title">Import GeoSystem .GEO</div>
-    <div class="gm-sub">DROP SEVERAL .GEO FOLDERS OR ZIPS, OR ONE FOLDER OF THEM</div>
+    <div class="gm-sub">THIS IS HOW .GEO LOGS ENTER BORELOG — NOT A DRIVE SCAN</div>
     <div class="geo-drop" id="geoDrop">
       <input type="file" id="geoFolderInput" class="geo-file-input" multiple>
       <input type="file" id="geoDirInput" class="geo-file-input" webkitdirectory directory multiple>
       <div class="gd-icon">📂</div>
       <div class="gd-label" id="geoDropLabel">Drop .GEO folders or zips here</div>
-      <div class="gd-sub" id="geoDropSub">Several at once, or one folder that holds them. Each project is listed before it is saved.</div>
+      <div class="gd-sub" id="geoDropSub">Drop a folder or zip from disk (Drive for desktop is fine). BoreLog does not scan the shared Drive folder or the ~4GB refs pack.</div>
       <div class="geo-btns">
         <button type="button" class="btn btn-primary btn-sm" id="geoBrowseBtn">Browse files</button>
         <button type="button" class="btn btn-ghost btn-sm" id="geoFolderBtn">Choose folder</button>
       </div>
       <div class="gd-mobile" id="geoMobileHint">
-        <strong>Phone / tablet:</strong> Download the .GEO folders first, then choose the folder that holds them or multi-select the zips. A large statewide zip stays on a computer and is imported with import-geo-zips.bat.
+        <strong>Phone / tablet:</strong> Download the .GEO folders first (Drive does not fill Archive). Then choose the folder that holds them or multi-select the zips. A large statewide zip stays on a computer and is imported with import-geo-zips.bat.
       </div>
     </div>
     <div class="geo-log" id="geoLog"></div>
@@ -1046,7 +1048,7 @@ const DELDOT_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAADwCAYAA
    - Storage wrapper abstracted for future Supabase port
    ========================================================================= */
 const STORE_KEY = 'deldot_borelog_v2';
-const BORELOG_BUILD = '2026.12.11-db';
+const BORELOG_BUILD = '2026.12.11-list';
 const MAP_MIGRATE_KEY = 'deldot_borelog_gps_migrated_v2';
 const STORE_TS_KEY = 'deldot_borelog_v2_ts';
 const DE_STATE_PLANE = '+proj=lcc +lat_1=38.43333333333334 +lat_2=39.83333333333333 +lat_0=38 +lon_0=-75.41666666666666 +x_0=200000.99998984026 +y_0=0 +ellps=GRS80 +units=us-ft +no_defs';
@@ -1448,7 +1450,7 @@ function updateBlDriveChip(state, label, title) {
   if (!el) return;
   el.className = 'bl-sync-chip ' + (state || 'off');
   el.textContent = label || 'DRIVE';
-  el.title = title || 'New borings with a map location go to GeoTrak.';
+  el.title = title || borelogListVsDriveCopy().driveTitle;
 }
 
 function borelogDriveOfficeNow() {
@@ -1920,6 +1922,23 @@ function borelogBannerTitle(state, message) {
   if (/could not save a cache/i.test(msg)) return 'This device cache failed';
   if (/could not be read/i.test(msg)) return 'Lab database could not be read';
   return 'Lab database unreachable';
+}
+
+/* Lab database is the working list and VIEW ARCHIVE. Google Drive is only a
+   GeoTrak overlay (borelog-map.json after tap DRIVE) plus refs/. BoreLog does
+   not import Drive .GEO files into this list — that is IMPORT .GEO. */
+function borelogListVsDriveCopy() {
+  return {
+    title: 'Lab database is this list',
+    body: 'Open projects and Archive come from the lab database. Google Drive is GeoTrak refs plus a small overlay (tap DRIVE after a mapped boring) — it does not fill this list. Add .GEO logs with IMPORT .GEO.',
+    notDrive: 'Google Drive files are not this list.',
+    emptyOpen: 'No projects in the lab database yet. Files on Google Drive are not this list. Tap IMPORT .GEO or + NEW PROJECT.',
+    emptyArchive: 'No archived lab projects. Archive is not the shared Drive folder. Tap IMPORT .GEO to add logs, or archive an open project.',
+    archiveSub: 'Lab-database projects taken off the open list — not Google Drive',
+    openSub: 'Lab database — not Google Drive',
+    importSub: 'Drop a folder or zip from disk (Drive for desktop is fine). BoreLog does not scan the shared Drive folder or the ~4GB refs pack.',
+    driveTitle: 'Writes mapped borings to borelog-map.json on Drive. Does not import Drive files into this list. Folder needs Editor + Drive write scope.'
+  };
 }
 
 function setBorelogSourceState(state, message) {
@@ -4794,10 +4813,10 @@ function renderArchivedProjects(list){
   if(sub){
     sub.textContent = cards.length
       ? (cards.length + ' project' + (cards.length===1?'':'s') + ' · ' + totalBorings + ' boring' + (totalBorings===1?'':'s'))
-      : 'Not loaded with the open projects';
+      : borelogListVsDriveCopy().archiveSub;
   }
   if(!cards.length){
-    list.innerHTML = `<div class="empty-state"><div class="emoji">📦</div>No archived projects. Archive takes a project off the open list without deleting it.</div>`;
+    list.innerHTML = `<div class="empty-state"><div class="emoji">📦</div>${escape(borelogListVsDriveCopy().emptyArchive)}</div>`;
     return;
   }
   list.innerHTML = cards.map(card=>{
@@ -4821,7 +4840,15 @@ function renderArchivedProjects(list){
 function paintBorelogSourceBanner() {
   const banner = $('blSourceBanner');
   if (!banner) return;
+  const copy = borelogListVsDriveCopy();
   if (_borelogSourceState === 'ok') {
+    const openEmpty = !Object.keys((typeof store !== 'undefined' && store.getProjects && store.getProjects()) || {}).length;
+    if (_showingArchive || openEmpty) {
+      banner.hidden = false;
+      banner.className = 'bl-source-banner hint';
+      banner.innerHTML = '<strong>' + copy.title + '</strong>' + escape(copy.body);
+      return;
+    }
     banner.hidden = true;
     banner.textContent = '';
     banner.className = 'bl-source-banner';
@@ -4830,12 +4857,12 @@ function paintBorelogSourceBanner() {
   banner.hidden = false;
   if (_borelogSourceState === 'loading') {
     banner.className = 'bl-source-banner loading';
-    banner.innerHTML = '<strong>Loading from the lab database</strong>Projects, borings, samples, and archive come from Supabase. This device only keeps a cache.';
+    banner.innerHTML = '<strong>Loading from the lab database</strong>Projects, borings, samples, and archive come from Supabase. This device only keeps a cache. ' + escape(copy.notDrive);
     return;
   }
   banner.className = 'bl-source-banner';
   const msg = _borelogSourceError || borelogUnreachableMessage();
-  banner.innerHTML = '<strong>' + borelogBannerTitle(_borelogSourceState, msg) + '</strong>' + escape(msg);
+  banner.innerHTML = '<strong>' + borelogBannerTitle(_borelogSourceState, msg) + '</strong>' + escape(msg) + ' ' + escape(copy.notDrive);
 }
 
 function renderProjects(){
@@ -4848,8 +4875,8 @@ function renderProjects(){
     if(head) head.textContent = _showingArchive ? 'Archive' : 'Projects';
     if(sub) sub.textContent = _borelogSourceState === 'loading'
       ? 'Waiting for the lab database'
-      : 'The lab database is the only copy';
-    if(toggle) toggle.textContent = 'VIEW ARCHIVE';
+      : borelogListVsDriveCopy().openSub;
+    if(toggle) toggle.textContent = _showingArchive ? '‹ OPEN PROJECTS' : 'VIEW ARCHIVE';
     if(list) list.innerHTML = '';
     syncProjectSelectionToList();
     updateProjectSelectionBar();
@@ -4857,7 +4884,7 @@ function renderProjects(){
   }
   if(_showingArchive){
     if(head) head.textContent = 'Archive';
-    if(sub) sub.textContent = 'Not loaded with the open projects';
+    if(sub) sub.textContent = borelogListVsDriveCopy().archiveSub;
     if(toggle) toggle.textContent = '‹ OPEN PROJECTS';
     renderArchivedProjects(list);
     syncProjectSelectionToList();
@@ -4865,13 +4892,13 @@ function renderProjects(){
     return;
   }
   if(head) head.textContent = 'Projects';
-  if(sub) sub.textContent = 'Top-level container for borings';
+  if(sub) sub.textContent = borelogListVsDriveCopy().openSub;
   const archivedN = (_archiveIndex || []).length;
   if(toggle) toggle.textContent = archivedN ? `VIEW ARCHIVE (${archivedN})` : 'VIEW ARCHIVE';
   const projects = Object.values(store.getProjects()).sort((a,b)=>
     (b.created_at||'').localeCompare(a.created_at||''));
   if(!projects.length){
-    list.innerHTML = `<div class="empty-state"><div class="emoji">📁</div>No projects yet — hit "+ NEW PROJECT" to start.</div>`;
+    list.innerHTML = `<div class="empty-state"><div class="emoji">📁</div>${escape(borelogListVsDriveCopy().emptyOpen)}</div>`;
     syncProjectSelectionToList();
     updateProjectSelectionBar();
     return;
@@ -6655,7 +6682,7 @@ function openGeoImport() {
   const hint = $('geoMobileHint');
   const folderBtn = $('geoFolderBtn');
   if (lbl) lbl.textContent = 'Drop .GEO folders or zips here';
-  if (sub) sub.textContent = 'Several at once, or one folder that holds them. Each project is listed before it is saved. A statewide GEO.zip stays on disk — run import-geo-zips.bat beside it.';
+  if (sub) sub.textContent = borelogListVsDriveCopy().importSub;
   if (hint) hint.style.display = isGeoMobilePicker() ? 'block' : 'none';
   if (folderBtn) folderBtn.style.display = 'inline-block';
 }
