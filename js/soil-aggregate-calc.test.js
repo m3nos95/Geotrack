@@ -66,10 +66,14 @@ const names = [
   'function borrowCriterionHasLimits(c)',
   'function borrowSpecRequiresAtterberg(def)',
   'function evalBorrowCriterion(c, metrics)',
-  'function scoreBorrow(calc, llVal, piVal, snapshot)',
+  'function scoreBorrow(calc, llVal, piVal, snapshot, at)',
+  'function withTypeCAtterberg(specs)',
   'function calculateAggregate(sieveData, aggType, snapshot)',
   'function parseBorrowTypes(materialType)',
   'function autoConforms(materialType, borrowScoreTypes)',
+  'function borrowIncompleteWhy(letter, type)',
+  'function reportBlankIfNotTested(v)',
+  'function reportCell(v, suffix)',
 ];
 
 const prelude = [
@@ -249,8 +253,11 @@ const cSievePass = ctx.calculateSieve({
   },
 });
 const cScored = ctx.scoreBorrow(cSievePass, null, null);
-assert.ok(cScored.C.passes, 'Type C: sieve meets and blank LL/PL is NA');
-assert.ok(!cScored.C.incomplete);
+// Untested LL/PI is NA on every borrow type, Type C included: the sieves decide.
+assert.ok(cScored.C.passes && !cScored.C.incomplete, 'Type C: sieve meets and untested LL/PI is NA');
+assert.ok(cScored.C.criteria.filter(c => c.name === 'Liquid Limit' || c.name === 'Plast. Index').every(c => c.chk === 'NA'));
+const cScoredAt = ctx.scoreBorrow(cSievePass, 25, 4, null, { llValid: true, ll: 25, pi: 4, piDisplay: '4' });
+assert.ok(cScoredAt.C.passes, 'Type C: sieve meets and LL 25 / PI 4 meet');
 assert.ok(cScored.A.passes, 'Type A: sieve meets (#200 and 2.5") and blank LL/PL is NA, not incomplete');
 assert.ok(!cScored.A.incomplete);
 assert.ok(!cScored.A.fails);
@@ -267,6 +274,138 @@ const unknown = ctx.autoConforms('Common Borrow', scored);
 assert.strictEqual(unknown.conforms, 'pending');
 const fineAggMat = ctx.autoConforms('Fine aggregate', scored);
 assert.strictEqual(fineAggMat.conforms, 'pending');
+
+// ── Borrow judgment uses the TESTED type only ──────────────────
+// Sample tested as 209C: #10 only plus #40/#200, coarse sieves left blank.
+const blankCoarse = ctx.calculateSieve({
+  total_sample_wt: 1000,
+  wash_sample_wt: 500,
+  sieves: { 'no10': 75, 'no40': 200, 'no200': 380 },
+});
+const blankScored = ctx.scoreBorrow(blankCoarse, 25, 4, null, { llValid: true, ll: 25, pi: 4, piDisplay: '4' });
+// Floor from #10 (92.5% passing) already satisfies 1" 85-100: C passes, no longer incomplete.
+assert.ok(blankScored.C.passes, 'Type C passes: blank 1" has a floor of 92.5% from #10');
+assert.ok(!blankScored.C.incomplete);
+assert.ok(blankScored.A.incomplete, 'Type A still needs 2.5" (floor 92.5 < 95)');
+assert.ok(blankScored.B.fails, 'Type B fails #200');
+assert.ok(blankScored.D.passes && blankScored.F.passes);
+const cTested = ctx.autoConforms('209C', blankScored);
+assert.strictEqual(cTested.conforms, 'yes', 'tested C passes -> meets, even though A is incomplete and B fails');
+assert.deepStrictEqual(host(cTested.required), ['C']);
+// Floor can only prove a pass when it clears the minimum. 1" min 85 vs #10 passing 80 stays NT.
+const lowFloor = ctx.calculateSieve({ total_sample_wt: 1000, wash_sample_wt: 500, sieves: { 'no10': 200, 'no40': 300, 'no200': 400 } });
+const lowScored = ctx.scoreBorrow(lowFloor, 25, 4, null, { llValid: true, ll: 25, pi: 4, piDisplay: '4' });
+assert.ok(lowScored.C.incomplete && !lowScored.C.passes, 'floor 80% < 85% min: cannot prove C');
+assert.ok(lowScored.D.passes, 'D passes but must not decide a sample tested as C');
+const cNotJudged = ctx.autoConforms('209C', lowScored);
+assert.strictEqual(cNotJudged.conforms, 'pending', 'tested C incomplete -> not judged even though D/F pass');
+assert.ok(/Type C needs % Pass 1"/.test(cNotJudged.reason), cNotJudged.reason);
+// A floor above the max fails (cannot happen for max 100, but must hold for 0-max criteria)
+assert.strictEqual(ctx.evalBorrowCriterion({ name: 'x', metric: 'pass200', min: 0, max: 4 }, { pass200: null, pass200_floor: 10 }), 'FAIL');
+// Tested type fails -> does not meet, regardless of other types passing
+const failC = ctx.scoreBorrow(ctx.calculateSieve({ total_sample_wt: 1000, wash_sample_wt: 500, sieves: { '2in': 0, '1in': 0, '0.375in': 10, 'no4': 40, 'no10': 75, 'no40': 200, 'no200': 210 } }), 25, 4, null, { llValid: true, ll: 25, pi: 4, piDisplay: '4' });
+assert.ok(failC.C.fails, 'tested C with #200 over 25% fails');
+assert.strictEqual(ctx.autoConforms('209C', failC).conforms, 'no');
+assert.ok(failC.F.passes, 'F passes but cannot rescue a sample tested as C');
+// Tested type with no criteria at all -> not judged with an admin message
+const emptyC = JSON.parse(JSON.stringify(blankScored)); emptyC.C = { criteria: [], passes: false, incomplete: true, fails: false };
+const noCrit = ctx.autoConforms('209C', emptyC);
+assert.strictEqual(noCrit.conforms, 'pending');
+assert.ok(/no criteria set/.test(noCrit.reason), noCrit.reason);
+const missingKey = ctx.autoConforms('209C', { D: blankScored.D });
+assert.strictEqual(missingKey.conforms, 'pending');
+assert.ok(/no criteria set/.test(missingKey.reason));
+// Passes none of the tested types -> does not meet; two tested types need both to pass
+assert.strictEqual(ctx.autoConforms('Type B', blankScored).conforms, 'no');
+assert.strictEqual(ctx.autoConforms('Type C, B', blankScored).conforms, 'no');
+assert.strictEqual(ctx.autoConforms('Type C, D', blankScored).conforms, 'yes');
+// Nothing evaluable / not a borrow type -> not judged
+assert.strictEqual(ctx.autoConforms('Fine aggregate', blankScored).conforms, 'pending');
+assert.strictEqual(ctx.autoConforms('209C', {}).conforms, 'pending');
+
+// ── 0.0 retained is a real entry: 1" = 0.0 -> 100% passing ─────
+const AT = { llValid: true, ll: 25, pi: 4, piDisplay: '4' };
+const zero1 = ctx.calculateSieve({ total_sample_wt: 1000, wash_sample_wt: 500, sieves: { '1in': '0.0', 'no10': 75, 'no40': 200, 'no200': 441 } });
+assert.strictEqual(zero1.results.in1.pctPass, '100.0', '1" = 0.0 retained -> 100% passing');
+assert.strictEqual(zero1.results.in1.cum, '0.0');
+assert.strictEqual(zero1.results.in1.ret, '0.0', 'blank 2" held nothing, so 1" individual retained is 0.0');
+assert.strictEqual(zero1.results.in1.entered, true);
+assert.strictEqual(ctx.parseSieveEntry(0), 0);
+assert.strictEqual(ctx.parseSieveEntry('0.0'), 0);
+assert.strictEqual(ctx.soilSieveEntry({ '1in': 0 }, '1in', 'in1'), 0);
+assert.strictEqual(ctx.soilSieveEntry({ in1: 0 }, '1in', 'in1'), 0);
+const zeroScored = ctx.scoreBorrow(zero1, 25, 4, null, AT);
+assert.strictEqual(zeroScored.C.criteria.find(c => c.name === '% Pass 1"').chk, 'PASS');
+assert.strictEqual(zeroScored.C.criteria.find(c => c.name === '% Pass 1"').result, 100);
+const zeroJudged = ctx.autoConforms('209C', zeroScored);
+assert.strictEqual(zeroJudged.conforms, 'yes');
+assert.strictEqual(zeroJudged.reason, 'Approved for Type C');
+assert.strictEqual(ctx.calculateSieve({ total_sample_wt: 1000, wash_sample_wt: 500, sieves: { '1in': 0, 'no10': 75, 'no40': 200, 'no200': 441 } }).results.in1.pctPass, '100.0');
+const gap = ctx.calculateSieve({ total_sample_wt: 1000, wash_sample_wt: 500, sieves: { '1in': 0, 'no4': 100, 'no10': 150 } });
+assert.strictEqual(gap.results.no4.ret, '100.0');
+assert.strictEqual(gap.results.no10.ret, '50.0');
+
+// ── Atterberg on every borrow type: checked only when tested; NP passes; untested = NA ──
+const cOf = (ll, pi, at) => ctx.scoreBorrow(zero1, ll, pi, null, at);
+assert.ok(cOf(40, 8, AT).C.passes, 'LL 40 / PI 8 are within limits');
+assert.ok(cOf(41, 4, AT).C.fails, 'LL 41 fails C');
+assert.ok(cOf(25, 9, AT).C.fails, 'PI 9 fails C');
+assert.strictEqual(ctx.autoConforms('209C', cOf(41, 4, AT)).conforms, 'no');
+const npAtC = ctx.atterbergCalc({ plastic_limit: { non_plastic: true } });
+assert.ok(cOf(null, null, npAtC).C.passes, 'NP: PI passes and LL not run on NP soil passes');
+assert.ok(cOf(35, null, npAtC).C.passes, 'NP with LL run: LL judged, PI passes');
+assert.ok(cOf(45, null, npAtC).C.fails, 'NP does not excuse LL 45');
+const untestedC = cOf(null, null, ctx.atterbergCalc({}));
+// Aaron's sample: 209C, LL/PI not tested (NT), sieves meet -> Approved for Type C.
+assert.ok(untestedC.C.passes && !untestedC.C.incomplete, 'untested LL/PI is NA for C');
+assert.strictEqual(ctx.autoConforms('209C', untestedC).conforms, 'yes');
+assert.strictEqual(ctx.autoConforms('209C', untestedC).reason, 'Approved for Type C');
+// Type A (LL <= 40, PI <= 8): untested passes on sieves; tested failure fails.
+assert.ok(untestedC.A.passes && !untestedC.A.incomplete, 'Type A: untested LL/PI, sieves meet -> passes');
+assert.strictEqual(ctx.autoConforms('209A', untestedC).conforms, 'yes');
+const aFailPi = cOf(25, 9, AT);
+assert.ok(aFailPi.A.fails, 'Type A: tested PI 9 > 8 fails');
+assert.strictEqual(ctx.autoConforms('209A', aFailPi).conforms, 'no');
+const aFailLl = cOf(45, 4, AT);
+assert.ok(aFailLl.A.fails, 'Type A: tested LL 45 > 40 fails');
+assert.ok(cOf(null, null, npAtC).A.passes, 'Type A: NP passes');
+// Type F (LL <= 40, PI <= 15) unchanged: untested NA, tested PI 16 fails
+assert.ok(untestedC.F.passes);
+assert.ok(cOf(25, 16, AT).F.fails, 'Type F: tested PI 16 > 15 fails');
+assert.ok(untestedC.A.criteria.filter(c => c.name === 'Liquid Limit').every(c => c.chk === 'NA'));
+const oldSnap = { borrow_types: { C: { label: 'Type C', criteria: [
+  { name: '% Pass #200', metric: 'pass200', min: null, max: 25 },
+  { name: '% Pass 1"', metric: 'pass1in', min: 85, max: 100 } ] } } };
+const snapScored = ctx.scoreBorrow(zero1, null, null, oldSnap, ctx.atterbergCalc({}));
+assert.deepStrictEqual(host(snapScored.C.criteria.map(c => c.name)), ['% Pass #200', '% Pass 1"', 'Liquid Limit', 'Plast. Index']);
+assert.ok(snapScored.C.passes, 'old snapshot: untested LL/PI is NA, sieves decide');
+assert.ok(ctx.scoreBorrow(zero1, 45, 4, oldSnap, AT).C.fails, 'old snapshot: tested LL 45 fails C');
+assert.strictEqual(oldSnap.borrow_types.C.criteria.length, 2, 'snapshot object itself is not mutated');
+assert.ok(ctx.SOIL_BORROW_SPECS.C.criteria.some(c => c.metric === 'pi' && c.max === 8));
+assert.ok(ctx.SOIL_BORROW_SPECS.C.criteria.some(c => c.metric === 'll' && c.max === 40));
+
+// ── Printed report: real zeros print, missing stays blank ──────
+assert.strictEqual(ctx.reportCell('0.0'), '0.0');
+assert.strictEqual(ctx.reportCell(0), '0');
+assert.strictEqual(ctx.reportCell('0.0', '%'), '0.0%');
+assert.strictEqual(ctx.reportCell(''), '');
+assert.strictEqual(ctx.reportCell(null), '');
+assert.strictEqual(ctx.reportCell(undefined), '');
+
+// ── Printed report blanks limits that were not run ─────────────
+const blank = ctx.reportBlankIfNotTested;
+['NT', 'NV', '—', '-', '', null, undefined, '  NT '].forEach(v => assert.strictEqual(blank(v), '', String(v)));
+assert.strictEqual(blank('NP'), 'NP', 'NP is a real non-plastic result');
+assert.strictEqual(blank('23'), '23');
+assert.strictEqual(blank('RETEST (N must be 20–30)'), 'RETEST (N must be 20–30)');
+assert.strictEqual(blank('N not recorded'), 'N not recorded');
+const noAt = ctx.atterbergCalc({});
+assert.strictEqual(noAt.plDisplay, 'NT', 'lab screens still say NT');
+assert.strictEqual(blank(noAt.plDisplay), '');
+assert.strictEqual(blank(noAt.piDisplay), '');
+assert.strictEqual(blank(noAt.llDisplay), '');
+const npAt = ctx.atterbergCalc({ plastic_limit: { non_plastic: true } });
+assert.strictEqual(blank(npAt.piDisplay), 'NP');
 
 // ── parseBorrowTypes ───────────────────────────────────────────
 assert.deepStrictEqual(host(ctx.parseBorrowTypes('Subgrade')), []);
