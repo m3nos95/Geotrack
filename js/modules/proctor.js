@@ -1338,11 +1338,26 @@ function fcRefreshCoreScreen() {
     label.style.display = open ? '' : 'none';
     label.textContent = open ? ('Core #' + fcGetCoreSessionDisplayNo()) : '';
   }
-  if (open) return;
+  if (open) {
+    const rec = typeof fcGetCachedHeaderRecord === 'function' ? fcGetCachedHeaderRecord() : null;
+    if (typeof fcPrefillCoreLogContract === 'function') fcPrefillCoreLogContract(rec && rec.contract);
+    return;
+  }
   const today = new Date().toISOString().split('T')[0];
   const cdDateEl = document.getElementById('fc_cd_date');
   if (cdDateEl && !cdDateEl.value) cdDateEl.value = today;
   if (typeof _autoFillTech === 'function') _autoFillTech();
+  const cdContract = document.getElementById('fc_cd_contract');
+  if (cdContract && !cdContract.value && typeof fcReadStoredJob === 'function') {
+    const job = fcReadStoredJob();
+    if (job && job.contract) {
+      cdContract.value = job.contract;
+      if (typeof fcFindProjectByContract === 'function' && typeof fcApplyCoreProject === 'function') {
+        const proj = fcFindProjectByContract(job.contract);
+        if (proj) fcApplyCoreProject(proj);
+      }
+    }
+  }
   if (typeof loadCoreTrack === 'function') loadCoreTrack();
   if (typeof fcRefreshCoreSessionNo === 'function') fcRefreshCoreSessionNo();
 }

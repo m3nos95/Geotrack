@@ -552,6 +552,7 @@ function fcActivateSession({ intent, category, primary, table, linkedSample, fie
   if (intent === 'core') fcLoadSessionCores(primary.id);
   fcPrefillSampleForm(linkedSample || primary);
   if (intent === 'core') {
+    fcPrefillCoreLogContract(primary.contract);
     fcSetModuleMode('core');
     return;
   }
@@ -1348,8 +1349,59 @@ function fcFinishPulledBag() {
 }
 
 
+// Contract text is the join key (same idea as Field Control / lab samples).
+// New compares trim + lower. Empty contract never falls through to "Reference".
+function fcContractKey(value) {
+  return String(value == null ? '' : value).trim().toLowerCase();
+}
+
+function fcContractsEqual(a, b) {
+  const left = fcContractKey(a);
+  return left !== '' && left === fcContractKey(b);
+}
+
+function fcFindProjectByContract(contract, projects) {
+  const want = fcContractKey(contract);
+  if (!want) return null;
+  const list = projects || (typeof allProjects !== 'undefined' ? allProjects : []) || [];
+  return list.find(p => fcContractKey(p.contract) === want) || null;
+}
+
+function fcApplyCoreProject(proj) {
+  if (!proj) return;
+  const set = (id, val) => { const el = document.getElementById(id); if (el && val) el.value = val; };
+  set('fc_cd_contract', proj.contract);
+  set('fc_cd_road', proj.road);
+  set('fc_core_contract', proj.contract);
+  if (typeof fcRefreshCoreSessionNo === 'function') fcRefreshCoreSessionNo();
+}
+
+function fcCoreAttachContract(raw) {
+  const typed = String(raw == null ? '' : raw).trim();
+  if (!typed) return;
+  const proj = fcFindProjectByContract(typed);
+  if (!proj) return;
+  fcApplyCoreProject(proj);
+}
+
+function fcPrefillCoreLogContract(contract) {
+  const el = document.getElementById('fc_core_contract');
+  if (!el) return;
+  const next = String(contract || '').trim();
+  if (next) el.value = next;
+}
+
+function fcReadCoreLogContract() {
+  const fromLog = (document.getElementById('fc_core_contract')?.value || '').trim();
+  if (fromLog) return fromLog;
+  const header = typeof fcGetSessionHeader === 'function' ? fcGetSessionHeader() : {};
+  return String(header?.contract || '').trim();
+}
+
 // ── Start a core drill session (separate from density/lab field events) ──
 async function startFC_CoreSession() {
+  const typedContract = (document.getElementById('fc_cd_contract')?.value || '').trim();
+  if (!typedContract) { showToast('Contract number is required', 'error'); return; }
   if (!db) { showToast('Not connected to database', 'error'); return; }
   if (activeFC_sessionId && _fcIntent && _fcIntent !== 'core') {
     showToast('End the open field session before starting a core drill.', 'info');
@@ -1360,10 +1412,13 @@ async function startFC_CoreSession() {
   const _cnEl = document.getElementById('fc_cd_coreno');
   const requestedCoreNo = fcGetCoreStartNoFromInput(_cnEl);
   const today = new Date().toISOString().slice(0, 10);
+  const matchedProject = fcFindProjectByContract(typedContract);
+  if (matchedProject) fcApplyCoreProject(matchedProject);
+  const contract = (matchedProject && matchedProject.contract) || typedContract;
 
   const headerData = {
     test_category: category,
-    contract:      (document.getElementById('fc_cd_contract')?.value  || '').trim() || null,
+    contract,
     road:          (document.getElementById('fc_cd_road')?.value      || '').trim() || null,
     location:      (document.getElementById('fc_cd_location')?.value  || '').trim() || null,
     material_type: (document.getElementById('fc_cd_material')?.value  || '').trim() || null,
@@ -1402,6 +1457,7 @@ async function startFC_CoreSession() {
     fieldTest: fieldTestRow,
     coreNo: requestedCoreNo,
   });
+  fcPrefillCoreLogContract(contract);
 
   showToast(`Core drill started — Core # ${requestedCoreNo}`, 'success');
   if (typeof fieldGuideAdvanceTo === 'function') fieldGuideAdvanceTo('core-log');
@@ -1433,7 +1489,7 @@ function fcCoreStartBtnHtml() {
 
 function fcCollectCoreSessionNums(contract) {
   const nums = [];
-  const match = (c) => !contract || (c || '').trim().toLowerCase() === contract.trim().toLowerCase();
+  const match = (c) => !contract || fcContractsEqual(c, contract);
   (allCoreDrills || []).forEach(c => {
     if (!match(c.contract)) return;
     const n = fcParseCoreNum(c.core_no) ?? fcParseCoreNum(c.test_no);
@@ -2018,6 +2074,8 @@ function fcClearCoreForm() {
   if (layer) layer.value = '';
   const coreNo = document.getElementById('fc_core_no');
   if (coreNo) { delete coreNo.dataset.userTouched; coreNo.value = ''; }
+  const header = typeof fcGetSessionHeader === 'function' ? fcGetSessionHeader() : {};
+  fcPrefillCoreLogContract(header && header.contract);
   fcClearCorePhoto();
   fcSuggestNextCoreNo();
 }
@@ -2142,7 +2200,7 @@ function fcRenderCoreList() {
         ${thumbHtml}
         <div style="min-width:0;">
           <div style="color:var(--text);font-weight:700;">Core ${c.core_no || '—'} <span style="color:#c084fc;font-size:9px;">${c.layer_type || ''}</span></div>
-          <div style="font-size:9px;color:var(--muted);">${c.station || '—'} · ${c.lane || '—'} · ${c.thickness_in != null ? c.thickness_in + ' in' : '—'}${c.depth_in ? ' / ' + c.depth_in + ' deep' : ''}</div>
+          <div style="font-size:9px;color:var(--muted);">${c.contract || '—'} · ${c.station || '—'} · ${c.lane || '—'} · ${c.thickness_in != null ? c.thickness_in + ' in' : '—'}${c.depth_in ? ' / ' + c.depth_in + ' deep' : ''}</div>
         </div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0;">
@@ -2163,6 +2221,7 @@ function fcEditCore(id) {
   document.getElementById('fc_core_edit_id').value = c.id;
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
   set('fc_core_no', c.core_no);
+  set('fc_core_contract', c.contract);
   set('fc_core_station', c.station);
   set('fc_core_lane', c.lane);
   set('fc_core_layer', c.layer_type);
@@ -2200,9 +2259,11 @@ async function fcSaveCore() {
   if (!header.field_test_id) { showToast('No active core drill session', 'error'); return; }
 
   const coreNo = (document.getElementById('fc_core_no')?.value || '').trim();
+  const contract = fcReadCoreLogContract();
   const layer = (document.getElementById('fc_core_layer')?.value || '').trim();
   const thickness = parseFloat(document.getElementById('fc_core_thickness')?.value);
   if (!coreNo) { showToast('Core # is required', 'error'); return; }
+  if (!contract) { showToast('Contract number is required', 'error'); return; }
   if (!layer) { showToast('Layer is required', 'error'); return; }
   if (isNaN(thickness) || thickness <= 0) { showToast('Thickness (in) is required', 'error'); return; }
 
@@ -2217,7 +2278,7 @@ async function fcSaveCore() {
 
   const payload = fcSanitizeCoreDrillPayload({
     test_no:         header.test_no,
-    contract:        header.contract,
+    contract,
     road:            header.road,
     location:        header.location,
     station:         (document.getElementById('fc_core_station')?.value || '').trim() || null,
