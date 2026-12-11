@@ -2332,11 +2332,9 @@
       "nuc_pmy_avg": "10.5",
       "nuc_A": "121.3",
       "nuc_B": "11.5",
-      "nuc_C": "109.8",
       "nuc_F": "3301.90",
       "nuc_I": "603.45",
       "nuc_J": "2689.40",
-      "nuc_K": "10.5",
       "nuc_L": "2434.58",
       "nuc_M": "19.86",
       "nuc_N": "",
@@ -2346,10 +2344,12 @@
       "nuc_R": "—",
       "nuc_K2": "",
       "nuc_S": "",
-      "nuc_T": "",
-      "nuc_U": "",
+      "nuc_W": "—",
       "nuc_V": "—",
-      "nuc_W": "—"
+      "nuc_C": "109.8",
+      "nuc_K": "10.5",
+      "nuc_T": "",
+      "nuc_U": ""
     }
   },
   "sheets": {
@@ -2684,7 +2684,7 @@
       ],
       [
         113.54,
-        13.48,
+        13.47,
         1.27,
         "extrapolated"
       ],
@@ -3053,43 +3053,63 @@
     ],
     "within05": 15,
     "window": {
-      "mode": "chart",
-      "moistureMin": 4,
-      "moistureMax": 15,
-      "densityMin": 108,
-      "densityMax": 132
+      "curveCount": 27,
+      "first": [
+        108,
+        15,
+        1.27,
+        "extrapolated"
+      ],
+      "last": [
+        132,
+        8.39,
+        1.27,
+        "extrapolated"
+      ],
+      "inside": "fit",
+      "dryOfBoundaryLow": "fit",
+      "moistTooLow": "chart",
+      "moistTooHigh": "chart",
+      "wetOfBoundary": "chart",
+      "tooDense": "chart",
+      "tooLoose": "chart",
+      "historicalKeepsSpine80": "moisture",
+      "missText": "Outside chart: this one-point is outside the State #2 (provisional) chart (moisture 4-15 %, dry of the peak line, density inside the family). Check the readings or run a full proctor."
     },
-    "outsideChart": [
-      {
-        "in": [
-          116,
-          3.5
-        ],
-        "reason": "chart"
-      },
-      {
-        "in": [
-          100,
-          10
-        ],
-        "reason": "chart"
-      },
-      {
-        "in": [
-          116,
-          14.5
-        ],
-        "reason": "chart"
-      },
-      {
-        "in": [
-          140,
-          6
-        ],
-        "reason": "chart"
-      }
-    ],
-    "outsideChartMessage": "Outside chart: this one-point is outside the State #2 (provisional) chart (moisture 4–15 %, dry of the boundary line, density inside the family). Check the readings or run a full proctor."
+    "admin": {
+      "keptCount": 4,
+      "keptIds": [
+        "s2-110.0",
+        "s2-115.0",
+        "s2-120.0",
+        "s2-125.0"
+      ],
+      "notice": true,
+      "ackedNotice": false,
+      "windowStill": "chart",
+      "pick": [
+        120,
+        12.5
+      ]
+    },
+    "legacy": [
+      [
+        "s2-119.0",
+        "s2-119.08"
+      ],
+      [
+        "s2-108.0",
+        "s2-108.00"
+      ],
+      [
+        "s2-132.0",
+        "s2-132.00"
+      ],
+      [
+        "s2-140.0",
+        ""
+      ]
+    ]
   },
   "proctor": {
     "hilf": [

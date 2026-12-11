@@ -9868,7 +9868,7 @@ NOTIFY pgrst, 'reload schema';
           <div class="card-title">One-point (T 272)</div>
           <p id="op_provisional_note" style="display:none;font-family:var(--sans);font-size:13px;color:var(--gold);margin:-4px 0 14px;line-height:1.45;"></p>
           <p style="font-family:var(--sans);font-size:13px;color:var(--muted);margin:-4px 0 14px;line-height:1.45;">
-            Enter wet density (or mold weights) and moisture. The picker checks the 80–100% of optimum window on the selected family.
+            Enter wet density (or mold weights) and moisture. The picker checks the selected family's window: 80–100% of optimum, or for State #2 the paper chart (4–15 % moisture, 108–132 pcf).
           </p>
           <div class="form-grid" style="margin-bottom:12px;">
             <div class="form-group" style="grid-column:span 2;">
@@ -9957,6 +9957,13 @@ NOTIFY pgrst, 'reload schema';
                 </label>
               </div>
               <p style="font-family:var(--sans);font-size:12px;color:var(--muted);margin:0 0 8px;line-height:1.4;">Override the seeded State #2 peaks. Saved as <code>adminCurves</code> on this family. Tick verified to drop “provisional” from the label.</p>
+              <div id="fcFocAdminNotice" style="display:none;margin:0 0 8px;font-weight:600;font-family:var(--sans);font-size:12px;line-height:1.4;">
+                The built-in State #2 fit was updated to v2 (27 curves, 4–15 % chart window). Your saved curves are kept and still in use.
+                <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-ghost" onclick="fcFocAdminAckNotice()">Keep my curves</button>
+                  <button type="button" class="btn btn-ghost" onclick="fcFocAdminResetToBuiltin()">Reset to built-in v2</button>
+                </div>
+              </div>
               <div id="fcFocAdminTable"></div>
               <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
                 <button type="button" class="btn btn-ghost" onclick="fcFocAdminAddRow()">+ Add curve</button>
@@ -12743,7 +12750,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.20-split2';
+const APP_BUILD = '2026.12.21-state2v2';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -36640,8 +36647,8 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.20-split2"></script>
-<script src="js/modules/field-control.js?v=2026.12.20-split2"></script>
+<script src="js/modules/proctor.js?v=2026.12.21-state2v2"></script>
+<script src="js/modules/field-control.js?v=2026.12.21-state2v2"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -42574,7 +42581,7 @@ function openR18() {
 
 <script src="js/r18-methods.js?v=20261209c"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.20-split2"></script>
+<script src="js/modules/r18-app.js?v=2026.12.21-state2v2"></script>
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -46358,7 +46365,7 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.20-split2">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.21-state2v2">
 
 <script id="motion-js">
 (function () {
