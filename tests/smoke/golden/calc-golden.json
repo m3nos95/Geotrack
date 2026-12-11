@@ -551,6 +551,18 @@
             "metric": "pass1in",
             "min": 85,
             "max": 100
+          },
+          {
+            "name": "Liquid Limit",
+            "metric": "ll",
+            "min": null,
+            "max": 40
+          },
+          {
+            "name": "Plast. Index",
+            "metric": "pi",
+            "min": null,
+            "max": 8
           }
         ]
       },
@@ -1979,7 +1991,7 @@
             "name": "% Pass 2.5\"",
             "spec": "95–100%",
             "result": null,
-            "chk": "NT"
+            "chk": "PASS"
           },
           {
             "name": "Liquid Limit",
@@ -2046,11 +2058,23 @@
             "spec": "85–100%",
             "result": 97.7,
             "chk": "PASS"
+          },
+          {
+            "name": "Liquid Limit",
+            "spec": "≤ 40",
+            "result": 28,
+            "chk": "PASS"
+          },
+          {
+            "name": "Plast. Index",
+            "spec": "≤ 8",
+            "result": 9,
+            "chk": "FAIL"
           }
         ],
-        "passes": true,
+        "passes": false,
         "incomplete": false,
-        "fails": false
+        "fails": true
       },
       "D": {
         "label": "Type D",
@@ -2134,7 +2158,7 @@
             "name": "% Pass 2.5\"",
             "spec": "95–100%",
             "result": null,
-            "chk": "NT"
+            "chk": "PASS"
           },
           {
             "name": "Liquid Limit",
@@ -2201,6 +2225,18 @@
             "spec": "85–100%",
             "result": 97.7,
             "chk": "PASS"
+          },
+          {
+            "name": "Liquid Limit",
+            "spec": "≤ 40",
+            "result": 28,
+            "chk": "PASS"
+          },
+          {
+            "name": "Plast. Index",
+            "spec": "≤ 8",
+            "result": 9,
+            "chk": "FAIL"
           }
         ],
         "passes": false,

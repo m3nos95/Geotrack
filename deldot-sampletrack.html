@@ -12866,7 +12866,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.22-foc-chart';
+const APP_BUILD = '2026.12.23-borrowjudge';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -14663,7 +14663,7 @@ async function openProjectMap(contract, projectName, opts) {
           ((parseFloat(lab.liquid_limit.wt_wet_soil_bottle)-parseFloat(lab.liquid_limit.wt_dry_bottle))/(parseFloat(lab.liquid_limit.wt_dry_bottle)-parseFloat(lab.liquid_limit.wt_bottle))*100) : null : null;
         const plv = lab.plastic_limit ? (parseFloat(lab.plastic_limit.wt_wet_soil_bottle)||0) > 0 ?
           ((parseFloat(lab.plastic_limit.wt_wet_soil_bottle)-parseFloat(lab.plastic_limit.wt_dry_bottle))/(parseFloat(lab.plastic_limit.wt_dry_bottle)-parseFloat(lab.plastic_limit.wt_bottle))*100) : null : null;
-        const borrowTypes = scoreBorrow(calc, llv, plv);
+        const borrowTypes = scoreBorrow(calc, llv, plv, null, atterbergCalc(lab));
         const required = parseBorrowTypes(s.material_type);
         if (required.length > 0) {
           const tags = ['A','B','C','D','F'].map(t => {
@@ -17978,7 +17978,7 @@ function sampleReportConforms(sample) {
       const at = atterbergCalc(lab);
       const calc = calculateSieve(lab, sample.soil_sieve_nest || lab.soil_sieve_nest, at);
       if (calc) {
-        const judged = autoConforms(sample.material_type, scoreBorrow(calc, at.llValid ? at.ll : null, at.pi, snap));
+        const judged = autoConforms(sample.material_type, scoreBorrow(calc, at.llValid ? at.ll : null, at.pi, snap, at));
         if (judged.conforms === 'yes') return true;
         if (judged.conforms === 'no') return false;
         return null;
@@ -28264,11 +28264,14 @@ function calculateSieve(d, nestId, atterberg) {
   const cum40_s2 = soilSieveEntry(sieves, 'no40', 'no40');
   const cum200_s2 = soilSieveEntry(sieves, 'no200', 'no200');
 
+  // Individual retained = cumulative minus the cumulative on the nearest coarser sieve
+  // that was entered. Coarser sieves left blank held nothing (0.0 retained, 100% passing).
+  const coarserOf = (list) => { for (const v of list) if (v != null) return v; return 0; };
   const ret2 = cum2;
-  const ret1 = (cum1 != null && cum2 != null) ? cum1 - cum2 : null;
-  const ret38 = (cum38 != null && cum1 != null) ? cum38 - cum1 : null;
-  const ret4 = (cum4 != null && cum38 != null) ? cum4 - cum38 : null;
-  const ret10 = (cum10 != null && cum4 != null) ? cum10 - cum4 : null;
+  const ret1 = cum1 != null ? cum1 - coarserOf([cum2]) : null;
+  const ret38 = cum38 != null ? cum38 - coarserOf([cum1, cum2]) : null;
+  const ret4 = cum4 != null ? cum4 - coarserOf([cum38, cum1, cum2]) : null;
+  const ret10 = cum10 != null ? cum10 - coarserOf([cum4, cum38, cum1, cum2]) : null;
   const ret40_s2 = cum40_s2;
   const ret200_s2 = (cum200_s2 != null && cum40_s2 != null) ? cum200_s2 - cum40_s2 : null;
 
@@ -28395,13 +28398,16 @@ function calculateSieveNoWashSplit(d, atterberg) {
   const cum10 = gSieve('no10', 'no10');
   const cum40 = gSieve('no40', 'no40');
   const cum200 = gSieve('no200', 'no200');
+  // Individual retained = cumulative minus the cumulative on the nearest coarser sieve
+  // that was entered. Coarser sieves left blank held nothing (0.0 retained, 100% passing).
+  const coarserOf = (list) => { for (const v of list) if (v != null) return v; return 0; };
   const ret2 = cum2;
-  const ret1 = (cum1 != null && cum2 != null) ? cum1 - cum2 : null;
-  const ret38 = (cum38 != null && cum1 != null) ? cum38 - cum1 : null;
-  const ret4 = (cum4 != null && cum38 != null) ? cum4 - cum38 : null;
-  const ret10 = (cum10 != null && cum4 != null) ? cum10 - cum4 : null;
-  const ret40 = (cum40 != null && cum10 != null) ? cum40 - cum10 : null;
-  const ret200 = (cum200 != null && cum40 != null) ? cum200 - cum40 : null;
+  const ret1 = cum1 != null ? cum1 - coarserOf([cum2]) : null;
+  const ret38 = cum38 != null ? cum38 - coarserOf([cum1, cum2]) : null;
+  const ret4 = cum4 != null ? cum4 - coarserOf([cum38, cum1, cum2]) : null;
+  const ret10 = cum10 != null ? cum10 - coarserOf([cum4, cum38, cum1, cum2]) : null;
+  const ret40 = cum40 != null ? cum40 - coarserOf([cum10, cum4, cum38, cum1, cum2]) : null;
+  const ret200 = cum200 != null ? cum200 - coarserOf([cum40, cum10, cum4, cum38, cum1, cum2]) : null;
   [ret1,ret38,ret4,ret10,ret40,ret200].forEach(function (val, i) {
     const keys = ['1in','0.375in','no4','no10','no40','no200'];
     if (val != null && val < -0.0001) {
@@ -28544,10 +28550,24 @@ function aashto(p200, p10, p40, ll, pi) {
 // ══════════════════════════════════════════════
 // SECTION 1001 BORROW SCORING
 // ══════════════════════════════════════════════
-function scoreBorrow(calc, llVal, piVal, snapshot) {
-  const specs = (snapshot && snapshot.borrow_types) ? snapshot.borrow_types
-    : (typeof SOIL_BORROW_SPECS !== 'undefined' ? SOIL_BORROW_SPECS : {});
+// Type C specs saved (admin settings or an old report snapshot) while C was sieve-only
+// have no LL/PI rows. Add the default C Atterberg criteria so C follows the 2026 spec.
+function withTypeCAtterberg(specs) {
+  const c = specs && specs.C;
+  const def = typeof DEFAULT_SOIL_BORROW_SPECS !== 'undefined' ? DEFAULT_SOIL_BORROW_SPECS.C : null;
+  if (!c || !def || !Array.isArray(c.criteria)) return specs;
+  if (c.criteria.some(x => isAtterbergBorrowMetric(x.metric))) return specs;
+  def.criteria.filter(x => isAtterbergBorrowMetric(x.metric)).forEach(x => c.criteria.push(labSpecClone(x)));
+  return specs;
+}
+
+function scoreBorrow(calc, llVal, piVal, snapshot, at) {
+  const specs = withTypeCAtterberg(labSpecClone((snapshot && snapshot.borrow_types) ? snapshot.borrow_types
+    : (typeof SOIL_BORROW_SPECS !== 'undefined' ? SOIL_BORROW_SPECS : {})));
   const metrics = buildBorrowMetrics(calc, llVal, piVal, snapshot);
+  // NP (non-plastic) is a real result: PI passes. An LL not run on an NP soil passes too
+  // (classification already treats missing LL/PI as non-plastic).
+  metrics.np = !!(at && at.piDisplay === 'NP');
   const types = {};
   for (const [key, def] of Object.entries(specs)) {
     const criteria = (def.criteria || []).map(c => {
@@ -29161,7 +29181,7 @@ async function renderAggregateReport(sample, calc) {
     return fallback == null ? '—' : r18Esc(fallback);
   };
   const row = (label, value, fallback) => `<div class="car-row"><span>${label}</span><b>${show(value, fallback)}</b></div>`;
-  const specText = (r) => (r.specMin == null && r.specMax == null ? '—' : r18Esc(r.specMin + ' – ' + r.specMax));
+  const specText = (r) => (r.specMin == null && r.specMax == null ? '' : r18Esc(r.specMin + ' – ' + r.specMax));
   const sieveRows = calc.results.map(r => {
     const st = r.status || (r.passes ? 'PASS' : 'FAIL');
     const cls = st === 'PASS' ? 'pass' : (st === 'FAIL' ? 'fail' : '');
@@ -30180,11 +30200,14 @@ const DEFAULT_SOIL_BORROW_SPECS = {
     ]
   },
   C: {
-    // Type C is sieve-only (no LL/PL/PI). Blank Atterberg is NA, not incomplete.
+    // DelDOT 2026 Standard Specifications, Section 1001: LL <= 40 and Table 1001.1-2 PI <= 8 for Type C.
+    // LL/PI are checked only when the test was run; untested LL/PI is NA and the sieves decide.
     label: 'Type C', sublabel: 'Backfill',
     criteria: [
       { name: '% Pass #200', metric: 'pass200', min: null, max: 25 },
       { name: '% Pass 1"', metric: 'pass1in', min: 85, max: 100 },
+      { name: 'Liquid Limit', metric: 'll', min: null, max: 40 },
+      { name: 'Plast. Index', metric: 'pi', min: null, max: 8 },
     ]
   },
   D: {
@@ -30451,7 +30474,7 @@ function buildBorrowMetrics(calc, llVal, piVal, snapshot) {
   function fromKey(key, alias) {
     return pct(r[key]) != null ? pct(r[key]) : pct(r[alias]);
   }
-  return {
+  const m = {
     pass200: fromKey('no200'),
     pass25in: fromKey('2.5in') != null ? fromKey('2.5in') : fromKey('in25'),
     pass3in: fromKey('3in') != null ? fromKey('3in') : fromKey('in3'),
@@ -30460,6 +30483,22 @@ function buildBorrowMetrics(calc, llVal, piVal, snapshot) {
     ll: llVal != null ? parseFloat(llVal) : null,
     pi: piVal != null ? parseFloat(piVal) : null,
   };
+  // A sieve left blank cannot pass less than the next finer sieve that was
+  // entered (cumulative retained only grows as sieves get finer). Keep that
+  // floor so a blank coarse sieve can still be judged when the floor decides it.
+  const order = [['3in', 'in3', 'pass3in'], ['2.5in', 'in25', 'pass25in'], ['2in', 'in2', 'pass2in'],
+    ['1in', 'in1', 'pass1in'], ['0.375in', 'in38', null], ['no4', 'no4', null], ['no10', 'no10', null],
+    ['no40', 'no40', null], ['no200', 'no200', 'pass200']];
+  order.forEach(function (o, i) {
+    if (!o[2] || m[o[2]] != null) return;
+    let lo = null;
+    for (let j = i + 1; j < order.length; j++) {
+      const v = fromKey(order[j][0], order[j][1]);
+      if (v != null && (lo == null || v > lo)) lo = v;
+    }
+    if (lo != null) m[o[2] + '_floor'] = lo;
+  });
+  return m;
 }
 
 function isAtterbergBorrowMetric(m) {
@@ -30486,8 +30525,19 @@ function evalBorrowCriterion(c, metrics) {
   if (val == null) {
     // Skipped LL/PL/PI is NA on every borrow type (A–F): they did not run the
     // limit, so it does not fail or incomplete the type. Sieve still decides.
-    if (isAtterbergBorrowMetric(c.metric)) return 'NA';
-    return borrowCriterionHasLimits(c) ? 'NT' : 'NA';
+    if (isAtterbergBorrowMetric(c.metric)) {
+      // Untested LL/PI never makes a type incomplete. NP (non-plastic) passes.
+      if (metrics.np) return 'PASS';
+      return 'NA';
+    }
+    if (!borrowCriterionHasLimits(c)) return 'NA';
+    // Blank sieve: use the floor from the next finer sieve that was entered.
+    const floor = metrics[c.metric + '_floor'];
+    if (floor != null) {
+      if (c.max != null && floor > c.max) return 'FAIL';
+      if ((c.min == null || floor >= c.min) && (c.max == null || c.max >= 100)) return 'PASS';
+    }
+    return 'NT';
   }
   if (c.min != null && val < c.min) return 'FAIL';
   if (c.max != null && val > c.max) return 'FAIL';
@@ -30849,6 +30899,35 @@ function parseBorrowTypes(materialType) {
   return found;
 }
 
+// Printed-report display for a limit or value that was not run or not set.
+// NT = not tested, NV = no value, a bare dash = no value. All print blank.
+// NP (non-plastic) is a real lab result and is NOT blanked. Prompts such as
+// "N not recorded" or "RETEST" are kept so a bad test is still visible.
+// Printed value: blank only when missing; a real 0 / "0.0" prints.
+function reportCell(v, suffix) {
+  if (v == null || v === '' || (typeof v === 'number' && !Number.isFinite(v))) return '';
+  return String(v) + (suffix || '');
+}
+
+function reportBlankIfNotTested(v) {
+  if (v == null) return '';
+  const t = String(v).trim();
+  if (t === '' || t === 'NT' || t === 'NV' || t === '—' || t === '-' || t === '–') return '';
+  return t;
+}
+
+// Why a tested borrow type could not be judged, in words a lab tech can act on.
+function borrowIncompleteWhy(letter, type) {
+  if (!type || !Array.isArray(type.criteria) || !type.criteria.length) {
+    return 'Type ' + letter + ' has no criteria set (admin: set them in Spec Management)';
+  }
+  const missing = type.criteria.filter(c => c.chk === 'NT').map(c => c.name);
+  if (missing.length) return 'Type ' + letter + ' needs ' + missing.join(', ') + ' (not entered)';
+  return 'Type ' + letter + ' could not be evaluated';
+}
+
+// Judge the sample against the borrow type(s) it was TESTED for (parsed from
+// Type & Use of Material, e.g. "209C" -> C). Other types never decide it.
 function autoConforms(materialType, borrowScoreTypes) {
   const required = parseBorrowTypes(materialType);
   if (!required.length) {
@@ -30868,8 +30947,8 @@ function autoConforms(materialType, borrowScoreTypes) {
     else incomplete.push(r);
   });
   let conforms = 'pending';
-  if (required.length && required.every(function (r) { return passing.indexOf(r) >= 0; })) conforms = 'yes';
-  else if (rejected.length) conforms = 'no';
+  if (rejected.length) conforms = 'no';
+  else if (required.every(function (r) { return passing.indexOf(r) >= 0; })) conforms = 'yes';
   let reason = '';
   let rejectNote = '';
   if (conforms === 'yes') {
@@ -30878,7 +30957,9 @@ function autoConforms(materialType, borrowScoreTypes) {
     reason = 'Fails Type ' + rejected.join(', ') + ' requirements';
     rejectNote = 'Type ' + rejected.join(', ') + ' does not meet specifications';
   } else {
-    reason = 'Not judged — missing criteria for Type ' + incomplete.join(', ');
+    reason = 'Not judged — ' + incomplete.map(function (r) {
+      return borrowIncompleteWhy(r, borrowScoreTypes && borrowScoreTypes[r]);
+    }).join('; ');
   }
   return {
     conforms, required, passing, failing: rejected, approved: passing, rejected, incomplete, reason, rejectNote,
@@ -30907,9 +30988,10 @@ async function renderLB44(sample, labData, calc) {
   const plDry = at.plDry != null ? Number(at.plDry).toFixed(1) : '';
   const plWater = at.plWater != null ? Number(at.plWater).toFixed(1) : '';
   const plPct = at.plRaw != null ? Number(at.plRaw).toFixed(1) : '';
-  const llD = at.llDisplay || '';
-  const plD = at.plDisplay || 'NT';
-  const piD = at.piDisplay || 'NT';
+  const llD = reportBlankIfNotTested(at.llDisplay);
+  // Printed report: a limit that was not run is left blank (NT stays on the lab screens).
+  const plD = reportBlankIfNotTested(at.plDisplay);
+  const piD = reportBlankIfNotTested(at.piDisplay);
 
   // Organic math (T-267 Loss on Ignition)
   // Row mapping: wt_wet_soil_bottle = Pre-ignition (Dish+Dry Soil)
@@ -30928,7 +31010,7 @@ async function renderLB44(sample, labData, calc) {
   const llScoreVal = at.llValid ? at.ll : null;
   const piScoreVal = at.pi;
   const snap = labData.spec_snapshot || null;
-  const borrowTypes = scoreBorrow(calc, llScoreVal, piScoreVal, snap);
+  const borrowTypes = scoreBorrow(calc, llScoreVal, piScoreVal, snap, at);
   const conformsResult = autoConforms(sample.material_type, borrowTypes);
   const approvalHtml = ddRptApproval(conformsResult.conforms, fv(sample.lab_remarks), `
         <div class="r-lbl">GEOTECHNICAL ENGINEER:</div><div class="r-val">${fv(sample.geo_engineer)}</div>`, {
@@ -30955,10 +31037,10 @@ async function renderLB44(sample, labData, calc) {
   function sieveRowHtml(label, sv2) {
     return `<div class="sieve-row">
       <div class="s-lbl">${label}</div>
-      <div class="s-val">${sv2?.ret||''}</div>
-      <div class="s-val">${sv2?.cum||''}</div>
-      <div class="s-val">${sv2?.pctRet?sv2.pctRet+'%':''}</div>
-      <div class="s-val pct">${sv2?.pctPass?sv2.pctPass+'%':''}</div>
+      <div class="s-val">${reportCell(sv2?.ret)}</div>
+      <div class="s-val">${reportCell(sv2?.cum)}</div>
+      <div class="s-val">${reportCell(sv2?.pctRet, '%')}</div>
+      <div class="s-val pct">${reportCell(sv2?.pctPass, '%')}</div>
     </div>`;
   }
 
@@ -30997,7 +31079,7 @@ async function renderLB44(sample, labData, calc) {
         <div class="test-row" style="grid-template-columns:150px repeat(3,1fr);"><div class="row-lbl">WT. DRY SOIL &amp; BOTTLE:</div><div class="row-val">${fn(ll.wt_dry_bottle)}</div><div class="row-val">${fn(pl.wt_dry_bottle)}</div><div class="row-val">${fn(org.wt_dry_bottle)}</div></div>
         <div class="test-row" style="grid-template-columns:150px repeat(3,1fr);"><div class="row-lbl">WT. OF BOTTLE:</div><div class="row-val">${fn(ll.wt_bottle)}</div><div class="row-val">${fn(pl.wt_bottle)}</div><div class="row-val">${fn(org.wt_bottle)}</div></div>
         <div class="test-row" style="grid-template-columns:150px repeat(3,1fr);"><div class="row-lbl">WT. OF DRY SOIL:</div><div class="row-val">${llDry}</div><div class="row-val">${plDry}</div><div class="row-val">${orgDrySoil}</div></div>
-        <div class="test-row" style="grid-template-columns:150px repeat(3,1fr);"><div class="row-lbl">PERCENT OF WATER / LOSS:</div><div class="row-val">${llPct?llPct+'%':''}</div><div class="row-val">${plPct?plPct+'%':''}</div><div class="row-val result">${orgPct?orgPct+'%':''}</div></div>
+        <div class="test-row" style="grid-template-columns:150px repeat(3,1fr);"><div class="row-lbl">PERCENT OF WATER / LOSS:</div><div class="row-val">${reportCell(llPct, '%')}</div><div class="row-val">${reportCell(plPct, '%')}</div><div class="row-val result">${reportCell(orgPct, '%')}</div></div>
         <div class="test-row" style="grid-template-columns:150px repeat(3,1fr);"><div class="row-lbl">BLOWS FOR CLOSURE:</div><div class="row-val">${fn(ll.blows)}</div><div class="row-val"></div><div class="row-val"></div></div>
         <div class="test-row" style="grid-template-columns:150px repeat(3,1fr);"><div class="row-lbl">LIQUID LIMIT (T-89 B) %:</div><div class="row-val result">${llD}</div><div class="row-val"></div><div class="row-val"></div></div>
         ${washSampleRowHtml}
@@ -31015,7 +31097,7 @@ async function renderLB44(sample, labData, calc) {
         ${washSieveRowHtml}
         ${sieveRowHtml('#40 (0.42mm)', r.no40)}
         ${sieveRowHtml('#200 (0.074mm)', r.no200)}
-        <div class="sieve-row pass200"><div class="s-lbl">PASS #200</div><div class="s-val">${calc.pass200wt||''}</div><div class="s-val">${calc.pass200wt||''}</div><div class="s-val pct">${r.pass200?.pctPass?r.pass200.pctPass+'%':''}</div><div class="s-val pct" style="background:#e6f9ee;color:#166534;">${r.pass200?.pctPass?r.pass200.pctPass+'%':''}</div></div>
+        <div class="sieve-row pass200"><div class="s-lbl">PASS #200</div><div class="s-val">${reportCell(calc.pass200wt)}</div><div class="s-val">${reportCell(calc.pass200wt)}</div><div class="s-val pct">${reportCell(r.pass200?.pctPass, '%')}</div><div class="s-val pct" style="background:#e6f9ee;color:#166534;">${reportCell(r.pass200?.pctPass, '%')}</div></div>
 
       </div>
       <div class="lb44-right">
@@ -31026,11 +31108,11 @@ async function renderLB44(sample, labData, calc) {
         <div class="summary-item hl"><span class="si-lbl">PLASTICITY INDEX:</span><span class="si-val">${piD}</span></div>
         <div class="summary-divider">Gradation</div>
         <div class="summary-item"><span class="si-lbl">WT PASSING #10 SIEVE:</span><span class="si-val">${calc.wtPass10}</span></div>
-        <div class="summary-item hl"><span class="si-lbl">% SAND AND GRAVEL:</span><span class="si-val">${calc.pctSandGravel?calc.pctSandGravel+'%':'—'}</span></div>
-        <div class="summary-item"><span class="si-lbl">% SILT:</span><span class="si-val">—</span></div>
-        <div class="summary-item"><span class="si-lbl">% CLAY:</span><span class="si-val">—</span></div>
+        <div class="summary-item hl"><span class="si-lbl">% SAND AND GRAVEL:</span><span class="si-val">${reportCell(calc.pctSandGravel, '%')}</span></div>
+        <div class="summary-item"><span class="si-lbl">% SILT:</span><span class="si-val"></span></div>
+        <div class="summary-item"><span class="si-lbl">% CLAY:</span><span class="si-val"></span></div>
         <div class="summary-divider">Organic</div>
-        <div class="summary-item hl"><span class="si-lbl">% ORGANIC LOSS:</span><span class="si-val">${orgPct?orgPct+'%':'NV'}</span></div>
+        <div class="summary-item hl"><span class="si-lbl">% ORGANIC LOSS:</span><span class="si-val">${reportCell(orgPct, '%')}</span></div>
         <div class="summary-divider">Classification</div>
         <div class="summary-item hl" style="background:#dbeafe;"><span class="si-lbl">CLASSIFICATION:</span><span class="si-val" style="font-size:11pt;color:#1e3a8a;">${aashto(
           calc.results.no200?.pctPass != null ? parseFloat(calc.results.no200.pctPass) : 0,
@@ -36763,8 +36845,8 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.22-foc-chart"></script>
-<script src="js/modules/field-control.js?v=2026.12.22-foc-chart"></script>
+<script src="js/modules/proctor.js?v=2026.12.23-borrowjudge"></script>
+<script src="js/modules/field-control.js?v=2026.12.23-borrowjudge"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -42697,7 +42779,7 @@ function openR18() {
 
 <script src="js/r18-methods.js?v=20261209c"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.22-foc-chart"></script>
+<script src="js/modules/r18-app.js?v=2026.12.23-borrowjudge"></script>
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -46481,7 +46563,7 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.22-foc-chart">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.23-borrowjudge">
 
 <script id="motion-js">
 (function () {
