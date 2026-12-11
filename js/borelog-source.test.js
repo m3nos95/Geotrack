@@ -10,7 +10,7 @@ const html = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'ut
 const sampletrack = readLabtrakSource();
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261206_borelog_source.sql'), 'utf8');
 
-assert.ok(html.includes("BORELOG_BUILD = '2026.12.09-drive-fix'"));
+assert.ok(html.includes("BORELOG_BUILD = '2026.12.11-db'"));
 assert.ok(sampletrack.includes(`BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}'`));
 assert.ok(sampletrack.includes('supabase/migrations/20261206_borelog_source.sql'));
 assert.ok(sql.includes('created_by'));
@@ -23,8 +23,23 @@ assert.ok(!/const fallback = await makeQuery\(\)/.test(html), 'unpaginated range
 assert.ok(html.includes('BoreLog will not use this device'));
 assert.ok(html.includes('buildBorelogWorkingStoreFromCloud'));
 assert.ok(html.includes('setBorelogSourceState'));
+assert.ok(html.includes('setBorelogSourceFromError'));
+assert.ok(html.includes('borelogBannerTitle'));
+assert.ok(html.includes("updateBlSyncChip('pending', 'CACHE')"));
+assert.ok(html.includes("updateBlSyncChip('err', 'SIGN-IN')"));
 assert.ok(!html.includes("updateBlSyncChip('pending', 'OFFLINE')"));
 assert.ok(!html.includes("updateBlSyncChip('off', 'LOCAL')"));
+
+const pullStart = html.indexOf('async function pullAndMergeBorelog');
+const pullEnd = html.indexOf('async function initBorelogSync');
+assert.ok(pullStart > 0 && pullEnd > pullStart, 'pullAndMergeBorelog not found');
+const pull = html.slice(pullStart, pullEnd);
+assert.ok(pull.indexOf('fetchBorelogCloudCopy') < pull.indexOf('migrateLocalOpenCacheToCloud'),
+  'cloud read must run before leftover upload so a leftover write cannot paint UNREACHABLE');
+assert.ok(pull.includes("console.warn('migrateLocalOpenCacheToCloud:'"));
+assert.ok(pull.includes("leftoverOpen = { projects: [], borings: [], samples: [] }"));
+assert.ok(pull.includes("console.warn('rememberBorelogArchiveCards:'"));
+assert.ok(html.includes('_idbOpenPromise = null'), 'IndexedDB open timeout must retry, not stick as lab UNREACHABLE');
 
 const pageStart = html.indexOf('const BORELOG_PAGE =');
 const pageEnd = html.indexOf('async function pushBorelogRows(');
@@ -45,6 +60,21 @@ function silentMaxRows(allRows, maxRows) {
     return q;
   };
 }
+
+const classStart = html.indexOf('function borelogErrorText');
+const classEnd = html.indexOf('function setBorelogSourceState');
+assert.ok(classStart > 0 && classEnd > classStart, 'error classifiers not found');
+const classCtx = {};
+vm.createContext(classCtx);
+vm.runInContext(
+  html.slice(classStart, classEnd) +
+  '\nthis.borelogUnreachableMessage = borelogUnreachableMessage;' +
+  '\nthis.borelogBannerTitle = borelogBannerTitle;' +
+  '\nthis.borelogIsCacheError = borelogIsCacheError;' +
+  '\nthis.borelogIsAuthError = borelogIsAuthError;' +
+  '\nthis.borelogIsRlsError = borelogIsRlsError;',
+  classCtx
+);
 
 const buildStart = html.indexOf('function buildBorelogWorkingStoreFromCloud');
 const buildEnd = html.indexOf('async function fetchBorelogCloudCopy');
@@ -109,7 +139,57 @@ vm.runInContext(html.slice(buildStart, buildEnd) + '\nthis.buildBorelogWorkingSt
   );
   assert.strictEqual(pendingNewer.projects.keep.name, 'Just saved', 'in-flight save overlays cloud');
 
-  console.log('borelog-source.test.js: cloud working list, leftover not shown, 412 past 30-row cap');
+  function timeoutOnceThenSilent(allRows, maxRows) {
+    let timedOut = false;
+    return function makeQuery() {
+      const q = {
+        order: function () { return q; },
+        range: async function (from, to) {
+          const want = Math.max(0, to - from + 1);
+          if (!timedOut && want > maxRows) {
+            timedOut = true;
+            throw new Error('Failed to fetch');
+          }
+          return { data: allRows.slice(from, from + Math.min(want, maxRows)), error: null };
+        }
+      };
+      return q;
+    };
+  }
+  const gotTimeout = await pageCtx.fetchAllBorelogRows(timeoutOnceThenSilent(borings, 30));
+  assert.strictEqual(gotTimeout.length, 412, 'Failed to fetch on a fat page must shrink and still return every boring');
+
+  const net = classCtx.borelogUnreachableMessage(new Error('TypeError: Failed to fetch'));
+  assert.ok(/unreachable/i.test(net) && /tap SYNC/i.test(net), 'real network failure stays unreachable and recoverable via SYNC');
+  assert.ok(!classCtx.borelogIsCacheError(new Error('Failed to fetch')));
+
+  const idb = classCtx.borelogUnreachableMessage(new Error('IndexedDB open timed out'));
+  assert.ok(classCtx.borelogIsCacheError(new Error('IndexedDB open timed out')));
+  assert.ok(/cache/i.test(idb), 'IndexedDB timeout is not a lab-down network error');
+  assert.ok(!/Check the network/i.test(idb));
+  assert.strictEqual(classCtx.borelogBannerTitle('error', idb), 'This device cache failed');
+
+  const jwt = classCtx.borelogUnreachableMessage({ message: 'JWT expired', code: 'PGRST301' });
+  assert.ok(classCtx.borelogIsAuthError({ message: 'JWT expired', code: 'PGRST301' }));
+  assert.ok(/sign-in expired/i.test(jwt));
+  assert.ok(!/Check the network/i.test(jwt));
+  assert.strictEqual(classCtx.borelogBannerTitle('auth', jwt), 'LabTrak sign-in needed');
+
+  const rls = classCtx.borelogUnreachableMessage({ message: 'new row violates row-level security policy', code: '42501' });
+  assert.ok(classCtx.borelogIsRlsError({ code: '42501', message: 'new row violates row-level security policy' }));
+  assert.ok(/RLS/i.test(rls));
+  assert.ok(!/Check the network/i.test(rls));
+  assert.strictEqual(classCtx.borelogBannerTitle('error', rls), 'Cannot read BoreLog');
+
+  const timed = classCtx.borelogUnreachableMessage({ message: 'canceling statement due to statement timeout', code: '57014' });
+  assert.ok(/timed out/i.test(timed) && /tap SYNC/i.test(timed));
+  assert.ok(!/Check the network/i.test(timed));
+  assert.strictEqual(classCtx.borelogBannerTitle('error', timed), 'Lab database timed out');
+
+  const driveLeak = classCtx.borelogUnreachableMessage(new Error('Google Drive could not be reached. Check the network, then tap DRIVE again.'));
+  assert.ok(!/lab database is unreachable/i.test(driveLeak), 'Drive network wording must not become a lab UNREACHABLE banner');
+
+  console.log('borelog-source.test.js: cloud working list, leftover not shown, honest errors, 412 past timeout');
 })().catch((err) => {
   console.error(err);
   process.exit(1);
