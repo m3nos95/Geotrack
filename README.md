@@ -15,7 +15,7 @@ DelDOT Materials & Research tools hosted on GitHub Pages.
 | **[geo-report-center/FEATURE_TOUR.md](geo-report-center/FEATURE_TOUR.md)** | Demo someone — click Septic / DGS / draw limits / boring request |
 | **[geo-report-center/README.md](geo-report-center/README.md)** | Full box-by-box guide + screenshots |
 
-Local app file: `geo-report-center/Geo_Report_Center.html`  
+Local app file: `geotrak/index.html`  
 Open a project folder with `refs/` + `db.json` for full statewide data. That folder is where the reference data stays. LabTrak does not include it, and the GitHub Pages deploy does not either. A GeoSystem `.GEO` project is imported from the GeoTrak Jobs tab into that same `db.json`. A statewide `GEO.zip` stays on disk and is read with `geo-report-center/import-geo-zips.bat`.
 
 LabTrak shows a GeoTrak home tile only after GeoTrak access is granted (Settings → GeoTrak access, same idea as ConTrak). The tile opens the existing GeoTrak app.

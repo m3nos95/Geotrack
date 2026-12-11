@@ -5,7 +5,7 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const Geo = require('./import-geo.js');
+const Geo = require('../geotrak/import-geo.js');
 
 const tests = [];
 function check(name, fn) { tests.push({ name, fn }); }

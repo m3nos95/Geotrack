@@ -3,12 +3,11 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const Drive = require('./drive-folder.js');
+const Drive = require('../geotrak/drive-folder.js');
 const Overlay = require('./borelog-drive.js');
 const root = path.join(__dirname, '..');
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
-const geotrak = fs.readFileSync(path.join(root, 'geo-report-center/Geo_Report_Center.html'), 'utf8');
-const geotrakMirror = fs.readFileSync(path.join(root, 'geotrak/index.html'), 'utf8');
+const geotrak = fs.readFileSync(path.join(root, 'geotrak/index.html'), 'utf8');
 const deploy = fs.readFileSync(path.join(root, '.github/workflows/deploy-pages.yml'), 'utf8');
 
 const tests = [];
@@ -228,8 +227,8 @@ check('GeoTrak reads the BoreLog overlay in the leftover background path', () =>
   assert.ok(fn.includes('plan.overlayFile?downloadLeftoverDriveOverlay'));
   assert.ok(fn.includes('leftoverPromise.then'));
   assert.ok(fn.indexOf('await pointsPromise') < fn.indexOf('leftoverPromise.then'));
-  assert.ok(deploy.includes('borelog-drive.js'));
-  assert.ok(geotrakMirror.includes("GEOTRAK_BUILD = '2026.12.09-borelog-drive'"));
+  assert.ok(!/cp geo-report-center\//.test(deploy), 'Pages must not overwrite geotrak/ from geo-report-center');
+  assert.ok(geotrak.includes("GEOTRAK_BUILD = '2026.12.09-borelog-drive'"));
 });
 
 check('upsertTextFile creates then patches the overlay and never uploads refs', async () => {

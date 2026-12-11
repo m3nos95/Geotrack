@@ -134,7 +134,7 @@ def main(argv=None) -> int:
         print("Node.js is required to read the .GEO files. Install Node, then run this again.", file=sys.stderr)
         return 1
 
-    node_script = Path(__file__).resolve().parent / "import-geo.js"
+    node_script = Path(__file__).resolve().parent.parent / "geotrak" / "import-geo.js"
     with MemberSource(src) as source:
         names = source.names()
         if not names:

@@ -6,8 +6,8 @@ const path = require('path');
 const http = require('http');
 const puppeteer = require('puppeteer-core');
 
-const ROOT = path.resolve(__dirname, '..');
-const OUT = path.join(ROOT, 'docs', 'readme-screenshots');
+const ROOT = path.resolve(__dirname, '..', '..', 'geotrak');
+const OUT = path.resolve(__dirname, 'readme-screenshots');
 const PORT = 8765;
 const CHROME = process.env.CHROME_PATH || '/usr/local/bin/google-chrome';
 
@@ -26,7 +26,7 @@ function contentType(p) {
 
 const server = http.createServer((req, res) => {
   let u = decodeURIComponent((req.url || '/').split('?')[0]);
-  if (u === '/') u = '/Geo_Report_Center.html';
+  if (u === '/') u = '/index.html';
   const fp = path.join(ROOT, u.replace(/^\//, ''));
   if (!fp.startsWith(ROOT) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) {
     res.writeHead(404); res.end('not found'); return;
