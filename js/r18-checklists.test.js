@@ -28,7 +28,8 @@ scopeJson.entries.forEach(e => assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(e.accredited
 let specific = 0;
 Scope.METHODS.forEach(m => {
   const steps = C.starterSteps(m.key, m);
-  assert.ok(steps.length >= 8 && steps.length <= 12, m.key + ' has 8-12 steps, got ' + steps.length);
+  assert.ok(steps.length >= 12 && steps.length <= 15, m.key + ' has 7-10 method steps plus bookends, got ' + steps.length);
+  assert.strictEqual(C.starterKind(m.key), 'specific', m.key + ' has method-specific steps (no generic sets left)');
   steps.forEach(s => {
     assert.ok(s.text.length <= 100, m.key + ' step is short: ' + s.text);
     assert.ok(!/\d/.test(s.text), m.key + ' step has no numbers: ' + s.text);
@@ -40,14 +41,14 @@ Scope.METHODS.forEach(m => {
 const IH_KEYS = C.INHOUSE_DEFAULTS.map(d => d.key);
 assert.deepStrictEqual(IH_KEYS, ['T-99', 'T-180', 'T-272', 'T-23', 'T-224', 'T-267', 'T-310', 'R-75']);
 assert.strictEqual(Scope.METHODS.length + IH_KEYS.length, 102, '94 scope + 8 in-house = 102');
-assert.strictEqual(Object.keys(C.STARTERS).filter(k => !Scope.byKey(k) && !['R-39'].concat(IH_KEYS).includes(k)).length, 0, 'hand-written starters only for scope methods and the in-house defaults');
+assert.strictEqual(Object.keys(C.STARTERS).filter(k => !Scope.byKey(k) && !IH_KEYS.includes(k)).length, 0, 'hand-written starters only for scope methods and the in-house defaults');
 
 // 2b. In-house methods: not on the scope, real method steps, always tagged, allowed only via the admin list.
 IH_KEYS.forEach(k => assert.ok(!Scope.byKey(k) && !C.isOnScope(k), k + ' is not on the DelDOT scope'));
 C.INHOUSE_DEFAULTS.forEach(d => {
   assert.strictEqual(C.starterKind(d.key), 'specific', d.key + ' has method-specific steps');
   const st = C.starterTemplate(Object.assign({ inHouse: true }, d), 'L1', null);
-  assert.strictEqual(st.status, 'draft'); assert.strictEqual(st.edition, ''); assert.ok(st.steps.length >= 10 && st.steps.length <= 16, d.key + ' step count');
+  assert.strictEqual(st.status, 'draft'); assert.strictEqual(st.edition, C.editionFor(d.key)); assert.ok(st.steps.length >= 12 && st.steps.length <= 15, d.key + ' step count');
   assert.ok(/In-house method/.test(st.notes));
   st.steps.forEach(x => {
     assert.ok(x.text.length <= 100 && !/\d/.test(x.text), d.key + ' short, no numbers: ' + x.text);
@@ -75,19 +76,42 @@ assert.strictEqual(C.methodAllowed('T-310', C.INHOUSE_DEFAULTS.map(d => ({ metho
   assert.ok(/current edition of the AASHTO standard governs/.test(pIH) && !/<script/i.test(pIH));
   assert.ok(/In-house/.test(C.trainingRowFor(Object.assign({}, evIH, { overall: 'pass', evalDate: '2026-12-11', nextDue: '2028-12-11' }), 't1').notes));
 }
-assert.ok(specific >= 30 && specific < 94, 'some methods have specific steps, the rest generic: ' + specific);
+assert.strictEqual(specific, 94, 'every scope method has specific steps: ' + specific);
 assert.strictEqual(C.starterKind('C-39'), 'specific', 'ASTM equivalent shares the AASHTO starter');
-assert.strictEqual(C.starterKind('T-59#DEMULSIBILITY'), 'family');
+assert.strictEqual(C.starterKind('T-59#DEMULSIBILITY'), 'specific');
+assert.strictEqual(C.starterKind('C-109'), 'specific'); assert.deepStrictEqual(C.starterSteps('C-109').map(x => x.text), C.starterSteps('T-106').map(x => x.text), 'C 109 shares T 106 steps');
 assert.ok(/current edition of the AASHTO standard governs/.test(C.GOVERNS_NOTE));
 
-// 3. Templates: starter is a draft with no edition; activation needs edition; clone bumps version.
+// 2c. Editions: prefilled from the public catalog for confirmed methods only, never guessed.
+{
+  const ed = require('../docs/design/r18-checklists/editions.json');
+  assert.strictEqual(ed.methods.length, 102, 'editions table covers all 102 templates');
+  ed.methods.forEach(r => {
+    assert.ok(r.checked === '2026-12-11' && r.source_url && /^https:/.test(r.source_url), r.key + ' has a source and check date');
+    if (r.status === 'confirmed') { assert.ok(C.EDITION_RE.test(r.edition), r.key + ' edition form ' + r.edition); assert.strictEqual(C.editionFor(r.key), r.edition, r.key + ' seed matches editions.json'); }
+    else { assert.strictEqual(r.status, 'unconfirmed'); assert.strictEqual(r.edition, ''); assert.strictEqual(C.editionFor(r.key), '', r.key + ' unconfirmed stays blank'); }
+  });
+  assert.deepStrictEqual(ed.methods.filter(r => r.status !== 'confirmed').map(r => r.key), ['T-23', 'T-224']);
+  const t27 = C.starterTemplate(Scope.byKey('T-27'), 'L1');
+  assert.strictEqual(t27.edition, '26'); assert.strictEqual(t27.status, 'draft', 'prefilled starters are still drafts');
+  assert.ok(t27.notes.includes(C.EDITION_HINT) && /verify against lab copy/.test(C.EDITION_HINT));
+  assert.strictEqual(C.labelWithEdition(C.starterTemplate(Scope.byKey('T-89'), 'L1')), 'AASHTO T 89-22 (2026)');
+  assert.strictEqual(C.labelWithEdition(C.starterTemplate(Scope.byKey('C-31'), 'L1')), 'ASTM C31-26b');
+  const t23 = C.starterTemplate(Object.assign({ inHouse: true }, C.INHOUSE_DEFAULTS[3]), 'L1');
+  assert.strictEqual(t23.edition, ''); assert.ok(/unconfirmed/.test(t23.notes));
+  ['26', '2026', '26a', '25e1', '22 (2026)', '18R23'].forEach(e => assert.ok(C.EDITION_RE.test(e), e));
+  ['', '2', 'latest', '22-26', '<b>'].forEach(e => assert.ok(!C.EDITION_RE.test(e), 'rejects ' + e));
+}
+
+// 3. Templates: starter is a draft (edition prefilled when confirmed); activation needs edition; clone bumps version.
 const t119 = Scope.byKey('T-119');
 const tpl = Object.assign(C.starterTemplate(t119, 'L1', { id: 'm1' }), { id: 'tpl1' });
 assert.strictEqual(tpl.methodCode, 'T-119');
 assert.strictEqual(tpl.methodId, 'm1');
 assert.strictEqual(C.starterTemplate(Scope.byKey('C-1856-C-39'), 'L1').methodId, null, 'no catalog row → no method id');
 assert.strictEqual(tpl.status, 'draft');
-assert.strictEqual(tpl.edition, '');
+assert.strictEqual(tpl.edition, '23', 'T 119 prefilled from the catalog (T 119M/T 119-23)');
+tpl.edition = '';
 assert.strictEqual(tpl.intervalMonths, 24);
 assert.ok(C.templateErrors(tpl, 'draft').length === 0);
 assert.ok(C.templateErrors(tpl, 'active').some(e => /edition/.test(e)));
