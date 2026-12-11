@@ -2,19 +2,20 @@
 // LabTrak service worker: after one online visit, reload while offline still
 // opens the shell (HTML + split JS/CSS/fonts). Repo-root file so max scope is
 // /Geotrack/ on Pages (a worker under js/ cannot control deldot-sampletrack.html).
-var APP_BUILD = '2026.12.29-sw1'; // must equal page APP_BUILD / EXPECTED_APP_BUILD
+var APP_BUILD = '2026.12.30-icons1'; // must equal page APP_BUILD / EXPECTED_APP_BUILD
 var CACHE = 'labtrak-' + APP_BUILD;
 
 var REQUIRED_REL = [
   'deldot-sampletrack.html',
   'index.html',
-  'js/modules/proctor.js?v=2026.12.29-sw1',
-  'js/modules/field-control.js?v=2026.12.29-sw1',
+  'js/lt-icons.js?v=2026.12.30-icons1',
+  'js/modules/proctor.js?v=2026.12.30-icons1',
+  'js/modules/field-control.js?v=2026.12.30-icons1',
   'js/r18-methods.js?v=20261209c',
-  'js/r18-scope.js?v=2026.12.29-sw1',
-  'js/r18-checklists.js?v=2026.12.29-sw1',
-  'js/modules/r18-app.js?v=2026.12.29-sw1',
-  'js/modules/r18-checklists-ui.js?v=2026.12.29-sw1',
+  'js/r18-scope.js?v=2026.12.30-icons1',
+  'js/r18-checklists.js?v=2026.12.30-icons1',
+  'js/modules/r18-app.js?v=2026.12.30-icons1',
+  'js/modules/r18-checklists-ui.js?v=2026.12.30-icons1',
   'js/labtrak-glossary.js?v=20261208d',
   'js/labtrak-offline-samples.js?v=20261207c',
   'js/next-sample.js?v=20261207b',
@@ -22,18 +23,18 @@ var REQUIRED_REL = [
   'js/hand-sheet-page.js?v=20261208c',
   'js/concrete-ticket.js?v=20261210a',
   'js/concrete-ticket-page.js?v=20261210b',
-  'css/lt-theme.css?v=2026.12.29-sw1',
-  'css/fc-theme.css?v=2026.12.29-sw1',
-  'css/r18-checklists.css?v=2026.12.29-sw1',
-  'fonts/dm-mono-400.woff2?v=2026.12.29-sw1',
-  'fonts/dm-mono-500.woff2?v=2026.12.29-sw1',
-  'fonts/roboto-condensed-400.woff2?v=2026.12.29-sw1',
-  'fonts/roboto-condensed-600.woff2?v=2026.12.29-sw1',
-  'fonts/roboto-condensed-700.woff2?v=2026.12.29-sw1',
-  'fonts/inter-400.woff2?v=2026.12.29-sw1',
-  'fonts/inter-500.woff2?v=2026.12.29-sw1',
-  'fonts/inter-600.woff2?v=2026.12.29-sw1',
-  'fonts/inter-700.woff2?v=2026.12.29-sw1'
+  'css/lt-theme.css?v=2026.12.30-icons1',
+  'css/fc-theme.css?v=2026.12.30-icons1',
+  'css/r18-checklists.css?v=2026.12.30-icons1',
+  'fonts/dm-mono-400.woff2?v=2026.12.30-icons1',
+  'fonts/dm-mono-500.woff2?v=2026.12.30-icons1',
+  'fonts/roboto-condensed-400.woff2?v=2026.12.30-icons1',
+  'fonts/roboto-condensed-600.woff2?v=2026.12.30-icons1',
+  'fonts/roboto-condensed-700.woff2?v=2026.12.30-icons1',
+  'fonts/inter-400.woff2?v=2026.12.30-icons1',
+  'fonts/inter-500.woff2?v=2026.12.30-icons1',
+  'fonts/inter-600.woff2?v=2026.12.30-icons1',
+  'fonts/inter-700.woff2?v=2026.12.30-icons1'
 ];
 
 var OPTIONAL_CDN = [

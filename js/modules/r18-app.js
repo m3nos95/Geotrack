@@ -11301,7 +11301,7 @@ function renderTrainingEvals(lab, root) {
         </div>`;
       }).join('')}
     </div>
-    <button class="btn btn-ghost" onclick="r18_state.trainingStep=1; r18_renderView();">← Back to user selection</button>
+    <button class="btn btn-ghost" onclick="r18_state.trainingStep=1; r18_renderView();"><i class="lti lti-arrow-left" aria-hidden="true"></i> Back to user selection</button>
   `;
 }
 

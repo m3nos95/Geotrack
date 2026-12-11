@@ -267,7 +267,7 @@
     const steps = t.steps.map((s, i) => `<div class="r18cl-tstep"><span class="r18cl-num">${i + 1}</span>
       <input class="r18cl-in" maxlength="${C.MAX_STEP_CHARS}" data-step="${esc(s.id)}" value="${esc(s.text)}" aria-label="Step ${i + 1}">
       <input class="r18cl-in ref" maxlength="12" data-ref="${esc(s.id)}" value="${esc(s.ref || '')}" placeholder="§ ref" aria-label="Section ref">
-      <button type="button" class="r18cl-btn ghost" onclick="r18cl_tplStep('${esc(s.id)}','del')" aria-label="Remove step">✕</button></div>`).join('');
+      <button type="button" class="r18cl-btn ghost" onclick="r18cl_tplStep('${esc(s.id)}','del')" aria-label="Remove step"><i class="lti lti-x" aria-hidden="true"></i></button></div>`).join('');
     layer(`<div class="r18cl-head"><div><div class="r18cl-kicker">Checklist template · v${t.version} · ${esc(t.status)}</div><h2>${esc(t.designation)} ${esc(t.title || '')}</h2></div>
       <button type="button" class="r18cl-btn ghost" onclick="r18cl_close()">Close</button></div>
       <div class="r18cl-body">
