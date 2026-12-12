@@ -52,7 +52,22 @@ assert.ok(html.includes('Copy ticket SQL'));
 assert.ok(html.includes(`APP_BUILD = '${EXPECTED_APP_BUILD}'`));
 assert.ok(html.includes(`BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}'`));
 assert.ok(html.includes('js/concrete-ticket.js?v=20261210a'));
-assert.ok(html.includes('js/concrete-ticket-page.js?v=20261210b'));
+assert.ok(html.includes('js/concrete-ticket-page.js?v=20261212a'));
+assert.ok(html.includes('id="ltReview"'));
+assert.ok(html.includes('id="ltQrModal"'));
+assert.ok(html.includes('id="ltScanModal"'));
+['ltReview', 'ltQrModal', 'ltScanModal'].forEach(function (id) {
+  const re = new RegExp('<div id="' + id + '" class="lt-modal lt-theme" hidden>');
+  assert.ok(re.test(html), id + ' is an lt-theme modal in the page');
+});
+assert.ok(!/class="btn btn-success"/.test(page), 'ticket chrome uses LabTrak orange .btn-primary, not green .btn-success');
+assert.ok(page.includes('class="btn btn-primary"'));
+assert.ok(page.includes("canvas.toDataURL('image/png')"));
+assert.ok(page.includes('function printTicketQr'));
+assert.ok(!/card\.innerHTML \+ '<\/body>/.test(page), 'print must not copy the modal canvas via innerHTML');
+assert.ok(page.includes("setVal('ci_cast_date', local.slice(0, 10))"));
+assert.ok(page.includes('toLocalInput(when)'));
+assert.ok(!/ci_cast_date',\s*d\.toISOString\(\)\.slice\(0, 10\)/.test(page), 'cast date is local, not UTC');
 
 assert.ok(sql.includes("WHERE status <> 'void'"));
 assert.ok(sql.includes("RAISE EXCEPTION 'Ticket not found'"));
