@@ -15,7 +15,7 @@ assert.ok(html.includes('id="ctab-loads"'));
 assert.ok(html.includes('id="csub-loads"'));
 assert.ok(html.includes('id="ctab-tickets"'));
 assert.ok(html.includes('id="csub-tickets"'));
-assert.ok(html.includes("['intake','loads','tickets','log','schedule','break','report','mixes','approved','company']"));
+assert.ok(html.includes("['intake','loads','tickets','log','schedule','break','report','mixes','approved','company','portal']"));
 assert.ok(html.includes("tab !== 'tickets'"));
 assert.ok(html.includes("window.LabTrakTickets.renderLoads()"));
 assert.ok(html.includes("window.LabTrakTickets.renderSupplierTickets()"));
