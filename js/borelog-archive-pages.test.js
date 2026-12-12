@@ -9,9 +9,9 @@ const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 const sampletrack = readLabtrakSource();
 
-assert.ok(html.includes("BORELOG_BUILD = '2026.12.11-list'"));
+assert.ok(html.includes("BORELOG_BUILD = '2026.12.12-lazy1'"));
 assert.ok(sampletrack.includes(`BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}'`));
-assert.ok(html.includes('from += batch.length'));
+assert.ok(html.includes("q.gt('id', last)"), 'paging is keyset (id > last), not an offset');
 assert.ok(!/const fallback = await makeQuery\(\)/.test(html), 'unpaginated range fallback would reintroduce the 30-row cap');
 assert.ok(html.includes('A short page is not "the last page"'));
 assert.ok(html.includes('migrateLocalArchivePacksToCloud()'));
@@ -25,34 +25,32 @@ const ctx = {};
 vm.createContext(ctx);
 vm.runInContext(html.slice(start, end) + '\nthis.fetchAllBorelogRows = fetchAllBorelogRows;', ctx);
 
-function silentMaxRows(allRows, maxRows) {
-  return function makeQuery() {
+function keysetMock(allRows, opts) {
+  opts = opts || {};
+  const state = { failed: false, requests: 0 };
+  const make = function makeQuery() {
+    let lim = 1e9, after = null;
     const q = {
       order: function () { return q; },
-      range: async function (from, to) {
-        const want = Math.max(0, to - from + 1);
-        return { data: allRows.slice(from, from + Math.min(want, maxRows)), error: null };
+      limit: function (n) { lim = n; return q; },
+      gt: function (col, v) { after = v; return q; },
+      then: function (res, rej) {
+        return Promise.resolve().then(function () {
+          state.requests++;
+          if (opts.failOver && lim > opts.failOver && !state.failed) { state.failed = true; return { data: null, error: { code: '57014', message: 'statement timeout' } }; }
+          if (opts.rangeOver && lim > opts.rangeOver) return { data: null, error: { code: 'PGRST103', message: 'Requested range not satisfiable' } };
+          const rows = allRows.filter(function (r) { return after == null || r.id > after; }).slice(0, Math.min(lim, opts.maxRows || 1e9));
+          return { data: rows, error: null };
+        }).then(res, rej);
       }
     };
     return q;
   };
+  make.state = state;
+  return make;
 }
-
-function rangeErrorThenPage(allRows, maxRows) {
-  return function makeQuery() {
-    const q = {
-      order: function () { return q; },
-      range: async function (from, to) {
-        const want = Math.max(0, to - from + 1);
-        if (want > maxRows) {
-          return { data: null, error: { code: 'PGRST103', message: 'Requested range not satisfiable' } };
-        }
-        return { data: allRows.slice(from, to + 1), error: null };
-      }
-    };
-    return q;
-  };
-}
+function silentMaxRows(allRows, maxRows) { return keysetMock(allRows, { maxRows: maxRows }); }
+function rangeErrorThenPage(allRows, maxRows) { return keysetMock(allRows, { rangeOver: maxRows }); }
 
 (async function run() {
   const borings = Array.from({ length: 412 }, (_, i) => ({
@@ -77,23 +75,7 @@ function rangeErrorThenPage(allRows, maxRows) {
   const small = await ctx.fetchAllBorelogRows(silentMaxRows(borings.slice(0, 12), 30));
   assert.strictEqual(small.length, 12);
 
-  function statementTimeoutThenPage(allRows, maxRows) {
-    let failed = false;
-    return function makeQuery() {
-      const q = {
-        order: function () { return q; },
-        range: async function (from, to) {
-          const want = Math.max(0, to - from + 1);
-          if (!failed && want > maxRows) {
-            failed = true;
-            return { data: null, error: { code: '57014', message: 'statement timeout' } };
-          }
-          return { data: allRows.slice(from, from + Math.min(want, maxRows)), error: null };
-        }
-      };
-      return q;
-    };
-  }
+  function statementTimeoutThenPage(allRows, maxRows) { return keysetMock(allRows, { failOver: maxRows, maxRows: maxRows }); }
   const gotTimeout = await ctx.fetchAllBorelogRows(statementTimeoutThenPage(borings, 30));
   assert.strictEqual(gotTimeout.length, 412, 'statement timeout on a fat page must shrink and page through all rows');
 

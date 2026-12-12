@@ -97,6 +97,7 @@ nav{background:var(--surface);border-bottom:1px solid var(--border);box-shadow:0
 .bl-source-banner strong{display:block;margin-bottom:6px;color:var(--red2);font-family:var(--display);letter-spacing:.5px;}
 .bl-source-banner.loading{background:rgba(37,96,168,.18);border-color:var(--blue2);}
 .bl-source-banner.loading strong{color:var(--blue2);}
+.view.bl-samples-pending > *:not(#blSamplesLoading){display:none !important;}
 .bl-source-banner.hint{background:rgba(37,96,168,.14);border-color:var(--blue2);}
 .bl-source-banner.hint strong{color:var(--blue2);}
 .list-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);
@@ -1048,7 +1049,7 @@ const DELDOT_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAADwCAYAA
    - Storage wrapper abstracted for future Supabase port
    ========================================================================= */
 const STORE_KEY = 'deldot_borelog_v2';
-const BORELOG_BUILD = '2026.12.11-list';
+const BORELOG_BUILD = '2026.12.12-lazy1';
 const MAP_MIGRATE_KEY = 'deldot_borelog_gps_migrated_v2';
 const STORE_TS_KEY = 'deldot_borelog_v2_ts';
 const DE_STATE_PLANE = '+proj=lcc +lat_1=38.43333333333334 +lat_2=39.83333333333333 +lat_0=38 +lon_0=-75.41666666666666 +x_0=200000.99998984026 +y_0=0 +ellps=GRS80 +units=us-ft +no_defs';
@@ -1197,6 +1198,7 @@ async function initBorelogStore() {
     try { if (localStorage.getItem(STORE_KEY)) localStorage.removeItem(STORE_KEY); } catch (e) {}
   }
   _memStore = data || {};
+  trimBorelogSampleCache();
   await loadBorelogArchiveIndex();
   stripArchivedProjectsFromOpenStore();
   return _memStore;
@@ -1391,6 +1393,7 @@ const store = {
           }
         });
       }
+      borelogQueueDeleteChildren('borelog_samples', 'project_id', id);
       _storeCore.delProject(id);
       tombstoneBorelogProject(id);
       borelogQueueDelete('borelog_projects', id);
@@ -1411,6 +1414,7 @@ const store = {
     const gone = _storeCore.getBoring(id);
     _storeCore.delBoring(id);
     tombstoneBorelogBoring(id);
+    borelogQueueDeleteChildren('borelog_samples', 'boring_id', id);
     borelogQueueDelete('borelog_borings', id);
     scheduleBorelogDriveRemove(gone);
   },
@@ -1792,6 +1796,8 @@ async function flushBorelogDriveOverlay() {
   const pendingIds = Object.keys(_borelogDrivePending);
   const removes = _borelogDriveRemoves.slice();
   if (!pendingIds.length && !removes.length) return;
+  // The map row carries the boring's samples, so they must be loaded before it is built.
+  for (const id of pendingIds) { await ensureBorelogSamples({ boringId: id }); }
   const mapRows = pendingIds.map(id => borelogDriveMapRow(store.getBoring(id))).filter(Boolean);
   if (!mapRows.length && !removes.length) {
     _borelogDrivePending = {};
@@ -1904,7 +1910,7 @@ function borelogUnreachableMessage(err) {
     return 'This login cannot read BoreLog tables (role or RLS). BoreLog will not use this device\'s saved list. Tap SYNC after the role is fixed.';
   }
   if (borelogIsQueryTimeout(err)) {
-    return 'The lab database timed out. BoreLog will not use this device\'s saved list. Tap SYNC to try again.';
+    return 'The lab database timed out' + ((typeof _borelogStall === 'string' && _borelogStall) ? ' while ' + _borelogStall : '') + '. BoreLog will not use this device\'s saved list. Tap SYNC to try again.';
   }
   if (borelogIsNetworkError(err)) {
     return 'The lab database is unreachable. BoreLog will not use this device\'s saved list. Check the network, then tap SYNC.';
@@ -2208,6 +2214,26 @@ function borelogQueueDelete(table, id) {
   if (_blDb) flushBorelogSyncQueue();
 }
 
+function borelogQueueDeleteChildren(table, col, id) {
+  const entry = { table, op: 'delete_children', col, id };
+  if (_queueBatchDepth > 0) {
+    if (!_queueBatchBuf) _queueBatchBuf = _readBorelogSyncQueue();
+    _queueBatchBuf = _queueBatchBuf.filter(e => !(e.table === table && e.op === 'delete_children' && e.id === id));
+    _queueBatchBuf.push(entry);
+    return;
+  }
+  const q = _readBorelogSyncQueue().filter(e => !(e.table === table && e.op === 'delete_children' && e.id === id));
+  q.push(entry);
+  _writeBorelogSyncQueue(q);
+  if (_blDb) flushBorelogSyncQueue();
+}
+
+async function _borelogMarkChildrenDeleted(db, table, col, id) {
+  const now = new Date().toISOString();
+  const res = await db.from(table).update({ deleted_at: now, updated_at: now }).eq(col, id).is('deleted_at', null);
+  return res.error || null;
+}
+
 function _borelogQueueEntryKey(e) {
   return (e && e.table || '') + '\0' + (e && e.op || '') + '\0' + (e && e.id || '');
 }
@@ -2244,11 +2270,11 @@ async function softDeleteBorelogProjectInDatabase(projectId) {
   const db = getBorelogSupabaseClient();
   if (!db) return 'offline';
   const all = store._all();
-  const sampleIds = Object.values(all.samples || {}).filter(s => s && s.project_id === projectId).map(s => s.id);
   const boringIds = Object.values(all.borings || {}).filter(b => b && b.project_id === projectId).map(b => b.id);
   try {
-    const samples = await _borelogMarkRowsDeleted(db, 'borelog_samples', sampleIds);
-    if (samples.error) throw samples.error;
+    // every sample of the project, including ones never loaded on this device
+    const sampleErr = await _borelogMarkChildrenDeleted(db, 'borelog_samples', 'project_id', projectId);
+    if (sampleErr) throw sampleErr;
     const borings = await _borelogMarkRowsDeleted(db, 'borelog_borings', boringIds);
     if (borings.error) throw borings.error;
     const project = await _borelogMarkRowsDeleted(db, 'borelog_projects', [projectId]);
@@ -2278,7 +2304,10 @@ async function _flushBorelogSyncQueueCore() {
   };
   for (const entry of q) {
     try {
-      if (entry.op === 'delete') {
+      if (entry.op === 'delete_children') {
+        const err = await _borelogMarkChildrenDeleted(db, entry.table, entry.col, entry.id);
+        if (err) throw err;
+      } else if (entry.op === 'delete') {
         const marked = await _borelogMarkRowsDeleted(db, entry.table, [entry.id]);
         if (marked.error) throw marked.error;
         const landed = await _borelogRowDeleteLanded(db, entry.table, entry.id, marked.updated);
@@ -2540,54 +2569,53 @@ async function rememberBorelogArchiveCards(cards, keepIds) {
 
 const BORELOG_PAGE = 1000;
 const BORELOG_PAGE_MIN = 20;
+const BORELOG_IDS_CHUNK = 120;
 const BORELOG_UPSERT_CHUNK = 80;
 
-function borelogRangeNotAllowed(err) {
-  const msg = String((err && (err.message || err.details || err.code || err)) || '');
-  return /PGRST103|416|not satisfiable|max.rows|requested range|range header/i.test(msg);
+function borelogErrText(err) {
+  return String((err && (err.message || err.details || err.code || err)) || '');
 }
 
 function borelogFetchRetryable(err) {
-  const msg = String((err && (err.message || err.details || err.code || err)) || '');
+  const msg = borelogErrText(err);
   if (/indexeddb/i.test(msg)) return false;
   return /PGRST103|416|not satisfiable|max.rows|requested range|range header|timeout|57014|statement timeout|failed to fetch|networkerror|load failed|abort|err_internet/i.test(msg);
 }
 
 function borelogUpsertTooBig(err) {
-  const msg = String((err && (err.message || err.details || err.code || err)) || '');
+  const msg = borelogErrText(err);
   return /payload|too large|request entity|413|statement timeout|bytes/i.test(msg);
 }
 
-/* Page until a request comes back empty. A short page is not "the last page":
-   PostgREST silently truncates to db-max-rows (often 30 or 1000). Asking for
-   1000 and getting 30 used to stop the loop, so VIEW ARCHIVE showed ~30 borings.
-   A timeout or Failed to fetch on a fat page is not "the lab is down": shrink
-   the page and retry before painting UNREACHABLE. */
-async function fetchAllBorelogRows(makeQuery, pageSize) {
+function borelogMissingColumnError(err) {
+  return /42703|PGRST204|does not exist|schema cache/i.test(borelogErrText(err));
+}
+
+/* Keyset paging: order by id, then id > the last id seen. An offset (range) page
+   re-reads every skipped row, so deep pages got slower and slower; a keyset page
+   costs the same at any depth. A short page is not "the last page" (PostgREST
+   truncates to db-max-rows), so paging stops on an empty page, or on a short page
+   once a full page has been seen at this size. A timeout or Failed to fetch shrinks
+   the page and retries before the load is called failed. label feeds the progress text. */
+async function fetchAllBorelogRows(makeQuery, pageSize, label) {
   let size = pageSize || BORELOG_PAGE;
   const rows = [];
-  const seen = new Set();
-  let from = 0;
+  let last = null;
   let retries = 0;
-  while (from < 500000) {
+  let sawFull = false;
+  for (let guard = 0; guard < 200000; guard++) {
     let res;
     try {
-      res = await makeQuery().order('id', { ascending: true }).range(from, from + size - 1);
+      let q = makeQuery().order('id', { ascending: true }).limit(size);
+      if (last != null) q = q.gt('id', last);
+      res = await q;
     } catch (err) {
-      if (borelogFetchRetryable(err) && size > BORELOG_PAGE_MIN) {
-        size = Math.max(BORELOG_PAGE_MIN, Math.floor(size / 2));
-        retries++;
-        continue;
-      }
-      if (borelogFetchRetryable(err) && retries < 3) {
-        retries++;
-        continue;
-      }
-      throw err;
+      res = { error: err };
     }
     if (res.error) {
       if (borelogFetchRetryable(res.error) && size > BORELOG_PAGE_MIN) {
         size = Math.max(BORELOG_PAGE_MIN, Math.floor(size / 2));
+        sawFull = false;
         retries++;
         continue;
       }
@@ -2600,19 +2628,12 @@ async function fetchAllBorelogRows(makeQuery, pageSize) {
     retries = 0;
     const batch = res.data || [];
     if (!batch.length) break;
-    if (batch[0] && batch[0].id != null) {
-      let added = 0;
-      batch.forEach(row => {
-        if (!row || row.id == null || seen.has(row.id)) return;
-        seen.add(row.id);
-        rows.push(row);
-        added++;
-      });
-      if (!added) break;
-    } else {
-      rows.push(...batch);
-    }
-    from += batch.length;
+    for (const row of batch) rows.push(row);
+    last = batch[batch.length - 1].id;
+    if (label) setBorelogProgress(label + ' (' + rows.length + ' so far)');
+    if (last == null) break;
+    if (batch.length >= size) sawFull = true;
+    else if (sawFull) break;
   }
   return rows;
 }
@@ -2940,22 +2961,121 @@ function buildBorelogWorkingStoreFromCloud(cloudEntities, pendingUpserts, pendin
   return { projects, borings, samples };
 }
 
-async function fetchBorelogCloudCopy(db) {
-  const allProjects = await fetchAllBorelogRows(() =>
-    db.from('borelog_projects').select('*').is('deleted_at', null));
-  const allBorings = await fetchAllBorelogRows(() =>
-    db.from('borelog_borings').select('*').is('deleted_at', null));
-  const allSamples = await fetchAllBorelogRows(() =>
-    db.from('borelog_samples').select('*').is('deleted_at', null));
-  const [pDelRows, bDelRows, sDelRows] = await Promise.all([
-    fetchAllBorelogRows(() => db.from('borelog_projects').select('id').not('deleted_at', 'is', null)),
-    fetchAllBorelogRows(() => db.from('borelog_borings').select('id').not('deleted_at', 'is', null)),
-    fetchAllBorelogRows(() => db.from('borelog_samples').select('id').not('deleted_at', 'is', null)),
-  ]);
-  return { allProjects, allBorings, allSamples, pDelRows, bDelRows, sDelRows };
+function borelogSelectCols(table) {
+  const actor = _borelogActorColumn !== false ? ',created_by,updated_by' : '';
+  if (table === 'borelog_projects') {
+    return 'id,labtrak_project_id,contract,name,federal_no,county,route,structure,location,contractor,rig,driller,logged_by,supervisor,reviewed_by,date_start,date_end,remarks,created_at,updated_at'
+      + (_borelogArchiveColumn !== false ? ',archived_at' : '') + actor;
+  }
+  if (table === 'borelog_borings') return 'id,project_id,boring_no,header_data,created_at,updated_at' + actor;
+  if (table === 'borelog_samples') return 'id,boring_id,project_id,sample_no,lab_data,created_at,updated_at' + actor;
+  return '*';
 }
 
+/* Fetch one table with the named columns, keyset paged. If the database lacks a
+   column the list names, fall back to select * once. */
+async function borelogFetchTable(db, table, filter, label) {
+  const run = (cols) => fetchAllBorelogRows(() => filter(db.from(table).select(cols)), undefined, label);
+  try {
+    return await run(borelogSelectCols(table));
+  } catch (e) {
+    if (borelogMissingColumnError(e)) return run('*');
+    throw e;
+  }
+}
+
+async function fetchBorelogBoringsByIds(db, ids, label) {
+  const out = [];
+  const list = [...new Set(ids)];
+  for (let i = 0; i < list.length; i += BORELOG_IDS_CHUNK) {
+    const chunk = list.slice(i, i + BORELOG_IDS_CHUNK);
+    const run = async (cols) => {
+      const res = await db.from('borelog_borings').select(cols).in('id', chunk).is('deleted_at', null);
+      if (res.error) throw res.error;
+      return res.data || [];
+    };
+    let rows;
+    try { rows = await run(borelogSelectCols('borelog_borings')); }
+    catch (e) { if (borelogMissingColumnError(e)) rows = await run('*'); else throw e; }
+    rows.forEach(r => out.push(r));
+    setBorelogProgress(label + ' (' + out.length + ' of ' + list.length + ')');
+  }
+  return out;
+}
+
+/* Samples already on this device that never reached the database (leftovers):
+   ask the database about just those ids. Everything else loads when opened. */
+async function fetchBorelogSampleStubs(db, ids) {
+  const out = [];
+  const list = [...new Set(ids)];
+  for (let i = 0; i < list.length; i += BORELOG_IDS_CHUNK) {
+    const chunk = list.slice(i, i + BORELOG_IDS_CHUNK);
+    const res = await db.from('borelog_samples').select('id,updated_at,deleted_at').in('id', chunk);
+    if (res.error) throw res.error;
+    (res.data || []).forEach(r => out.push(r));
+  }
+  return out;
+}
+
+/* Initial load and SYNC read projects and borings only. Borings come as a light
+   list (id, project, updated_at); the full row is fetched only for borings that are
+   new or changed since this device last saw them. Samples are never pulled here. */
+async function fetchBorelogCloudCopy(db, localBorings) {
+  const allProjects = await borelogFetchTable(db, 'borelog_projects', q => q.is('deleted_at', null), 'Loading projects');
+  const archivedProjectIds = new Set(allProjects.filter(r => r && r.archived_at).map(r => r.id));
+  const boringManifest = await fetchAllBorelogRows(() =>
+    db.from('borelog_borings').select('id,project_id,updated_at').is('deleted_at', null), undefined, 'Loading boring list');
+  const have = localBorings || {};
+  const need = boringManifest.filter(m => {
+    if (!m || archivedProjectIds.has(m.project_id)) return false;
+    const local = have[m.id];
+    return !local || !local._cloudSynced || _blTs(local.updated_at) !== _blTs(m.updated_at);
+  });
+  let allBorings = [];
+  if (need.length > 500) {
+    const want = new Set(need.map(m => m.id));
+    const full = await borelogFetchTable(db, 'borelog_borings', q => q.is('deleted_at', null), 'Loading borings');
+    allBorings = full.filter(r => want.has(r.id));
+  } else if (need.length) {
+    allBorings = await fetchBorelogBoringsByIds(db, need.map(m => m.id), 'Loading changed borings');
+  }
+  setBorelogProgress('Checking deleted rows');
+  const [pDelRows, bDelRows] = await Promise.all([
+    fetchAllBorelogRows(() => db.from('borelog_projects').select('id').not('deleted_at', 'is', null)),
+    fetchAllBorelogRows(() => db.from('borelog_borings').select('id').not('deleted_at', 'is', null)),
+  ]);
+  return { allProjects, allBorings, boringManifest, pDelRows, bDelRows };
+}
+
+const BORELOG_PULL_DEADLINE_MS = 90000;
+let _borelogProgress = '';
+let _borelogStall = '';
+function setBorelogProgress(note) {
+  _borelogProgress = note || '';
+  if (_borelogSourceState !== 'loading') return;
+  try { paintBorelogSourceBanner(); } catch (e) {}
+  const sub = document.querySelector('#view-projects .ph-sub');
+  if (sub) sub.textContent = 'Waiting for the lab database' + (_borelogProgress ? ' — ' + _borelogProgress : '');
+}
+
+/* A pull that never answers must end in a clear message, not LOADING forever. */
 async function pullAndMergeBorelog() {
+  let timer = 0;
+  const deadline = new Promise((resolve, reject) => {
+    timer = setTimeout(() => {
+      _borelogStall = _borelogProgress ? _borelogProgress.charAt(0).toLowerCase() + _borelogProgress.slice(1) : '';
+      reject(new Error('The lab database timed out (no answer in ' + Math.round(BORELOG_PULL_DEADLINE_MS / 1000) + ' seconds).'));
+    }, BORELOG_PULL_DEADLINE_MS);
+  });
+  try {
+    return await Promise.race([_pullAndMergeBorelogInner(), deadline]);
+  } finally {
+    clearTimeout(timer);
+    _borelogProgress = '';
+  }
+}
+
+async function _pullAndMergeBorelogInner() {
   const db = getBorelogSupabaseClient();
   if (!db) throw new Error('The lab database is not configured.');
 
@@ -2968,7 +3088,7 @@ async function pullAndMergeBorelog() {
   // Cloud read is the only working list. Leftover desktop rows upload after a
   // successful read; a leftover write, Drive overlay, or IndexedDB cache miss
   // must not paint lab UNREACHABLE or become the list when the database is down.
-  const cloud = await fetchBorelogCloudCopy(db);
+  const cloud = await fetchBorelogCloudCopy(db, leftoverLocal.borings);
 
   const archivedCloudProjects = _borelogArchiveColumn
     ? (cloud.allProjects || []).filter(r => r && r.archived_at)
@@ -2978,8 +3098,12 @@ async function pullAndMergeBorelog() {
     : (cloud.allProjects || []);
 
   const cloudProjMap = Object.fromEntries(openCloudProjects.map(r => [r.id, r]));
-  const cloudBorMap = Object.fromEntries((cloud.allBorings || []).map(r => [r.id, r]));
-  const cloudSampMap = Object.fromEntries((cloud.allSamples || []).map(r => [r.id, r]));
+  const cloudBorMap = Object.fromEntries((cloud.boringManifest || []).map(r => [r.id, r]));
+  // Samples are not pulled here. Only samples on this device that never reached the
+  // database (leftovers) are checked, by id.
+  const sampleStubs = await fetchBorelogSampleStubs(db,
+    Object.values(leftoverLocal.samples || {}).filter(s => s && s.id && !s._cloudSynced).map(s => s.id));
+  const cloudSampMap = Object.fromEntries(sampleStubs.filter(r => !r.deleted_at).map(r => [r.id, r]));
 
   let leftoverOpen = { projects: [], borings: [], samples: [] };
   let uploadedArchiveIds = new Set();
@@ -3001,7 +3125,7 @@ async function pullAndMergeBorelog() {
     console.warn('migrateLocalArchivePacksToCloud:', e);
   }
 
-  const archiveCards = archiveCardsFromCloudRows(archivedCloudProjects, cloud.allBorings);
+  const archiveCards = archiveCardsFromCloudRows(archivedCloudProjects, cloud.boringManifest);
   try {
     await rememberBorelogArchiveCards(archiveCards, uploadedArchiveIds);
   } catch (e) {
@@ -3016,7 +3140,7 @@ async function pullAndMergeBorelog() {
 
   const cloudDeletedProj = new Set((cloud.pDelRows || []).map(r => r.id));
   const cloudDeletedBor = new Set((cloud.bDelRows || []).map(r => r.id));
-  const cloudDeletedSamp = new Set((cloud.sDelRows || []).map(r => r.id));
+  const cloudDeletedSamp = new Set(sampleStubs.filter(r => r.deleted_at).map(r => r.id));
 
   const cloudEntities = { projects: {}, borings: {}, samples: {} };
   openCloudProjects.forEach(r => {
@@ -3031,10 +3155,15 @@ async function pullAndMergeBorelog() {
       cloudEntities.projects[p.id] = Object.assign({}, p, { _cloudSynced: true });
     }
   });
-  (cloud.allBorings || []).forEach(r => {
-    const b = rowToBoring(r);
-    if (cloudDeletedBor.has(b.id)) return;
-    cloudEntities.borings[b.id] = b;
+  // Boring list: the light manifest decides which borings exist; the full row comes
+  // from the changed-rows fetch, or from this device's copy when nothing changed.
+  const changedBorings = new Map((cloud.allBorings || []).map(r => [r.id, r]));
+  (cloud.boringManifest || []).forEach(m => {
+    if (!m || !m.id || cloudDeletedBor.has(m.id)) return;
+    const fresh = changedBorings.get(m.id);
+    if (fresh) { cloudEntities.borings[m.id] = rowToBoring(fresh); return; }
+    const kept = leftoverLocal.borings[m.id];
+    if (kept && kept._cloudSynced) cloudEntities.borings[m.id] = kept;
   });
   leftoverOpen.borings.forEach(b => {
     if (!b || !b.id || cloudDeletedBor.has(b.id)) return;
@@ -3043,9 +3172,12 @@ async function pullAndMergeBorelog() {
       cloudEntities.borings[b.id] = Object.assign({}, b, { _cloudSynced: true });
     }
   });
-  (cloud.allSamples || []).forEach(r => {
-    const s = rowToSample(r);
-    if (cloudDeletedSamp.has(s.id)) return;
+  // Samples already cached on this device stay (recently opened borings only);
+  // everything else loads when a boring or project is opened.
+  Object.values(leftoverLocal.samples || {}).forEach(s => {
+    if (!s || !s.id || !s._cloudSynced || cloudDeletedSamp.has(s.id)) return;
+    if (!cloudEntities.borings[s.boring_id]) return;
+    if (!borelogSampleCacheKeeps(s)) return;
     cloudEntities.samples[s.id] = s;
   });
   leftoverOpen.samples.forEach(s => {
@@ -3075,9 +3207,7 @@ async function pullAndMergeBorelog() {
   pruneOrphanBoringsInStore();
 
   if (uploadedArchiveIds.size) {
-    const lightBorings = await fetchAllBorelogRows(() =>
-      db.from('borelog_borings').select('id,project_id').is('deleted_at', null));
-    await refreshBorelogArchiveCardsFromCloud(db, lightBorings, uploadedArchiveIds);
+    await refreshBorelogArchiveCardsFromCloud(db, cloud.boringManifest, uploadedArchiveIds);
   }
 
   return true;
@@ -3133,6 +3263,7 @@ async function syncBorelogNow() {
       return;
     }
     setBorelogSourceState('loading');
+    borelogForgetFreshSamples();
     renderProjects();
     await flushBorelogSyncQueue();
     await pullAndMergeBorelog();
@@ -4542,8 +4673,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') scheduleBorelogCloudRefresh();
 });
 
+let _borelogLastPullAt = 0;
 async function refreshBorelogFromDatabase() {
   if (_borelogGeoImporting || !_blAuthOk) return;
+  if (Date.now() - _borelogLastPullAt < 45000) return;
   if (document.visibilityState && document.visibilityState !== 'visible') return;
   if (!getBorelogSupabaseClient()) {
     setBorelogSourceState('auth', 'Connect LabTrak to Supabase first (Settings). BoreLog will not use this device\'s saved list.');
@@ -4553,6 +4686,7 @@ async function refreshBorelogFromDatabase() {
   try {
     await flushBorelogSyncQueue();
     const ok = await pullAndMergeBorelog();
+    _borelogLastPullAt = Date.now();
     if (!ok) return;
     setBorelogSourceState('ok');
     if (document.querySelector('#view-projects.active')) renderProjects();
@@ -4635,15 +4769,201 @@ document.querySelectorAll('.nav-tab').forEach(t=>{
     showView(v);
   });
 });
-function showView(name){
-  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
-  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.toggle('active', t.dataset.view===name));
-  $('view-'+name).classList.add('active');
+/* ---------- LAZY SAMPLES ----------
+   The lab database holds ~65,000 samples. Initial load and SYNC never read them.
+   A boring's samples load when something needs them: opening the project (counts),
+   a boring, the log, the PSD report, 3D site, archiving, or the Drive/GeoTrak map
+   push. Rows are cached in the same IndexedDB store; only recently opened borings
+   are kept between visits, so the cache stays small on a phone. */
+const BORELOG_RECENT_KEY = 'deldot_borelog_recent_samples';
+const BORELOG_RECENT_BORINGS = 60;
+const BORELOG_RECENT_PROJECTS = 4;
+const BORELOG_SAMPLE_FRESH_MS = 120000;
+const BORELOG_SAMPLE_LOAD_MS = 45000;
+const _blSamplesFresh = { boring: {}, project: {} };
+const _blSamplesInflight = {};
+
+function _readBorelogRecent() {
+  try {
+    const o = JSON.parse(localStorage.getItem(BORELOG_RECENT_KEY) || '{}');
+    return { borings: Array.isArray(o.borings) ? o.borings : [], projects: Array.isArray(o.projects) ? o.projects : [] };
+  } catch (e) { return { borings: [], projects: [] }; }
+}
+
+function _rememberBorelogRecent(scope) {
+  const r = _readBorelogRecent();
+  if (scope.projectId) r.projects = [scope.projectId].concat(r.projects.filter(id => id !== scope.projectId)).slice(0, BORELOG_RECENT_PROJECTS);
+  if (scope.boringId) r.borings = [scope.boringId].concat(r.borings.filter(id => id !== scope.boringId)).slice(0, BORELOG_RECENT_BORINGS);
+  try { localStorage.setItem(BORELOG_RECENT_KEY, JSON.stringify(r)); } catch (e) {}
+}
+
+/* A cached sample stays on this device if it never reached the database, or its
+   boring/project was opened recently. */
+function borelogSampleCacheKeeps(s, recent) {
+  if (!s) return false;
+  if (!s._cloudSynced) return true;
+  const r = recent || _readBorelogRecent();
+  return r.borings.indexOf(s.boring_id) >= 0 || r.projects.indexOf(s.project_id) >= 0;
+}
+
+function trimBorelogSampleCache() {
+  if (!_memStore || !_memStore.samples) return 0;
+  const recent = _readBorelogRecent();
+  let dropped = 0;
+  Object.keys(_memStore.samples).forEach(id => {
+    if (!borelogSampleCacheKeeps(_memStore.samples[id], recent)) { delete _memStore.samples[id]; dropped++; }
+  });
+  if (dropped) _persistBorelogStore(_memStore);
+  return dropped;
+}
+
+function _blFreshAt(map, id) {
+  return !!(map[id] && (Date.now() - map[id]) < BORELOG_SAMPLE_FRESH_MS);
+}
+
+function borelogSamplesFresh(scope) {
+  if (!scope) return true;
+  if (scope.projectId) return _blFreshAt(_blSamplesFresh.project, scope.projectId);
+  if (_blFreshAt(_blSamplesFresh.boring, scope.boringId)) return true;
+  const b = store.getBoring(scope.boringId);
+  return !!(b && _blFreshAt(_blSamplesFresh.project, b.project_id));
+}
+
+function borelogForgetFreshSamples() {
+  _blSamplesFresh.boring = {};
+  _blSamplesFresh.project = {};
+}
+
+/* Fold the database's rows for one boring/project into the store. Rows the user
+   changed here and not yet saved to the database win; cached rows the database no
+   longer has are dropped. */
+function mergeCloudSamplesIntoStore(scope, cloudRows) {
+  const all = store._all();
+  all.samples = all.samples || {};
+  const inScope = (s) => !!s && (scope.projectId ? s.project_id === scope.projectId : s.boring_id === scope.boringId);
+  const pendingUp = pendingBorelogUpsertMaps().samples;
+  const pendingDel = getBorelogPendingDeleteSets();
+  const cloudIds = new Set();
+  (cloudRows || []).forEach(r => {
+    const s = rowToSample(r);
+    cloudIds.add(s.id);
+    if (pendingDel.borelog_samples.has(s.id)) return;
+    if (s.boring_id && pendingDel.borelog_borings.has(s.boring_id)) return;
+    if (pendingDel.borelog_projects.has(s.project_id)) return;
+    const queued = pendingUp[s.id];
+    const cur = all.samples[s.id];
+    if (queued && _blTs(queued.updated_at) >= _blTs(s.updated_at)) all.samples[s.id] = queued;
+    else if (cur && !cur._cloudSynced && _blTs(cur.updated_at) > _blTs(s.updated_at)) all.samples[s.id] = cur;
+    else all.samples[s.id] = s;
+  });
+  Object.keys(all.samples).forEach(id => {
+    const s = all.samples[id];
+    if (!inScope(s) || cloudIds.has(id)) return;
+    if (!s._cloudSynced || pendingUp[id]) return;
+    delete all.samples[id];
+  });
+  Object.keys(pendingUp).forEach(id => {
+    const s = pendingUp[id];
+    if (inScope(s) && !all.samples[id] && !pendingDel.borelog_samples.has(id)) all.samples[id] = s;
+  });
+  store._save(all);
+}
+
+async function ensureBorelogSamples(scope, opts) {
+  if (!scope || (!scope.projectId && !scope.boringId)) return true;
+  if (!(opts && opts.force) && borelogSamplesFresh(scope)) return true;
+  const key = scope.projectId ? 'p:' + scope.projectId : 'b:' + scope.boringId;
+  if (_blSamplesInflight[key]) return _blSamplesInflight[key];
+  const run = (async () => {
+    const db = getBorelogSupabaseClient();
+    if (!db) return false;
+    let timer = 0;
+    const deadline = new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('Loading samples timed out.')), BORELOG_SAMPLE_LOAD_MS);
+    });
+    try {
+      const col = scope.projectId ? 'project_id' : 'boring_id';
+      const id = scope.projectId || scope.boringId;
+      const rows = await Promise.race([
+        borelogFetchTable(db, 'borelog_samples', q => q.eq(col, id).is('deleted_at', null), 'Loading samples'),
+        deadline
+      ]);
+      mergeCloudSamplesIntoStore(scope, rows);
+      const now = Date.now();
+      if (scope.projectId) _blSamplesFresh.project[scope.projectId] = now;
+      else _blSamplesFresh.boring[scope.boringId] = now;
+      _rememberBorelogRecent(scope);
+      return true;
+    } catch (e) {
+      console.warn('ensureBorelogSamples:', e);
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  })().finally(() => { delete _blSamplesInflight[key]; });
+  _blSamplesInflight[key] = run;
+  return run;
+}
+
+function borelogViewSampleScope(name) {
+  if (name === 'borings') return currentProjectId ? { projectId: currentProjectId } : null;
+  if (name === 'boring-edit' || name === 'log-print' || name === 'psd-print') {
+    return currentBoringId ? { boringId: currentBoringId } : null;
+  }
+  return null;
+}
+
+function paintBorelogSamplesLoading(name) {
+  const view = $('view-' + name);
+  if (!view) return;
+  let el = $('blSamplesLoading');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'blSamplesLoading';
+    el.className = 'bl-source-banner loading';
+    el.innerHTML = '<strong>Loading samples</strong>Reading this boring\'s samples from the lab database.';
+  }
+  view.classList.add('bl-samples-pending');
+  view.insertBefore(el, view.firstChild);
+}
+
+function clearBorelogSamplesLoading() {
+  document.querySelectorAll('.bl-samples-pending').forEach(v => v.classList.remove('bl-samples-pending'));
+  const el = $('blSamplesLoading');
+  if (el) el.remove();
+}
+
+function renderBorelogView(name) {
+  clearBorelogSamplesLoading();
   if(name==='projects') renderProjects();
   if(name==='borings') renderBorings();
   if(name==='boring-edit') renderBoringEdit();
   if(name==='log-print') renderPrintLog();
   if(name==='psd-print') renderPSDReport();
+}
+
+function showView(name){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.toggle('active', t.dataset.view===name));
+  $('view-'+name).classList.add('active');
+  clearBorelogSamplesLoading();
+  const scope = borelogSourceIsReady() ? borelogViewSampleScope(name) : null;
+  if (scope && !borelogSamplesFresh(scope)) {
+    // The project's boring cards paint at once (counts fill in); a boring, the log
+    // and the PSD report wait for their own samples so nothing is edited half-loaded.
+    if (name === 'borings') renderBorelogView(name);
+    else paintBorelogSamplesLoading(name);
+    ensureBorelogSamples(scope).then(ok => {
+      const view = $('view-' + name);
+      if (!view || !view.classList.contains('active')) return;
+      const cur = borelogViewSampleScope(name);
+      if (!cur || (cur.projectId || '') !== (scope.projectId || '') || (cur.boringId || '') !== (scope.boringId || '')) return;
+      if (!ok) toast('Could not reach the lab database. Showing the samples saved on this device.', true);
+      renderBorelogView(name);
+    });
+    return;
+  }
+  renderBorelogView(name);
 }
 
 /* ---------- PROJECTS ---------- */
@@ -4857,7 +5177,7 @@ function paintBorelogSourceBanner() {
   banner.hidden = false;
   if (_borelogSourceState === 'loading') {
     banner.className = 'bl-source-banner loading';
-    banner.innerHTML = '<strong>Loading from the lab database</strong>Projects, borings, samples, and archive come from Supabase. This device only keeps a cache. ' + escape(copy.notDrive);
+    banner.innerHTML = '<strong>Loading from the lab database</strong>Projects and borings load first; samples load when you open a boring. This device only keeps a cache. ' + escape(copy.notDrive) + (_borelogProgress ? ' <em>' + escape(_borelogProgress) + '…</em>' : '');
     return;
   }
   banner.className = 'bl-source-banner';
@@ -4957,6 +5277,7 @@ function snapshotProjectForArchive(id){
 async function commitArchiveProjects(ids){
   const packs = [];
   const seen = new Set();
+  for (const id of (ids || [])) { if (id) await ensureBorelogSamples({ projectId: id }); }
   (ids || []).forEach(id => {
     if(!id || seen.has(id)) return;
     seen.add(id);
@@ -5184,10 +5505,11 @@ function renderBorings(){
   if(!borings.length){ list.innerHTML = `<div class="empty-state"><div class="emoji">🪨</div>No borings yet.</div>`; return; }
   list.innerHTML = borings.sort((a,b)=>(a.boring_no||'').localeCompare(b.boring_no||'')).map(b=>{
     const sc = store.getSamples(b.id).length;
+    const scTxt = (sc || borelogSamplesFresh({ projectId: currentProjectId })) ? String(sc) : '…';
     return `<div class="list-card" onclick="openBoring('${b.id}')">
       <div><div class="lc-title">${escape(b.boring_no||'(no #)')}</div>
       <div class="lc-sub">${escape(b.location||'—')} · ${b.date_started||''} → ${b.date_completed||''}</div></div>
-      <div class="lc-meta">${sc} SAMPLE${sc===1?'':'S'} ›</div></div>`;
+      <div class="lc-meta">${scTxt} SAMPLE${scTxt==='1'?'':'S'} ›</div></div>`;
   }).join('');
 }
 function newBoring(){
@@ -7498,7 +7820,10 @@ function renderPbReport(){
   $('pbReportArea').innerHTML = html;
 }
 
-function printPbReport(){
+async function printPbReport(){
+  // The report covers every boring in the project, so load all of the project's samples first.
+  const loaded = await ensureBorelogSamples({ projectId: currentProjectId });
+  if (!loaded) toast('Could not reach the lab database. Report uses the samples saved on this device.', true);
   const proj    = store.getProject(currentProjectId);
   const borings = store.getBorings(currentProjectId).sort((a,b)=>(a.boring_no||'').localeCompare(b.boring_no||''));
   const ARMS    = [40, 60, 90];
@@ -8504,6 +8829,9 @@ async function openSite3DModal() {
     groundSel.value = 'schematic';
   }
   closeSite3DRenderer();
+  site3dSetGeoStatus('Loading samples…');
+  await ensureBorelogSamples({ projectId: currentProjectId });
+  site3dSetGeoStatus('');
   const model = buildSite3DModel(currentProjectId);
   const warnEl = $('site3dWarn');
   if (!model.ok) {

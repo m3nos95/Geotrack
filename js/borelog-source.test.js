@@ -10,7 +10,7 @@ const html = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'ut
 const sampletrack = readLabtrakSource();
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261206_borelog_source.sql'), 'utf8');
 
-assert.ok(html.includes("BORELOG_BUILD = '2026.12.11-list'"));
+assert.ok(html.includes("BORELOG_BUILD = '2026.12.12-lazy1'"));
 assert.ok(sampletrack.includes(`BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}'`));
 assert.ok(sampletrack.includes('supabase/migrations/20261206_borelog_source.sql'));
 assert.ok(sql.includes('created_by'));
@@ -18,7 +18,7 @@ assert.ok(sql.includes('updated_by'));
 assert.ok(sql.includes('updated_at'));
 assert.ok(sql.includes('st_current_role()'));
 assert.ok(/GeoTrak/i.test(sql) && /Google Drive/i.test(sql));
-assert.ok(html.includes('from += batch.length'));
+assert.ok(html.includes("q.gt('id', last)"), 'paging is keyset (id > last), not an offset');
 assert.ok(!/const fallback = await makeQuery\(\)/.test(html), 'unpaginated range fallback would reintroduce the 30-row cap');
 assert.ok(html.includes('BoreLog will not use this device'));
 assert.ok(html.includes('buildBorelogWorkingStoreFromCloud'));
@@ -53,18 +53,32 @@ const pageCtx = {};
 vm.createContext(pageCtx);
 vm.runInContext(html.slice(pageStart, pageEnd) + '\nthis.fetchAllBorelogRows = fetchAllBorelogRows;', pageCtx);
 
-function silentMaxRows(allRows, maxRows) {
-  return function makeQuery() {
+function keysetMock(allRows, opts) {
+  opts = opts || {};
+  const state = { failed: false, requests: 0 };
+  const make = function makeQuery() {
+    let lim = 1e9, after = null;
     const q = {
       order: function () { return q; },
-      range: async function (from, to) {
-        const want = Math.max(0, to - from + 1);
-        return { data: allRows.slice(from, from + Math.min(want, maxRows)), error: null };
+      limit: function (n) { lim = n; return q; },
+      gt: function (col, v) { after = v; return q; },
+      then: function (res, rej) {
+        return Promise.resolve().then(function () {
+          state.requests++;
+          if (opts.failOver && lim > opts.failOver && !state.failed) { state.failed = true; return { data: null, error: { code: '57014', message: 'statement timeout' } }; }
+          if (opts.throwOver && lim > opts.throwOver && !state.failed) { state.failed = true; throw new Error('Failed to fetch'); }
+          if (opts.rangeOver && lim > opts.rangeOver) return { data: null, error: { code: 'PGRST103', message: 'Requested range not satisfiable' } };
+          const rows = allRows.filter(function (r) { return after == null || r.id > after; }).slice(0, Math.min(lim, opts.maxRows || 1e9));
+          return { data: rows, error: null };
+        }).then(res, rej);
       }
     };
     return q;
   };
+  make.state = state;
+  return make;
 }
+function silentMaxRows(allRows, maxRows) { return keysetMock(allRows, { maxRows: maxRows }); }
 
 const classStart = html.indexOf('function borelogErrorText');
 const classEnd = html.indexOf('function setBorelogSourceState');
@@ -145,23 +159,7 @@ vm.runInContext(html.slice(buildStart, buildEnd) + '\nthis.buildBorelogWorkingSt
   );
   assert.strictEqual(pendingNewer.projects.keep.name, 'Just saved', 'in-flight save overlays cloud');
 
-  function timeoutOnceThenSilent(allRows, maxRows) {
-    let timedOut = false;
-    return function makeQuery() {
-      const q = {
-        order: function () { return q; },
-        range: async function (from, to) {
-          const want = Math.max(0, to - from + 1);
-          if (!timedOut && want > maxRows) {
-            timedOut = true;
-            throw new Error('Failed to fetch');
-          }
-          return { data: allRows.slice(from, from + Math.min(want, maxRows)), error: null };
-        }
-      };
-      return q;
-    };
-  }
+  function timeoutOnceThenSilent(allRows, maxRows) { return keysetMock(allRows, { throwOver: maxRows, maxRows: maxRows }); }
   const gotTimeout = await pageCtx.fetchAllBorelogRows(timeoutOnceThenSilent(borings, 30));
   assert.strictEqual(gotTimeout.length, 412, 'Failed to fetch on a fat page must shrink and still return every boring');
 

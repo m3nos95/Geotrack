@@ -18,7 +18,7 @@ export function findChrome() {
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
   '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
 
-export async function withLabtrakPage(root, fn, { page = 'deldot-sampletrack.html', settleMs = 4000, allowNetwork = !!process.env.SMOKE_ALLOW_NETWORK } = {}) {
+export async function withLabtrakPage(root, fn, { page = 'deldot-sampletrack.html', settleMs = 4000, allowNetwork = !!process.env.SMOKE_ALLOW_NETWORK, preScript = '' } = {}) {
   const chromePath = findChrome();
   if (!chromePath || typeof WebSocket === 'undefined') return { skipped: 'no Chrome or no global WebSocket (need Node 22+)' };
   const server = http.createServer((req, res) => {
@@ -77,6 +77,7 @@ export async function withLabtrakPage(root, fn, { page = 'deldot-sampletrack.htm
     await send('Network.enable', {}, sessionId);
     await send('Page.enable', {}, sessionId);
     if (!allowNetwork) await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] }, sessionId);
+    if (preScript) await send('Page.addScriptToEvaluateOnNewDocument', { source: preScript }, sessionId);
     await send('Page.navigate', { url: `${origin}/${page}` }, sessionId);
     await new Promise(r => setTimeout(r, settleMs));
     const evaluate = async (expression) => {
