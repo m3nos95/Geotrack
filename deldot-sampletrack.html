@@ -11,7 +11,7 @@
 <title>DelDOT LabTrak — Materials &amp; Research Lab</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="js/lt-icons.js?v=2026.12.32-core1"></script>
+<script src="js/lt-icons.js?v=2026.12.34-supplier1"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -11112,6 +11112,7 @@ NOTIFY pgrst, 'reload schema';
       <div class="lab-mode-tabs" data-tour="concrete-tabs" data-guide="concrete-tabs" style="margin-bottom:0;">
         <button class="lab-mode-tab active" id="ctab-intake"   onclick="switchConcreteTab('intake')">Intake</button>
         <button class="lab-mode-tab"        id="ctab-loads"    onclick="switchConcreteTab('loads')">Loads</button>
+        <button class="lab-mode-tab"        id="ctab-portal"   onclick="switchConcreteTab('portal')" style="display:none;">Home</button>
         <button class="lab-mode-tab"        id="ctab-mixes"    onclick="switchConcreteTab('mixes')">Mixes</button>
         <button class="lab-mode-tab"        id="ctab-tickets"  onclick="switchConcreteTab('tickets')" style="display:none;">Tickets</button>
         <button class="lab-mode-tab"        id="ctab-approved" onclick="switchConcreteTab('approved')" style="display:none;">Approved</button>
@@ -11429,6 +11430,9 @@ NOTIFY pgrst, 'reload schema';
       <input type="search" id="approved-mix-search" class="mix-phone-search" placeholder="Search supplier, product, class, plant…" oninput="renderApprovedMixes()">
       <div id="approvedMixList" style="margin-top:12px;"></div>
     </div>
+
+    <!-- ── SUPPLIER PORTAL HOME (supplier logins only) ── -->
+    <div id="csub-portal" style="display:none;"><div id="supplierPortalRoot"></div></div>
 
     <!-- ── COMPANY PROFILE (one per supplier plant) ── -->
     <div id="csub-company" class="mix-phone" style="display:none;">
@@ -12847,7 +12851,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.32-core1';
+const APP_BUILD = '2026.12.34-supplier1';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -21939,7 +21943,7 @@ function switchView(name, opts) {
   if (name === 'concrete') {
     refreshConcreteSetsIfConnected();
     switchConcreteTab(currentUser?.role === 'supplier'
-      ? ((activeConcSubTab === 'approved' || activeConcSubTab === 'company' || activeConcSubTab === 'tickets') ? activeConcSubTab : 'mixes')
+      ? ((activeConcSubTab === 'approved' || activeConcSubTab === 'company' || activeConcSubTab === 'tickets') ? activeConcSubTab : 'portal')
       : (activeConcSubTab || 'intake'));
     if (currentProjectFilter) {
       const el = document.getElementById('ci_contract');
@@ -32859,7 +32863,7 @@ function syncPhoneChrome() {
     labhub: 'Soil & Agg', fieldhub: 'Field Control', conchub: 'Concrete'
   };
   titleEl.textContent = currentUser?.role === 'supplier'
-    ? 'Mix designs'
+    ? 'Supplier portal'
     : currentUser?.role === 'pm'
       ? 'Your projects'
       : currentUser?.role === 'ccrl'
@@ -33036,7 +33040,7 @@ let currentUser = null;
 // ── Default users ──────────────────────────────────────────────
 async function getUsers() {
   if (_stUsersCache) return _stUsersCache;
-  if (db) {
+  if (db && currentUser?.role !== 'supplier') {
     try {
       const { data, error } = await db.from('st_users').select('*').order('created_at', { ascending: true });
       if (error) throw error;
@@ -36793,9 +36797,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.32-core1"></script>
-<script src="js/modules/field-control.js?v=2026.12.32-core1"></script>
-<script src="js/modules/home-hub.js?v=2026.12.32-core1"></script>
+<script src="js/modules/proctor.js?v=2026.12.34-supplier1"></script>
+<script src="js/modules/field-control.js?v=2026.12.34-supplier1"></script>
+<script src="js/modules/home-hub.js?v=2026.12.34-supplier1"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -39554,6 +39558,7 @@ function _concreteLocalTs(set) {
 let _lastConcretePull = 0;
 function refreshConcreteSetsIfConnected() {
   if (!db) return null;
+  if (currentUser?.role === 'supplier') return null;
   const now = Date.now();
   if (now - _lastConcretePull < 30000) return null;
   _lastConcretePull = now;
@@ -40572,6 +40577,8 @@ function applyMixDesignChrome() {
   });
   const approvedTab = document.getElementById('ctab-approved');
   if (approvedTab) approvedTab.style.display = supplier ? '' : 'none';
+  const portalTab = document.getElementById('ctab-portal');
+  if (portalTab) portalTab.style.display = supplier ? '' : 'none';
   const ticketsTab = document.getElementById('ctab-tickets');
   if (ticketsTab) ticketsTab.style.display = supplier ? '' : 'none';
   const companyTab = document.getElementById('ctab-company');
@@ -40935,9 +40942,9 @@ async function loadMixDesigns() {
       pending,
       new Set()
     );
-    const remote = currentUser?.role === 'supplier'
-      ? working.filter(d => d.ownerId === currentUser.id)
-      : working;
+    // RLS returns the supplier's whole company (all its plants); editing still
+    // stays with the owning plant (mixDesignCanEdit checks ownerId).
+    const remote = working;
     writeMixDesignDoc(remote);
     renderMixDesignLibrary();
     refreshApprovedMixDropdown();
@@ -41295,10 +41302,26 @@ function printMixApproval() {
 // ══════════════════════════════════════════════════════════════
 // TAB SWITCHING
 // ══════════════════════════════════════════════════════════════
+async function renderSupplierPortal() {
+  const root = document.getElementById('supplierPortalRoot');
+  if (!root || !window.LabTrakSupplierPortal) return;
+  if (!db) { root.innerHTML = '<p class="mix-phone-count">Connect to the lab database to see your portal.</p>'; return; }
+  await window.LabTrakSupplierPortal.mount(root, {
+    db,
+    plantKey: supplierPlantKey(),
+    onAction(action) {
+      if (action === 'edit-profile') switchConcreteTab('company');
+      else if (action === 'new-mix') { switchConcreteTab('mixes'); if (typeof openMixDesignForm === 'function') openMixDesignForm(); }
+      else if (action === 'all-mixes') switchConcreteTab('mixes');
+      else if (action === 'tickets') switchConcreteTab('tickets');
+    }
+  });
+}
+
 function switchConcreteTab(tab, opts) {
   opts = opts || {};
   if (typeof applyMixDesignChrome === 'function') applyMixDesignChrome();
-  if (currentUser?.role === 'supplier' && tab !== 'approved' && tab !== 'company' && tab !== 'tickets') tab = 'mixes';
+  if (currentUser?.role === 'supplier' && tab !== 'approved' && tab !== 'company' && tab !== 'tickets' && tab !== 'mixes') tab = 'portal';
   if (!opts.skipHistory && tab !== activeConcSubTab) navPushCurrent();
   activeConcSubTab = tab;
   closeMixApproval();
@@ -41308,7 +41331,7 @@ function switchConcreteTab(tab, opts) {
   closeConcreteSet();
   closeBreakSheet();
   closeReportSheet();
-  ['intake','loads','tickets','log','schedule','break','report','mixes','approved','company'].forEach(t => {
+  ['intake','loads','tickets','log','schedule','break','report','mixes','approved','company','portal'].forEach(t => {
     const btn = document.getElementById('ctab-' + t);
     const sub = document.getElementById('csub-' + t);
     if (btn) btn.classList.toggle('active', t === tab);
@@ -41324,12 +41347,13 @@ function switchConcreteTab(tab, opts) {
   if (tab === 'mixes')    renderMixDesignLibrary();
   if (tab === 'approved') renderApprovedMixes();
   if (tab === 'company')  renderSupplierCompanyTab();
+  if (tab === 'portal')   renderSupplierPortal();
   if (tab === 'loads' && window.LabTrakTickets) window.LabTrakTickets.renderLoads();
   if (tab === 'tickets' && window.LabTrakTickets) window.LabTrakTickets.renderSupplierTickets();
   if (currentUser?.role === 'supplier') {
     const titleEl = document.getElementById('phoneModuleTitle');
     if (titleEl) {
-      titleEl.textContent = tab === 'approved' ? 'Approved mixes' : (tab === 'company' ? 'Company' : (tab === 'tickets' ? 'Tickets' : 'Mix designs'));
+      titleEl.textContent = tab === 'portal' ? 'Supplier portal' : (tab === 'approved' ? 'Approved mixes' : (tab === 'company' ? 'Company' : (tab === 'tickets' ? 'Tickets' : 'Mix designs')));
     }
   }
   if (tab !== 'report' && _approvalTarget && _approvalTarget._approvalKind === 'concrete') _approvalTarget = null;
@@ -42727,11 +42751,11 @@ function openR18() {
 
 
 <script src="js/r18-methods.js?v=20261209c"></script>
-<script src="js/r18-scope.js?v=2026.12.32-core1"></script>
-<script src="js/r18-checklists.js?v=2026.12.32-core1"></script>
+<script src="js/r18-scope.js?v=2026.12.34-supplier1"></script>
+<script src="js/r18-checklists.js?v=2026.12.34-supplier1"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.32-core1"></script>
-<script src="js/modules/r18-checklists-ui.js?v=2026.12.32-core1"></script>
+<script src="js/modules/r18-app.js?v=2026.12.34-supplier1"></script>
+<script src="js/modules/r18-checklists-ui.js?v=2026.12.34-supplier1"></script>
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -46509,9 +46533,9 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.32-core1">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.32-core1">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.32-core1">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.34-supplier1">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.34-supplier1">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.34-supplier1">
 
 <script id="motion-js">
 (function () {
@@ -46656,6 +46680,7 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
 <script src="js/concrete-ticket.js?v=20261210a"></script>
 <script src="js/concrete-ticket-page.js?v=20261210b"></script>
+<script src="js/supplier-portal.js?v=2026.12.34-supplier1"></script>
 <script>
 (function () {
   function paintLabTrakLockup() {
