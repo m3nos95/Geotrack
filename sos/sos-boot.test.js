@@ -19,7 +19,7 @@ assert.ok(/Track Approved Sources/.test(html), 'prompt uses the LabTrak track-so
 assert.ok(/SAVE PROJECT/.test(html), 'prompt saves through the LabTrak project action');
 assert.ok(/sos-formpdf\.js\?v=20260928a/.test(html), 'cache-bust sos-formpdf.js');
 assert.ok(/letter-export\.js\?v=20260908a/.test(html), 'cache-bust letter-export.js');
-assert.ok(/sos\.css\?v=20260908a/.test(html), 'cache-bust sos.css');
+assert.ok(/sos\.css\?v=20261211-theme/.test(html), 'cache-bust sos.css');
 assert.ok(/id="letter-save-status"/.test(html), 'Save training pack status is next to the letter, not only on Import');
 assert.ok(/id="file-input"[^>]*multiple/.test(html.replace(/\s+/g, ' ')), 'Import file picker accepts several SOS forms');
 assert.ok(/several files at once/.test(html), 'drop box tells Aaron he can drop more than one file');
