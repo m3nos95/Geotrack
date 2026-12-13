@@ -11,7 +11,7 @@
 <title>DelDOT LabTrak — Materials &amp; Research Lab</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="js/lt-icons.js?v=2026.12.36-people1"></script>
+<script src="js/lt-icons.js?v=2026.12.37-reset1"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -8938,10 +8938,12 @@ NOTIFY pgrst, 'reload schema';
                     padding:12px 14px;border-radius:var(--radius-sm);font-size:14px;outline:none;font-family:var(--mono);">
     </div>
     <button class="pin-key ok" style="width:100%;padding:14px;font-size:13px;border-radius:var(--radius-sm);border:none;cursor:pointer;" onclick="submitAuthSignIn()">SIGN IN <i class="lti lti-enter" aria-hidden="true"></i></button>
+    <button type="button" id="authForgotBtn" onclick="requestPasswordReset()" style="display:block;width:100%;margin-top:12px;background:none;border:none;color:var(--accent2);font-family:var(--sans);font-size:13px;font-weight:600;cursor:pointer;text-decoration:underline;">Forgot password?</button>
+    <div id="authResetNote" style="display:none;font-family:var(--sans);font-size:13px;color:var(--text);text-align:center;margin-top:12px;line-height:1.45;"></div>
   </div>
 
   <div class="user-select-wrap" id="supplierPasswordPanel" style="display:none;max-width:380px;width:100%;box-sizing:border-box;">
-    <div class="user-select-title" style="text-align:center;margin-bottom:6px;">Choose a password</div>
+    <div class="user-select-title" id="supplierPasswordTitle" style="text-align:center;margin-bottom:6px;">Choose a password</div>
     <div id="supplierPasswordHint" style="font-family:var(--mono);font-size:10px;color:var(--muted);text-align:center;margin-bottom:14px;line-height:1.5;">
       Pick a password for this plant. Next time, open LabTrak and sign in with this email and password. You do not need a new email link to submit mix designs.
     </div>
@@ -12960,7 +12962,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.36-people1';
+const APP_BUILD = '2026.12.37-reset1';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -19034,6 +19036,39 @@ function showAuthSignInPanel(message) {
   setTimeout(() => (hasEmail ? document.getElementById('authPassword') : document.getElementById('authEmail'))?.focus(), 150);
 }
 
+async function requestPasswordReset() {
+  const errEl = document.getElementById('authSignInErr');
+  const note = document.getElementById('authResetNote');
+  if (errEl) errEl.textContent = '';
+  if (note) note.style.display = 'none';
+  const email = document.getElementById('authEmail')?.value.trim();
+  if (!email || email.indexOf('@') < 0) {
+    if (errEl) errEl.textContent = 'Enter the email you sign in with.';
+    return;
+  }
+  if (!db?.auth?.resetPasswordForEmail) {
+    if (errEl) errEl.textContent = 'Database not connected.';
+    return;
+  }
+  const btn = document.getElementById('authForgotBtn');
+  if (btn) btn.disabled = true;
+  try {
+    const redirectTo = location.origin + location.pathname;
+    const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo });
+    if (error) throw error;
+    rememberSignInEmail(email);
+    if (note) {
+      note.textContent = 'If that email has a LabTrak sign-in, a reset link is on its way. Open it on this device and choose a new password.';
+      note.style.display = '';
+    }
+  } catch (e) {
+    const url = document.getElementById('sbUrl')?.value.trim() || readStoredSbUrl();
+    if (errEl) errEl.textContent = friendlyAuthNetworkError(e, url);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function submitAuthSignIn() {
   const email = document.getElementById('authEmail')?.value.trim();
   const password = document.getElementById('authPassword')?.value || '';
@@ -19092,10 +19127,16 @@ function supplierHasChosenPassword(authUser) {
   return false;
 }
 
+function passwordResetPending() {
+  try { return sessionStorage.getItem('labtrak_set_password') === '1'; } catch (e) { return false; }
+}
+
 function supplierMustSetPassword(user) {
-  if (!user || (user.role !== 'supplier' && user.role !== 'pm' && user.role !== 'ccrl')) return false;
+  if (!user) return false;
   const authUser = _supabaseAuthSession?.user;
   if (!authUser) return false;
+  if (passwordResetPending()) return true;
+  if (user.role !== 'supplier' && user.role !== 'pm' && user.role !== 'ccrl') return false;
   return !supplierHasChosenPassword(authUser);
 }
 
@@ -19117,16 +19158,23 @@ function showSupplierPasswordPanel(user) {
   const emailEl = document.getElementById('supplierPasswordEmail');
   if (emailEl) emailEl.textContent = email;
   const hint = document.getElementById('supplierPasswordHint');
-  if (hint) {
-    hint.textContent = user?.role === 'pm'
-      ? 'Pick a password for this account. Next time, open LabTrak and sign in with this email and password. You will see the projects linked to you as project manager.'
-      : user?.role === 'ccrl'
-      ? 'Pick a password for this account. Next time, open LabTrak and sign in with this email and password. You will see R-18 only, and you cannot change records.'
-      : 'Pick a password for this plant. Next time, open LabTrak and sign in with this email and password. You do not need a new email link to submit mix designs.';
+  const title = document.getElementById('supplierPasswordTitle');
+  if (passwordResetPending()) {
+    if (title) title.textContent = 'Choose a new password';
+    if (hint) hint.textContent = 'This replaces the password you forgot. Next time, sign in here with this email and the new password.';
+  } else {
+    if (title) title.textContent = 'Choose a password';
+    if (hint) {
+      hint.textContent = user?.role === 'pm'
+        ? 'Pick a password for this account. Next time, open LabTrak and sign in with this email and password. You will see the projects linked to you as project manager.'
+        : user?.role === 'ccrl'
+        ? 'Pick a password for this account. Next time, open LabTrak and sign in with this email and password. You will see R-18 only, and you cannot change records.'
+        : 'Pick a password for this plant. Next time, open LabTrak and sign in with this email and password. You do not need a new email link to submit mix designs.';
+    }
   }
   const err = document.getElementById('supplierPasswordErr');
   if (err) err.textContent = '';
-  stampSupplierPasswordRequired();
+  if (!passwordResetPending()) stampSupplierPasswordRequired();
   setTimeout(() => document.getElementById('supplierNewPassword')?.focus(), 150);
 }
 
@@ -36930,9 +36978,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.36-people1"></script>
-<script src="js/modules/field-control.js?v=2026.12.36-people1"></script>
-<script src="js/modules/home-hub.js?v=2026.12.36-people1"></script>
+<script src="js/modules/proctor.js?v=2026.12.37-reset1"></script>
+<script src="js/modules/field-control.js?v=2026.12.37-reset1"></script>
+<script src="js/modules/home-hub.js?v=2026.12.37-reset1"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -42884,11 +42932,11 @@ function openR18() {
 
 
 <script src="js/r18-methods.js?v=20261209c"></script>
-<script src="js/r18-scope.js?v=2026.12.36-people1"></script>
-<script src="js/r18-checklists.js?v=2026.12.36-people1"></script>
+<script src="js/r18-scope.js?v=2026.12.37-reset1"></script>
+<script src="js/r18-checklists.js?v=2026.12.37-reset1"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.36-people1"></script>
-<script src="js/modules/r18-checklists-ui.js?v=2026.12.36-people1"></script>
+<script src="js/modules/r18-app.js?v=2026.12.37-reset1"></script>
+<script src="js/modules/r18-checklists-ui.js?v=2026.12.37-reset1"></script>
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -46666,9 +46714,9 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.36-people1">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.36-people1">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.36-people1">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.37-reset1">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.37-reset1">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.37-reset1">
 
 <script id="motion-js">
 (function () {
@@ -46834,8 +46882,8 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
 <script src="js/concrete-ticket.js?v=20261210a"></script>
 <script src="js/concrete-ticket-page.js?v=20261212a"></script>
-<script src="js/supplier-portal.js?v=2026.12.36-people1"></script>
-<script src="js/people-directory.js?v=2026.12.36-people1"></script>
+<script src="js/supplier-portal.js?v=2026.12.37-reset1"></script>
+<script src="js/people-directory.js?v=2026.12.37-reset1"></script>
 <script>
 (function () {
   function paintLabTrakLockup() {
