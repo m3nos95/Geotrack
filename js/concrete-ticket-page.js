@@ -291,38 +291,72 @@
   function setPendingTicketId(id) { pendingId = id || ''; }
   function pendingTicketId() { return pendingId; }
 
+  let modalsBound = false;
+
   function ensureModals() {
-    if (document.getElementById('ltReview')) return;
-    const wrap = document.createElement('div');
-    wrap.innerHTML =
-      '<div id="ltReview" class="lt-modal" hidden>' +
-        '<div class="lt-modal-card" role="dialog" aria-labelledby="ltReviewTitle">' +
-          '<h2 id="ltReviewTitle">Review the ticket</h2>' +
-          '<p id="ltReviewLead">Check every field. Nothing is issued until you confirm.</p>' +
-          '<div id="ltReviewFields"></div>' +
-          '<div class="btn-row">' +
-            '<button type="button" class="btn btn-success" id="ltConfirmBtn">Confirm</button>' +
-            '<button type="button" class="btn btn-ghost" id="ltDiscardBtn">Discard</button>' +
+    if (!document.getElementById('ltReview')) {
+      const wrap = document.createElement('div');
+      wrap.innerHTML =
+        '<div id="ltReview" class="lt-modal lt-theme" hidden>' +
+          '<div class="lt-modal-card" role="dialog" aria-labelledby="ltReviewTitle">' +
+            '<h2 id="ltReviewTitle">Review the ticket</h2>' +
+            '<p id="ltReviewLead">Check every field. Nothing is issued until you confirm.</p>' +
+            '<div id="ltReviewFields"></div>' +
+            '<div class="btn-row">' +
+              '<button type="button" class="btn btn-primary" id="ltConfirmBtn">Confirm</button>' +
+              '<button type="button" class="btn btn-ghost" id="ltDiscardBtn">Discard</button>' +
+            '</div>' +
           '</div>' +
         '</div>' +
-      '</div>' +
-      '<div id="ltQrModal" class="lt-modal" hidden>' +
-        '<div class="lt-modal-card" id="ltQrCard"></div>' +
-      '</div>' +
-      '<div id="ltScanModal" class="lt-modal" hidden>' +
-        '<div class="lt-modal-card">' +
-          '<h2>Scan ticket</h2>' +
-          '<div id="lt-reader" style="width:100%;max-width:320px;margin:0 auto;"></div>' +
-          '<div class="btn-row"><button type="button" class="btn btn-ghost" id="ltScanClose">Close</button></div>' +
+        '<div id="ltQrModal" class="lt-modal lt-theme" hidden>' +
+          '<div class="lt-modal-card" id="ltQrCard"></div>' +
         '</div>' +
-      '</div>';
-    document.body.appendChild(wrap);
+        '<div id="ltScanModal" class="lt-modal lt-theme" hidden>' +
+          '<div class="lt-modal-card">' +
+            '<h2>Scan ticket</h2>' +
+            '<div id="lt-reader" style="width:100%;max-width:320px;margin:0 auto;"></div>' +
+            '<div class="btn-row"><button type="button" class="btn btn-ghost" id="ltScanClose">Close</button></div>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(wrap);
+    }
+    if (modalsBound) return;
+    modalsBound = true;
     document.getElementById('ltConfirmBtn').addEventListener('click', confirmRead);
     document.getElementById('ltDiscardBtn').addEventListener('click', closeReview);
     document.getElementById('ltScanClose').addEventListener('click', stopScan);
     document.getElementById('ltQrModal').addEventListener('click', function (e) {
       if (e.target.id === 'ltQrModal') document.getElementById('ltQrModal').hidden = true;
     });
+  }
+
+  function qrPrintSrc(box) {
+    if (!box) return '';
+    const canvas = box.querySelector('canvas');
+    if (canvas && canvas.toDataURL) {
+      try { return canvas.toDataURL('image/png'); } catch (e) {}
+    }
+    const img = box.querySelector('img');
+    return (img && img.src) ? img.src : '';
+  }
+
+  function printTicketQr(row, href) {
+    const src = qrPrintSrc(document.getElementById('ltQrBox'));
+    const win = window.open('', '_blank', 'width=480,height=640');
+    if (!win) return;
+    const img = src
+      ? '<img alt="Ticket QR" src="' + src.replace(/"/g, '') + '" width="200" height="200" style="width:200px;height:200px;">'
+      : '<p>QR could not be drawn. Use this URL.</p>';
+    win.document.write(
+      '<!DOCTYPE html><html><head><title>Ticket ' + esc(row.ticket_no) + '</title></head>' +
+      '<body style="font-family:sans-serif;text-align:center;background:#fff;color:#111;">' +
+      '<h1>Ticket ' + esc(row.ticket_no || '') + '</h1>' +
+      img +
+      '<p>' + esc(href) + '</p>' +
+      '</body></html>'
+    );
+    win.document.close();
+    setTimeout(function () { try { win.print(); } catch (e) {} }, 300);
   }
 
   const REVIEW_FIELDS = [
@@ -514,7 +548,7 @@
           (row.problems.length ? '<div class="lt-flag lt-flag-warn">' + esc(row.problems.join('; ')) + '</div>' : '<div class="lt-flag lt-flag-info">Ready</div>') +
           '</div>';
       }).join('') +
-      '<div class="btn-row"><button type="button" class="btn btn-success" id="ltCsvConfirm">Confirm good rows</button>' +
+      '<div class="btn-row"><button type="button" class="btn btn-primary" id="ltCsvConfirm">Confirm good rows</button>' +
       '<button type="button" class="btn btn-ghost" id="ltCsvCancel">Cancel</button></div></div>';
     root.appendChild(extra);
     document.getElementById('ltCsvConfirm').onclick = confirmCsv;
@@ -654,7 +688,7 @@
         : '') +
       '<div class="lt-actions">' +
         (opts && opts.staff
-          ? '<button type="button" class="btn btn-success" data-lt-open="' + esc(row.id) + '">Open</button>'
+          ? '<button type="button" class="btn btn-primary" data-lt-open="' + esc(row.id) + '">Open</button>'
           : '') +
         (row.status === 'issued' || row.status === 'blocked' || row.status === 'received' || row.status === 'accepted'
           ? '<button type="button" class="btn btn-ghost" data-lt-qr="' + esc(row.id) + '">QR / print</button>'
@@ -677,7 +711,7 @@
       '<div class="mix-phone-count">Upload a plant ticket photo, PDF, or CSV. Nothing is issued until you confirm.</div></div></div>' +
       '<div id="ltQueueBanner" class="lt-flag lt-flag-warn" hidden></div>' +
       '<div class="btn-row lt-stack">' +
-        '<button type="button" class="btn btn-success" id="ltUploadBtn">Upload photo / PDF / CSV</button>' +
+        '<button type="button" class="btn btn-primary" id="ltUploadBtn">Upload photo / PDF / CSV</button>' +
       '</div>' +
       '<div id="ltTicketList"></div>';
     document.getElementById('ltUploadBtn').onclick = openUpload;
@@ -733,7 +767,7 @@
     card.innerHTML = '<h2>Ticket ' + esc(row.ticket_no || '') + '</h2>' +
       '<div id="ltQrBox" class="lt-qr-box"></div>' +
       '<p class="mix-phone-count">' + esc(href) + '</p>' +
-      '<div class="btn-row"><button type="button" class="btn btn-success" id="ltQrPrint">Print</button>' +
+      '<div class="btn-row"><button type="button" class="btn btn-primary" id="ltQrPrint">Print</button>' +
       '<button type="button" class="btn btn-ghost" id="ltQrClose">Close</button></div>';
     modal.hidden = false;
     try {
@@ -746,14 +780,7 @@
       }
     } catch (e) {}
     document.getElementById('ltQrClose').onclick = function () { modal.hidden = true; };
-    document.getElementById('ltQrPrint').onclick = function () {
-      const win = window.open('', '_blank', 'width=480,height=640');
-      if (!win) return;
-      win.document.write('<!DOCTYPE html><html><head><title>Ticket ' + esc(row.ticket_no) + '</title></head><body style="font-family:sans-serif;text-align:center;">' +
-        card.innerHTML + '</body></html>');
-      win.document.close();
-      setTimeout(function () { try { win.print(); } catch (e) {} }, 300);
-    };
+    document.getElementById('ltQrPrint').onclick = function () { printTicketQr(row, href); };
   }
 
   async function recheckTicket(id) {
@@ -839,7 +866,7 @@
       '<div class="lt-stack">' +
         '<input type="search" id="ltLoadSearch" class="mix-phone-search" placeholder="Ticket no. or truck no.">' +
         '<div class="btn-row lt-stack">' +
-          '<button type="button" class="btn btn-success" id="ltScanBtn">Scan ticket QR</button>' +
+          '<button type="button" class="btn btn-primary" id="ltScanBtn">Scan ticket QR</button>' +
           '<button type="button" class="btn btn-ghost" id="ltPhotoBtn">Photograph paper ticket</button>' +
         '</div>' +
       '</div>' +
@@ -1011,12 +1038,12 @@
       fieldInput('lt_gps', 'GPS', row.gps_coordinates) +
       '<div class="btn-row lt-stack">' +
         '<button type="button" class="btn btn-ghost" id="ltGpsBtn">Capture GPS</button>' +
-        '<button type="button" class="btn btn-success" id="ltSaveReceipt">Save field data</button>' +
+        '<button type="button" class="btn btn-primary" id="ltSaveReceipt">Save field data</button>' +
       '</div>' +
       fieldInput('lt_note', 'Note', row.decision_note) +
       '<div class="form-group"><label>Reject reason</label><select id="lt_reason"></select></div>' +
       '<div class="btn-row lt-stack">' +
-        '<button type="button" class="btn btn-success" id="ltAccept">Accept</button>' +
+        '<button type="button" class="btn btn-primary" id="ltAccept">Accept</button>' +
         '<button type="button" class="btn btn-ghost" id="ltReject">Reject</button>' +
         '<button type="button" class="btn btn-ghost" id="ltCast">Cast cylinders from this load</button>' +
       '</div></div>';
@@ -1218,10 +1245,10 @@
     setVal('ci_gps', t.gps_coordinates);
     const when = t.discharge_end_at || t.arrival_at || t.batch_at;
     if (when) {
-      const d = new Date(when);
-      if (!isNaN(d.getTime())) {
-        setVal('ci_cast_date', d.toISOString().slice(0, 10));
-        setVal('ci_cast_time', String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'));
+      const local = toLocalInput(when);
+      if (local) {
+        setVal('ci_cast_date', local.slice(0, 10));
+        setVal('ci_cast_time', local.slice(11, 16));
       }
     }
     toast('Intake filled from this load. Create the set to link it.', 'info');
@@ -1350,7 +1377,7 @@
       '<div class="form-group"><label>Unapproved mix</label><select id="tr_unapproved">' +
         '<option value="block">Block</option><option value="flag">Flag only</option></select></div>' +
       fieldInput('tr_tz', 'Default time zone', r.default_timezone || 'America/New_York') +
-      '<div class="btn-row"><button type="button" class="btn btn-success" id="trSave">Save ticket rules</button></div>';
+      '<div class="btn-row"><button type="button" class="btn btn-primary" id="trSave">Save ticket rules</button></div>';
     const basis = document.getElementById('tr_time_basis');
     const mode = document.getElementById('tr_water_mode');
     const unapp = document.getElementById('tr_unapproved');

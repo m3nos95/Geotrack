@@ -2,41 +2,41 @@
 // LabTrak service worker: after one online visit, reload while offline still
 // opens the shell (HTML + split JS/CSS/fonts). Repo-root file so max scope is
 // /Geotrack/ on Pages (a worker under js/ cannot control deldot-sampletrack.html).
-var APP_BUILD = '2026.12.34-supplier1'; // must equal page APP_BUILD / EXPECTED_APP_BUILD
+var APP_BUILD = '2026.12.35-eticket'; // must equal page APP_BUILD / EXPECTED_APP_BUILD
 var CACHE = 'labtrak-' + APP_BUILD;
 
 var REQUIRED_REL = [
   'deldot-sampletrack.html',
   'index.html',
-  'js/lt-icons.js?v=2026.12.34-supplier1',
-  'js/modules/proctor.js?v=2026.12.34-supplier1',
-  'js/modules/field-control.js?v=2026.12.34-supplier1',
-  'js/modules/home-hub.js?v=2026.12.34-supplier1',
+  'js/lt-icons.js?v=2026.12.35-eticket',
+  'js/modules/proctor.js?v=2026.12.35-eticket',
+  'js/modules/field-control.js?v=2026.12.35-eticket',
+  'js/modules/home-hub.js?v=2026.12.35-eticket',
   'js/r18-methods.js?v=20261209c',
-  'js/r18-scope.js?v=2026.12.34-supplier1',
-  'js/r18-checklists.js?v=2026.12.34-supplier1',
-  'js/modules/r18-app.js?v=2026.12.34-supplier1',
-  'js/modules/r18-checklists-ui.js?v=2026.12.34-supplier1',
+  'js/r18-scope.js?v=2026.12.35-eticket',
+  'js/r18-checklists.js?v=2026.12.35-eticket',
+  'js/modules/r18-app.js?v=2026.12.35-eticket',
+  'js/modules/r18-checklists-ui.js?v=2026.12.35-eticket',
   'js/labtrak-glossary.js?v=20261208d',
   'js/labtrak-offline-samples.js?v=20261207c',
   'js/next-sample.js?v=20261207b',
   'js/hand-sheet.js?v=20261204a',
   'js/hand-sheet-page.js?v=20261208c',
   'js/concrete-ticket.js?v=20261210a',
-  'js/concrete-ticket-page.js?v=20261210b',
-  'js/supplier-portal.js?v=2026.12.34-supplier1',
-  'css/lt-theme.css?v=2026.12.34-supplier1',
-  'css/fc-theme.css?v=2026.12.34-supplier1',
-  'css/r18-checklists.css?v=2026.12.34-supplier1',
-  'fonts/dm-mono-400.woff2?v=2026.12.34-supplier1',
-  'fonts/dm-mono-500.woff2?v=2026.12.34-supplier1',
-  'fonts/roboto-condensed-400.woff2?v=2026.12.34-supplier1',
-  'fonts/roboto-condensed-600.woff2?v=2026.12.34-supplier1',
-  'fonts/roboto-condensed-700.woff2?v=2026.12.34-supplier1',
-  'fonts/inter-400.woff2?v=2026.12.34-supplier1',
-  'fonts/inter-500.woff2?v=2026.12.34-supplier1',
-  'fonts/inter-600.woff2?v=2026.12.34-supplier1',
-  'fonts/inter-700.woff2?v=2026.12.34-supplier1'
+  'js/concrete-ticket-page.js?v=20261212a',
+  'js/supplier-portal.js?v=2026.12.35-eticket',
+  'css/lt-theme.css?v=2026.12.35-eticket',
+  'css/fc-theme.css?v=2026.12.35-eticket',
+  'css/r18-checklists.css?v=2026.12.35-eticket',
+  'fonts/dm-mono-400.woff2?v=2026.12.35-eticket',
+  'fonts/dm-mono-500.woff2?v=2026.12.35-eticket',
+  'fonts/roboto-condensed-400.woff2?v=2026.12.35-eticket',
+  'fonts/roboto-condensed-600.woff2?v=2026.12.35-eticket',
+  'fonts/roboto-condensed-700.woff2?v=2026.12.35-eticket',
+  'fonts/inter-400.woff2?v=2026.12.35-eticket',
+  'fonts/inter-500.woff2?v=2026.12.35-eticket',
+  'fonts/inter-600.woff2?v=2026.12.35-eticket',
+  'fonts/inter-700.woff2?v=2026.12.35-eticket'
 ];
 
 var OPTIONAL_CDN = [
