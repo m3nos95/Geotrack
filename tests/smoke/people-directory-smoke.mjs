@@ -18,7 +18,7 @@ const before = process.env.PEOPLE_SHOT_MODE === 'before';
 const NOW = Date.now();
 const ago = d => new Date(NOW - d * 86400000).toISOString();
 const PEOPLE = [
-  { auth_user_id: 'f0000000-0000-0000-0000-000000000001', app_user_id: 'u_admin', display_name: 'Alex Admin (fake)', role: 'admin', active: true, can_approve_reports: true, email: 'alex.admin@example.test', created_at: ago(300), last_sign_in_at: ago(0) },
+  { auth_user_id: 'f0000000-0000-0000-0000-000000000001', app_user_id: 'u_admin', display_name: 'Alex Admin (fake)', role: 'admin', active: true, can_approve_reports: true, email: 'alex.admin@example.test', recovery_email: 'alex.home@example.test', email_confirmed: true, created_at: ago(300), last_sign_in_at: ago(0) },
   { auth_user_id: 'f0000000-0000-0000-0000-000000000002', app_user_id: 'u_lab', display_name: 'Lee Lab (fake)', role: 'lab', active: true, can_approve_reports: false, email: 'lee.lab@example.test', created_at: ago(200), last_sign_in_at: ago(2) },
   { auth_user_id: 'f0000000-0000-0000-0000-000000000003', app_user_id: 'sup_demo', display_name: 'Acme Dispatch (fake)', role: 'supplier', active: true, can_approve_reports: false, email: 'dispatch@acme-fake.example.test', created_at: ago(90), last_sign_in_at: ago(9), supplier_plant_key: 'sup_demo', supplier_company_id: 'acme_demo', supplier_company_name: 'Acme Ready Mix (fake)', supplier_contact_name: 'Pia Plant', supplier_contact_email: 'plant@acme-fake.example.test', supplier_phone: '302-555-0100', supplier_address: '100 Fake Plant Rd, Nowhere, DE' },
   { auth_user_id: 'f0000000-0000-0000-0000-000000000004', app_user_id: 'u_pm', display_name: 'Pat Manager (fake)', role: 'pm', active: true, can_approve_reports: false, email: 'pat.pm@example.test', created_at: ago(60), last_sign_in_at: null, pm_project_count: 4 },
@@ -31,9 +31,23 @@ async function setupAdmin(people, role) {
     is() { return b; }, upsert() { return b; }, insert() { return b; }, update() { return b; }, delete() { return b; },
     then(res, rej) { return Promise.resolve({ data: [], error: null }).then(res, rej); } }; return b; };
   db = { from: q,
-    rpc: async (name) => name === 'st_admin_people' ? { data: people, error: null } : { data: [], error: null },
+    rpc: async (name, args) => {
+      if (name === 'st_admin_people') return { data: people, error: null };
+      if (name === 'st_admin_set_recovery_email') {
+        const id = args && args.p_auth_user_id;
+        const email = (args && args.p_email) || '';
+        const row = people.find(p => p.auth_user_id === id);
+        if (row) { row.recovery_email = email; row.email_confirmed = !!email; if (email) row.email = email; }
+        return { data: [{ auth_user_id: id, email: email || (row && row.email) || '', recovery_email: email || null, email_confirmed: !!email }], error: null };
+      }
+      return { data: [], error: null };
+    },
     channel() { return { on() { return this; }, subscribe() { return this; } }; }, removeChannel() {},
-    auth: { getSession: async () => ({ data: { session: null } }), getUser: async () => ({ data: { user: null } }), onAuthStateChange() { return { data: { subscription: { unsubscribe() {} } } }; } } };
+    auth: {
+      getSession: async () => ({ data: { session: null } }), getUser: async () => ({ data: { user: null } }),
+      onAuthStateChange() { return { data: { subscription: { unsubscribe() {} } } }; },
+      resetPasswordForEmail: async () => ({ data: {}, error: null })
+    } };
   _stUsersCache = [{ id: 'u_admin', name: 'Alex Admin (fake)', role: 'admin', initials: 'AA', color: '#e09848' }, { id: 'u_lab', name: 'Lee Lab (fake)', role: 'lab', initials: 'LL', color: '#34d399' }, { id: 'u_pm', name: 'Pat Manager (fake)', role: 'pm', initials: 'PM', color: '#4a90e2' }];
   currentUser = { id: 'u_admin', name: 'Alex Admin (fake)', role };
   if (typeof applyRoleUI === 'function') applyRoleUI(role);
@@ -66,6 +80,15 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
       await evaluate('document.querySelector("[data-pd-open=\\"f0000000-0000-0000-0000-000000000003\\"]").click()');
       const sheet = await evaluate('document.getElementById("pdOverlay") ? document.getElementById("pdOverlay").innerText : ""');
       assert.ok(/Supplier company/i.test(sheet) && sheet.includes('Acme Ready Mix (fake)') && sheet.includes('plant@acme-fake.example.test'), 'supplier sheet shows company info');
+      assert.ok(/Recovery email/i.test(sheet) && /No recovery/.test(sheet) && /Send reset link/.test(sheet), 'supplier with no recovery shows the admin setter');
+      await evaluate('document.getElementById("pdOverlay").remove()');
+      await evaluate('document.querySelector("[data-pd-open=\\"f0000000-0000-0000-0000-000000000002\\"]").click()');
+      const labSheet = await evaluate('document.getElementById("pdOverlay") ? document.getElementById("pdOverlay").innerText : ""');
+      assert.ok(/Not set/.test(labSheet) && /locked out/i.test(labSheet), 'missing recovery explains lockout');
+      await evaluate('(() => { const i = document.getElementById("pdRecoveryEmail"); i.value = "lee.home@example.test"; document.querySelector("[data-pd-save-recovery]").click(); })()');
+      await new Promise(r => setTimeout(r, 400));
+      const saved = await evaluate('document.getElementById("pdOverlay") ? document.getElementById("pdOverlay").innerText : ""');
+      assert.ok(/Recovery set/.test(saved) && saved.includes('lee.home@example.test'), 'admin save shows the recovery email');
       if (shotDir) {
         fs.mkdirSync(shotDir, { recursive: true });
         const shotSheet = await send('Page.captureScreenshot', { format: 'png' });
