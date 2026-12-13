@@ -11,7 +11,7 @@
 <title>DelDOT LabTrak — Materials &amp; Research Lab</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="js/lt-icons.js?v=2026.12.35-eticket"></script>
+<script src="js/lt-icons.js?v=2026.12.36-people1"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -7031,6 +7031,115 @@ NOTIFY pgrst, 'reload schema';</pre>
       </div>
     </div>
 
+<div class="user-mgmt-section setup-collapse" id="peopleDirectorySection" data-setup-open="true" style="display:none;">
+      <button type="button" class="setup-collapse-hdr" onclick="toggleSetupSection(this)" aria-expanded="true">
+        <span class="setup-collapse-title">People directory</span>
+        <span class="setup-collapse-chevron" aria-hidden="true"><i class="lti lti-chevron-down" aria-hidden="true"></i></span>
+      </button>
+      <div class="setup-collapse-body">
+      <p class="approval-path-note">Everyone with a login: role, login email, and last sign-in. Tap a person for their full profile. Only administrators see this.</p>
+      <div id="peopleDirectoryRoot"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">
+        <button type="button" class="btn-um-add" id="pdReloadBtn" onclick="renderPeopleDirectory()" style="grid-column:auto;background:transparent;border:1px solid var(--border);color:var(--muted);">Refresh</button>
+        <button type="button" class="btn-um-add" id="pdCopySqlBtn" onclick="copyPeopleDirectorySql()" style="grid-column:auto;background:transparent;border:1px solid var(--border);color:var(--muted);">Copy people directory SQL</button>
+      </div>
+      <p style="font-family:var(--mono);font-size:12px;color:var(--muted);margin:8px 0 0;line-height:1.5;">One-time: copy the SQL and run it in the Supabase SQL editor. It adds a function only administrators can call, so login emails can be shown here. Safe to run again.</p>
+      <div id="pdSqlMsg" class="si-action-msg" role="status" aria-live="polite"></div>
+      <pre id="peopleDirectorySql" style="display:none;">-- Admin people directory: one row per auth user with login email and profile info.
+-- Admin only. Safe to run more than once, and safe on a bare database
+-- (it only creates a function; tables it reads are looked up when it is called).
+--
+-- Who may call it: st_current_role() = 'admin'. section_admin is NOT included,
+-- because the Users / User management screen, invites and login provisioning are
+-- admin-only in the app (role === 'admin'). Everyone else gets an error.
+-- Login emails live in auth.users, which the app cannot read, so this
+-- SECURITY DEFINER function is the only way they leave the database.
+
+CREATE OR REPLACE FUNCTION public.st_admin_people()
+RETURNS TABLE (
+  auth_user_id          uuid,
+  app_user_id           text,
+  display_name          text,
+  role                  text,
+  active                boolean,
+  can_approve_reports   boolean,
+  email                 text,
+  created_at            timestamptz,
+  last_sign_in_at       timestamptz,
+  supplier_plant_key    text,
+  supplier_company_id   text,
+  supplier_company_name text,
+  supplier_contact_name text,
+  supplier_contact_email text,
+  supplier_phone        text,
+  supplier_address      text,
+  pm_project_count      integer,
+  r18_title             text,
+  r18_section           text
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, auth
+AS $$
+DECLARE
+  v_sup_company text := 'NULL::text';
+  v_pm  text := 'NULL::integer';
+  v_r18_title text := 'NULL::text';
+  v_r18_section text := 'NULL::text';
+  v_sup_join text := '';
+  v_r18_join text := '';
+  v_sup_cols text := 'NULL::text, NULL::text, NULL::text, NULL::text, NULL::text, NULL::text, NULL::text';
+BEGIN
+  IF (SELECT public.st_current_role()) IS DISTINCT FROM 'admin' THEN
+    RAISE EXCEPTION 'Admin only' USING ERRCODE = '42501';
+  END IF;
+
+  -- Supplier company info (supplier_profiles.company_id exists after 20261216).
+  IF to_regclass('public.supplier_profiles') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = 'public' AND table_name = 'supplier_profiles' AND column_name = 'company_id') THEN
+      v_sup_company := 'sp.company_id';
+    ELSE
+      v_sup_company := 'sp.plant_key';
+    END IF;
+    v_sup_join := ' LEFT JOIN public.supplier_profiles sp ON p.role = ''supplier'' AND sp.plant_key = p.app_user_id';
+    v_sup_cols := 'sp.plant_key, ' || v_sup_company || ', sp.company_name, sp.contact_name, sp.email, sp.phone, sp.address';
+  END IF;
+
+  -- Project managers: projects whose project_manager is their app id or display name.
+  IF to_regclass('public.projects') IS NOT NULL AND EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'projects' AND column_name = 'project_manager') THEN
+    v_pm := 'CASE WHEN p.role = ''pm'' THEN (SELECT count(*)::int FROM public.projects pr WHERE pr.project_manager IS NOT NULL AND btrim(pr.project_manager) &lt;&gt; '''' AND (pr.project_manager = p.app_user_id OR lower(btrim(pr.project_manager)) = lower(btrim(COALESCE(p.display_name, ''''))))) END';
+  END IF;
+
+  -- CCRL assessors and staff on the R-18 roster (linked by labtrak_user_id).
+  IF to_regclass('public.r18_users') IS NOT NULL AND (
+       SELECT count(*) FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'r18_users'
+         AND column_name IN ('title', 'section', 'labtrak_user_id')) = 3 THEN
+    v_r18_join := ' LEFT JOIN LATERAL (SELECT ru.title, ru.section FROM public.r18_users ru WHERE ru.labtrak_user_id IS NOT NULL AND ru.labtrak_user_id = p.app_user_id LIMIT 1) r18 ON TRUE';
+    v_r18_title := 'r18.title';
+    v_r18_section := 'r18.section';
+  END IF;
+
+  RETURN QUERY EXECUTE
+    'SELECT p.auth_user_id, p.app_user_id, p.display_name, p.role, p.active, p.can_approve_reports, '
+    || 'u.email::text, COALESCE(u.created_at, p.created_at), u.last_sign_in_at, '
+    || v_sup_cols || ', ' || v_pm || ', ' || v_r18_title || ', ' || v_r18_section
+    || ' FROM public.st_user_profiles p'
+    || ' LEFT JOIN auth.users u ON u.id = p.auth_user_id'
+    || v_sup_join || v_r18_join
+    || ' ORDER BY lower(COALESCE(p.display_name, u.email::text, '''')), p.auth_user_id';
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.st_admin_people() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.st_admin_people() TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+</pre>
+      </div>
+    </div>
+
 <div class="user-mgmt-section setup-collapse" id="userMgmtSection" data-setup-open="false" style="display:none;">
       <button type="button" class="setup-collapse-hdr" onclick="toggleSetupSection(this)" aria-expanded="false">
         <span class="setup-collapse-title">User management</span>
@@ -12851,7 +12960,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.35-eticket';
+const APP_BUILD = '2026.12.36-people1';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -21702,9 +21811,10 @@ function showSetup() {
   updateComfortModeUI();
   const isAdmin = currentUser && currentUser.role === 'admin';
 
-  ['userMgmtSection','emailSettingsSection','manageTeamsSection','hubRestrictSection','approvalPathSection','teamAssignSection','contrakAccessSection','geotrakAccessSection','sosSqlSection','borelogSqlSection','labtrakSourceSqlSection']
+  ['peopleDirectorySection','userMgmtSection','emailSettingsSection','manageTeamsSection','hubRestrictSection','approvalPathSection','teamAssignSection','contrakAccessSection','geotrakAccessSection','sosSqlSection','borelogSqlSection','labtrakSourceSqlSection']
     .forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
 
+  if (!isAdmin) { const pdr = document.getElementById('peopleDirectoryRoot'); if (pdr) pdr.innerHTML = ''; const pdo = document.getElementById('pdOverlay'); if (pdo) pdo.remove(); }
   showDataMaintenancePanel(isAdmin);
 
   if (isAdmin) applyPermissionUnlockUI();
@@ -21769,6 +21879,8 @@ function applyPermissionUnlockUI() {
   const isAdmin = currentUser && currentUser.role === 'admin';
   const mgmt = document.getElementById('userMgmtSection');
   if (mgmt && isAdmin) { mgmt.style.display = 'block'; umRenderUsers(); }
+  const peopleDir = document.getElementById('peopleDirectorySection');
+  if (peopleDir && isAdmin) { peopleDir.style.display = 'block'; renderPeopleDirectory(); }
 
   const emailSect = document.getElementById('emailSettingsSection');
   if (emailSect && isAdmin) {
@@ -33391,6 +33503,27 @@ function applyRoleUI(role) {
 }
 
 // ── User management (config overlay) ──────────────────────────
+async function renderPeopleDirectory() {
+  const root = document.getElementById('peopleDirectoryRoot');
+  if (!root || currentUser?.role !== 'admin' || !window.LabTrakPeopleDirectory) return;
+  if (!db) { root.innerHTML = '<p class="mix-phone-count">Connect to the lab database to see people.</p>'; return; }
+  await window.LabTrakPeopleDirectory.mount(root, { db, toast: (m) => showToast(m, 'success'), copyFallback: copyTextFallback });
+}
+
+function copyPeopleDirectorySql() {
+  const sql = (document.getElementById('peopleDirectorySql')?.textContent || '').trim();
+  const msg = document.getElementById('pdSqlMsg');
+  const say = (t) => { if (msg) msg.textContent = t; };
+  if (!sql || sql.indexOf('st_admin_people') < 0) { say('The people directory SQL is missing from this page.'); return; }
+  const ok = () => say('Copied. Paste it into the Supabase SQL editor and click Run. Once is enough.');
+  const fail = () => { const pre = document.getElementById('peopleDirectorySql'); if (pre) pre.style.display = 'block'; say('Could not copy automatically. The SQL is shown below. Select it and copy it.'); };
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(sql).then(ok).catch(() => { if (copyTextFallback(sql)) ok(); else fail(); });
+    return;
+  }
+  if (copyTextFallback(sql)) ok(); else fail();
+}
+
 async function umRenderUsers() {
   const users = await getUsers();
   const el = document.getElementById('umUserList');
@@ -36797,9 +36930,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.35-eticket"></script>
-<script src="js/modules/field-control.js?v=2026.12.35-eticket"></script>
-<script src="js/modules/home-hub.js?v=2026.12.35-eticket"></script>
+<script src="js/modules/proctor.js?v=2026.12.36-people1"></script>
+<script src="js/modules/field-control.js?v=2026.12.36-people1"></script>
+<script src="js/modules/home-hub.js?v=2026.12.36-people1"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -42751,11 +42884,11 @@ function openR18() {
 
 
 <script src="js/r18-methods.js?v=20261209c"></script>
-<script src="js/r18-scope.js?v=2026.12.35-eticket"></script>
-<script src="js/r18-checklists.js?v=2026.12.35-eticket"></script>
+<script src="js/r18-scope.js?v=2026.12.36-people1"></script>
+<script src="js/r18-checklists.js?v=2026.12.36-people1"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.35-eticket"></script>
-<script src="js/modules/r18-checklists-ui.js?v=2026.12.35-eticket"></script>
+<script src="js/modules/r18-app.js?v=2026.12.36-people1"></script>
+<script src="js/modules/r18-checklists-ui.js?v=2026.12.36-people1"></script>
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -46533,9 +46666,9 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.35-eticket">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.35-eticket">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.35-eticket">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.36-people1">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.36-people1">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.36-people1">
 
 <script id="motion-js">
 (function () {
@@ -46701,7 +46834,8 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
 <script src="js/concrete-ticket.js?v=20261210a"></script>
 <script src="js/concrete-ticket-page.js?v=20261212a"></script>
-<script src="js/supplier-portal.js?v=2026.12.35-eticket"></script>
+<script src="js/supplier-portal.js?v=2026.12.36-people1"></script>
+<script src="js/people-directory.js?v=2026.12.36-people1"></script>
 <script>
 (function () {
   function paintLabTrakLockup() {
