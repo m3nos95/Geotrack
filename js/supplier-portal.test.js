@@ -72,4 +72,5 @@ const html2 = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8'
 assert.ok(html2.includes('id="csub-portal"') && html2.includes('js/supplier-portal.js?v='));
 assert.ok(html2.includes("if (currentUser?.role === 'supplier') return null;"), 'suppliers do not pull base concrete tables');
 assert.ok(!html2.includes("working.filter(d => d.ownerId === currentUser.id)"), 'mixes list is company-wide');
+assert.ok(!html2.includes("currentUser?.role === 'supplier' && d.status === 'approved'"), 'approved mixes stay on Mixes');
 console.log('supplier-portal tests passed');

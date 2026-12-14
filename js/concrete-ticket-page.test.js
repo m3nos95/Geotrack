@@ -242,5 +242,25 @@ assert.ok(page.indexOf('ltDigitalForm') < page.indexOf('ltUploadBtn'), 'digital 
 assert.ok(page.includes("source: 'manual'"));
 assert.ok(logic.includes('digitalFormSections'));
 assert.ok(logic.includes('DIGITAL_FORM_SECTIONS'));
+assert.ok(page.includes('<datalist id="'));
+assert.ok(page.includes("from('mix_designs')"));
+assert.ok(page.includes('approvedMixNames'));
+assert.ok(page.includes('collectFormMemory'));
+assert.ok(page.includes('you can still type a new value'));
+assert.ok(!html.includes("currentUser?.role === 'supplier' && d.status === 'approved'"), 'Mixes tab keeps approved designs for suppliers');
+assert.ok(!html.includes("if (supplier && mixLibraryStatus === 'approved') mixLibraryStatus = 'all'"));
+assert.ok(html.includes("Approved designs stay on Mixes and in the e-ticket Mix Design ID list"));
+assert.ok(html.includes('function mixDesignOwnerId'));
+assert.ok(html.includes("return currentUser?.role === 'supplier';"), 'supplier Mixes is company-scoped, not plant-only');
+const mixCompanySql = fs.readFileSync(path.join(root, 'supabase/migrations/20261222_mix_company_attach.sql'), 'utf8');
+const mixCoStart = html.indexOf('id="siMixCompanySql"');
+const mixCoGt = html.indexOf('>', mixCoStart);
+const mixCoEnd = html.indexOf('</template>', mixCoGt);
+assert.ok(mixCoStart > 0 && mixCoEnd > mixCoGt, 'siMixCompanySql template not found');
+assert.strictEqual(html.slice(mixCoGt + 1, mixCoEnd), mixCompanySql, 'Settings copy must match 20261222_mix_company_attach.sql');
+assert.ok(html.includes('copyMixCompanySql()'));
+assert.ok(html.includes('Copy mix company SQL'));
+assert.ok(mixCompanySql.includes('mix_designs_supplier_read'));
+assert.ok(mixCompanySql.includes('lower(btrim(supplier))'));
 
 console.log('concrete-ticket-page.test.js: tabs, no direct ticket writes, inlined SQL, cache-bust');
