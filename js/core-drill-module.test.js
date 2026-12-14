@@ -24,7 +24,12 @@ assert.ok(/if \(currentUser\?\.role === 'core' && name !== 'coredrill'\) name = 
 assert.strictEqual((html.match(/<option value="core">Core Driller<\/option>/g) || []).length, 2, 'role option in both user forms');
 assert.ok(/role: 'core', label: 'Core Driller'/.test(src) && /role:'core', label:'Core Driller'/.test(src), 'login picker tile');
 // a core-only login skips the sample and project pulls
-assert.ok(/function kickoffLabtrakLiveLists\(\) \{\s*if \(coreOnlyUser\(\)\)/.test(src), 'core-only login does not pull samples');
+const kickoff = src.slice(
+  src.indexOf('function kickoffLabtrakLiveLists'),
+  src.indexOf('function runPostAuthBackgroundSync')
+);
+assert.ok(/if \(coreOnlyUser\(\)\) \{[\s\S]*?return;\s*\}[\s\S]*loadSamples\(\)/.test(kickoff),
+  'core-only login does not pull samples');
 // the in-app role SQL (Settings → copy role SQL) allows the role too
 assert.ok(/'hotmix', 'precast', 'chemlab', 'supplier', 'pm', 'ccrl', 'core'/.test(html), 'in-app role SQL lists core');
 
