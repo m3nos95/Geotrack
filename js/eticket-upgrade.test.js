@@ -195,4 +195,15 @@ assert.strictEqual(draft.status, 'draft');
 
 assert.ok(CT.MDMS1_PLACEHOLDER_MAP.every(function (m) { return m.mdms1 == null; }), 'do not invent MDMS-1 names');
 
+const fs = require('fs');
+const path = require('path');
+const evalSql = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261220_eticket_deldot.sql'), 'utf8');
+const evalFix = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261221_eticket_evaluate_fix.sql'), 'utf8');
+assert.ok(evalSql.includes("rtrim(v_missing, ', ')"));
+assert.ok(!/\$\$;,\s*''\)/.test(evalSql));
+assert.ok(evalSql.includes("IF v_kind <> 'concrete' THEN"));
+assert.ok(/AS \$fn\$/.test(evalSql));
+assert.ok(/AS \$fn\$/.test(evalFix));
+assert.ok(evalFix.includes('CREATE OR REPLACE FUNCTION public.ticket_evaluate'));
+
 console.log('eticket-upgrade.test.js: mapping, missing-required, asphalt rules, import/export, packages');
