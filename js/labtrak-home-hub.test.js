@@ -29,6 +29,22 @@ assert.ok(!/setTimeout\s*\(/.test(hubJs) && !/pressTimer/.test(hubJs),
   'drag starts from pointer move, not a delayed press timer');
 assert.ok(hubJs.includes('pointerdown') && hubJs.includes('HOME_TILE_DRAG_PX'),
   'the tile itself is the pointer drag target');
+assert.ok(!/elementFromPoint/.test(hubJs), 'do not hit-test the whole LabTrak page on every move');
+assert.ok(!/pointerEvents/.test(hubJs), 'do not toggle pointer-events (forces layout) on every move');
+assert.ok(hubJs.includes('homeHubTileAtPoint') && hubJs.includes('getBoundingClientRect'),
+  'hit-test only home tile boxes');
+assert.ok(hubJs.includes('requestAnimationFrame'), 'coalesce pointermove onto one animation frame');
+assert.ok(hubJs.includes('homeHubDragOver'), 'reorder only when the hovered tile changes');
+assert.ok(hubJs.includes('homeHubOrderChanged'), 'persist only if the order actually changed');
+const moveFn = hubJs.slice(hubJs.indexOf("addEventListener('pointermove'"), hubJs.indexOf("addEventListener('pointerup'"));
+assert.ok(moveFn.length > 80, 'pointermove handler exists');
+assert.ok(!moveFn.includes('saveHomeTileOrder') && !moveFn.includes('sharedOfficeSave'),
+  'do not write localStorage or labtrak_shared on every pixel');
+assert.ok(!moveFn.includes('loadAllFieldTestsFromCloud') && !moveFn.includes('switchView') &&
+  !moveFn.includes('loadSamples') && !moveFn.includes('maptrak'),
+  'drag must not refetch Field Control, samples, or MapTrak');
+assert.ok(/saveHomeTileOrder\(ids\)/.test(hubJs), 'persist once on drop');
+assert.ok(html.includes('contain: layout'), 'home grid isolates tile layout from the rest of the page');
 assert.ok(!/^\s*(import|export)\s/m.test(hubJs), 'classic script');
 assert.ok(html.includes('<script src="js/modules/home-hub.js?v=' + EXPECTED_APP_BUILD + '"></script>'));
 assert.ok(sw.includes("'js/modules/home-hub.js?v=" + EXPECTED_APP_BUILD + "'"));
@@ -130,6 +146,39 @@ assert.deepStrictEqual(grid.children.map(n => n.id), ['home-app-field', 'home-ap
 const moved = makeParent(['a', 'b', 'c']);
 assert.ok(box.homeHubMoveTile(moved, moved.children[0], moved.children[2]));
 assert.deepStrictEqual(moved.children.map(n => n.id), ['b', 'c', 'a']);
+
+const osc = makeParent(['a', 'b', 'c']);
+let inserts = 0;
+const origInsert = osc.insertBefore;
+osc.insertBefore = function (el, ref) {
+  inserts += 1;
+  return origInsert.call(this, el, ref);
+};
+const dragA = osc.children[0];
+const hoverB = osc.children[1];
+const hoverC = osc.children[2];
+let lastOver = null;
+for (let i = 0; i < 40; i++) lastOver = box.homeHubDragOver(osc, dragA, hoverB, lastOver);
+assert.strictEqual(inserts, 1, 'hovering the same tile must not swap on every pointermove');
+assert.deepStrictEqual(osc.children.map(n => n.id), ['b', 'a', 'c']);
+assert.strictEqual(lastOver, hoverB);
+lastOver = box.homeHubDragOver(osc, dragA, hoverC, lastOver);
+assert.strictEqual(inserts, 2, 'a new hovered tile may move once');
+assert.deepStrictEqual(osc.children.map(n => n.id), ['b', 'c', 'a']);
+lastOver = box.homeHubDragOver(osc, dragA, hoverC, lastOver);
+assert.strictEqual(inserts, 2, 'staying on the new tile still does not oscillate');
+
+assert.strictEqual(box.homeHubOrderChanged(['a', 'b'], ['a', 'b']), false);
+assert.strictEqual(box.homeHubOrderChanged(['a', 'b'], ['b', 'a']), true);
+assert.strictEqual(box.homeHubOrderChanged(['a'], ['a', 'b']), true);
+
+const t1 = { id: 'a', hidden: false, getBoundingClientRect: () => ({ left: 0, right: 100, top: 0, bottom: 100, width: 100, height: 100 }) };
+const t2 = { id: 'b', hidden: false, getBoundingClientRect: () => ({ left: 100, right: 200, top: 0, bottom: 100, width: 100, height: 100 }) };
+const tHidden = { id: 'x', hidden: true, getBoundingClientRect: () => ({ left: 200, right: 300, top: 0, bottom: 100, width: 100, height: 100 }) };
+const hitGrid = { children: [t1, t2, tHidden] };
+assert.strictEqual(box.homeHubTileAtPoint(hitGrid, 150, 50, t1), t2);
+assert.strictEqual(box.homeHubTileAtPoint(hitGrid, 50, 50, t1), null, 'skip the dragged tile');
+assert.strictEqual(box.homeHubTileAtPoint(hitGrid, 250, 50, t1), null, 'skip hidden tiles');
 
 const store = {};
 const saved = [];
