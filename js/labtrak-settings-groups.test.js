@@ -63,6 +63,8 @@ assert.ok(/function closeSettingsGroup/.test(html));
 const openFn = html.slice(html.indexOf('function openSettingsGroup'), html.indexOf('function closeSettingsGroup'));
 assert.ok(!/setSetupSectionOpen\(section, true\)/.test(openFn), 'a settings group keeps collapse state instead of opening every section');
 assert.ok(/id === 'people'/.test(openFn) && /renderPeopleDirectory/.test(openFn), 'People loads its directory when that screen opens');
+assert.ok(/collapsePeopleHeavySections/.test(openFn), 'People closes leftover invite/SQL/user sections before painting');
+assert.ok(/<template id="siTicketSql">/.test(groups) && /<template id="peopleDirectorySql">/.test(groups), 'Copy SQL lives in inert templates, not live pres');
 assert.ok(/function refreshSettingsGroupButtons/.test(html));
 assert.ok(/#settingsGroupOverlay/.test(html));
 assert.ok(/settingsGroupOverlay/.test(html.split('NAV_OVERLAY_IDS')[1].split(']')[0]));

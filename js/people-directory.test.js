@@ -64,6 +64,19 @@ assert.ok(taken.people.length <= P.MAX_KEEP, 'keep cap');
 assert.strictEqual(taken.people.filter(p => p.auth_user_id === 'dup').length, 1, 'dedupes cartesian copies');
 assert.ok(taken.truncated && taken.rawCount === 10000);
 assert.ok(taken.people.every(p => !p.logo_data), 'drops image payloads so Chrome does not hold them');
+let selectCols = '', limitN = 0;
+P.fetchPeople({
+  rpc() {
+    return {
+      select(cols) { selectCols = cols; return this; },
+      limit(n) { limitN = n; return this; }
+    };
+  }
+});
+assert.ok(selectCols.indexOf('auth_user_id') >= 0 && selectCols.indexOf('logo_data') < 0, 'RPC asks for slim columns, not logos');
+assert.strictEqual(limitN, P.MAX_KEEP, 'RPC limit is applied before JSON.parse of a cartesian dump');
+const rawRpc = P.fetchPeople({ rpc() { return Promise.resolve({ data: [], error: null }); } });
+assert.ok(rawRpc && typeof rawRpc.then === 'function', 'promise-only rpc still works in tests');
 const page = P.listHtml(taken.people, NOW, P.PAGE_SIZE, P.PAGE_SIZE);
 assert.strictEqual((page.match(/class="pd-row"/g) || []).length, P.PAGE_SIZE, 'first paint is one page, not the whole list');
 assert.ok(page.includes('data-pd-more'), 'Show more instead of painting everyone');
@@ -82,8 +95,9 @@ const pdJs = fs.readFileSync(path.join(root, 'js/people-directory.js'), 'utf8');
 assert.ok(/resetTargetEmail/.test(pdJs) && /data-pd-send-reset/.test(pdJs));
 assert.ok(!/recoveryOf\(p\) \|\| p\.email/.test(pdJs), 'send reset must not fall back to leftover login email');
 const html = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
-const pre = html.match(/<pre id="peopleDirectorySql"[^>]*>([\s\S]*?)<\/pre>/)[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const pre = html.match(/<template id="peopleDirectorySql"[^>]*>([\s\S]*?)<\/template>/)[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 assert.strictEqual(pre.trim(), sql.trim(), 'inlined Copy SQL equals the migration');
+assert.ok(!/<pre id="peopleDirectorySql"/.test(html) && !/<pre id="siTicketSql"/.test(html), 'SQL dumps are not live <pre> nodes');
 assert.ok(html.includes('js/people-directory.js?v=') && html.includes("id=\"peopleDirectorySection\""));
 assert.ok(/if \(peopleDir && isAdmin\)/.test(html) && html.includes("'peopleDirectorySection','userMgmtSection'"), 'shown for admin only, hidden first');
 assert.ok(/currentUser\?\.role !== 'admin' \|\| !window\.LabTrakPeopleDirectory/.test(html), 'renderer re-checks admin');
@@ -91,6 +105,11 @@ assert.ok(/id === 'people'/.test(html) && /renderPeopleDirectory\(\)/.test(html)
 assert.ok(!/peopleDir && isAdmin\) \{ peopleDir.style.display = 'block'; renderPeopleDirectory/.test(html), 'opening Settings does not fetch every profile');
 const openFn = html.slice(html.indexOf('function openSettingsGroup'), html.indexOf('function closeSettingsGroup'));
 assert.ok(!/setSetupSectionOpen\(section, true\)/.test(openFn), 'opening People does not force invite SQL sections open');
+assert.ok(/collapsePeopleHeavySections/.test(openFn) && /paintPeopleSettingsLists/.test(openFn), 'People starts with invite/users/teams closed so leftover is-open cannot layout SQL or cartesian tiles');
+assert.ok(/releasePeopleSettingsDom/.test(html), 'leaving People drops directory and user-tile DOM');
+assert.ok(/sqlBlobText/.test(html) && !/peopleDirectorySql[\s\S]{0,80}style\.display = 'block'/.test(html), 'copy-fail does not display:block huge SQL');
+assert.ok(!/mgmt && isAdmin\) \{ mgmt.style.display = 'block'; umRenderUsers/.test(html), 'Settings paint does not innerHTML every user tile');
+assert.ok(!/teamSect && isAdmin\) \{ teamSect.style.display = 'block'; renderTeamAssignments/.test(html), 'Settings paint does not build the approver×tech grid');
 assert.ok(/data-pd-ready/.test(html) && /_pdBusy/.test(html), 'reuse one mount; do not stack loads');
 assert.ok(/st_admin_set_recovery_email/.test(html) && /saveMyRecoveryEmail/.test(html) && /id="acctRecoveryOn"/.test(html), 'admin sheet and My account both set recovery; no second admin UI');
 assert.ok(/resetPasswordForEmail/.test(html) && /labtrakAuthRedirectTo/.test(html), 'reset uses a real redirectTo so ConfirmationURL is populated');
