@@ -11,7 +11,7 @@
 <title>DelDOT LabTrak — Materials &amp; Research Lab</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="js/lt-icons.js?v=2026.12.39-splash-toast"></script>
+<script src="js/lt-icons.js?v=2026.12.41-reset1"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -7042,116 +7042,27 @@ NOTIFY pgrst, 'reload schema';</pre>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">
         <button type="button" class="btn-um-add" id="pdReloadBtn" onclick="renderPeopleDirectory()" style="grid-column:auto;background:transparent;border:1px solid var(--border);color:var(--muted);">Refresh</button>
         <button type="button" class="btn-um-add" id="pdCopySqlBtn" onclick="copyPeopleDirectorySql()" style="grid-column:auto;background:transparent;border:1px solid var(--border);color:var(--muted);">Copy people directory SQL</button>
+        <button type="button" class="btn-um-add" id="pdCopyResetEmailBtn" onclick="copyResetEmailTemplate()" style="grid-column:auto;background:transparent;border:1px solid var(--border);color:var(--muted);">Copy reset email template</button>
       </div>
-      <p style="font-family:var(--mono);font-size:12px;color:var(--muted);margin:8px 0 0;line-height:1.5;">One-time: copy the SQL and run it in the Supabase SQL editor. It lets administrators see login emails and set a recovery email so a locked-out person can get a password reset. Safe to run again.</p>
+      <p style="font-family:var(--mono);font-size:12px;color:var(--muted);margin:8px 0 0;line-height:1.5;">Copy SQL and run it once in the Supabase SQL editor (this replaces the 20261218 writer; do not rerun 20261218). Then paste the reset email template into Authentication → Emails → Reset password. Redirect URL <code style="background:var(--bg);padding:1px 5px;border-radius:3px;">https://m3nos95.github.io/Geotrack/**</code> must stay under URL Configuration. Safe to run the SQL again.</p>
       <div id="pdSqlMsg" class="si-action-msg" role="status" aria-live="polite"></div>
-      <pre id="peopleDirectorySql" style="display:none;">-- Admin recovery email: show and set the inbox Forgot password uses.
--- Extends st_admin_people() and adds setters. Admin only for other people.
--- A signed-in person can set their own. Safe to run more than once.
+      <pre id="peopleDirectorySql" style="display:none;">-- Fix admin recovery so Forgot password / Send reset emails the recovery inbox.
+-- Safe to run after 20261218. Do not rerun 20261218. Safe to run more than once.
 --
--- Why SQL: login emails live in auth.users (the app cannot write them).
--- Setting recovery also confirms that address so a reset email can arrive.
--- If the recovery address is different from the current login email, it
--- becomes the login email. They sign in with it after save.
+-- Live bugs this replaces:
+-- 1) RETURNS TABLE columns named auth_user_id / recovery_email shadowed the
+--    UPDATE ... WHERE auth_user_id = ... so the profile row never saved.
+--    Send reset then fell back to leftover login email.
+-- 2) Saving recovery aborted if that inbox was already another auth.users row
+--    (leftover unused invite). Recovery stayed empty. Reset still used login.
 --
--- st_user_profiles.recovery_email is the source of truth (every login has a
--- profile). st_users.recovery is kept in sync when that leftover row exists.
+-- resetPasswordForEmail looks up auth.users.email. After save, that column is
+-- the recovery inbox when the address is free, or when it belongs to an unused
+-- leftover invite (never signed in). The profile recovery_email is always the
+-- source of truth. Login is left alone only if another signed-in account owns
+-- that inbox.
 
 ALTER TABLE public.st_user_profiles ADD COLUMN IF NOT EXISTS recovery_email text;
-
-CREATE OR REPLACE FUNCTION public.st_admin_people()
-RETURNS TABLE (
-  auth_user_id          uuid,
-  app_user_id           text,
-  display_name          text,
-  role                  text,
-  active                boolean,
-  can_approve_reports   boolean,
-  email                 text,
-  created_at            timestamptz,
-  last_sign_in_at       timestamptz,
-  supplier_plant_key    text,
-  supplier_company_id   text,
-  supplier_company_name text,
-  supplier_contact_name text,
-  supplier_contact_email text,
-  supplier_phone        text,
-  supplier_address      text,
-  pm_project_count      integer,
-  r18_title             text,
-  r18_section           text,
-  recovery_email        text,
-  email_confirmed       boolean
-)
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, auth
-AS $$
-DECLARE
-  v_sup_company text := 'NULL::text';
-  v_pm  text := 'NULL::integer';
-  v_r18_title text := 'NULL::text';
-  v_r18_section text := 'NULL::text';
-  v_sup_join text := '';
-  v_r18_join text := '';
-  v_rec_join text := '';
-  v_rec text := 'NULLIF(btrim(COALESCE(p.recovery_email, '''')), '''')';
-  v_sup_cols text := 'NULL::text, NULL::text, NULL::text, NULL::text, NULL::text, NULL::text, NULL::text';
-BEGIN
-  IF (SELECT public.st_current_role()) IS DISTINCT FROM 'admin' THEN
-    RAISE EXCEPTION 'Admin only' USING ERRCODE = '42501';
-  END IF;
-
-  IF to_regclass('public.supplier_profiles') IS NOT NULL THEN
-    IF EXISTS (SELECT 1 FROM information_schema.columns
-               WHERE table_schema = 'public' AND table_name = 'supplier_profiles' AND column_name = 'company_id') THEN
-      v_sup_company := 'sp.company_id';
-    ELSE
-      v_sup_company := 'sp.plant_key';
-    END IF;
-    v_sup_join := ' LEFT JOIN public.supplier_profiles sp ON p.role = ''supplier'' AND sp.plant_key = p.app_user_id';
-    v_sup_cols := 'sp.plant_key, ' || v_sup_company || ', sp.company_name, sp.contact_name, sp.email, sp.phone, sp.address';
-  END IF;
-
-  IF to_regclass('public.projects') IS NOT NULL AND EXISTS (
-       SELECT 1 FROM information_schema.columns
-       WHERE table_schema = 'public' AND table_name = 'projects' AND column_name = 'project_manager') THEN
-    v_pm := 'CASE WHEN p.role = ''pm'' THEN (SELECT count(*)::int FROM public.projects pr WHERE pr.project_manager IS NOT NULL AND btrim(pr.project_manager) &lt;&gt; '''' AND (pr.project_manager = p.app_user_id OR lower(btrim(pr.project_manager)) = lower(btrim(COALESCE(p.display_name, ''''))))) END';
-  END IF;
-
-  IF to_regclass('public.r18_users') IS NOT NULL AND (
-       SELECT count(*) FROM information_schema.columns
-       WHERE table_schema = 'public' AND table_name = 'r18_users'
-         AND column_name IN ('title', 'section', 'labtrak_user_id')) = 3 THEN
-    v_r18_join := ' LEFT JOIN LATERAL (SELECT ru.title, ru.section FROM public.r18_users ru WHERE ru.labtrak_user_id IS NOT NULL AND ru.labtrak_user_id = p.app_user_id LIMIT 1) r18 ON TRUE';
-    v_r18_title := 'r18.title';
-    v_r18_section := 'r18.section';
-  END IF;
-
-  IF EXISTS (
-       SELECT 1 FROM information_schema.columns
-       WHERE table_schema = 'public' AND table_name = 'st_user_profiles' AND column_name = 'recovery_email') THEN
-    v_rec := 'NULLIF(btrim(COALESCE(p.recovery_email, '''')), '''')';
-  END IF;
-  IF to_regclass('public.st_users') IS NOT NULL AND EXISTS (
-       SELECT 1 FROM information_schema.columns
-       WHERE table_schema = 'public' AND table_name = 'st_users' AND column_name = 'recovery') THEN
-    v_rec_join := ' LEFT JOIN public.st_users su ON su.id = p.app_user_id';
-    v_rec := 'NULLIF(btrim(COALESCE(p.recovery_email, su.recovery, '''')), '''')';
-  END IF;
-
-  RETURN QUERY EXECUTE
-    'SELECT p.auth_user_id, p.app_user_id, p.display_name, p.role, p.active, p.can_approve_reports, '
-    || 'u.email::text, COALESCE(u.created_at, p.created_at), u.last_sign_in_at, '
-    || v_sup_cols || ', ' || v_pm || ', ' || v_r18_title || ', ' || v_r18_section
-    || ', ' || v_rec || ', (u.email_confirmed_at IS NOT NULL)'
-    || ' FROM public.st_user_profiles p'
-    || ' LEFT JOIN auth.users u ON u.id = p.auth_user_id'
-    || v_sup_join || v_r18_join || v_rec_join
-    || ' ORDER BY lower(COALESCE(p.display_name, u.email::text, '''')), p.auth_user_id';
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.st_admin_people() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.st_admin_people() TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.st_write_recovery_email(p_auth_user_id uuid, p_email text)
 RETURNS TABLE (auth_user_id uuid, email text, recovery_email text, email_confirmed boolean)
@@ -7161,19 +7072,25 @@ DECLARE
   v_email text;
   v_login text;
   v_confirmed boolean;
+  v_other uuid;
+  v_other_signin timestamptz;
+  v_released text;
 BEGIN
   IF p_auth_user_id IS NULL THEN
     RAISE EXCEPTION 'Missing account' USING ERRCODE = '22023';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.st_user_profiles p WHERE p.auth_user_id = p_auth_user_id) THEN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.st_user_profiles p
+     WHERE p.auth_user_id = p_auth_user_id
+  ) THEN
     RAISE EXCEPTION 'No LabTrak profile for that account' USING ERRCODE = '22023';
   END IF;
 
   v_email := lower(btrim(COALESCE(p_email, '')));
   IF v_email = '' THEN
-    UPDATE public.st_user_profiles
+    UPDATE public.st_user_profiles AS p
        SET recovery_email = NULL, updated_at = now()
-     WHERE auth_user_id = p_auth_user_id;
+     WHERE p.auth_user_id = p_auth_user_id;
     UPDATE public.st_users su
        SET recovery = '', updated_at = now()
       FROM public.st_user_profiles p
@@ -7182,11 +7099,7 @@ BEGIN
     SELECT u.email::text, (u.email_confirmed_at IS NOT NULL)
       INTO v_login, v_confirmed
       FROM auth.users u WHERE u.id = p_auth_user_id;
-    auth_user_id := p_auth_user_id;
-    email := v_login;
-    recovery_email := NULL;
-    email_confirmed := COALESCE(v_confirmed, false);
-    RETURN NEXT;
+    RETURN QUERY SELECT p_auth_user_id, v_login, NULL::text, COALESCE(v_confirmed, false);
     RETURN;
   END IF;
 
@@ -7194,45 +7107,11 @@ BEGIN
     RAISE EXCEPTION 'Enter a valid email' USING ERRCODE = '22023';
   END IF;
 
-  IF EXISTS (
-    SELECT 1 FROM auth.users u
-     WHERE lower(u.email) = v_email AND u.id IS DISTINCT FROM p_auth_user_id
-  ) THEN
-    RAISE EXCEPTION 'That email already belongs to another sign-in' USING ERRCODE = '23505';
-  END IF;
-
-  UPDATE auth.users
-     SET email = v_email,
-         email_confirmed_at = COALESCE(email_confirmed_at, now()),
-         updated_at = now()
-   WHERE id = p_auth_user_id;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'No sign-in account for that person' USING ERRCODE = '22023';
-  END IF;
-
-  BEGIN
-    IF to_regclass('auth.identities') IS NOT NULL THEN
-      UPDATE auth.identities
-         SET identity_data = CASE
-               WHEN identity_data IS NULL THEN jsonb_build_object('email', v_email)
-               ELSE jsonb_set(identity_data, '{email}', to_jsonb(v_email), true)
-             END,
-             updated_at = now()
-       WHERE user_id = p_auth_user_id;
-      IF EXISTS (
-        SELECT 1 FROM information_schema.columns
-         WHERE table_schema = 'auth' AND table_name = 'identities' AND column_name = 'email'
-      ) THEN
-        EXECUTE 'UPDATE auth.identities SET email = $1 WHERE user_id = $2' USING v_email, p_auth_user_id;
-      END IF;
-    END IF;
-  EXCEPTION WHEN OTHERS THEN
-    NULL;
-  END;
-
-  UPDATE public.st_user_profiles
+  -- Profile first, always. Qualified columns so RETURNS TABLE names cannot
+  -- make this UPDATE match zero rows.
+  UPDATE public.st_user_profiles AS p
      SET recovery_email = v_email, updated_at = now()
-   WHERE auth_user_id = p_auth_user_id;
+   WHERE p.auth_user_id = p_auth_user_id;
 
   UPDATE public.st_users su
      SET recovery = v_email, updated_at = now()
@@ -7240,14 +7119,82 @@ BEGIN
    WHERE p.auth_user_id = p_auth_user_id
      AND su.id = p.app_user_id;
 
+  UPDATE auth.users AS u
+     SET email_confirmed_at = COALESCE(u.email_confirmed_at, now()),
+         updated_at = now()
+   WHERE u.id = p_auth_user_id;
+
+  SELECT u.id, u.last_sign_in_at
+    INTO v_other, v_other_signin
+    FROM auth.users u
+   WHERE lower(u.email) = v_email
+     AND u.id IS DISTINCT FROM p_auth_user_id
+   LIMIT 1;
+
+  IF v_other IS NOT NULL AND v_other_signin IS NULL THEN
+    v_released := 'released-' || v_other::text || '@invalid.labtrak.invalid';
+    UPDATE auth.users AS u
+       SET email = v_released,
+           email_confirmed_at = NULL,
+           updated_at = now()
+     WHERE u.id = v_other;
+    BEGIN
+      IF to_regclass('auth.identities') IS NOT NULL THEN
+        UPDATE auth.identities
+           SET identity_data = CASE
+                 WHEN identity_data IS NULL THEN jsonb_build_object('email', v_released)
+                 ELSE jsonb_set(identity_data, '{email}', to_jsonb(v_released), true)
+               END,
+               updated_at = now()
+         WHERE user_id = v_other;
+        IF EXISTS (
+          SELECT 1 FROM information_schema.columns
+           WHERE table_schema = 'auth' AND table_name = 'identities' AND column_name = 'email'
+        ) THEN
+          EXECUTE 'UPDATE auth.identities SET email = $1 WHERE user_id = $2' USING v_released, v_other;
+        END IF;
+      END IF;
+    EXCEPTION WHEN OTHERS THEN
+      NULL;
+    END;
+    v_other := NULL;
+  END IF;
+
+  IF v_other IS NULL THEN
+    BEGIN
+      UPDATE auth.users AS u
+         SET email = v_email,
+             email_confirmed_at = COALESCE(u.email_confirmed_at, now()),
+             updated_at = now()
+       WHERE u.id = p_auth_user_id;
+      BEGIN
+        IF to_regclass('auth.identities') IS NOT NULL THEN
+          UPDATE auth.identities
+             SET identity_data = CASE
+                   WHEN identity_data IS NULL THEN jsonb_build_object('email', v_email)
+                   ELSE jsonb_set(identity_data, '{email}', to_jsonb(v_email), true)
+                 END,
+                 updated_at = now()
+           WHERE user_id = p_auth_user_id;
+          IF EXISTS (
+            SELECT 1 FROM information_schema.columns
+             WHERE table_schema = 'auth' AND table_name = 'identities' AND column_name = 'email'
+          ) THEN
+            EXECUTE 'UPDATE auth.identities SET email = $1 WHERE user_id = $2' USING v_email, p_auth_user_id;
+          END IF;
+        END IF;
+      EXCEPTION WHEN OTHERS THEN
+        NULL;
+      END;
+    EXCEPTION WHEN unique_violation THEN
+      NULL;
+    END;
+  END IF;
+
   SELECT u.email::text, (u.email_confirmed_at IS NOT NULL)
     INTO v_login, v_confirmed
     FROM auth.users u WHERE u.id = p_auth_user_id;
-  auth_user_id := p_auth_user_id;
-  email := v_login;
-  recovery_email := v_email;
-  email_confirmed := COALESCE(v_confirmed, false);
-  RETURN NEXT;
+  RETURN QUERY SELECT p_auth_user_id, v_login, v_email, COALESCE(v_confirmed, false);
 END;
 $$;
 
@@ -7290,6 +7237,15 @@ REVOKE ALL ON FUNCTION public.st_set_my_recovery_email(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.st_set_my_recovery_email(text) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
+</pre>
+      <pre id="pdResetEmailTemplate" style="display:none;">Paste into Supabase → Authentication → Emails → Reset password → Body. Subject can stay Reset Your Password. Save.
+
+&lt;h2&gt;Reset your LabTrak password&lt;/h2&gt;
+&lt;p&gt;Follow this link to reset the password for your user:&lt;/p&gt;
+&lt;p&gt;&lt;a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=recovery"&gt;Reset Password&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;If the button does not work, copy this URL into your browser:&lt;/p&gt;
+&lt;p&gt;{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=recovery&lt;/p&gt;
+&lt;p&gt;&lt;a href="{{ .ConfirmationURL }}"&gt;{{ .ConfirmationURL }}&lt;/a&gt;&lt;/p&gt;
 </pre>
       </div>
     </div>
@@ -13129,7 +13085,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.39-splash-toast';
+const APP_BUILD = '2026.12.41-reset1';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -19204,6 +19160,28 @@ function showAuthSignInPanel(message) {
   setTimeout(() => (hasEmail ? document.getElementById('authPassword') : document.getElementById('authEmail'))?.focus(), 150);
 }
 
+const LABTRAK_AUTH_REDIRECT = 'https://m3nos95.github.io/Geotrack/deldot-sampletrack.html';
+
+function labtrakAuthRedirectTo() {
+  try {
+    if (location.protocol === 'http:' || location.protocol === 'https:') {
+      const host = location.hostname;
+      const local = host === 'localhost' || host === '127.0.0.1';
+      const pages = host === 'm3nos95.github.io';
+      if (local || pages) return location.origin + location.pathname;
+    }
+  } catch (e) {}
+  return LABTRAK_AUTH_REDIRECT;
+}
+
+function friendlyResetLinkError(e, fallback) {
+  const raw = String((e && (e.message || e)) || fallback || '');
+  if (/redirect/i.test(raw)) {
+    return 'Add https://m3nos95.github.io/Geotrack/** under Supabase Authentication → URL Configuration → Redirect URLs, then try again.';
+  }
+  return raw || 'Could not send the reset.';
+}
+
 async function requestPasswordReset() {
   const errEl = document.getElementById('authSignInErr');
   const note = document.getElementById('authResetNote');
@@ -19221,7 +19199,7 @@ async function requestPasswordReset() {
   const btn = document.getElementById('authForgotBtn');
   if (btn) btn.disabled = true;
   try {
-    const redirectTo = location.origin + location.pathname;
+    const redirectTo = labtrakAuthRedirectTo();
     const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo });
     if (error) throw error;
     rememberSignInEmail(email);
@@ -19231,7 +19209,7 @@ async function requestPasswordReset() {
     }
   } catch (e) {
     const url = document.getElementById('sbUrl')?.value.trim() || readStoredSbUrl();
-    if (errEl) errEl.textContent = friendlyAuthNetworkError(e, url);
+    if (errEl) errEl.textContent = friendlyResetLinkError(e, friendlyAuthNetworkError(e, url));
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -33796,9 +33774,9 @@ async function renderPeopleDirectory() {
     copyFallback: copyTextFallback,
     resetPassword: async (email) => {
       if (!db?.auth?.resetPasswordForEmail) throw new Error('Database not connected.');
-      const redirectTo = location.origin + location.pathname;
+      const redirectTo = labtrakAuthRedirectTo();
       const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo });
-      if (error) throw error;
+      if (error) throw new Error(friendlyResetLinkError(error));
     }
   });
 }
@@ -33807,14 +33785,35 @@ function copyPeopleDirectorySql() {
   const sql = (document.getElementById('peopleDirectorySql')?.textContent || '').trim();
   const msg = document.getElementById('pdSqlMsg');
   const say = (t) => { if (msg) msg.textContent = t; };
-  if (!sql || sql.indexOf('st_admin_people') < 0) { say('The people directory SQL is missing from this page.'); return; }
-  const ok = () => say('Copied. Paste it into the Supabase SQL editor and click Run. Once is enough.');
+  if (!sql || sql.indexOf('st_write_recovery_email') < 0) { say('The people directory SQL is missing from this page.'); return; }
+  const ok = () => say('Copied. Paste it into the Supabase SQL editor and click Run. Once is enough. Do not rerun 20261218.');
   const fail = () => { const pre = document.getElementById('peopleDirectorySql'); if (pre) pre.style.display = 'block'; say('Could not copy automatically. The SQL is shown below. Select it and copy it.'); };
   if (navigator.clipboard?.writeText) {
     navigator.clipboard.writeText(sql).then(ok).catch(() => { if (copyTextFallback(sql)) ok(); else fail(); });
     return;
   }
   if (copyTextFallback(sql)) ok(); else fail();
+}
+
+function copyResetEmailTemplate() {
+  const template = (document.getElementById('pdResetEmailTemplate')?.textContent || '').trim();
+  const msg = document.getElementById('pdSqlMsg');
+  const say = (t) => { if (msg) msg.textContent = t; };
+  if (!template || template.indexOf('{{ .ConfirmationURL }}') < 0 || template.indexOf('{{ .TokenHash }}') < 0) {
+    say('The reset email template is missing from this page.');
+    return;
+  }
+  const ok = () => say('Copied. Paste it into Supabase Authentication → Emails → Reset password → Body, then save.');
+  const fail = () => {
+    const pre = document.getElementById('pdResetEmailTemplate');
+    if (pre) pre.style.display = 'block';
+    say('Could not copy automatically. The template is shown below. Select it and copy it.');
+  };
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(template).then(ok).catch(() => { if (copyTextFallback(template)) ok(); else fail(); });
+    return;
+  }
+  if (copyTextFallback(template)) ok(); else fail();
 }
 
 async function umRenderUsers() {
@@ -37223,9 +37222,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.39-splash-toast"></script>
-<script src="js/modules/field-control.js?v=2026.12.39-splash-toast"></script>
-<script src="js/modules/home-hub.js?v=2026.12.39-splash-toast"></script>
+<script src="js/modules/proctor.js?v=2026.12.41-reset1"></script>
+<script src="js/modules/field-control.js?v=2026.12.41-reset1"></script>
+<script src="js/modules/home-hub.js?v=2026.12.41-reset1"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -43177,11 +43176,11 @@ function openR18() {
 
 
 <script src="js/r18-methods.js?v=20261209c"></script>
-<script src="js/r18-scope.js?v=2026.12.39-splash-toast"></script>
-<script src="js/r18-checklists.js?v=2026.12.39-splash-toast"></script>
+<script src="js/r18-scope.js?v=2026.12.41-reset1"></script>
+<script src="js/r18-checklists.js?v=2026.12.41-reset1"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.39-splash-toast"></script>
-<script src="js/modules/r18-checklists-ui.js?v=2026.12.39-splash-toast"></script>
+<script src="js/modules/r18-app.js?v=2026.12.41-reset1"></script>
+<script src="js/modules/r18-checklists-ui.js?v=2026.12.41-reset1"></script>
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -46959,9 +46958,9 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.39-splash-toast">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.39-splash-toast">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.39-splash-toast">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.41-reset1">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.41-reset1">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.41-reset1">
 
 <script id="motion-js">
 (function () {
@@ -47127,8 +47126,8 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
 <script src="js/concrete-ticket.js?v=20261210a"></script>
 <script src="js/concrete-ticket-page.js?v=20261212a"></script>
-<script src="js/supplier-portal.js?v=2026.12.39-splash-toast"></script>
-<script src="js/people-directory.js?v=2026.12.39-splash-toast"></script>
+<script src="js/supplier-portal.js?v=2026.12.41-reset1"></script>
+<script src="js/people-directory.js?v=2026.12.41-reset1"></script>
 <script>
 (function () {
   function paintLabTrakLockup() {

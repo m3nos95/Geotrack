@@ -24,6 +24,11 @@ assert.strictEqual(P.cleanEmail('  Alex.Home@Example.TEST '), 'alex.home@example
 assert.strictEqual(P.cleanEmail('not-an-email'), null);
 assert.strictEqual(P.cleanEmail(''), '');
 assert.ok(P.hasRecovery(people[0]) && !P.hasRecovery(people[1]));
+assert.strictEqual(P.resetTargetEmail(people[1], 'lee.home@example.test'), 'lee.home@example.test', 'typed recovery wins');
+assert.strictEqual(P.resetTargetEmail(people[1], '  New@Example.TEST '), 'new@example.test');
+assert.strictEqual(P.resetTargetEmail(people[1], ''), '', 'no recovery and nothing typed: do not use leftover login email');
+assert.strictEqual(P.resetTargetEmail(people[0], ''), 'alex.home@example.test', 'saved recovery is used when the field is empty');
+assert.strictEqual(P.resetTargetEmail(people[0], 'not-an-email'), null);
 assert.deepStrictEqual(P.rolesIn(people).map(r => r.role), ['admin', 'ccrl', 'pm', 'supplier']);
 assert.strictEqual(P.signIn(null, NOW), 'Never signed in');
 assert.strictEqual(P.signIn('2026-12-13T09:00:00Z', NOW), 'Signed in today');
@@ -46,15 +51,21 @@ assert.ok(P.sheetHtml(people[3], NOW).includes('R-18 roster'));
 const recSheet = P.sheetHtml(people[1], NOW);
 assert.ok(recSheet.includes('Recovery email') && recSheet.includes('id="pdRecoveryEmail"') && recSheet.includes('data-pd-save-recovery="a2"') && recSheet.includes('data-pd-send-reset="a2"'), 'admin can set recovery on the profile sheet');
 assert.ok(recSheet.includes('Not set. If they are locked out'), 'missing recovery explains lockout');
-assert.ok(P.sheetHtml(people[0], NOW).includes('value="alex.home@example.test"') && P.sheetHtml(people[0], NOW).includes('Forgot password emails this address'));
+assert.ok(P.sheetHtml(people[0], NOW).includes('value="alex.home@example.test"') && P.sheetHtml(people[0], NOW).includes('Reset emails this recovery address'));
 assert.ok(!/font-size:\s*(?:[0-9]|1[01])px/.test(P.CSS) && !/font:[^;]*\b(?:[0-9]|1[01])px/.test(P.CSS), 'no text under 12px');
 
 // Wiring
-const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261218_admin_recovery_email.sql'), 'utf8');
-assert.ok(/IS DISTINCT FROM 'admin'/.test(sql) && /REVOKE ALL ON FUNCTION public\.st_admin_people\(\) FROM PUBLIC, anon/.test(sql) && /GRANT EXECUTE ON FUNCTION public\.st_admin_people\(\) TO authenticated/.test(sql));
+const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261219_recovery_reset_target.sql'), 'utf8');
 assert.ok(/st_admin_set_recovery_email/.test(sql) && /st_set_my_recovery_email/.test(sql) && /ADD COLUMN IF NOT EXISTS recovery_email/.test(sql));
 assert.ok(/REVOKE ALL ON FUNCTION public\.st_write_recovery_email\(uuid, text\) FROM PUBLIC, anon, authenticated/.test(sql), 'write helper is not a client API');
+assert.ok(/WHERE p\.auth_user_id = p_auth_user_id/.test(sql), 'profile UPDATE qualifies auth_user_id so RETURNS TABLE names cannot shadow it');
+assert.ok(/RETURN QUERY SELECT p_auth_user_id/.test(sql), 'returns the saved recovery without assigning shadowed OUT columns');
+assert.ok(/released-/.test(sql) && /invalid\.labtrak\.invalid/.test(sql), 'unused leftover invite can free the recovery inbox');
+assert.ok(!/RAISE EXCEPTION 'That email already belongs to another sign-in'/.test(sql), 'save must not abort when leftover login already uses another inbox');
 assert.ok(!/section_admin/.test(sql.replace(/--.*$/gm, '')), 'section_admin not allowed in code');
+const pdJs = fs.readFileSync(path.join(root, 'js/people-directory.js'), 'utf8');
+assert.ok(/resetTargetEmail/.test(pdJs) && /data-pd-send-reset/.test(pdJs));
+assert.ok(!/recoveryOf\(p\) \|\| p\.email/.test(pdJs), 'send reset must not fall back to leftover login email');
 const html = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
 const pre = html.match(/<pre id="peopleDirectorySql"[^>]*>([\s\S]*?)<\/pre>/)[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 assert.strictEqual(pre.trim(), sql.trim(), 'inlined Copy SQL equals the migration');
@@ -62,7 +73,9 @@ assert.ok(html.includes('js/people-directory.js?v=') && html.includes("id=\"peop
 assert.ok(/if \(peopleDir && isAdmin\)/.test(html) && html.includes("'peopleDirectorySection','userMgmtSection'"), 'shown for admin only, hidden first');
 assert.ok(/currentUser\?\.role !== 'admin' \|\| !window\.LabTrakPeopleDirectory/.test(html), 'renderer re-checks admin');
 assert.ok(/st_admin_set_recovery_email/.test(html) && /saveMyRecoveryEmail/.test(html) && /id="acctRecoveryOn"/.test(html), 'admin sheet and My account both set recovery; no second admin UI');
-assert.ok(/resetPasswordForEmail/.test(html) && /data-pd-send-reset/.test(fs.readFileSync(path.join(root, 'js/people-directory.js'), 'utf8')), 'admin can send the reset after setting the email');
+assert.ok(/resetPasswordForEmail/.test(html) && /labtrakAuthRedirectTo/.test(html), 'reset uses a real redirectTo so ConfirmationURL is populated');
+assert.ok(/id="pdResetEmailTemplate"/.test(html) && html.includes('{{ .ConfirmationURL }}') && html.includes('{{ .TokenHash }}') && html.includes('type=recovery'), 'Copy reset email template includes ConfirmationURL and RedirectTo+TokenHash');
+assert.ok(/copyResetEmailTemplate/.test(html) && /Copy reset email template/.test(html));
 const sw = fs.readFileSync(path.join(root, 'labtrak-sw.js'), 'utf8');
 assert.ok(sw.includes('js/people-directory.js?v='), 'cached offline');
 console.log('people-directory tests passed');

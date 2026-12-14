@@ -1,8 +1,9 @@
 'use strict';
 /* People directory (admin only): everyone with a login, their role and login email.
  * Data comes from public.st_admin_people()
- * (supabase/migrations/20261218_admin_recovery_email.sql), which raises for anyone
+ * (supabase/migrations/20261219_recovery_reset_target.sql), which raises for anyone
  * who is not an admin. Recovery email is set here (and in My account for yourself).
+ * Send reset uses that recovery inbox, not leftover login email.
  * This file only draws what the function returns. */
 (function (root) {
   var ROLES = {
@@ -21,6 +22,14 @@
   function initial(p) { return nameOf(p).trim().charAt(0).toUpperCase() || '?'; }
   function recoveryOf(p) { return String((p && p.recovery_email) || '').trim(); }
   function hasRecovery(p) { return !!recoveryOf(p); }
+
+  // Inbox Send reset / Forgot password should use. Typed field wins, then saved
+  // recovery. Never leftover login email (p.email) — that was the live bug.
+  function resetTargetEmail(p, typed) {
+    var raw = typed == null ? '' : String(typed).trim();
+    if (raw) return cleanEmail(raw);
+    return recoveryOf(p);
+  }
 
   function cleanEmail(v) {
     var s = String(v == null ? '' : v).trim().toLowerCase();
@@ -94,7 +103,7 @@
   function recoveryForm(p) {
     var rec = recoveryOf(p);
     var hint = rec
-      ? 'Forgot password emails this address. If it is different from the login email, they sign in with it after you save.'
+      ? 'Reset emails this recovery address, not leftover login email. Save first, or Send reset link will save it and then send.'
       : 'Not set. If they are locked out, Forgot password has nowhere they can open. Set an inbox they can reach.';
     var confirmNote = rec && !p.email_confirmed
       ? '<p class="pd-muted">This email is not confirmed yet, so a reset may not arrive. Saving recovery confirms it.</p>'
@@ -196,34 +205,51 @@
       var p = state.people.find(function (x) { return x.auth_user_id === id; });
       if (!p || !row) return p;
       if (row.email != null) p.email = row.email;
-      p.recovery_email = row.recovery_email || '';
-      p.email_confirmed = !!row.email_confirmed;
+      if (Object.prototype.hasOwnProperty.call(row, 'recovery_email')) p.recovery_email = row.recovery_email || '';
+      if (row.email_confirmed != null) p.email_confirmed = !!row.email_confirmed;
       return p;
     }
-    async function saveRecovery(id) {
+    async function saveRecovery(id, saveOpts) {
+      saveOpts = saveOpts || {};
       var input = doc.getElementById('pdRecoveryEmail');
       var raw = input ? String(input.value || '').trim() : '';
       var cleaned = cleanEmail(raw);
-      if (raw && cleaned == null) { setRecMsg('Enter a valid email.'); return; }
+      if (raw && cleaned == null) { setRecMsg('Enter a valid email.'); return false; }
       var res;
       try { res = await opts.db.rpc('st_admin_set_recovery_email', { p_auth_user_id: id, p_email: cleaned || '' }); }
       catch (e) { res = { error: e }; }
-      if (!res || res.error) { setRecMsg(rpcMsg(res && res.error, 'Could not save')); return; }
+      if (!res || res.error) { setRecMsg(rpcMsg(res && res.error, 'Could not save')); return false; }
       var row = Array.isArray(res.data) ? res.data[0] : res.data;
+      if (!row) row = { recovery_email: cleaned || null };
+      if (cleaned && !row.recovery_email) row.recovery_email = cleaned;
       applyRow(id, row);
       paintList();
-      if (opts.toast) opts.toast(cleaned ? 'Recovery email saved' : 'Recovery email cleared');
-      openSheet(id);
+      if (!saveOpts.quiet) {
+        if (opts.toast) opts.toast(cleaned ? 'Recovery email saved' : 'Recovery email cleared');
+        openSheet(id);
+      }
+      return true;
     }
     async function sendReset(id) {
+      var input = doc.getElementById('pdRecoveryEmail');
+      var typed = input ? String(input.value || '').trim() : '';
       var p = state.people.find(function (x) { return x.auth_user_id === id; });
-      var email = (p && (recoveryOf(p) || p.email)) || '';
+      var email = resetTargetEmail(p, typed);
+      if (email === null) { setRecMsg('Enter a valid email.'); return; }
       if (!email) { setRecMsg('Set a recovery email first.'); return; }
+      if (email !== recoveryOf(p)) {
+        var ok = await saveRecovery(id, { quiet: true });
+        if (!ok) return;
+        p = state.people.find(function (x) { return x.auth_user_id === id; });
+        email = resetTargetEmail(p, typed) || email;
+      }
       if (!opts.resetPassword) { setRecMsg('Cannot send a reset from this browser.'); return; }
       try {
         await opts.resetPassword(email);
+        paintList();
+        openSheet(id);
         setRecMsg('Reset link sent to ' + email + '. They open it on their device and choose a new password.');
-        if (opts.toast) opts.toast('Reset link sent');
+        if (opts.toast) opts.toast('Reset link sent to ' + email);
       } catch (e) {
         setRecMsg(e && e.message ? e.message : 'Could not send the reset.');
       }
@@ -265,7 +291,7 @@
   var api = {
     ROLES: ROLES, esc: esc, roleLabel: roleLabel, signIn: signIn, filter: filter, rolesIn: rolesIn,
     rowHtml: rowHtml, sheetHtml: sheetHtml, recoveryForm: recoveryForm, hasRecovery: hasRecovery,
-    cleanEmail: cleanEmail, rpcMsg: rpcMsg, mount: mount, CSS: CSS
+    cleanEmail: cleanEmail, resetTargetEmail: resetTargetEmail, rpcMsg: rpcMsg, mount: mount, CSS: CSS
   };
   root.LabTrakPeopleDirectory = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
