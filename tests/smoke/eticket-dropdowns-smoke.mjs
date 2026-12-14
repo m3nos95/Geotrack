@@ -14,9 +14,10 @@ const shotDir = process.env.ETICKET_DROPDOWN_SHOT_DIR || '';
 const MOCK = {
   supplier_profiles: [{ plant_key: 'sup_a1', company_id: 'acme', company_name: 'ACME Ready Mix', contact_name: 'Ann Lopez', phone: '302-555-0101', email: 'dispatch@acme.test', address: '100 Plant Rd', logo_data: '' }],
   mix_designs: [
-    { id: 'm-ok', name: 'ACME 4500 Class A', status: 'approved', concrete_class: 'A', plant: 'sup_a1', owner_id: 'sup_a1' },
-    { id: 'm-bridge', name: 'Bridge Mix', status: 'approved', concrete_class: 'A', plant: 'sup_a1', owner_id: 'sup_a1' },
-    { id: 'm-pend', name: 'Pending Mix', status: 'pending', concrete_class: 'A', plant: 'sup_a1', owner_id: 'sup_a1' }
+    { id: 'm-ok', name: 'ACME 4500 Class A', status: 'approved', concrete_class: 'A', plant: 'sup_a1', owner_id: 'staff-1', supplier: 'ACME Ready Mix' },
+    { id: 'm-bridge', name: 'Bridge Mix', status: 'approved', concrete_class: 'A', plant: 'sup_a1', owner_id: 'sup_a1', supplier: 'ACME Ready Mix' },
+    { id: 'm-pend', name: 'Pending Mix', status: 'pending', concrete_class: 'A', plant: 'sup_a1', owner_id: 'sup_a1', supplier: 'ACME Ready Mix' },
+    { id: 'm-aaron', name: "Aaron's Special Mix", status: 'approved', concrete_class: 'A', plant: 'Dover', owner_id: 'admin', supplier: 'ACME Ready Mix' }
   ],
   concrete_sets_supplier: [],
   concrete_cylinders_supplier: [],
@@ -44,6 +45,7 @@ async function setupSupplier(M) {
   if (typeof applyRoleUI === 'function') applyRoleUI('supplier');
   switchView('concrete');
   if (typeof switchConcreteTab === 'function') switchConcreteTab('tickets');
+  if (typeof loadMixDesigns === 'function') await loadMixDesigns();
   if (window.LabTrakTickets && typeof LabTrakTickets.renderSupplierTickets === 'function') {
     await LabTrakTickets.renderSupplierTickets();
   }
@@ -90,6 +92,7 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
     assert.ok(st.mixListAttr === 'lt_df_list_mix_name', 'mix input is wired to the approved-mix list');
     assert.ok(st.mixOpts.indexOf('ACME 4500 Class A') >= 0, 'approved mix is in the Mix Design ID list');
     assert.ok(st.mixOpts.indexOf('Bridge Mix') >= 0, 'second approved mix is in the list');
+    assert.ok(st.mixOpts.indexOf("Aaron's Special Mix") >= 0, 'staff-entered approved mix is in Mix Design ID');
     assert.ok(st.mixOpts.indexOf('Pending Mix') < 0, 'pending mix is not in the Mix Design ID list');
     assert.ok(st.mixOpts.indexOf('Old Mix') < 0, 'ticket history mix is not in the Mix Design ID list');
     assert.ok(st.contract && st.contract.indexOf('T201904') >= 0, 'prior contract is suggested');
@@ -110,6 +113,25 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
       return mixInput.value;
     })()`);
     assert.strictEqual(typed, 'Brand New Mix', 'Mix Design ID still accepts a typed value');
+    await evaluate(`(function(){
+      if (typeof switchConcreteTab === 'function') switchConcreteTab('mixes');
+      if (typeof renderMixDesignLibrary === 'function') renderMixDesignLibrary();
+    })()`);
+    const mixes = JSON.parse(await evaluate(`JSON.stringify((function(){
+      const list = document.getElementById('mixDesignList');
+      const text = list ? list.innerText : '';
+      return { text: text, empty: /No mix designs yet/.test(text) };
+    })())`));
+    assert.ok(!mixes.empty, 'Mixes tab is not empty for a supplier with approved mixes');
+    assert.ok(mixes.text.indexOf("Aaron's Special Mix") >= 0, 'approved mix is on Mixes');
+    assert.ok(mixes.text.indexOf('ACME 4500 Class A') >= 0, 'company approved mix is on Mixes');
+    if (shotDir) {
+      const height = Number(await evaluate('Math.min(6000, Math.max(document.documentElement.scrollHeight, (document.querySelector(".view.active")||{}).scrollHeight||0, ' + h + '))'));
+      await send('Emulation.setDeviceMetricsOverride', { width: w, height, deviceScaleFactor: 1, mobile });
+      await new Promise(r => setTimeout(r, 300));
+      const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
+      fs.writeFileSync(path.join(shotDir, name.replace('after-', 'mixes-')), Buffer.from(shot.data, 'base64'));
+    }
   };
   await shoot(1280, 900, false, 'after-desktop-1280.png');
   await shoot(412, 900, true, 'after-phone-412.png');

@@ -989,7 +989,14 @@
         })
       ]);
       const rows = fetched[0] || [];
-      const mixes = fetched[1] || [];
+      const mixes = (fetched[1] || []).slice();
+      if (typeof mixDesigns === 'function') {
+        mixDesigns().forEach(function (d) {
+          if (d && d.status === 'approved' && (typeof mixDesignVisible !== 'function' || mixDesignVisible(d))) {
+            mixes.push({ name: d.name, status: 'approved' });
+          }
+        });
+      }
       digitalSuggestions = CT.digitalFormSuggestions(CT.collectFormMemory(rows), CT.approvedMixNames(mixes));
       return rows;
     } catch (e) {

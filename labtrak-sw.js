@@ -2,42 +2,42 @@
 // LabTrak service worker: after one online visit, reload while offline still
 // opens the shell (HTML + split JS/CSS/fonts). Repo-root file so max scope is
 // /Geotrack/ on Pages (a worker under js/ cannot control deldot-sampletrack.html).
-var APP_BUILD = '2026.12.49-eticket-dd'; // must equal page APP_BUILD / EXPECTED_APP_BUILD
+var APP_BUILD = '2026.12.50-eticket-mixes'; // must equal page APP_BUILD / EXPECTED_APP_BUILD
 var CACHE = 'labtrak-' + APP_BUILD;
 
 var REQUIRED_REL = [
   'deldot-sampletrack.html',
   'index.html',
-  'js/lt-icons.js?v=2026.12.49-eticket-dd',
-  'js/modules/proctor.js?v=2026.12.49-eticket-dd',
-  'js/modules/field-control.js?v=2026.12.49-eticket-dd',
-  'js/modules/home-hub.js?v=2026.12.49-eticket-dd',
+  'js/lt-icons.js?v=2026.12.50-eticket-mixes',
+  'js/modules/proctor.js?v=2026.12.50-eticket-mixes',
+  'js/modules/field-control.js?v=2026.12.50-eticket-mixes',
+  'js/modules/home-hub.js?v=2026.12.50-eticket-mixes',
   'js/r18-methods.js?v=20261209c',
-  'js/r18-scope.js?v=2026.12.49-eticket-dd',
-  'js/r18-checklists.js?v=2026.12.49-eticket-dd',
-  'js/modules/r18-app.js?v=2026.12.49-eticket-dd',
-  'js/modules/r18-checklists-ui.js?v=2026.12.49-eticket-dd',
+  'js/r18-scope.js?v=2026.12.50-eticket-mixes',
+  'js/r18-checklists.js?v=2026.12.50-eticket-mixes',
+  'js/modules/r18-app.js?v=2026.12.50-eticket-mixes',
+  'js/modules/r18-checklists-ui.js?v=2026.12.50-eticket-mixes',
   'js/labtrak-glossary.js?v=20261208d',
   'js/labtrak-offline-samples.js?v=20261207c',
   'js/next-sample.js?v=20261207b',
   'js/hand-sheet.js?v=20261204a',
   'js/hand-sheet-page.js?v=20261208c',
-  'js/concrete-ticket.js?v=2026.12.49-eticket-dd',
-  'js/concrete-ticket-page.js?v=2026.12.49-eticket-dd',
-  'js/supplier-portal.js?v=2026.12.49-eticket-dd',
-  'js/people-directory.js?v=2026.12.49-eticket-dd',
-  'css/lt-theme.css?v=2026.12.49-eticket-dd',
-  'css/fc-theme.css?v=2026.12.49-eticket-dd',
-  'css/r18-checklists.css?v=2026.12.49-eticket-dd',
-  'fonts/dm-mono-400.woff2?v=2026.12.49-eticket-dd',
-  'fonts/dm-mono-500.woff2?v=2026.12.49-eticket-dd',
-  'fonts/roboto-condensed-400.woff2?v=2026.12.49-eticket-dd',
-  'fonts/roboto-condensed-600.woff2?v=2026.12.49-eticket-dd',
-  'fonts/roboto-condensed-700.woff2?v=2026.12.49-eticket-dd',
-  'fonts/inter-400.woff2?v=2026.12.49-eticket-dd',
-  'fonts/inter-500.woff2?v=2026.12.49-eticket-dd',
-  'fonts/inter-600.woff2?v=2026.12.49-eticket-dd',
-  'fonts/inter-700.woff2?v=2026.12.49-eticket-dd'
+  'js/concrete-ticket.js?v=2026.12.50-eticket-mixes',
+  'js/concrete-ticket-page.js?v=2026.12.50-eticket-mixes',
+  'js/supplier-portal.js?v=2026.12.50-eticket-mixes',
+  'js/people-directory.js?v=2026.12.50-eticket-mixes',
+  'css/lt-theme.css?v=2026.12.50-eticket-mixes',
+  'css/fc-theme.css?v=2026.12.50-eticket-mixes',
+  'css/r18-checklists.css?v=2026.12.50-eticket-mixes',
+  'fonts/dm-mono-400.woff2?v=2026.12.50-eticket-mixes',
+  'fonts/dm-mono-500.woff2?v=2026.12.50-eticket-mixes',
+  'fonts/roboto-condensed-400.woff2?v=2026.12.50-eticket-mixes',
+  'fonts/roboto-condensed-600.woff2?v=2026.12.50-eticket-mixes',
+  'fonts/roboto-condensed-700.woff2?v=2026.12.50-eticket-mixes',
+  'fonts/inter-400.woff2?v=2026.12.50-eticket-mixes',
+  'fonts/inter-500.woff2?v=2026.12.50-eticket-mixes',
+  'fonts/inter-600.woff2?v=2026.12.50-eticket-mixes',
+  'fonts/inter-700.woff2?v=2026.12.50-eticket-mixes'
 ];
 
 var OPTIONAL_CDN = [

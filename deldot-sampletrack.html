@@ -11,7 +11,7 @@
 <title>DelDOT LabTrak — Materials &amp; Research Lab</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="js/lt-icons.js?v=2026.12.49-eticket-dd"></script>
+<script src="js/lt-icons.js?v=2026.12.50-eticket-mixes"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -667,7 +667,7 @@ svg.lab-tile-img { width: 52px; height: 52px; border-radius: 0; }
 .si-action-msg.ok { color: var(--green2); font-weight: 600; }
 .si-action-msg.bad { color: var(--red2); font-weight: 600; }
 .si-action-msg.wait { color: var(--gold); font-weight: 600; }
-#siCopySqlBtn.si-copied, #siCopyEmailBtn.si-copied, #siCopyMixBtn.si-copied, #siCopyTicketBtn.si-copied, #siCopyEticketUpgradeBtn.si-copied { color: var(--green2); border-color: var(--green2); }
+#siCopySqlBtn.si-copied, #siCopyEmailBtn.si-copied, #siCopyMixBtn.si-copied, #siCopyMixCompanyBtn.si-copied, #siCopyTicketBtn.si-copied, #siCopyEticketUpgradeBtn.si-copied { color: var(--green2); border-color: var(--green2); }
 .lt-stack { display:flex; flex-direction:column; gap:10px; }
 .lt-actions { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
 .lt-ticket-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; margin:10px 0; }
@@ -5249,6 +5249,58 @@ BEGIN
     AND COALESCE(d->>'id', '') != ''
     AND COALESCE(d->>'name', '') != ''
   ON CONFLICT (id) DO NOTHING;
+END $$;
+</template>
+      <p style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:12px 0 0;line-height:1.6;">
+        If a supplier Mixes tab is empty but staff can open that company's approved mix, copy this and run it once. It attaches staff-entered mix designs to the matching supplier company. Safe to run again. Do not re-run 20261220.
+      </p>
+      <button type="button" class="btn-um-add" id="siCopyMixCompanyBtn" onclick="copyMixCompanySql()" style="margin-top:8px;background:transparent;border:1px solid var(--border);color:var(--muted);">Copy mix company SQL</button>
+      <div id="siMixCompanyMsg" class="si-action-msg" role="status" aria-live="polite"></div>
+      <template id="siMixCompanySql">-- Attach staff-entered mix designs to the supplier company whose name matches,
+-- and let that supplier read those mixes. Safe to rerun.
+-- Leaves mixes alone when owner_id is already a supplier plant, or when the
+-- supplier name matches more than one company.
+
+DO $$
+BEGIN
+  IF to_regclass('public.mix_designs') IS NULL OR to_regclass('public.supplier_profiles') IS NULL THEN
+    RETURN;
+  END IF;
+
+  UPDATE public.mix_designs AS m
+  SET owner_id = x.plant_key
+  FROM (
+    SELECT m2.id, min(p.plant_key) AS plant_key
+    FROM public.mix_designs AS m2
+    JOIN public.supplier_profiles AS p
+      ON m2.supplier <> '' AND lower(btrim(p.company_name)) = lower(btrim(m2.supplier))
+    WHERE NOT EXISTS (
+      SELECT 1 FROM public.supplier_profiles AS p3 WHERE p3.plant_key = m2.owner_id
+    )
+    GROUP BY m2.id
+    HAVING count(DISTINCT p.company_id) = 1
+  ) AS x
+  WHERE m.id = x.id;
+
+  DROP POLICY IF EXISTS "mix_designs_supplier_read" ON public.mix_designs;
+  CREATE POLICY "mix_designs_supplier_read" ON public.mix_designs
+    FOR SELECT TO authenticated
+    USING (
+      (SELECT public.st_current_role()) = 'supplier'
+      AND (
+        (company_id <> '' AND company_id = (SELECT public.st_supplier_company_id()))
+        OR owner_id = (SELECT public.st_app_user_id())
+        OR (
+          supplier <> ''
+          AND lower(btrim(supplier)) IN (
+            SELECT lower(btrim(sp.company_name))
+            FROM public.supplier_profiles AS sp
+            WHERE sp.company_id = (SELECT public.st_supplier_company_id())
+               OR sp.plant_key = (SELECT public.st_app_user_id())
+          )
+        )
+      )
+    );
 END $$;
 </template>
       <p style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:12px 0 0;line-height:1.6;">
@@ -14436,7 +14488,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.49-eticket-dd';
+const APP_BUILD = '2026.12.50-eticket-mixes';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -21021,6 +21073,27 @@ function copyMixDesignSql() {
   const copied = () => markSupplierSetupCopy('siCopyMixBtn', 'Copy mix design SQL', 'siMixMsg', true, 'Copied. Paste it into the Supabase SQL editor and click Run. Once is enough.');
   const failed = () => {
     markSupplierSetupCopy('siCopyMixBtn', 'Copy mix design SQL', 'siMixMsg', false, 'Could not copy automatically. Try again.');
+  };
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(sql).then(copied).catch(() => {
+      if (copyTextFallback(sql)) copied();
+      else failed();
+    });
+    return;
+  }
+  if (copyTextFallback(sql)) copied();
+  else failed();
+}
+
+function copyMixCompanySql() {
+  const sql = sqlBlobText('siMixCompanySql');
+  if (!sql || sql.indexOf('UPDATE public.mix_designs AS m') < 0) {
+    markSupplierSetupCopy('siCopyMixCompanyBtn', 'Copy mix company SQL', 'siMixCompanyMsg', false, 'The mix company SQL is missing from this page.');
+    return;
+  }
+  const copied = () => markSupplierSetupCopy('siCopyMixCompanyBtn', 'Copy mix company SQL', 'siMixCompanyMsg', true, 'Copied. Paste it into the Supabase SQL editor and click Run. Once is enough. Safe to run again. Do not re-run 20261220.');
+  const failed = () => {
+    markSupplierSetupCopy('siCopyMixCompanyBtn', 'Copy mix company SQL', 'siMixCompanyMsg', false, 'Could not copy automatically. Open supabase/migrations/20261222_mix_company_attach.sql and paste it into the SQL editor.');
   };
   if (navigator.clipboard?.writeText) {
     navigator.clipboard.writeText(sql).then(copied).catch(() => {
@@ -38748,9 +38821,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.49-eticket-dd"></script>
-<script src="js/modules/field-control.js?v=2026.12.49-eticket-dd"></script>
-<script src="js/modules/home-hub.js?v=2026.12.49-eticket-dd"></script>
+<script src="js/modules/proctor.js?v=2026.12.50-eticket-mixes"></script>
+<script src="js/modules/field-control.js?v=2026.12.50-eticket-mixes"></script>
+<script src="js/modules/home-hub.js?v=2026.12.50-eticket-mixes"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -42510,14 +42583,38 @@ function mixDesignCanSubmit() {
 }
 
 function mixDesignVisible(design) {
+  if (!design) return false;
   if (mixDesignCanReview()) return true;
-  return currentUser?.role === 'supplier' && design.ownerId && design.ownerId === currentUser.id;
+  // Suppliers already receive company-scoped rows from mix_designs RLS.
+  return currentUser?.role === 'supplier';
 }
 
 function mixDesignCanEdit(design) {
   if (!design || design.status === 'approved') return false;
   if (mixDesignCanReview()) return true;
   return currentUser?.role === 'supplier' && design.ownerId === currentUser.id;
+}
+
+function mixDesignOwnerId(existing) {
+  if (existing && existing.ownerId) return existing.ownerId;
+  if (currentUser?.role === 'supplier') return supplierPlantKey() || currentUser.id || '';
+  const plant = mixField('md_plant').toLowerCase();
+  const supplier = mixField('md_supplier').toLowerCase();
+  const rows = Object.values(readSupplierProfileMap());
+  const plantHit = rows.find(p => String((p && (p.plant_key || p.plantKey)) || '').trim().toLowerCase() === plant);
+  if (plant && plantHit) return String(plantHit.plant_key || plantHit.plantKey);
+  const nameHits = rows.filter(p => {
+    const n = String((p && (p.company_name || p.companyName)) || '').trim().toLowerCase();
+    return n && n === supplier;
+  });
+  const companies = {};
+  nameHits.forEach(p => {
+    companies[String(p.company_id || p.companyId || p.plant_key || p.plantKey || '')] = p;
+  });
+  if (Object.keys(companies).length === 1) {
+    return String(nameHits[0].plant_key || nameHits[0].plantKey || '');
+  }
+  return currentUser?.id || '';
 }
 
 function applyMixDesignChrome() {
@@ -42541,12 +42638,11 @@ function applyMixDesignChrome() {
   const addBtn = document.querySelector('#csub-mixes .mix-phone-add');
   if (addBtn) addBtn.style.display = mixDesignCanSubmit() ? '' : 'none';
   const approvedChip = document.querySelector('#md-status-chips button[data-status="approved"]');
-  if (approvedChip) approvedChip.style.display = supplier ? 'none' : '';
-  if (supplier && mixLibraryStatus === 'approved') mixLibraryStatus = 'all';
+  if (approvedChip) approvedChip.style.display = '';
   const note = document.getElementById('mixDesignFormNote');
   if (note) {
     note.textContent = supplier
-      ? 'Submit a design here. After DelDOT approves it, the official sheet is on Approved.'
+      ? 'Approved designs stay on Mixes and in the e-ticket Mix Design ID list. You can still submit a new design.'
       : 'An approved design fills a new pour. The pour keeps its own copy, so editing the pour does not change the design.';
   }
   const app = document.getElementById('app');
@@ -42961,7 +43057,7 @@ async function saveMixDesign(approveNow) {
     status: approve ? 'approved' : 'pending',
     reviewNote: existing?.reviewNote || '',
     submittedBy: existing?.submittedBy || currentUser?.name || '',
-    ownerId: existing?.ownerId || currentUser?.id || '',
+    ownerId: mixDesignOwnerId(existing),
     reviewedBy: approve ? (currentUser?.name || '') : (existing?.reviewedBy || ''),
     reviewedAt: approve ? now : (existing?.reviewedAt || ''),
     createdAt: existing?.createdAt || now,
@@ -43071,7 +43167,6 @@ function renderMixDesignLibrary() {
   const status = mixLibraryStatus || 'all';
   const library = mixDesigns()
     .filter(mixDesignVisible)
-    .filter(d => !(currentUser?.role === 'supplier' && d.status === 'approved'))
     .sort((a, b) => (rank[a.status] - rank[b.status]) || String(b.updatedAt).localeCompare(String(a.updatedAt)));
   const designs = library.filter(d => (status === 'all' || d.status === status) && mixDesignQueryMatch(d, query));
   const count = document.getElementById('md-search-count');
@@ -44702,11 +44797,11 @@ function openR18() {
 
 
 <script src="js/r18-methods.js?v=20261209c"></script>
-<script src="js/r18-scope.js?v=2026.12.49-eticket-dd"></script>
-<script src="js/r18-checklists.js?v=2026.12.49-eticket-dd"></script>
+<script src="js/r18-scope.js?v=2026.12.50-eticket-mixes"></script>
+<script src="js/r18-checklists.js?v=2026.12.50-eticket-mixes"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.49-eticket-dd"></script>
-<script src="js/modules/r18-checklists-ui.js?v=2026.12.49-eticket-dd"></script>
+<script src="js/modules/r18-app.js?v=2026.12.50-eticket-mixes"></script>
+<script src="js/modules/r18-checklists-ui.js?v=2026.12.50-eticket-mixes"></script>
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -48486,9 +48581,9 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.49-eticket-dd">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.49-eticket-dd">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.49-eticket-dd">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.50-eticket-mixes">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.50-eticket-mixes">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.50-eticket-mixes">
 
 <script id="motion-js">
 (function () {
@@ -48652,10 +48747,10 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.49-eticket-dd"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.49-eticket-dd"></script>
-<script src="js/supplier-portal.js?v=2026.12.49-eticket-dd"></script>
-<script src="js/people-directory.js?v=2026.12.49-eticket-dd"></script>
+<script src="js/concrete-ticket.js?v=2026.12.50-eticket-mixes"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.50-eticket-mixes"></script>
+<script src="js/supplier-portal.js?v=2026.12.50-eticket-mixes"></script>
+<script src="js/people-directory.js?v=2026.12.50-eticket-mixes"></script>
 <script>
 (function () {
   function paintLabTrakLockup() {
