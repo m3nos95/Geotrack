@@ -179,7 +179,7 @@
     }).join('');
 
     var ticketRows = tickets.slice(0, 10).map(function (t) {
-      return '<li><div class="sp-li-main"><b>Ticket ' + esc(t.ticket_no) + '</b><span>' + esc([day(t.ticket_date || t.created_at), t.mix_name_raw, t.quantity_cy ? t.quantity_cy + ' cy' : '', t.plant].filter(Boolean).join(' · ')) + '</span>' +
+      return '<li><div class="sp-li-main"><b>Ticket ' + esc(t.ticket_no) + '</b><span>' + esc([day(t.ticket_date || t.created_at), t.material_kind && t.material_kind !== 'concrete' ? t.material_kind : '', t.mix_name_raw || t.material_type, t.net_wt ? t.net_wt + ' ton' : (t.quantity_cy ? t.quantity_cy + ' cy' : ''), t.plant].filter(Boolean).join(' · ')) + '</span>' +
         (t.status === 'rejected' && t.decision_note ? '<span class="sp-note">' + esc(t.decision_note) + '</span>' : '') + '</div>' + statusChip('ticket', t.status) + '</li>';
     }).join('');
 
@@ -234,7 +234,7 @@
       pick(db.from('mix_designs').select('id,name,status,concrete_class,required_fc,plant,owner_id,review_note,updated_at').order('updated_at', { ascending: false })),
       pick(db.from('concrete_sets_supplier').select('*').order('cast_date', { ascending: false }).limit(500)),
       pick(db.from('concrete_cylinders_supplier').select('*').limit(5000)),
-      pick(db.from('concrete_tickets_supplier').select('id,ticket_no,ticket_date,created_at,status,plant,quantity_cy,mix_name_raw,decision_note').order('created_at', { ascending: false }).limit(200))
+      pick(db.from('concrete_tickets_supplier').select('id,ticket_no,ticket_date,created_at,status,plant,quantity_cy,net_wt,material_kind,material_type,mix_name_raw,decision_note').order('created_at', { ascending: false }).limit(200))
     ]);
     return { profiles: res[0], mixes: res[1], sets: res[2], cylinders: res[3], tickets: res[4] };
   }

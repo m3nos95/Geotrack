@@ -24,9 +24,28 @@
     water_withheld_gal: ['water withheld', 'withheld', 'hold back', 'water held'],
     slump_ordered_in: ['slump', 'slump ordered', 'slump in'],
     revolutions: ['revs', 'revolutions', 'drum revs'],
-    job_text: ['job', 'project', 'contract', 'job name', 'job text'],
+    job_text: ['job', 'project', 'job name', 'job text'],
+    contract: ['contract', 'contract number', 'contract no', 'contract no.', 'contract #'],
+    contract_name: ['contract name', 'job name (contract)', 'contract title'],
+    contractor_name: ['contractor', 'contractor name', 'prime contractor'],
+    supplier_name: ['supplier', 'supplier name', 'producer', 'producer name'],
     delivery_location_text: ['location', 'delivery', 'delivered to', 'ship to'],
-    plant: ['plant', 'plant name'],
+    job_location: ['job number', 'job location', 'job no', 'job no.', 'location no'],
+    plant: ['plant', 'plant name', 'supplier plant'],
+    weighmaster_name: ['weighmaster', 'weighmaster name', 'weigh master'],
+    weighmaster_id: ['weighmaster id', 'weighmaster no', 'weighmaster number', 'wm id'],
+    material_type: ['material type', 'product description', 'product', 'material'],
+    material_kind: ['material kind', 'kind', 'commodity'],
+    item_no: ['item no', 'item no.', 'item number', 'item #', 'product code', 'pay item'],
+    hauler_name: ['hauler', 'hauler name', 'broker', 'carrier'],
+    usdot_no: ['usdot', 'usdot no', 'dot number', 'dot no', 'us dot'],
+    legal_gvw: ['legal gvw', 'gvw', 'legal gross', 'legal gross vehicle weight'],
+    gross_wt: ['gross', 'gross wt', 'gross weight'],
+    net_wt: ['net', 'net wt', 'net weight', 'net tons'],
+    tare_wt: ['tare', 'tare wt', 'tare weight', 'truck tare'],
+    daily_running_total: ['daily running total', 'running total', 'day total'],
+    weight_unit: ['weight unit', 'units', 'wt unit'],
+    waste_qty: ['waste', 'waste qty', 'waste quantity'],
     cement_lb: ['cement', 'cement lb', 'cement lbs'],
     scm_lb: ['scm', 'slag', 'fly ash', 'scm lb'],
     water_lb: ['water lb', 'water lbs'],
@@ -82,6 +101,117 @@
     return m ? m[0] : '';
   }
 
+  function roundTon(raw) {
+    const n = num(raw);
+    if (n == null) return '';
+    return (Math.round(n * 100) / 100).toFixed(2);
+  }
+
+  function normalizeMaterialKind(raw) {
+    const s = blankToEmpty(raw).toLowerCase();
+    if (s === 'asphalt' || s === 'hma' || s === 'hot mix' || s === 'hot-mix' || s === 'hotmix') return 'asphalt';
+    if (s === 'aggregate' || s === 'agg' || s === 'stone' || s === 'gravel') return 'aggregate';
+    return 'concrete';
+  }
+
+  function isConcreteKind(ticket) {
+    return normalizeMaterialKind(ticket && ticket.material_kind) === 'concrete';
+  }
+
+  function qtyUnit(ticket) {
+    return isConcreteKind(ticket) ? 'cy' : 'ton';
+  }
+
+  function qtyLabel(ticket) {
+    return isConcreteKind(ticket) ? 'cy' : 'ton';
+  }
+
+  function qtyValue(ticket) {
+    if (!ticket) return '';
+    if (isConcreteKind(ticket)) return ticket.quantity_cy == null ? '' : String(ticket.quantity_cy);
+    const net = ticket.net_wt != null && ticket.net_wt !== '' ? ticket.net_wt : ticket.quantity_cy;
+    return net == null ? '' : String(net);
+  }
+
+  function normalizePayItems(raw) {
+    let list = raw;
+    if (typeof list === 'string') {
+      try { list = JSON.parse(list); } catch (e) { list = []; }
+    }
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, 3).map(function (p) {
+      const item = p && typeof p === 'object' ? p : {};
+      const designation = String(item.designation || item.pay_or_source || '').toLowerCase();
+      return {
+        item_no: blankToEmpty(item.item_no || item.itemNo || item.code),
+        designation: designation === 'source' ? 'source' : 'pay',
+        quantity: parseNumber(item.quantity != null ? item.quantity : item.qty)
+      };
+    }).filter(function (p) { return p.item_no || p.quantity; });
+  }
+
+  // SP 763520 field 10 is blank in the spec; field 22 (Void) is optional.
+  // Weights are required for asphalt and aggregate (paid by ton). Concrete is paid by cy.
+  const SPEC_REQUIRED_FIELDS = [
+    { key: 'ticket_no', label: 'Ticket Number' },
+    { key: 'contract', label: 'Contract Number' },
+    { key: 'contract_name', label: 'Contract Name' },
+    { key: 'contractor_name', label: 'Contractor Name' },
+    { key: 'supplier_name', label: 'Supplier Name' },
+    { key: 'plant', label: 'Supplier Plant' },
+    { key: 'job_location', label: 'Job Number (Location)', alt: ['fa_project', 'delivery_location_text'] },
+    { key: 'weighmaster_name', label: 'Weighmaster Name' },
+    { key: 'weighmaster_id', label: 'Weighmaster ID' },
+    { key: 'mix_design_id', label: 'Mix Design ID', alt: ['mix_name', 'mix_name_raw'] },
+    { key: 'material_type', label: 'Material Type', alt: ['concrete_class', 'concrete_class_raw'] },
+    { key: 'item_no', label: 'Item No.' },
+    { key: 'load_no', label: 'Load Number' },
+    { key: 'truck_no', label: 'Identifying Vehicle Number' },
+    { key: 'hauler_name', label: 'Hauler' },
+    { key: 'legal_gvw', label: 'Legal Gross Vehicle Weight' },
+    { key: 'ticket_date', label: 'Loading Date', alt: ['batch_at'] },
+    { key: 'quantity_cy', label: 'Quantity (cy)', kinds: ['concrete'] },
+    { key: 'gross_wt', label: 'Gross Weight', kinds: ['asphalt', 'aggregate'] },
+    { key: 'net_wt', label: 'Net Weight', kinds: ['asphalt', 'aggregate'] },
+    { key: 'tare_wt', label: 'Truck Tare Weight', kinds: ['asphalt', 'aggregate'] },
+    { key: 'daily_running_total', label: 'Daily Running Total' }
+  ];
+
+  function fieldFilled(ticket, key) {
+    const v = ticket && ticket[key];
+    if (v == null) return false;
+    if (typeof v === 'boolean') return v;
+    return String(v).trim() !== '';
+  }
+
+  function missingRequiredFields(ticket) {
+    const t = ticket || {};
+    const kind = normalizeMaterialKind(t.material_kind);
+    const missing = [];
+    SPEC_REQUIRED_FIELDS.forEach(function (f) {
+      if (f.kinds && f.kinds.indexOf(kind) < 0) return;
+      if (fieldFilled(t, f.key)) return;
+      if (f.alt && f.alt.some(function (k) { return fieldFilled(t, k); })) return;
+      missing.push(f.label);
+    });
+    if (!fieldFilled(t, 'batch_time') && !fieldFilled(t, 'batch_at')) {
+      missing.push('Loading Time');
+    }
+    return missing;
+  }
+
+  function missingRequiredFlag(ticket) {
+    const missing = missingRequiredFields(ticket);
+    if (!missing.length) return null;
+    return flag(
+      'MISSING_REQUIRED',
+      'warn',
+      'issue',
+      'Missing required data: ' + missing.join(', ') + '. The spec treats loads missing required data as rejectable.',
+      missing.join(', ')
+    );
+  }
+
   function emptyTicket() {
     return {
       ticket_no: '',
@@ -92,13 +222,41 @@
       load_no: '',
       quantity_cy: '',
       job_text: '',
+      contract: '',
+      contract_name: '',
+      contractor_name: '',
+      supplier_name: '',
       delivery_location_text: '',
+      job_location: '',
       mix_name: '',
       concrete_class: '',
+      material_type: '',
+      material_kind: 'concrete',
+      item_no: '',
       slump_ordered_in: '',
       revolutions: '',
       water_batched_gal: '',
       water_withheld_gal: '',
+      weighmaster_name: '',
+      weighmaster_id: '',
+      hauler_name: '',
+      usdot_no: '',
+      legal_gvw: '',
+      gross_wt: '',
+      net_wt: '',
+      tare_wt: '',
+      daily_running_total: '',
+      weight_unit: '',
+      waste_qty: '',
+      is_calibration: false,
+      paper_fallback: false,
+      paper_fallback_reason: '',
+      truck_marked: false,
+      truck_no_observed: '',
+      pay_items: [],
+      delivered_qty: '',
+      source: '',
+      plant: '',
       batch_weights: {
         cement_lb: '',
         scm_lb: '',
@@ -125,6 +283,35 @@
     out.delivery_location_text = blankToEmpty(raw.delivery_location_text);
     out.mix_name = blankToEmpty(raw.mix_name || raw.mix_name_raw);
     out.concrete_class = blankToEmpty(raw.concrete_class || raw.concrete_class_raw);
+    out.contract = blankToEmpty(raw.contract);
+    out.contract_name = blankToEmpty(raw.contract_name);
+    out.contractor_name = blankToEmpty(raw.contractor_name);
+    out.supplier_name = blankToEmpty(raw.supplier_name);
+    out.job_location = blankToEmpty(raw.job_location);
+    out.weighmaster_name = blankToEmpty(raw.weighmaster_name);
+    out.weighmaster_id = blankToEmpty(raw.weighmaster_id);
+    out.material_type = blankToEmpty(raw.material_type || raw.concrete_class || raw.concrete_class_raw);
+    out.material_kind = normalizeMaterialKind(raw.material_kind);
+    out.item_no = blankToEmpty(raw.item_no);
+    out.hauler_name = blankToEmpty(raw.hauler_name);
+    out.usdot_no = blankToEmpty(raw.usdot_no);
+    out.legal_gvw = parseNumber(raw.legal_gvw);
+    out.gross_wt = roundTon(raw.gross_wt);
+    out.net_wt = roundTon(raw.net_wt);
+    out.tare_wt = roundTon(raw.tare_wt);
+    out.daily_running_total = roundTon(raw.daily_running_total);
+    out.weight_unit = blankToEmpty(raw.weight_unit) || (out.material_kind === 'concrete' ? 'cy' : 'ton');
+    if (out.weight_unit === 'cy' && out.material_kind !== 'concrete') out.weight_unit = 'ton';
+    out.waste_qty = parseNumber(raw.waste_qty);
+    out.is_calibration = raw.is_calibration === true || raw.is_calibration === 'true';
+    out.paper_fallback = raw.paper_fallback === true || raw.paper_fallback === 'true' || raw.source === 'field_photo';
+    out.paper_fallback_reason = blankToEmpty(raw.paper_fallback_reason);
+    out.truck_marked = raw.truck_marked === true || raw.truck_marked === 'true';
+    out.truck_no_observed = blankToEmpty(raw.truck_no_observed);
+    out.pay_items = normalizePayItems(raw.pay_items);
+    out.delivered_qty = parseNumber(raw.delivered_qty);
+    out.source = blankToEmpty(raw.source);
+    out.plant = blankToEmpty(raw.plant);
     out.slump_ordered_in = parseNumber(raw.slump_ordered_in);
     out.revolutions = parseNumber(raw.revolutions);
     out.water_batched_gal = parseNumber(raw.water_batched_gal);
@@ -212,10 +399,11 @@
       }
       const ticketNo = blankToEmpty(cell('ticket_no'));
       const qty = parseNumber(cell('quantity_cy'));
+      const net = parseNumber(cell('net_wt'));
       if (!ticketNo) problems.push('missing ticket number');
-      if (!qty) problems.push('missing quantity');
+      if (!qty && !net) problems.push('missing quantity');
       if (map.ticket_no == null) problems.push('missing required column: ticket_no');
-      if (map.quantity_cy == null) problems.push('missing required column: quantity_cy');
+      if (map.quantity_cy == null && map.net_wt == null) problems.push('missing required column: quantity_cy');
       Object.keys(map).forEach(function (field) {
         const val = cell(field);
         if (/^=/.test(String(val).trim())) problems.push('formula-like cell in ' + field);
@@ -232,13 +420,33 @@
         load_no: cell('load_no'),
         quantity_cy: qty,
         job_text: cell('job_text'),
+        contract: cell('contract'),
+        contract_name: cell('contract_name'),
+        contractor_name: cell('contractor_name'),
+        supplier_name: cell('supplier_name'),
         delivery_location_text: cell('delivery_location_text'),
+        job_location: cell('job_location'),
         mix_name: cell('mix_name'),
         concrete_class: cell('concrete_class'),
+        material_type: cell('material_type'),
+        material_kind: cell('material_kind'),
+        item_no: cell('item_no'),
+        weighmaster_name: cell('weighmaster_name'),
+        weighmaster_id: cell('weighmaster_id'),
+        hauler_name: cell('hauler_name'),
+        usdot_no: cell('usdot_no'),
+        legal_gvw: cell('legal_gvw'),
+        gross_wt: cell('gross_wt'),
+        net_wt: cell('net_wt'),
+        tare_wt: cell('tare_wt'),
+        daily_running_total: cell('daily_running_total'),
+        weight_unit: cell('weight_unit'),
+        waste_qty: cell('waste_qty'),
         slump_ordered_in: cell('slump_ordered_in'),
         revolutions: cell('revolutions'),
         water_batched_gal: cell('water_batched_gal'),
         water_withheld_gal: cell('water_withheld_gal'),
+        plant: cell('plant'),
         batch_weights: {
           cement_lb: cell('cement_lb'),
           scm_lb: cell('scm_lb'),
@@ -326,9 +534,26 @@
     const rulesObj = rules || {};
     const mixObj = mix || {};
     const qty = num(t.quantity_cy);
+    const concrete = isConcreteKind(t);
     const mixId = t.mix_design_id || '';
     const mixName = t.mix_name || t.mix_name_raw || '';
     const mixFound = mixObj && (mixObj.id || mixObj.name);
+    const missing = missingRequiredFlag(t);
+    if (missing) flags.push(missing);
+    if (!blankToEmpty(t.truck_no)) {
+      flags.push(flag('TRUCK_BLANK', 'warn', 'issue', 'Identifying vehicle number is blank.'));
+    }
+    if (t.truck_marked === false) {
+      flags.push(flag('TRUCK_UNMARKED', 'warn', 'receive', 'Vehicle number is not displayed on the truck.'));
+    }
+    const observed = blankToEmpty(t.truck_no_observed || r.truck_no_observed);
+    if (observed && blankToEmpty(t.truck_no) && observed !== blankToEmpty(t.truck_no)) {
+      flags.push(flag('TRUCK_MISMATCH', 'warn', 'receive', 'Truck number on the ticket does not match what was recorded at delivery.', observed, t.truck_no));
+    }
+    if (t.paper_fallback || t.source === 'field_photo') {
+      flags.push(flag('PAPER_FALLBACK', 'warn', 'issue', 'Paper / photo fallback. A photo of a paper ticket is not an electronic ticket.', t.paper_fallback_reason || t.source));
+    }
+    if (concrete) {
     if (!mixId && !mixName) {
       flags.push(flag('MIX_NOT_FOUND', 'fail', 'issue', 'No mix is on this ticket.'));
     } else if (!mixFound) {
@@ -347,83 +572,87 @@
         flags.push(flag('MIX_MISMATCH', 'fail', 'issue', 'Required strength on the ticket does not match the approved design.', fcT, fcM));
       }
     }
-
-    const targets = mixObj.batch_targets || mixObj.batchTargets || null;
-    const weights = t.batch_weights || {};
-    const tol = num(rulesObj.batch_weight_tol_pct);
-    const hasTargets = targets && typeof targets === 'object' && Object.keys(targets).some(function (k) {
-      return k !== 'admixtures' && k !== 'max_wcm' && targets[k] != null && targets[k] !== '';
-    });
-    if (!hasTargets || tol == null) {
-      flags.push(flag('NO_TARGETS', 'info', 'issue', 'No batch targets on file. Weights were not checked.'));
-    } else {
-      ['cement_lb', 'scm_lb', 'water_lb', 'fine_agg_lb', 'coarse_agg_lb'].forEach(function (key) {
-        const target = num(targets[key]);
-        const actual = num(weights[key]);
-        if (target == null || actual == null || !qty || target === 0) return;
-        const want = target * qty;
-        const off = Math.abs(actual - want) / Math.abs(want) * 100;
-        if (off > tol) {
-          flags.push(flag('BATCH_WEIGHT_OFF', 'fail', 'issue', 'A batched weight is outside the allowed band.', key + '=' + actual, tol + '%'));
-        }
-      });
     }
 
-    const maxCy = num(rulesObj.max_load_cy);
-    if (maxCy != null && qty != null && qty > maxCy) {
-      flags.push(flag('QTY_OVER_MAX', 'warn', 'issue', 'Load quantity is above the configured maximum.', qty, maxCy));
-    }
     if (t.source === 'field_photo' || t.supplier_verified === false) {
       flags.push(flag('UNVERIFIED_SOURCE', 'warn', 'issue', 'This ticket was photographed in the field, not confirmed by the plant.', t.source));
     }
 
-    const batchIso = t.batch_at || batchAt(t.ticket_date, t.batch_time, rulesObj.default_timezone || 'America/New_York');
-    const basis = rulesObj.time_basis === 'discharge_start' ? 'discharge_start_at' : 'discharge_end_at';
-    const endIso = r[basis] || r.discharge_end_at || r.discharge_start_at;
-    const maxMin = num(rulesObj.max_batch_to_discharge_min);
-    if (batchIso && endIso && maxMin != null) {
-      const mins = (Date.parse(endIso) - Date.parse(batchIso)) / 60000;
-      if (Number.isFinite(mins) && mins > maxMin) {
-        flags.push(flag('OVER_TIME', 'fail', 'receive', 'Time from batch to discharge is over the limit.', Math.round(mins) + ' min', maxMin + ' min'));
+    if (concrete) {
+      const targets = mixObj.batch_targets || mixObj.batchTargets || null;
+      const weights = t.batch_weights || {};
+      const tol = num(rulesObj.batch_weight_tol_pct);
+      const hasTargets = targets && typeof targets === 'object' && Object.keys(targets).some(function (k) {
+        return k !== 'admixtures' && k !== 'max_wcm' && targets[k] != null && targets[k] !== '';
+      });
+      if (!hasTargets || tol == null) {
+        flags.push(flag('NO_TARGETS', 'info', 'issue', 'No batch targets on file. Weights were not checked.'));
+      } else {
+        ['cement_lb', 'scm_lb', 'water_lb', 'fine_agg_lb', 'coarse_agg_lb'].forEach(function (key) {
+          const target = num(targets[key]);
+          const actual = num(weights[key]);
+          if (target == null || actual == null || !qty || target === 0) return;
+          const want = target * qty;
+          const off = Math.abs(actual - want) / Math.abs(want) * 100;
+          if (off > tol) {
+            flags.push(flag('BATCH_WEIGHT_OFF', 'fail', 'issue', 'A batched weight is outside the allowed band.', key + '=' + actual, tol + '%'));
+          }
+        });
       }
-    }
 
-    const revs = num(t.revolutions != null ? t.revolutions : r.revolutions);
-    const maxRevs = num(rulesObj.max_revolutions);
-    if (revs != null && maxRevs != null && revs > maxRevs) {
-      flags.push(flag('OVER_REVS', 'fail', 'receive', 'Revolutions are over the configured limit.', revs, maxRevs));
-    }
-
-    const added = num(r.water_added_gal);
-    const withheld = num(t.water_withheld_gal);
-    const per = num(rulesObj.water_allow_gal_per_cy);
-    const tot = num(rulesObj.water_allow_gal_total);
-    const mode = rulesObj.water_allow_mode || 'ticket_withheld';
-    let cap = null;
-    if (per != null && qty != null) cap = per * qty;
-    if (tot != null) cap = cap == null ? tot : Math.min(cap, tot);
-    let allow = null;
-    if (withheld != null && cap != null) allow = Math.min(withheld, cap);
-    else if (mode === 'gal_per_cy') allow = (per != null && qty != null) ? per * qty : null;
-    else if (mode === 'gal_total') allow = tot;
-    else allow = withheld;
-    if (added != null) {
-      if (allow == null && withheld == null && per == null && tot == null) {
-        flags.push(flag('OVER_WATER', 'warn', 'receive', 'No water allowance is on file. Added water was not cleared.', added));
-      } else if (allow != null && added > allow) {
-        flags.push(flag('OVER_WATER', 'fail', 'receive', 'Water added on site is over the allowance.', added, allow));
+      const maxCy = num(rulesObj.max_load_cy);
+      if (maxCy != null && qty != null && qty > maxCy) {
+        flags.push(flag('QTY_OVER_MAX', 'warn', 'issue', 'Load quantity is above the configured maximum.', qty, maxCy));
       }
-    }
 
-    function rangeFlag(code, label, value, lo, hi) {
-      if (value == null) return;
-      if ((lo != null && lo > value) || (hi != null && value > hi)) {
-        flags.push(flag(code, 'fail', 'receive', label + ' is outside the configured range.', value, (lo == null ? '' : lo) + '..' + (hi == null ? '' : hi)));
+      const batchIso = t.batch_at || batchAt(t.ticket_date, t.batch_time, rulesObj.default_timezone || 'America/New_York');
+      const basis = rulesObj.time_basis === 'discharge_start' ? 'discharge_start_at' : 'discharge_end_at';
+      const endIso = r[basis] || r.discharge_end_at || r.discharge_start_at;
+      const maxMin = num(rulesObj.max_batch_to_discharge_min);
+      if (batchIso && endIso && maxMin != null) {
+        const mins = (Date.parse(endIso) - Date.parse(batchIso)) / 60000;
+        if (Number.isFinite(mins) && mins > maxMin) {
+          flags.push(flag('OVER_TIME', 'fail', 'receive', 'Time from batch to discharge is over the limit.', Math.round(mins) + ' min', maxMin + ' min'));
+        }
       }
+
+      const revs = num(t.revolutions != null ? t.revolutions : r.revolutions);
+      const maxRevs = num(rulesObj.max_revolutions);
+      if (revs != null && maxRevs != null && revs > maxRevs) {
+        flags.push(flag('OVER_REVS', 'fail', 'receive', 'Revolutions are over the configured limit.', revs, maxRevs));
+      }
+
+      const added = num(r.water_added_gal);
+      const withheld = num(t.water_withheld_gal);
+      const per = num(rulesObj.water_allow_gal_per_cy);
+      const tot = num(rulesObj.water_allow_gal_total);
+      const mode = rulesObj.water_allow_mode || 'ticket_withheld';
+      let cap = null;
+      if (per != null && qty != null) cap = per * qty;
+      if (tot != null) cap = cap == null ? tot : Math.min(cap, tot);
+      let allow = null;
+      if (withheld != null && cap != null) allow = Math.min(withheld, cap);
+      else if (mode === 'gal_per_cy') allow = (per != null && qty != null) ? per * qty : null;
+      else if (mode === 'gal_total') allow = tot;
+      else allow = withheld;
+      if (added != null) {
+        if (allow == null && withheld == null && per == null && tot == null) {
+          flags.push(flag('OVER_WATER', 'warn', 'receive', 'No water allowance is on file. Added water was not cleared.', added));
+        } else if (allow != null && added > allow) {
+          flags.push(flag('OVER_WATER', 'fail', 'receive', 'Water added on site is over the allowance.', added, allow));
+        }
+      }
+
+      function rangeFlag(code, label, value, lo, hi) {
+        if (value == null) return;
+        if ((lo != null && lo > value) || (hi != null && value > hi)) {
+          flags.push(flag(code, 'fail', 'receive', label + ' is outside the configured range.', value, (lo == null ? '' : lo) + '..' + (hi == null ? '' : hi)));
+        }
+      }
+      rangeFlag('SLUMP_OUT', 'Slump', num(r.slump_in), num(rulesObj.slump_min_in), num(rulesObj.slump_max_in));
+      rangeFlag('AIR_OUT', 'Air content', num(r.air_pct), num(rulesObj.air_min_pct), num(rulesObj.air_max_pct));
+      rangeFlag('TEMP_OUT', 'Concrete temperature', num(r.conc_temp_f), num(rulesObj.conc_temp_min_f), num(rulesObj.conc_temp_max_f));
     }
-    rangeFlag('SLUMP_OUT', 'Slump', num(r.slump_in), num(rulesObj.slump_min_in), num(rulesObj.slump_max_in));
-    rangeFlag('AIR_OUT', 'Air content', num(r.air_pct), num(rulesObj.air_min_pct), num(rulesObj.air_max_pct));
-    rangeFlag('TEMP_OUT', 'Concrete temperature', num(r.conc_temp_f), num(rulesObj.conc_temp_min_f), num(rulesObj.conc_temp_max_f));
 
     return flags;
   }
@@ -470,6 +699,287 @@
     };
   }
 
+  // PLACEHOLDER: exact AASHTO MDMS-1 element names are not in this repo.
+  // Interim export keys are SP 763520 field names (PascalCase, no spaces).
+  // Fill mdms1 once a schema is provided. Field 10 is blank; field 22 Void is optional.
+  const MDMS1_PLACEHOLDER_MAP = [
+    { specNo: 1, spec: 'Ticket Number', labtrak: 'ticket_no', exportKey: 'TicketNumber', mdms1: null },
+    { specNo: 2, spec: 'Contract Number', labtrak: 'contract', exportKey: 'ContractNumber', mdms1: null },
+    { specNo: 3, spec: 'Contract Name (Job)', labtrak: 'contract_name', exportKey: 'ContractName', mdms1: null },
+    { specNo: 4, spec: 'Contractor Name', labtrak: 'contractor_name', exportKey: 'ContractorName', mdms1: null },
+    { specNo: 5, spec: 'Supplier Name', labtrak: 'supplier_name', exportKey: 'SupplierName', mdms1: null },
+    { specNo: 6, spec: 'Supplier Plant', labtrak: 'plant', exportKey: 'SupplierPlant', mdms1: null },
+    { specNo: 7, spec: 'Job Number (Location)', labtrak: 'job_location', exportKey: 'JobNumberLocation', mdms1: null },
+    { specNo: 8, spec: 'Weighmaster Name', labtrak: 'weighmaster_name', exportKey: 'WeighmasterName', mdms1: null },
+    { specNo: 9, spec: 'Weighmaster ID', labtrak: 'weighmaster_id', exportKey: 'WeighmasterID', mdms1: null },
+    { specNo: 11, spec: 'Mix Design ID', labtrak: 'mix_design_id', exportKey: 'MixDesignID', mdms1: null },
+    { specNo: 12, spec: 'Material Type / Product Description', labtrak: 'material_type', exportKey: 'MaterialType', mdms1: null },
+    { specNo: 13, spec: 'Item No. (Product Code)', labtrak: 'item_no', exportKey: 'ItemNo', mdms1: null },
+    { specNo: 14, spec: 'Load Number', labtrak: 'load_no', exportKey: 'LoadNumber', mdms1: null },
+    { specNo: 15, spec: 'Identifying Vehicle Number', labtrak: 'truck_no', exportKey: 'IdentifyingVehicleNumber', mdms1: null },
+    { specNo: 16, spec: 'Hauler', labtrak: 'hauler_name', exportKey: 'Hauler', mdms1: null },
+    { specNo: 17, spec: 'Legal Gross Vehicle Weight', labtrak: 'legal_gvw', exportKey: 'LegalGrossVehicleWeight', mdms1: null },
+    { specNo: 18, spec: 'Loading Date', labtrak: 'ticket_date', exportKey: 'LoadingDate', mdms1: null },
+    { specNo: 18, spec: 'Loading Time', labtrak: 'batch_time', exportKey: 'LoadingTime', mdms1: null },
+    { specNo: 19, spec: 'Gross Weight', labtrak: 'gross_wt', exportKey: 'GrossWeight', mdms1: null },
+    { specNo: 20, spec: 'Net Weight', labtrak: 'net_wt', exportKey: 'NetWeight', mdms1: null },
+    { specNo: 21, spec: 'Truck Tare Weight', labtrak: 'tare_wt', exportKey: 'TruckTareWeight', mdms1: null },
+    { specNo: 23, spec: 'Daily Running Total', labtrak: 'daily_running_total', exportKey: 'DailyRunningTotal', mdms1: null }
+  ];
+
+  const EXPORT_EXTRA = [
+    { labtrak: 'material_kind', exportKey: 'MaterialKind' },
+    { labtrak: 'quantity_cy', exportKey: 'QuantityCY' },
+    { labtrak: 'waste_qty', exportKey: 'WasteQty' },
+    { labtrak: 'delivered_qty', exportKey: 'DeliveredQty' },
+    { labtrak: 'accepted_qty_cy', exportKey: 'AcceptedQty' },
+    { labtrak: 'weight_unit', exportKey: 'WeightUnit' },
+    { labtrak: 'driver_name', exportKey: 'DriverName' },
+    { labtrak: 'usdot_no', exportKey: 'USDOTNo' },
+    { labtrak: 'mix_name_raw', exportKey: 'MixName' },
+    { labtrak: 'status', exportKey: 'Status' },
+    { labtrak: 'source', exportKey: 'Source' },
+    { labtrak: 'paper_fallback', exportKey: 'PaperFallback' },
+    { labtrak: 'paper_fallback_reason', exportKey: 'PaperFallbackReason' },
+    { labtrak: 'is_calibration', exportKey: 'IsCalibration' },
+    { labtrak: 'truck_marked', exportKey: 'TruckMarked' },
+    { labtrak: 'item_no', exportKey: 'ItemNo' }
+  ];
+
+  function mappingTable() {
+    return MDMS1_PLACEHOLDER_MAP.map(function (row) {
+      return {
+        specNo: row.specNo,
+        spec: row.spec,
+        labtrak: row.labtrak,
+        exportKey: row.exportKey,
+        mdms1: row.mdms1,
+        mdms1Status: 'placeholder'
+      };
+    });
+  }
+
+  function ticketToExportRow(ticket) {
+    const t = ticket || {};
+    const row = {};
+    MDMS1_PLACEHOLDER_MAP.concat(EXPORT_EXTRA).forEach(function (m) {
+      if (row[m.exportKey] != null && row[m.exportKey] !== '') return;
+      let v = t[m.labtrak];
+      if (m.labtrak === 'mix_design_id' && (v == null || v === '')) v = t.mix_name || t.mix_name_raw;
+      if (m.labtrak === 'mix_name_raw' && (v == null || v === '')) v = t.mix_name;
+      if (v == null || v === '') return;
+      if (typeof v === 'boolean') row[m.exportKey] = v;
+      else row[m.exportKey] = v;
+    });
+    if (t.pay_items && t.pay_items.length) row.PayItems = t.pay_items;
+    return row;
+  }
+
+  function exportTicketsJson(tickets, meta) {
+    return {
+      mappingNote: 'SP 763520 interim field names. MDMS-1 element names are placeholders until a schema is provided.',
+      mapping: mappingTable(),
+      source: 'file',
+      generated_at: (meta && meta.generated_at) || new Date().toISOString(),
+      tickets: (tickets || []).map(ticketToExportRow)
+    };
+  }
+
+  function csvEscape(v) {
+    const s = v == null ? '' : String(v);
+    if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function exportTicketsCsv(tickets) {
+    const keys = MDMS1_PLACEHOLDER_MAP.concat(EXPORT_EXTRA).map(function (m) { return m.exportKey; });
+    const seen = {};
+    const header = keys.filter(function (k) {
+      if (seen[k]) return false;
+      seen[k] = true;
+      return true;
+    });
+    const rows = [header.join(',')];
+    (tickets || []).forEach(function (t) {
+      const row = ticketToExportRow(t);
+      rows.push(header.map(function (k) {
+        const v = row[k];
+        return csvEscape(Array.isArray(v) ? JSON.stringify(v) : v);
+      }).join(','));
+    });
+    return rows.join('\n');
+  }
+
+  function importKeyToLabtrak(key) {
+    const n = normHeader(key).replace(/ /g, '');
+    let found = '';
+    MDMS1_PLACEHOLDER_MAP.concat(EXPORT_EXTRA).forEach(function (m) {
+      if (found) return;
+      if (normHeader(m.exportKey).replace(/ /g, '') === n) found = m.labtrak;
+      else if (m.labtrak.replace(/_/g, '') === n) found = m.labtrak;
+      else if (normHeader(m.spec).replace(/ /g, '') === n) found = m.labtrak;
+    });
+    if (found) return found;
+    const guessed = guessColumns([key]);
+    const keys = Object.keys(guessed);
+    return keys.length ? keys[0] : '';
+  }
+
+  function objectToTicket(obj) {
+    const raw = {};
+    Object.keys(obj || {}).forEach(function (k) {
+      const dest = importKeyToLabtrak(k) || k;
+      if (dest === 'PayItems' || dest === 'pay_items') raw.pay_items = obj[k];
+      else raw[dest] = obj[k];
+    });
+    if (raw.mix_name_raw && !raw.mix_name) raw.mix_name = raw.mix_name_raw;
+    return normalizeRead(raw);
+  }
+
+  function importJsonTickets(text) {
+    const parsed = typeof text === 'string' ? JSON.parse(text) : text;
+    let list = [];
+    if (Array.isArray(parsed)) list = parsed;
+    else if (parsed && Array.isArray(parsed.tickets)) list = parsed.tickets;
+    else if (parsed && typeof parsed === 'object') list = [parsed];
+    return list.map(function (row, i) {
+      const ticket = objectToTicket(row);
+      const problems = [];
+      if (!ticket.ticket_no) problems.push('missing ticket number');
+      const qtyOk = ticket.quantity_cy || ticket.net_wt;
+      if (!qtyOk) problems.push('missing quantity');
+      return { ticket: ticket, problems: problems, _row: i + 1 };
+    });
+  }
+
+  function importCsvTickets(text) {
+    const rows = parseCsv(text);
+    if (!rows.length) return [];
+    const headers = rows[0];
+    const mapping = guessColumns(headers);
+    headers.forEach(function (h, idx) {
+      const dest = importKeyToLabtrak(h);
+      if (dest && mapping[dest] == null) mapping[dest] = idx;
+    });
+    return rowsToTickets(rows.slice(1), mapping);
+  }
+
+  function importTickets(text, filename) {
+    const name = String(filename || '').toLowerCase();
+    const src = String(text == null ? '' : text).replace(/^\uFEFF/, '').trim();
+    if (!src) return [];
+    if (name.endsWith('.json') || src.charAt(0) === '{' || src.charAt(0) === '[') {
+      return importJsonTickets(src);
+    }
+    return importCsvTickets(src);
+  }
+
+  function reconcileQty(ticket) {
+    const t = ticket || {};
+    const unit = qtyUnit(t);
+    const qty = num(qtyValue(t)) || 0;
+    const waste = num(t.waste_qty) || 0;
+    const delivered = num(t.delivered_qty);
+    const accepted = num(t.accepted_qty_cy);
+    const deliveredUse = delivered == null ? qty : delivered;
+    const acceptedUse = accepted == null ? (deliveredUse - waste) : accepted;
+    return {
+      unit: unit,
+      qty: qty,
+      waste: waste,
+      delivered: deliveredUse,
+      accepted: acceptedUse,
+      difference: Math.round((deliveredUse - waste - acceptedUse) * 100) / 100
+    };
+  }
+
+  function ticketInPackage(ticket) {
+    return !!(ticket && ticket.package_id);
+  }
+
+  function canAddToPackage(ticket) {
+    if (!ticket || ticket.package_id) return false;
+    if (ticket.status === 'void') return false;
+    return true;
+  }
+
+  function packageSummary(tickets) {
+    const list = tickets || [];
+    const used = [];
+    const skipped = [];
+    list.forEach(function (t) {
+      if (canAddToPackage(t)) used.push(t);
+      else skipped.push(t);
+    });
+    let qty = 0, waste = 0, delivered = 0, accepted = 0;
+    used.forEach(function (t) {
+      const r = reconcileQty(t);
+      qty += r.qty;
+      waste += r.waste;
+      delivered += r.delivered;
+      accepted += r.accepted;
+    });
+    const round = function (n) { return Math.round(n * 100) / 100; };
+    return {
+      ticket_count: used.length,
+      skipped: skipped.length,
+      unit: used.length ? qtyUnit(used[0]) : 'cy',
+      ticket_total: round(qty),
+      waste: round(waste),
+      correction: 0,
+      revised_total: round(qty - waste),
+      inspector_package_total: round(accepted),
+      difference: round(qty - waste - accepted)
+    };
+  }
+
+  function paperLoads(tickets) {
+    return (tickets || []).filter(function (t) {
+      return t && (t.paper_fallback || t.source === 'field_photo');
+    });
+  }
+
+  function missingTicketRows(expected, received) {
+    const have = {};
+    function mark(v) {
+      const key = String(v || '').trim().toLowerCase();
+      if (key) have[key] = true;
+    }
+    (received || []).forEach(function (t) {
+      mark(t && t.ticket_no);
+      mark(t && t.truck_no);
+    });
+    return (expected || []).filter(function (row) {
+      const ticketNo = String((row && row.ticket_no) || '').trim().toLowerCase();
+      const truck = String((row && row.truck_no) || '').trim().toLowerCase();
+      if (ticketNo && have[ticketNo]) return false;
+      if (truck && have[truck]) return false;
+      return !!(ticketNo || truck);
+    });
+  }
+
+  function canReissue(ticket) {
+    const s = ticket && ticket.status;
+    return s === 'accepted' || s === 'rejected' || s === 'received' || s === 'issued';
+  }
+
+  function reissueNeedsEngineerNotice(ticket) {
+    const s = ticket && ticket.status;
+    return s === 'accepted' || s === 'rejected';
+  }
+
+  function reissueDraft(ticket, note) {
+    const t = normalizeRead(ticket || {});
+    t.original_ticket_id = ticket && ticket.id;
+    t.reissue_of = ticket && ticket.ticket_no;
+    t.reissue_note = blankToEmpty(note);
+    t.status = 'draft';
+    t.package_id = '';
+    t.qr_token = '';
+    t.id = '';
+    return t;
+  }
+
   return {
     normalizeRead: normalizeRead,
     parseCsv: parseCsv,
@@ -481,6 +991,33 @@
     parseTicketScan: parseTicketScan,
     queueItem: queueItem,
     newId: newId,
-    emptyTicket: emptyTicket
+    emptyTicket: emptyTicket,
+    roundTon: roundTon,
+    normalizeMaterialKind: normalizeMaterialKind,
+    isConcreteKind: isConcreteKind,
+    qtyUnit: qtyUnit,
+    qtyLabel: qtyLabel,
+    qtyValue: qtyValue,
+    normalizePayItems: normalizePayItems,
+    missingRequiredFields: missingRequiredFields,
+    missingRequiredFlag: missingRequiredFlag,
+    SPEC_REQUIRED_FIELDS: SPEC_REQUIRED_FIELDS,
+    MDMS1_PLACEHOLDER_MAP: MDMS1_PLACEHOLDER_MAP,
+    mappingTable: mappingTable,
+    ticketToExportRow: ticketToExportRow,
+    exportTicketsJson: exportTicketsJson,
+    exportTicketsCsv: exportTicketsCsv,
+    importJsonTickets: importJsonTickets,
+    importCsvTickets: importCsvTickets,
+    importTickets: importTickets,
+    reconcileQty: reconcileQty,
+    ticketInPackage: ticketInPackage,
+    canAddToPackage: canAddToPackage,
+    packageSummary: packageSummary,
+    paperLoads: paperLoads,
+    missingTicketRows: missingTicketRows,
+    canReissue: canReissue,
+    reissueNeedsEngineerNotice: reissueNeedsEngineerNotice,
+    reissueDraft: reissueDraft
   };
 });

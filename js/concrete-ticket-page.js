@@ -359,23 +359,49 @@
     setTimeout(function () { try { win.print(); } catch (e) {} }, 300);
   }
 
-  const REVIEW_FIELDS = [
-    ['ticket_no', 'Ticket no.'],
-    ['ticket_date', 'Ticket date'],
-    ['batch_time', 'Batch time'],
-    ['truck_no', 'Truck no.'],
-    ['driver_name', 'Driver'],
-    ['load_no', 'Load no.'],
-    ['quantity_cy', 'Quantity (cy)'],
-    ['mix_name', 'Mix'],
-    ['concrete_class', 'Class'],
-    ['job_text', 'Job text'],
-    ['delivery_location_text', 'Delivery location'],
-    ['slump_ordered_in', 'Slump ordered (in)'],
-    ['revolutions', 'Revolutions'],
-    ['water_batched_gal', 'Water batched (gal)'],
-    ['water_withheld_gal', 'Water withheld (gal)']
-  ];
+  function reviewFieldsFor(ticket) {
+    const concrete = !CT || CT.isConcreteKind(ticket);
+    const fields = [
+      ['material_kind', 'Material'],
+      ['ticket_no', 'Ticket no.'],
+      ['ticket_date', 'Ticket date'],
+      ['batch_time', 'Batch time'],
+      ['contract', 'Contract number'],
+      ['contract_name', 'Contract name'],
+      ['contractor_name', 'Contractor'],
+      ['supplier_name', 'Supplier'],
+      ['plant', 'Plant'],
+      ['job_location', 'Job location'],
+      ['item_no', 'Item no.'],
+      ['truck_no', 'Truck no.'],
+      ['hauler_name', 'Hauler'],
+      ['usdot_no', 'USDOT no.'],
+      ['driver_name', 'Driver'],
+      ['load_no', 'Load no.'],
+      ['weighmaster_name', 'Weighmaster'],
+      ['weighmaster_id', 'Weighmaster ID'],
+      ['legal_gvw', 'Legal GVW'],
+      ['mix_name', 'Mix'],
+      ['material_type', 'Material type / product'],
+      ['concrete_class', 'Class']
+    ];
+    if (concrete) {
+      fields.push(['quantity_cy', 'Quantity (cy)']);
+      fields.push(['slump_ordered_in', 'Slump ordered (in)']);
+      fields.push(['revolutions', 'Revolutions']);
+      fields.push(['water_batched_gal', 'Water batched (gal)']);
+      fields.push(['water_withheld_gal', 'Water withheld (gal)']);
+    } else {
+      fields.push(['gross_wt', 'Gross weight (ton)']);
+      fields.push(['tare_wt', 'Tare weight (ton)']);
+      fields.push(['net_wt', 'Net weight (ton)']);
+      fields.push(['daily_running_total', 'Daily running total (ton)']);
+      fields.push(['waste_qty', 'Waste (ton)']);
+    }
+    return fields;
+  }
+
+  const REVIEW_FIELDS = reviewFieldsFor({ material_kind: 'concrete' });
 
   function openReview(ticket, meta) {
     ensureModals();
@@ -383,18 +409,43 @@
     const unsure = {};
     (ticket.unsure_fields || []).forEach(function (k) { unsure[k] = true; });
     const fields = document.getElementById('ltReviewFields');
-    fields.innerHTML = REVIEW_FIELDS.map(function (pair) {
+    const kind = (ticket.material_kind || 'concrete');
+    const missing = (CT.missingRequiredFields && CT.missingRequiredFields(ticket)) || [];
+    const missHtml = missing.length
+      ? '<div class="lt-flag lt-flag-warn">Missing required data: ' + esc(missing.join(', ')) + '</div>'
+      : '';
+    const kindSelect = '<div class="form-group"><label>Material</label><select data-lt-field="material_kind">' +
+      ['concrete', 'asphalt', 'aggregate'].map(function (k) {
+        return '<option value="' + k + '"' + (kind === k ? ' selected' : '') + '>' + (k === 'concrete' ? 'Concrete' : k === 'asphalt' ? 'Asphalt' : 'Aggregate') + '</option>';
+      }).join('') + '</select></div>';
+    fields.innerHTML = missHtml + kindSelect + reviewFieldsFor(ticket).filter(function (pair) {
+      return pair[0] !== 'material_kind';
+    }).map(function (pair) {
       const id = pair[0], label = pair[1];
       const cls = unsure[id] ? ' lt-unsure' : '';
       return '<div class="form-group' + cls + '"><label>' + esc(label) + '</label>' +
         '<input type="text" data-lt-field="' + id + '" value="' + esc(ticket[id] || '') + '"></div>';
     }).join('') +
-      '<div class="form-group"><label>Cement lb</label><input type="text" data-lt-bw="cement_lb" value="' + esc(ticket.batch_weights && ticket.batch_weights.cement_lb) + '"></div>' +
-      '<div class="form-group"><label>SCM lb</label><input type="text" data-lt-bw="scm_lb" value="' + esc(ticket.batch_weights && ticket.batch_weights.scm_lb) + '"></div>' +
-      '<div class="form-group"><label>Water lb</label><input type="text" data-lt-bw="water_lb" value="' + esc(ticket.batch_weights && ticket.batch_weights.water_lb) + '"></div>' +
-      '<div class="form-group"><label>Fine agg lb</label><input type="text" data-lt-bw="fine_agg_lb" value="' + esc(ticket.batch_weights && ticket.batch_weights.fine_agg_lb) + '"></div>' +
-      '<div class="form-group"><label>Coarse agg lb</label><input type="text" data-lt-bw="coarse_agg_lb" value="' + esc(ticket.batch_weights && ticket.batch_weights.coarse_agg_lb) + '"></div>';
+      (CT.isConcreteKind(ticket)
+        ? '<div class="form-group"><label>Cement lb</label><input type="text" data-lt-bw="cement_lb" value="' + esc(ticket.batch_weights && ticket.batch_weights.cement_lb) + '"></div>' +
+          '<div class="form-group"><label>SCM lb</label><input type="text" data-lt-bw="scm_lb" value="' + esc(ticket.batch_weights && ticket.batch_weights.scm_lb) + '"></div>' +
+          '<div class="form-group"><label>Water lb</label><input type="text" data-lt-bw="water_lb" value="' + esc(ticket.batch_weights && ticket.batch_weights.water_lb) + '"></div>' +
+          '<div class="form-group"><label>Fine agg lb</label><input type="text" data-lt-bw="fine_agg_lb" value="' + esc(ticket.batch_weights && ticket.batch_weights.fine_agg_lb) + '"></div>' +
+          '<div class="form-group"><label>Coarse agg lb</label><input type="text" data-lt-bw="coarse_agg_lb" value="' + esc(ticket.batch_weights && ticket.batch_weights.coarse_agg_lb) + '"></div>'
+        : '') +
+      '<div class="form-group"><label><input type="checkbox" id="lt_is_cal"> Calibration test ticket</label></div>' +
+      ((reviewState.meta && reviewState.meta.source === 'field_photo')
+        ? '<div class="form-group"><label>Paper fallback reason</label><input type="text" data-lt-field="paper_fallback_reason" value="' + esc(ticket.paper_fallback_reason || '') + '" placeholder="Cause beyond the contractor\'s control"></div>'
+        : '');
+    const cal = document.getElementById('lt_is_cal');
+    if (cal) cal.checked = !!ticket.is_calibration;
     document.getElementById('ltReview').hidden = false;
+    const kindEl = fields.querySelector('[data-lt-field="material_kind"]');
+    if (kindEl) kindEl.onchange = function () {
+      const next = readReview();
+      next.material_kind = kindEl.value;
+      openReview(next, reviewState.meta);
+    };
   }
 
   function closeReview() {
@@ -487,25 +538,33 @@
 
   async function openUpload() {
     fieldPhotoMode = false;
-    const files = await pickFile('image/*,application/pdf,.csv,text/csv', false);
+    const files = await pickFile('image/*,application/pdf,.csv,text/csv,.json,application/json', false);
     if (!files.length) return;
     await handleUploadFiles(files, { source: 'ai_upload' });
   }
 
   async function photographPaper() {
     fieldPhotoMode = true;
+    const reason = window.prompt('Paper tickets are only allowed when the cause is beyond the contractor. Why is there no electronic ticket?');
+    if (reason == null) return;
+    if (!String(reason).trim()) { toast('A paper-fallback reason is required.', 'error'); return; }
     const files = await pickFile('image/*,application/pdf', false);
     if (!files.length) return;
-    await handleUploadFiles(files, { source: 'field_photo', supplier_verified: false });
+    await handleUploadFiles(files, {
+      source: 'field_photo',
+      supplier_verified: false,
+      paper_fallback: true,
+      paper_fallback_reason: String(reason).trim()
+    });
   }
 
   async function handleUploadFiles(files, opts) {
     const file = files[0];
     if (!file) return;
     const name = (file.name || '').toLowerCase();
-    if (name.endsWith('.csv') || file.type === 'text/csv') {
+    if (name.endsWith('.csv') || file.type === 'text/csv' || name.endsWith('.json') || file.type === 'application/json') {
       const text = await file.text();
-      showCsvPreview(text);
+      showCsvPreview(text, file.name);
       return;
     }
     if (file.size > 8 * 1024 * 1024 && (file.type === 'application/pdf' || name.endsWith('.pdf'))) {
@@ -523,19 +582,28 @@
         parsed = await callTicketAi({ image: { data: image.data, media_type: image.mediaType } });
       }
       const ticket = CT.normalizeRead(parsed);
-      openReview(ticket, { file: file, source: (opts && opts.source) || 'ai_upload', supplier_verified: opts && opts.supplier_verified });
+      if (opts && opts.paper_fallback) ticket.paper_fallback = true;
+      if (opts && opts.paper_fallback_reason) ticket.paper_fallback_reason = opts.paper_fallback_reason;
+      openReview(ticket, {
+        file: file,
+        source: (opts && opts.source) || 'ai_upload',
+        supplier_verified: opts && opts.supplier_verified,
+        paper_fallback: opts && opts.paper_fallback,
+        paper_fallback_reason: opts && opts.paper_fallback_reason
+      });
     } catch (e) {
       toast(rpcMessage(e), 'error');
     }
   }
 
-  function showCsvPreview(text) {
-    const rows = CT.parseCsv(text);
-    if (!rows.length) { toast('That CSV is empty.', 'error'); return; }
-    const headers = rows[0];
-    const mapping = CT.guessColumns(headers);
-    const parsed = CT.rowsToTickets(rows.slice(1), mapping);
-    csvState = { mapping: mapping, rows: parsed };
+  function showCsvPreview(text, filename) {
+    const parsed = CT.importTickets ? CT.importTickets(text, filename) : (function () {
+      const rows = CT.parseCsv(text);
+      if (!rows.length) return [];
+      return CT.rowsToTickets(rows.slice(1), CT.guessColumns(rows[0]));
+    })();
+    if (!parsed.length) { toast('That file has no tickets.', 'error'); return; }
+    csvState = { mapping: {}, rows: parsed };
     const root = document.getElementById('ltTicketsRoot') || document.getElementById('csub-tickets');
     if (!root) return;
     const extra = document.getElementById('ltCsvPreview') || document.createElement('div');
@@ -544,7 +612,7 @@
       '<p class="mix-phone-count">Confirm issues each good row. Rows with problems are skipped.</p>' +
       parsed.map(function (row, i) {
         return '<div class="lt-ticket-card"><div><strong>Row ' + (i + 1) + '</strong> · ' +
-          esc(row.ticket.ticket_no || '(no ticket no.)') + ' · ' + esc(row.ticket.quantity_cy || '') + ' cy</div>' +
+          esc(row.ticket.ticket_no || '(no ticket no.)') + ' · ' + esc((CT.qtyValue && CT.qtyValue(row.ticket)) || row.ticket.quantity_cy || '') + ' ' + esc((CT.qtyLabel && CT.qtyLabel(row.ticket)) || 'cy') + '</div>' +
           (row.problems.length ? '<div class="lt-flag lt-flag-warn">' + esc(row.problems.join('; ')) + '</div>' : '<div class="lt-flag lt-flag-info">Ready</div>') +
           '</div>';
       }).join('') +
@@ -623,6 +691,27 @@
       mix_name_raw: ticket.mix_name,
       mix_name: ticket.mix_name,
       concrete_class_raw: ticket.concrete_class,
+      material_type: ticket.material_type || ticket.concrete_class,
+      material_kind: ticket.material_kind || 'concrete',
+      contract: ticket.contract,
+      contract_name: ticket.contract_name,
+      contractor_name: ticket.contractor_name,
+      job_location: ticket.job_location,
+      item_no: ticket.item_no,
+      weighmaster_name: ticket.weighmaster_name,
+      weighmaster_id: ticket.weighmaster_id,
+      hauler_name: ticket.hauler_name,
+      usdot_no: ticket.usdot_no,
+      legal_gvw: ticket.legal_gvw,
+      gross_wt: ticket.gross_wt,
+      net_wt: ticket.net_wt,
+      tare_wt: ticket.tare_wt,
+      daily_running_total: ticket.daily_running_total,
+      waste_qty: ticket.waste_qty,
+      is_calibration: !!(document.getElementById('lt_is_cal') && document.getElementById('lt_is_cal').checked) || !!ticket.is_calibration,
+      paper_fallback: (meta && meta.source === 'field_photo') || !!ticket.paper_fallback,
+      paper_fallback_reason: ticket.paper_fallback_reason,
+      pay_items: ticket.pay_items,
       slump_ordered_in: ticket.slump_ordered_in,
       revolutions: ticket.revolutions,
       water_batched_gal: ticket.water_batched_gal,
@@ -649,8 +738,9 @@
   async function confirmRead() {
     if (!reviewState) return;
     const ticket = readReview();
-    if (!ticket.ticket_no || !ticket.quantity_cy) {
-      toast('Ticket number and quantity are required.', 'error');
+    const qtyOk = ticket.quantity_cy || ticket.net_wt;
+    if (!ticket.ticket_no || !qtyOk) {
+      toast('Ticket number and quantity (cy or net tons) are required.', 'error');
       return;
     }
     const btn = document.getElementById('ltConfirmBtn');
@@ -680,7 +770,27 @@
     return '<div class="lt-ticket-card" data-ticket-id="' + esc(row.id) + '">' +
       '<div class="lt-ticket-head"><span class="lt-ticket-no">' + esc(row.ticket_no || '') + '</span>' +
       '<span class="lt-ticket-status">' + esc(statusLabel(row.status)) + '</span></div>' +
-      '<div class="lt-ticket-meta">' + esc([row.truck_no && ('Truck ' + row.truck_no), row.quantity_cy && (row.quantity_cy + ' cy'), row.mix_name_raw, row.ticket_date].filter(Boolean).join(' · ')) + '</div>' +
+      '<div class="lt-ticket-meta">' + esc([
+        row.material_kind && row.material_kind !== 'concrete' ? (row.material_kind === 'asphalt' ? 'Asphalt' : 'Aggregate') : '',
+        row.truck_no && ('Truck ' + row.truck_no),
+        (function () {
+          const q = CT && CT.qtyValue ? CT.qtyValue(row) : row.quantity_cy;
+          const u = CT && CT.qtyLabel ? CT.qtyLabel(row) : 'cy';
+          return q ? (q + ' ' + u) : '';
+        })(),
+        row.mix_name_raw || row.material_type,
+        row.item_no && ('Item ' + row.item_no),
+        row.ticket_date
+      ].filter(Boolean).join(' · ')) + '</div>' +
+      (row.paper_fallback || row.source === 'field_photo' ? '<div class="lt-flag lt-flag-warn">Paper / photo fallback' + (row.paper_fallback_reason ? ' — ' + esc(row.paper_fallback_reason) : '') + '</div>' : '') +
+      (row.package_id ? '<div class="lt-flag lt-flag-info">In a ticket package</div>' : '') +
+      (function () {
+        const items = Array.isArray(row.pay_items) ? row.pay_items : [];
+        if (!items.length) return '';
+        return '<div class="lt-ticket-meta">Pay vs Source: ' + esc(items.map(function (p) {
+          return (p.item_no || '') + ' ' + (p.designation === 'source' ? 'Source' : 'Pay') + (p.quantity ? ' ' + p.quantity : '');
+        }).join(' · ')) + '</div>';
+      })() +
       (queued ? '<div class="lt-flag lt-flag-warn">Saved on this device, not yet recorded</div>' : '') +
       flags +
       (row.decision_reason_code || row.decision_note
@@ -708,13 +818,15 @@
     ensureModals();
     root.innerHTML =
       '<div class="mix-phone-head"><div><div class="mix-phone-title">Tickets</div>' +
-      '<div class="mix-phone-count">Upload a plant ticket photo, PDF, or CSV. Nothing is issued until you confirm.</div></div></div>' +
+      '<div class="mix-phone-count">Upload a plant ticket photo, PDF, CSV, or JSON. Asphalt and aggregate use tons. Nothing is issued until you confirm.</div></div></div>' +
       '<div id="ltQueueBanner" class="lt-flag lt-flag-warn" hidden></div>' +
       '<div class="btn-row lt-stack">' +
-        '<button type="button" class="btn btn-primary" id="ltUploadBtn">Upload photo / PDF / CSV</button>' +
+        '<button type="button" class="btn btn-primary" id="ltUploadBtn">Upload photo / PDF / CSV / JSON</button>' +
+        '<button type="button" class="btn btn-ghost" id="ltExportBtn">Export JSON / CSV</button>' +
       '</div>' +
       '<div id="ltTicketList"></div>';
     document.getElementById('ltUploadBtn').onclick = openUpload;
+    document.getElementById('ltExportBtn').onclick = function () { exportVisibleTickets('supplier'); };
     paintQueueBanner();
     const list = document.getElementById('ltTicketList');
     const client = database();
@@ -861,19 +973,28 @@
     await fetchRules();
     root.innerHTML =
       '<div class="mix-phone-head"><div><div class="mix-phone-title">Loads</div>' +
-      '<div class="mix-phone-count">Scan a ticket QR or search today\'s loads. Device copy is only used if a scan happens without signal.</div></div></div>' +
+      '<div class="mix-phone-count">Scan, import JSON/CSV, or photograph paper. Asphalt and aggregate use tons. Ticket packages live here.</div></div></div>' +
       '<div id="ltQueueBanner" class="lt-flag lt-flag-warn" hidden></div>' +
       '<div class="lt-stack">' +
         '<input type="search" id="ltLoadSearch" class="mix-phone-search" placeholder="Ticket no. or truck no.">' +
         '<div class="btn-row lt-stack">' +
           '<button type="button" class="btn btn-primary" id="ltScanBtn">Scan ticket QR</button>' +
           '<button type="button" class="btn btn-ghost" id="ltPhotoBtn">Photograph paper ticket</button>' +
+          '<button type="button" class="btn btn-ghost" id="ltImportBtn">Import JSON / CSV</button>' +
+          '<button type="button" class="btn btn-ghost" id="ltPackageBtn">Ticket package</button>' +
+          '<button type="button" class="btn btn-ghost" id="ltPaperListBtn">Paper fallbacks</button>' +
+          '<button type="button" class="btn btn-ghost" id="ltExportLoadsBtn">Export</button>' +
         '</div>' +
       '</div>' +
+      '<div id="ltPackagePanel" hidden></div>' +
       '<div id="ltLoadList"></div>' +
       '<div id="ltLoadDetail"></div>';
     document.getElementById('ltScanBtn').onclick = scanTicket;
     document.getElementById('ltPhotoBtn').onclick = photographPaper;
+    document.getElementById('ltImportBtn').onclick = openUpload;
+    document.getElementById('ltPackageBtn').onclick = showPackagePanel;
+    document.getElementById('ltPaperListBtn').onclick = showPaperFallbacks;
+    document.getElementById('ltExportLoadsBtn').onclick = function () { exportVisibleTickets('staff'); };
     document.getElementById('ltLoadSearch').oninput = function () { paintLoadList(); };
     paintQueueBanner();
     if (online()) {
@@ -1017,24 +1138,47 @@
       water_added_gal: row.water_added_gal,
       slump_in: row.slump_in,
       air_pct: row.air_pct,
-      conc_temp_f: row.conc_temp_f
+      conc_temp_f: row.conc_temp_f,
+      truck_no_observed: row.truck_no_observed
     }, rules, row.mix_snapshot || {});
+    const concrete = !CT || CT.isConcreteKind(row);
+    const unit = CT && CT.qtyLabel ? CT.qtyLabel(row) : 'cy';
+    const pay = Array.isArray(row.pay_items) ? row.pay_items : [];
+    while (pay.length < 3) pay.push({ item_no: '', designation: 'pay', quantity: '' });
+    const payHtml = pay.slice(0, 3).map(function (p, i) {
+      return '<div class="form-grid three"><div class="form-group"><label>Pay item ' + (i + 1) + '</label>' +
+        '<input type="text" id="lt_pi_no_' + i + '" value="' + esc(p.item_no || '') + '"></div>' +
+        '<div class="form-group"><label>Pay or source</label><select id="lt_pi_des_' + i + '">' +
+        '<option value="pay"' + (p.designation !== 'source' ? ' selected' : '') + '>Pay</option>' +
+        '<option value="source"' + (p.designation === 'source' ? ' selected' : '') + '>Source</option></select></div>' +
+        '<div class="form-group"><label>Quantity</label><input type="number" step="0.01" id="lt_pi_qty_' + i + '" value="' + esc(p.quantity || '') + '"></div></div>';
+    }).join('');
     detail.innerHTML = '<div class="card lt-receive">' +
       '<div class="mix-phone-title">Ticket ' + esc(row.ticket_no || '') + '</div>' +
-      '<div class="lt-ticket-meta">' + esc(statusLabel(row.status)) + ' · truck ' + esc(row.truck_no || '') + ' · ' + esc(row.quantity_cy || '') + ' cy</div>' +
+      '<div class="lt-ticket-meta">' + esc(statusLabel(row.status)) + ' · ' +
+        esc(row.material_kind === 'asphalt' ? 'Asphalt' : row.material_kind === 'aggregate' ? 'Aggregate' : 'Concrete') +
+        ' · truck ' + esc(row.truck_no || '') + ' · ' + esc((CT.qtyValue && CT.qtyValue(row)) || row.quantity_cy || '') + ' ' + esc(unit) + '</div>' +
       '<div id="ltFlagPreview">' + flagsHtml(row.flags && row.flags.length ? row.flags : preview) + '</div>' +
       fieldInput('lt_contract', 'Contract', row.contract) +
+      fieldInput('lt_contract_name', 'Contract name', row.contract_name) +
       fieldInput('lt_fa_project', 'F.A. project', row.fa_project) +
       fieldInput('lt_pour_pick', 'Pour', '') +
       '<div class="form-group"><label>New pour location</label><input type="text" id="lt_pour_location" placeholder="If creating a new pour"></div>' +
       fieldInput('lt_arrival', 'Arrival', toLocalInput(row.arrival_at), 'datetime-local') +
       fieldInput('lt_disch_start', 'Discharge start', toLocalInput(row.discharge_start_at), 'datetime-local') +
       fieldInput('lt_disch_end', 'Discharge end', toLocalInput(row.discharge_end_at), 'datetime-local') +
-      fieldInput('lt_water', 'Water added (gal)', row.water_added_gal, 'number') +
-      fieldInput('lt_slump', 'Slump (in)', row.slump_in, 'number') +
-      fieldInput('lt_air', 'Air (%)', row.air_pct, 'number') +
-      fieldInput('lt_conc_temp', 'Concrete temp (°F)', row.conc_temp_f, 'number') +
-      fieldInput('lt_amb_temp', 'Air temp (°F)', row.amb_temp_f, 'number') +
+      fieldInput('lt_truck_obs', 'Truck no. at delivery', row.truck_no_observed || row.truck_no) +
+      '<div class="form-group"><label><input type="checkbox" id="lt_truck_marked"' + (row.truck_marked === false ? '' : ' checked') + '> Vehicle number is displayed on the truck</label></div>' +
+      fieldInput('lt_waste', 'Waste (' + unit + ')', row.waste_qty, 'number') +
+      fieldInput('lt_delivered', 'Delivered qty (' + unit + ')', row.delivered_qty, 'number') +
+      '<div class="manual-section-title">Pay items (up to 3)</div>' + payHtml +
+      (concrete
+        ? fieldInput('lt_water', 'Water added (gal)', row.water_added_gal, 'number') +
+          fieldInput('lt_slump', 'Slump (in)', row.slump_in, 'number') +
+          fieldInput('lt_air', 'Air (%)', row.air_pct, 'number') +
+          fieldInput('lt_conc_temp', 'Concrete temp (°F)', row.conc_temp_f, 'number') +
+          fieldInput('lt_amb_temp', 'Air temp (°F)', row.amb_temp_f, 'number')
+        : fieldInput('lt_amb_temp', 'Air temp (°F)', row.amb_temp_f, 'number')) +
       fieldInput('lt_gps', 'GPS', row.gps_coordinates) +
       '<div class="btn-row lt-stack">' +
         '<button type="button" class="btn btn-ghost" id="ltGpsBtn">Capture GPS</button>' +
@@ -1045,7 +1189,8 @@
       '<div class="btn-row lt-stack">' +
         '<button type="button" class="btn btn-primary" id="ltAccept">Accept</button>' +
         '<button type="button" class="btn btn-ghost" id="ltReject">Reject</button>' +
-        '<button type="button" class="btn btn-ghost" id="ltCast">Cast cylinders from this load</button>' +
+        (concrete ? '<button type="button" class="btn btn-ghost" id="ltCast">Cast cylinders from this load</button>' : '') +
+        ((CT.canReissue && CT.canReissue(row)) ? '<button type="button" class="btn btn-ghost" id="ltReissue">Reissue</button>' : '') +
       '</div></div>';
     fillRejectReasons(rules);
     fillPours(row);
@@ -1053,8 +1198,11 @@
     document.getElementById('ltSaveReceipt').onclick = function () { saveReceipt(); };
     document.getElementById('ltAccept').onclick = function () { decide('accepted'); };
     document.getElementById('ltReject').onclick = function () { decide('rejected'); };
-    document.getElementById('ltCast').onclick = function () { castCylinders(); };
-    ['lt_disch_end', 'lt_disch_start', 'lt_water', 'lt_slump', 'lt_air', 'lt_conc_temp'].forEach(function (id) {
+    const castBtn = document.getElementById('ltCast');
+    if (castBtn) castBtn.onclick = function () { castCylinders(); };
+    const reissueBtn = document.getElementById('ltReissue');
+    if (reissueBtn) reissueBtn.onclick = function () { reissueTicket(); };
+    ['lt_disch_end', 'lt_disch_start', 'lt_water', 'lt_slump', 'lt_air', 'lt_conc_temp', 'lt_truck_obs', 'lt_waste'].forEach(function (id) {
       const el = document.getElementById(id);
       if (el) el.addEventListener('input', paintPreview);
     });
@@ -1123,9 +1271,26 @@
     }, { enableHighAccuracy: true, timeout: 10000 });
   }
 
+  function readPayItems() {
+    const items = [];
+    for (let i = 0; i < 3; i++) {
+      const itemNo = val('lt_pi_no_' + i);
+      const qty = val('lt_pi_qty_' + i);
+      if (!itemNo && !qty) continue;
+      items.push({
+        item_no: itemNo,
+        designation: val('lt_pi_des_' + i) === 'source' ? 'source' : 'pay',
+        quantity: qty
+      });
+    }
+    return items;
+  }
+
   function receiptFields() {
+    const marked = document.getElementById('lt_truck_marked');
     return {
       contract: val('lt_contract'),
+      contract_name: val('lt_contract_name'),
       fa_project: val('lt_fa_project'),
       pour_id: val('lt_pour_pick'),
       arrival_at: fromLocalInput(val('lt_arrival')),
@@ -1137,6 +1302,11 @@
       conc_temp_f: val('lt_conc_temp'),
       amb_temp_f: val('lt_amb_temp'),
       gps_coordinates: val('lt_gps'),
+      truck_no_observed: val('lt_truck_obs'),
+      truck_marked: marked ? !!marked.checked : true,
+      waste_qty: val('lt_waste'),
+      delivered_qty: val('lt_delivered'),
+      pay_items: readPayItems(),
       device_at: new Date().toISOString()
     };
   }
@@ -1409,6 +1579,159 @@
       if (error) throw error;
       currentRulesCache = data || stamped;
       toast('Ticket rules saved.', 'success');
+    } catch (e) {
+      toast(rpcMessage(e), 'error');
+    }
+  }
+
+  function downloadText(filename, text, mime) {
+    const blob = new Blob([text], { type: mime || 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  async function ticketsForExport(which) {
+    const client = database();
+    if (!client) return loadCache.slice();
+    try {
+      if (which === 'supplier') {
+        return await pageRows(function () {
+          return client.from('concrete_tickets_supplier').select('*').order('created_at', { ascending: false });
+        });
+      }
+      return loadCache.length ? loadCache : await pageRows(function () {
+        return client.from('concrete_tickets').select('*').in('status', ['issued', 'received', 'accepted', 'rejected']).order('batch_at', { ascending: false });
+      });
+    } catch (e) {
+      toast(rpcMessage(e), 'error');
+      return [];
+    }
+  }
+
+  async function exportVisibleTickets(which) {
+    const rows = await ticketsForExport(which);
+    if (!rows.length) { toast('No tickets to export.', 'error'); return; }
+    const json = CT.exportTicketsJson(rows);
+    downloadText('tickets.json', JSON.stringify(json, null, 2), 'application/json');
+    downloadText('tickets.csv', CT.exportTicketsCsv(rows), 'text/csv');
+    toast('Exported JSON and CSV. MDMS-1 names are placeholders (SP 763520 keys).', 'info');
+  }
+
+  function showPaperFallbacks() {
+    const list = document.getElementById('ltLoadList');
+    const paper = (CT.paperLoads ? CT.paperLoads(loadCache) : loadCache.filter(function (t) {
+      return t.paper_fallback || t.source === 'field_photo';
+    }));
+    if (!list) return;
+    if (!paper.length) {
+      list.innerHTML = '<p class="mix-phone-count">No paper / photo fallback loads in today\'s list.</p>';
+      return;
+    }
+    list.innerHTML = '<p class="mix-phone-count">Loads that arrived without an electronic ticket.</p>' +
+      paper.map(function (row) { return ticketCard(row, { staff: true }); }).join('');
+    bindTicketButtons(list, paper);
+  }
+
+  async function showPackagePanel() {
+    const panel = document.getElementById('ltPackagePanel');
+    if (!panel) return;
+    panel.hidden = false;
+    const today = todayIso();
+    const candidates = (loadCache || []).filter(function (t) {
+      return CT.canAddToPackage ? CT.canAddToPackage(t) : !t.package_id && t.status !== 'void';
+    });
+    panel.innerHTML = '<div class="card" style="margin-top:12px;"><div class="mix-phone-title">Ticket package</div>' +
+      '<p class="mix-phone-count">Mirrors Unifier packages. One ticket cannot land in two packages. Does not replace Unifier.</p>' +
+      fieldInput('lt_pkg_contract', 'Contract', (candidates[0] && candidates[0].contract) || '') +
+      fieldInput('lt_pkg_date', 'Day', today, 'date') +
+      '<div class="form-group"><label>Material</label><select id="lt_pkg_kind">' +
+        '<option value="">All</option><option value="concrete">Concrete</option>' +
+        '<option value="asphalt">Asphalt</option><option value="aggregate">Aggregate</option></select></div>' +
+      '<div id="ltPkgList">' +
+        candidates.map(function (t) {
+          return '<label class="lt-ticket-card" style="display:block;"><input type="checkbox" data-pkg-id="' + esc(t.id) + '" checked> ' +
+            esc(t.ticket_no) + ' · ' + esc((CT.qtyValue && CT.qtyValue(t)) || t.quantity_cy || '') + ' ' +
+            esc((CT.qtyLabel && CT.qtyLabel(t)) || 'cy') +
+            (t.package_id ? ' (already packaged)' : '') + '</label>';
+        }).join('') +
+      '</div>' +
+      '<div class="btn-row lt-stack">' +
+        '<button type="button" class="btn btn-primary" id="ltPkgBuild">Build package</button>' +
+        '<button type="button" class="btn btn-ghost" id="ltPkgExport">Export selected CSV</button>' +
+        '<button type="button" class="btn btn-ghost" id="ltPkgClose">Close</button>' +
+      '</div></div>';
+    document.getElementById('ltPkgClose').onclick = function () { panel.hidden = true; panel.innerHTML = ''; };
+    document.getElementById('ltPkgExport').onclick = function () {
+      const picked = selectedPackageTickets();
+      if (!picked.length) { toast('Pick tickets first.', 'error'); return; }
+      downloadText('ticket-package.csv', CT.exportTicketsCsv(picked), 'text/csv');
+      downloadText('ticket-package.json', JSON.stringify(CT.exportTicketsJson(picked), null, 2), 'application/json');
+    };
+    document.getElementById('ltPkgBuild').onclick = buildPackage;
+    document.getElementById('lt_pkg_kind').onchange = function () {
+      const kind = val('lt_pkg_kind');
+      panel.querySelectorAll('[data-pkg-id]').forEach(function (box) {
+        const row = loadCache.find(function (t) { return t.id === box.getAttribute('data-pkg-id'); });
+        const show = !kind || (row && row.material_kind === kind);
+        box.closest('label').style.display = show ? '' : 'none';
+        if (!show) box.checked = false;
+      });
+    };
+  }
+
+  function selectedPackageTickets() {
+    return Array.from(document.querySelectorAll('[data-pkg-id]:checked')).map(function (box) {
+      return loadCache.find(function (t) { return t.id === box.getAttribute('data-pkg-id'); });
+    }).filter(Boolean);
+  }
+
+  async function buildPackage() {
+    const picked = selectedPackageTickets();
+    if (!picked.length) { toast('Pick tickets first.', 'error'); return; }
+    const already = picked.filter(function (t) { return t.package_id; });
+    if (already.length) { toast('A selected ticket is already in a package.', 'error'); return; }
+    const client = database();
+    if (!client) { toast('Connect to the lab database first.', 'error'); return; }
+    try {
+      const { data, error } = await client.rpc('ticket_package_create', {
+        p_contract: val('lt_pkg_contract'),
+        p_date: val('lt_pkg_date') || todayIso(),
+        p_material_kind: val('lt_pkg_kind') || (picked[0].material_kind || ''),
+        p_ticket_ids: picked.map(function (t) { return t.id; }),
+        p_client_op_id: CT.newId()
+      });
+      if (error) throw error;
+      const sum = (data && data.summary) || (CT.packageSummary && CT.packageSummary(picked)) || {};
+      toast('Package of ' + (sum.ticket_count || picked.length) + ' · total ' + (sum.ticket_total || '') + ' less waste ' + (sum.waste || 0) + '.', 'success');
+      await paintLoadList();
+      showPackagePanel();
+    } catch (e) {
+      toast(rpcMessage(e), 'error');
+    }
+  }
+
+  async function reissueTicket() {
+    if (!currentTicket) return;
+    const needs = CT.reissueNeedsEngineerNotice && CT.reissueNeedsEngineerNotice(currentTicket);
+    const note = window.prompt(needs
+      ? 'Accepted or rejected tickets must not be reissued without telling the engineer. Note for the engineer:'
+      : 'Why reissue this ticket?');
+    if (note == null) return;
+    if (needs && !String(note).trim()) { toast('An engineer notice is required.', 'error'); return; }
+    const client = database();
+    if (!client) return;
+    try {
+      const { data, error } = await client.rpc('ticket_reissue', {
+        p_ticket_id: currentTicket.id,
+        p_note: String(note).trim(),
+        p_client_op_id: CT.newId()
+      });
+      if (error) throw error;
+      toast('Reissue recorded. The original stays on file for payment if this copy is rejected.', 'success');
+      if (data) openTicket(data);
     } catch (e) {
       toast(rpcMessage(e), 'error');
     }
