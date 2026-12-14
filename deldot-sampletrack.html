@@ -11,7 +11,7 @@
 <title>DelDOT LabTrak — Materials &amp; Research Lab</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="js/lt-icons.js?v=2026.12.47-eticket-sql"></script>
+<script src="js/lt-icons.js?v=2026.12.48-eticket-form"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -685,6 +685,13 @@ svg.lab-tile-img { width: 52px; height: 52px; border-radius: 0; }
 .lt-modal-card { background:var(--bg); border:1px solid var(--border); border-radius:16px 16px 8px 8px; padding:16px; width:100%; max-width:560px; max-height:92vh; overflow:auto; }
 .lt-qr-box { width:200px; height:200px; margin:12px auto; background:#fff; padding:8px; }
 .lt-receive .form-group input, .lt-receive .form-group select { min-height:44px; }
+.lt-digital-form { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; margin:0 0 12px; }
+.lt-digital-sec { margin:16px 0 0; }
+.lt-digital-sec:first-of-type { margin-top:0; }
+.lt-digital-sec-title { font-size:11px; font-weight:700; letter-spacing:0.7px; text-transform:uppercase; color:var(--accent2); margin:0 0 10px; }
+.lt-digital-form .form-grid { margin-bottom:4px; }
+.lt-digital-form .form-group input, .lt-digital-form .form-group select { min-height:44px; }
+.lt-fallback { margin:18px 0 8px; padding-top:14px; border-top:1px solid var(--border); }
 @media (min-width: 800px) {
   .lt-stack, .lt-actions { flex-direction:row; flex-wrap:wrap; }
   .lt-modal { align-items:center; }
@@ -14429,7 +14436,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.47-eticket-sql';
+const APP_BUILD = '2026.12.48-eticket-form';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -38741,9 +38748,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.47-eticket-sql"></script>
-<script src="js/modules/field-control.js?v=2026.12.47-eticket-sql"></script>
-<script src="js/modules/home-hub.js?v=2026.12.47-eticket-sql"></script>
+<script src="js/modules/proctor.js?v=2026.12.48-eticket-form"></script>
+<script src="js/modules/field-control.js?v=2026.12.48-eticket-form"></script>
+<script src="js/modules/home-hub.js?v=2026.12.48-eticket-form"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -44695,11 +44702,11 @@ function openR18() {
 
 
 <script src="js/r18-methods.js?v=20261209c"></script>
-<script src="js/r18-scope.js?v=2026.12.47-eticket-sql"></script>
-<script src="js/r18-checklists.js?v=2026.12.47-eticket-sql"></script>
+<script src="js/r18-scope.js?v=2026.12.48-eticket-form"></script>
+<script src="js/r18-checklists.js?v=2026.12.48-eticket-form"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.47-eticket-sql"></script>
-<script src="js/modules/r18-checklists-ui.js?v=2026.12.47-eticket-sql"></script>
+<script src="js/modules/r18-app.js?v=2026.12.48-eticket-form"></script>
+<script src="js/modules/r18-checklists-ui.js?v=2026.12.48-eticket-form"></script>
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -48479,9 +48486,9 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.47-eticket-sql">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.47-eticket-sql">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.47-eticket-sql">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.48-eticket-form">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.48-eticket-form">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.48-eticket-form">
 
 <script id="motion-js">
 (function () {
@@ -48645,10 +48652,10 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.47-eticket-sql"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.47-eticket-sql"></script>
-<script src="js/supplier-portal.js?v=2026.12.47-eticket-sql"></script>
-<script src="js/people-directory.js?v=2026.12.47-eticket-sql"></script>
+<script src="js/concrete-ticket.js?v=2026.12.48-eticket-form"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.48-eticket-form"></script>
+<script src="js/supplier-portal.js?v=2026.12.48-eticket-form"></script>
+<script src="js/people-directory.js?v=2026.12.48-eticket-form"></script>
 <script>
 (function () {
   function paintLabTrakLockup() {

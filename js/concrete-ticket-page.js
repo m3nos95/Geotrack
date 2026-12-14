@@ -708,7 +708,7 @@
       tare_wt: ticket.tare_wt,
       daily_running_total: ticket.daily_running_total,
       waste_qty: ticket.waste_qty,
-      is_calibration: !!(document.getElementById('lt_is_cal') && document.getElementById('lt_is_cal').checked) || !!ticket.is_calibration,
+      is_calibration: !!ticket.is_calibration || !!(document.getElementById('lt_is_cal') && document.getElementById('lt_is_cal').checked),
       paper_fallback: (meta && meta.source === 'field_photo') || !!ticket.paper_fallback,
       paper_fallback_reason: ticket.paper_fallback_reason,
       pay_items: ticket.pay_items,
@@ -716,6 +716,8 @@
       revolutions: ticket.revolutions,
       water_batched_gal: ticket.water_batched_gal,
       water_withheld_gal: ticket.water_withheld_gal,
+      air_pct: ticket.air_pct,
+      truck_marked: ticket.truck_marked !== false,
       batch_weights: ticket.batch_weights,
       source: (meta && meta.source) || 'manual',
       source_file_path: path,
@@ -812,19 +814,181 @@
       '</div></div>';
   }
 
-  async function renderSupplierTickets() {
+  function defaultDigitalTicket() {
+    const t = CT.emptyTicket();
+    t.ticket_date = todayIso();
+    t.material_kind = 'concrete';
+    t.truck_marked = true;
+    if (isSupplier() && typeof currentUser === 'object' && currentUser) {
+      t.supplier_name = currentUser.name || t.supplier_name;
+    }
+    if (typeof supplierPlantKey === 'function' && isSupplier()) {
+      t.plant = supplierPlantKey() || t.plant;
+    }
+    t.source = 'manual';
+    return t;
+  }
+
+  function fieldControl(field, ticket) {
+    const key = field.key;
+    const val = ticket[key];
+    const id = 'lt_df_' + key;
+    if (field.type === 'kind') {
+      const kind = ticket.material_kind || 'concrete';
+      return '<div class="form-group span2"><label for="' + id + '">' + esc(field.label) + '</label>' +
+        '<select id="' + id + '" data-lt-df="' + key + '">' +
+        ['concrete', 'asphalt', 'aggregate'].map(function (k) {
+          const label = k === 'concrete' ? 'Concrete' : k === 'asphalt' ? 'Asphalt' : 'Aggregate';
+          return '<option value="' + k + '"' + (kind === k ? ' selected' : '') + '>' + label + '</option>';
+        }).join('') + '</select></div>';
+    }
+    if (field.type === 'checkbox') {
+      const on = val !== false && val !== 'false' && val !== '';
+      return '<div class="form-group span2"><label><input type="checkbox" id="' + id + '" data-lt-df="' + key + '"' +
+        (key === 'is_calibration' ? (val ? ' checked' : '') : (on ? ' checked' : '')) + '> ' +
+        esc(field.label) + '</label></div>';
+    }
+    if (field.type === 'batch_weights') {
+      const bw = ticket.batch_weights || {};
+      const rows = [
+        ['cement_lb', 'Cement lb'],
+        ['scm_lb', 'SCM lb'],
+        ['water_lb', 'Water lb'],
+        ['fine_agg_lb', 'Fine agg lb'],
+        ['coarse_agg_lb', 'Coarse agg lb']
+      ];
+      return '<div class="form-group span2"><span class="lt-digital-sec-title" style="margin-bottom:8px;display:block;">' +
+        esc(field.label) + '</span><div class="form-grid">' +
+        rows.map(function (pair) {
+          return '<div class="form-group"><label>' + esc(pair[1]) + '</label>' +
+            '<input type="text" inputmode="decimal" data-lt-df-bw="' + pair[0] + '" value="' + esc(bw[pair[0]] || '') + '"></div>';
+        }).join('') + '</div></div>';
+    }
+    const type = field.type === 'date' ? 'date' : (field.type === 'time' ? 'time' : 'text');
+    const inputMode = /_wt$|_gvw$|quantity_cy|load_no|daily_running|slump|air_pct|revolutions|water_/.test(key)
+      ? ' inputmode="decimal"' : '';
+    return '<div class="form-group"><label for="' + id + '">' + esc(field.label) + '</label>' +
+      '<input type="' + type + '" id="' + id + '" data-lt-df="' + key + '"' + inputMode +
+      ' value="' + esc(val == null ? '' : val) + '"></div>';
+  }
+
+  function paintDigitalForm(ticket) {
+    const host = document.getElementById('ltDigitalForm');
+    if (!host || !CT.digitalFormSections) return;
+    const t = ticket || readDigitalForm() || defaultDigitalTicket();
+    const missing = CT.missingRequiredFields(t) || [];
+    const missHtml = missing.length
+      ? '<div class="lt-flag lt-flag-warn" id="ltDigitalMissing">Missing required data: ' + esc(missing.join(', ')) +
+        '. You can still issue. The spec treats loads missing required data as rejectable.</div>'
+      : '<div id="ltDigitalMissing" hidden></div>';
+    host.innerHTML = missHtml + CT.digitalFormSections(t).map(function (sec) {
+      return '<div class="lt-digital-sec" data-lt-sec="' + esc(sec.id) + '">' +
+        '<div class="lt-digital-sec-title">' + esc(sec.title) + '</div>' +
+        '<div class="form-grid">' +
+        sec.fields.map(function (f) { return fieldControl(f, t); }).join('') +
+        '</div></div>';
+    }).join('');
+    const kindEl = host.querySelector('[data-lt-df="material_kind"]');
+    if (kindEl) {
+      kindEl.onchange = function () {
+        const next = readDigitalForm();
+        next.material_kind = kindEl.value;
+        paintDigitalForm(CT.normalizeRead(next));
+      };
+    }
+    host.querySelectorAll('[data-lt-df]').forEach(function (el) {
+      if (el === kindEl) return;
+      el.addEventListener('change', refreshDigitalMissing);
+      el.addEventListener('input', refreshDigitalMissing);
+    });
+  }
+
+  function refreshDigitalMissing() {
+    const box = document.getElementById('ltDigitalMissing');
+    if (!box || !CT.missingRequiredFields) return;
+    const t = readDigitalForm();
+    const missing = CT.missingRequiredFields(t) || [];
+    if (!missing.length) {
+      box.hidden = true;
+      box.textContent = '';
+      return;
+    }
+    box.hidden = false;
+    box.className = 'lt-flag lt-flag-warn';
+    box.textContent = 'Missing required data: ' + missing.join(', ') +
+      '. You can still issue. The spec treats loads missing required data as rejectable.';
+  }
+
+  function readDigitalForm() {
+    const host = document.getElementById('ltDigitalForm');
+    const ticket = CT.emptyTicket();
+    if (!host) return ticket;
+    host.querySelectorAll('[data-lt-df]').forEach(function (el) {
+      const key = el.getAttribute('data-lt-df');
+      if (el.type === 'checkbox') ticket[key] = el.checked;
+      else ticket[key] = el.value.trim();
+    });
+    ticket.batch_weights = ticket.batch_weights || {};
+    host.querySelectorAll('[data-lt-df-bw]').forEach(function (el) {
+      ticket.batch_weights[el.getAttribute('data-lt-df-bw')] = el.value.trim();
+    });
+    if (!ticket.job_location && ticket.delivery_location_text) ticket.job_location = ticket.delivery_location_text;
+    if (!ticket.delivery_location_text && ticket.job_location) ticket.delivery_location_text = ticket.job_location;
+    if (!ticket.job_text && ticket.contract_name) ticket.job_text = ticket.contract_name;
+    return CT.normalizeRead(ticket);
+  }
+
+  async function issueFromDigitalForm() {
+    const ticket = readDigitalForm();
+    const concrete = CT.isConcreteKind(ticket);
+    const qtyOk = concrete ? ticket.quantity_cy : (ticket.net_wt || ticket.quantity_cy);
+    if (!ticket.ticket_no || !qtyOk) {
+      toast('Ticket number and quantity (cy or net tons) are required.', 'error');
+      return;
+    }
+    const btn = document.getElementById('ltIssueDigitalBtn');
+    if (btn) btn.disabled = true;
+    try {
+      const row = await issueTicket(ticket, { source: 'manual' });
+      if (row && row.status === 'blocked') {
+        const why = ((row.flags || []).map(function (f) { return f.message; }).filter(Boolean).join(' ')) || 'This ticket is blocked.';
+        toast(why, 'error');
+        await renderSupplierTickets(true);
+      } else {
+        toast('Ticket issued.', 'success');
+        await renderSupplierTickets(false);
+        if (row && row.qr_token) showQr(row);
+      }
+    } catch (e) {
+      toast(rpcMessage(e), 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function renderSupplierTickets(keepForm) {
     const root = document.getElementById('ltTicketsRoot');
     if (!root) return;
     ensureModals();
+    const keep = keepForm ? readDigitalForm() : defaultDigitalTicket();
     root.innerHTML =
       '<div class="mix-phone-head"><div><div class="mix-phone-title">Tickets</div>' +
-      '<div class="mix-phone-count">Upload a plant ticket photo, PDF, CSV, or JSON. Asphalt and aggregate use tons. Nothing is issued until you confirm.</div></div></div>' +
+      '<div class="mix-phone-count">Fill this digital ticket and issue it. Photo, PDF, CSV, or JSON upload is a fallback. Asphalt and aggregate use tons.</div></div></div>' +
       '<div id="ltQueueBanner" class="lt-flag lt-flag-warn" hidden></div>' +
+      '<div class="lt-digital-form" id="ltDigitalForm"></div>' +
       '<div class="btn-row lt-stack">' +
-        '<button type="button" class="btn btn-primary" id="ltUploadBtn">Upload photo / PDF / CSV / JSON</button>' +
-        '<button type="button" class="btn btn-ghost" id="ltExportBtn">Export JSON / CSV</button>' +
+        '<button type="button" class="btn btn-primary" id="ltIssueDigitalBtn">Issue e-ticket</button>' +
+      '</div>' +
+      '<div class="lt-fallback">' +
+        '<p class="mix-phone-count">Fallback only. A photo of a paper ticket is not an electronic ticket.</p>' +
+        '<div class="btn-row lt-stack">' +
+          '<button type="button" class="btn btn-ghost" id="ltUploadBtn">Upload photo / PDF / CSV / JSON</button>' +
+          '<button type="button" class="btn btn-ghost" id="ltExportBtn">Export JSON / CSV</button>' +
+        '</div>' +
       '</div>' +
       '<div id="ltTicketList"></div>';
+    paintDigitalForm(keep);
+    document.getElementById('ltIssueDigitalBtn').onclick = function () { issueFromDigitalForm(); };
     document.getElementById('ltUploadBtn').onclick = openUpload;
     document.getElementById('ltExportBtn').onclick = function () { exportVisibleTickets('supplier'); };
     paintQueueBanner();
@@ -1752,6 +1916,8 @@
     rulesForm: rulesForm,
     pendingTicketId: pendingTicketId,
     photographPaper: photographPaper,
+    issueFromDigitalForm: issueFromDigitalForm,
+    readDigitalForm: readDigitalForm,
     clearLocal: clearLocalTicketState,
     refreshOrDiscardStuck: refreshOrDiscardStuck
   };

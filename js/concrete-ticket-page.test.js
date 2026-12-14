@@ -231,4 +231,16 @@ assert.ok(!page.includes('x-labtrak-ai-key'));
 assert.ok(html.includes('id="ticketRulesSection"'));
 assert.ok(page.includes('function rulesForm') || page.includes('async function rulesForm'));
 
+assert.ok(page.includes('id="ltDigitalForm"'));
+assert.ok(page.includes('id="ltIssueDigitalBtn"'));
+assert.ok(page.includes('Issue e-ticket'));
+assert.ok(page.includes('Fill this digital ticket and issue it'));
+assert.ok(page.includes('Upload photo / PDF / CSV / JSON'));
+assert.ok(page.includes('lt-fallback'));
+assert.ok(page.includes('async function issueFromDigitalForm'));
+assert.ok(page.indexOf('ltDigitalForm') < page.indexOf('ltUploadBtn'), 'digital form is the primary supplier path');
+assert.ok(page.includes("source: 'manual'"));
+assert.ok(logic.includes('digitalFormSections'));
+assert.ok(logic.includes('DIGITAL_FORM_SECTIONS'));
+
 console.log('concrete-ticket-page.test.js: tabs, no direct ticket writes, inlined SQL, cache-bust');
