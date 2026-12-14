@@ -96,21 +96,29 @@ ALTER TABLE public.ticket_packages ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.ticket_packages FROM anon, PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON public.ticket_packages TO authenticated;
 
-DROP POLICY IF EXISTS ticket_packages_staff_select ON public.ticket_packages;
-CREATE POLICY ticket_packages_staff_select ON public.ticket_packages
-  FOR SELECT TO authenticated
-  USING (public.st_current_role() IN ('admin', 'section_admin', 'field', 'lab', 'concrete'));
+-- Policies call st_current_role(), which does not exist on a bare database.
+-- Skip them unless the ticket tables and helper are already installed.
+DO $$
+BEGIN
+  IF to_regclass('public.concrete_tickets') IS NULL THEN RETURN; END IF;
+  IF to_regprocedure('public.st_current_role()') IS NULL THEN RETURN; END IF;
 
-DROP POLICY IF EXISTS ticket_packages_staff_insert ON public.ticket_packages;
-CREATE POLICY ticket_packages_staff_insert ON public.ticket_packages
-  FOR INSERT TO authenticated
-  WITH CHECK (public.st_current_role() IN ('admin', 'section_admin', 'field', 'lab', 'concrete'));
+  DROP POLICY IF EXISTS ticket_packages_staff_select ON public.ticket_packages;
+  CREATE POLICY ticket_packages_staff_select ON public.ticket_packages
+    FOR SELECT TO authenticated
+    USING ((SELECT public.st_current_role()) IN ('admin', 'section_admin', 'field', 'lab', 'concrete'));
 
-DROP POLICY IF EXISTS ticket_packages_staff_update ON public.ticket_packages;
-CREATE POLICY ticket_packages_staff_update ON public.ticket_packages
-  FOR UPDATE TO authenticated
-  USING (public.st_current_role() IN ('admin', 'section_admin', 'field', 'lab', 'concrete'))
-  WITH CHECK (public.st_current_role() IN ('admin', 'section_admin', 'field', 'lab', 'concrete'));
+  DROP POLICY IF EXISTS ticket_packages_staff_insert ON public.ticket_packages;
+  CREATE POLICY ticket_packages_staff_insert ON public.ticket_packages
+    FOR INSERT TO authenticated
+    WITH CHECK ((SELECT public.st_current_role()) IN ('admin', 'section_admin', 'field', 'lab', 'concrete'));
+
+  DROP POLICY IF EXISTS ticket_packages_staff_update ON public.ticket_packages;
+  CREATE POLICY ticket_packages_staff_update ON public.ticket_packages
+    FOR UPDATE TO authenticated
+    USING ((SELECT public.st_current_role()) IN ('admin', 'section_admin', 'field', 'lab', 'concrete'))
+    WITH CHECK ((SELECT public.st_current_role()) IN ('admin', 'section_admin', 'field', 'lab', 'concrete'));
+END $$;
 
 CREATE OR REPLACE FUNCTION public.ticket_round_ton(p numeric)
 RETURNS numeric
@@ -488,6 +496,11 @@ BEGIN
 END;
 $fn$;
 
+DO $wrap$
+BEGIN
+  IF to_regclass('public.concrete_tickets') IS NULL THEN RETURN; END IF;
+  IF to_regprocedure('public.st_current_role()') IS NULL THEN RETURN; END IF;
+  EXECUTE $eticket_fn$
 CREATE OR REPLACE FUNCTION public.ticket_issue(p_payload jsonb, p_client_op_id text)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -815,6 +828,15 @@ BEGIN
   END;
 END;
 $$;
+$eticket_fn$;
+END
+$wrap$;
+
+DO $wrap$
+BEGIN
+  IF to_regclass('public.concrete_tickets') IS NULL THEN RETURN; END IF;
+  IF to_regprocedure('public.st_current_role()') IS NULL THEN RETURN; END IF;
+  EXECUTE $eticket_fn$
 CREATE OR REPLACE FUNCTION public.ticket_receive(
   p_ticket_id uuid,
   p_fields jsonb,
@@ -906,6 +928,15 @@ BEGIN
   RETURN public.ticket_to_json(p_ticket_id);
 END;
 $$;
+$eticket_fn$;
+END
+$wrap$;
+
+DO $wrap$
+BEGIN
+  IF to_regclass('public.concrete_tickets') IS NULL THEN RETURN; END IF;
+  IF to_regprocedure('public.st_current_role()') IS NULL THEN RETURN; END IF;
+  EXECUTE $eticket_fn$
 CREATE OR REPLACE FUNCTION public.ticket_decide(
   p_ticket_id uuid,
   p_decision text,
@@ -1076,6 +1107,15 @@ BEGIN
   RETURN public.ticket_to_json(p_ticket_id);
 END;
 $$;
+$eticket_fn$;
+END
+$wrap$;
+
+DO $wrap$
+BEGIN
+  IF to_regclass('public.concrete_tickets') IS NULL THEN RETURN; END IF;
+  IF to_regprocedure('public.st_current_role()') IS NULL THEN RETURN; END IF;
+  EXECUTE $eticket_fn$
 CREATE OR REPLACE FUNCTION public.ticket_package_create(
   p_contract text,
   p_date date,
@@ -1163,7 +1203,15 @@ BEGIN
   RETURN jsonb_build_object('id', v_id, 'summary', v_summary, 'ticket_ids', p_ticket_ids);
 END;
 $$;
+$eticket_fn$;
+END
+$wrap$;
 
+DO $wrap$
+BEGIN
+  IF to_regclass('public.concrete_tickets') IS NULL THEN RETURN; END IF;
+  IF to_regprocedure('public.st_current_role()') IS NULL THEN RETURN; END IF;
+  EXECUTE $eticket_fn$
 CREATE OR REPLACE FUNCTION public.ticket_reissue(
   p_ticket_id uuid,
   p_note text,
@@ -1251,6 +1299,9 @@ BEGIN
   RETURN public.ticket_to_json(v_new);
 END;
 $$;
+$eticket_fn$;
+END
+$wrap$;
 
 -- Recreate company-scoped supplier views with the new columns.
 -- Keep internal_note, read_raw, and rules_snapshot hidden.
@@ -1311,11 +1362,22 @@ BEGIN
   GRANT SELECT ON public.concrete_ticket_events_supplier TO authenticated;
 END $$;
 
-REVOKE ALL ON FUNCTION public.ticket_round_ton(numeric) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.ticket_apply_spec_fields(uuid, jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.ticket_package_create(text, date, text, uuid[], text) FROM anon;
-REVOKE ALL ON FUNCTION public.ticket_reissue(uuid, text, text) FROM anon;
-GRANT EXECUTE ON FUNCTION public.ticket_package_create(text, date, text, uuid[], text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.ticket_reissue(uuid, text, text) TO authenticated;
+DO $$
+BEGIN
+  IF to_regprocedure('public.ticket_round_ton(numeric)') IS NOT NULL THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.ticket_round_ton(numeric) FROM PUBLIC, anon';
+  END IF;
+  IF to_regprocedure('public.ticket_apply_spec_fields(uuid, jsonb)') IS NOT NULL THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.ticket_apply_spec_fields(uuid, jsonb) FROM PUBLIC, anon, authenticated';
+  END IF;
+  IF to_regprocedure('public.ticket_package_create(text, date, text, uuid[], text)') IS NOT NULL THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.ticket_package_create(text, date, text, uuid[], text) FROM anon';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.ticket_package_create(text, date, text, uuid[], text) TO authenticated';
+  END IF;
+  IF to_regprocedure('public.ticket_reissue(uuid, text, text)') IS NOT NULL THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.ticket_reissue(uuid, text, text) FROM anon';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.ticket_reissue(uuid, text, text) TO authenticated';
+  END IF;
+END $$;
 
 NOTIFY pgrst, 'reload schema';

@@ -391,6 +391,11 @@
     if (key === 'supplier_name') {
       return blankToEmpty(row.supplier_name || row.producer_name);
     }
+    if (key === 'plant') {
+      const v = blankToEmpty(row.plant);
+      if (v && row.owner_id && v === String(row.owner_id)) return '';
+      return v;
+    }
     return blankToEmpty(row[key]);
   }
 
@@ -1112,6 +1117,18 @@
     });
   }
 
+  function parseExpectedTicketList(text) {
+    return String(text || '').split(/\r?\n/).map(function (line) {
+      return String(line || '').trim();
+    }).filter(Boolean).map(function (line) {
+      return { ticket_no: line, truck_no: line };
+    });
+  }
+
+  function expectedTicketListKey(contract, day) {
+    return JSON.stringify([String(contract || '').trim(), String(day || '').trim()]);
+  }
+
   function missingTicketRows(expected, received) {
     const have = {};
     function mark(v) {
@@ -1195,6 +1212,8 @@
     canAddToPackage: canAddToPackage,
     packageSummary: packageSummary,
     paperLoads: paperLoads,
+    parseExpectedTicketList: parseExpectedTicketList,
+    expectedTicketListKey: expectedTicketListKey,
     missingTicketRows: missingTicketRows,
     canReissue: canReissue,
     reissueNeedsEngineerNotice: reissueNeedsEngineerNotice,

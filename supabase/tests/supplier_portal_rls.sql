@@ -40,7 +40,8 @@ INSERT INTO public.mix_designs (id, name, supplier, owner_id, status, submitted_
   ('mix_a1', 'A1 4500', 'ACME Concrete', 'sup_a1', 'approved', 'sup_a1'),
   ('mix_a2', 'A2 4000', 'ACME Concrete', 'sup_a2', 'pending', 'sup_a2'),
   ('mix_b1', 'B1 4500', 'BETA Ready Mix', 'sup_b1', 'approved', 'sup_b1'),
-  ('mix_staff', 'Staff entered', 'Unknown', '', 'approved', 'staff_c');
+  ('mix_staff', 'Staff entered', 'Unknown', '', 'approved', 'staff_c'),
+  ('mix_b_named_acme', 'B named ACME', 'ACME Concrete', 'sup_b1', 'approved', 'sup_b1');
 
 INSERT INTO public.concrete_sets (id, test_no, required_fc, remarks, sampled_by, owner_id, materials) VALUES
   ('set_a_rel', 'C-1', 4500, 'internal remark', 'Tech One', '', '{"_labtrak":{"mixDesignId":"mix_a1","approval":{"status":"approved","approved_at":"2026-12-01T10:00:00Z"}}}'),
@@ -71,7 +72,7 @@ SET LOCAL ROLE authenticated;
 -- Supplier A1 (company ACME)
 SELECT pg_temp.as_user('a1000000-0000-0000-0000-000000000001');
 SELECT pg_temp.check((SELECT count(*) FROM public.mix_designs) = 2, 'A sees both ACME plant mixes');
-SELECT pg_temp.check(NOT EXISTS (SELECT 1 FROM public.mix_designs WHERE id IN ('mix_b1', 'mix_staff')), 'A cannot see BETA or unowned mixes');
+SELECT pg_temp.check(NOT EXISTS (SELECT 1 FROM public.mix_designs WHERE id IN ('mix_b1', 'mix_staff', 'mix_b_named_acme')), 'A cannot see BETA, unowned, or B mixes that only match on supplier name');
 SELECT pg_temp.check((SELECT count(*) FROM public.supplier_profiles) = 2, 'A sees only ACME plant profiles');
 SELECT pg_temp.check((SELECT count(*) FROM public.concrete_sets_supplier) = 2, 'A sees ACME sets only');
 SELECT pg_temp.check((SELECT bool_and(company_id = 'acme') FROM public.concrete_sets_supplier), 'every set row is ACME');
@@ -99,7 +100,7 @@ SELECT pg_temp.check((SELECT phone FROM public.supplier_profiles WHERE plant_key
 
 -- Supplier B1 (company BETA)
 SELECT pg_temp.as_user('b1000000-0000-0000-0000-000000000003');
-SELECT pg_temp.check((SELECT count(*) FROM public.mix_designs) = 1, 'B sees only its own mix');
+SELECT pg_temp.check((SELECT count(*) FROM public.mix_designs) = 2, 'B sees only its own mixes');
 SELECT pg_temp.check((SELECT count(*) FROM public.supplier_profiles) = 1, 'B sees only its own profile');
 SELECT pg_temp.check((SELECT string_agg(id, ',') FROM public.concrete_sets_supplier) = 'set_b_rel', 'B sees only its set');
 SELECT pg_temp.check((SELECT string_agg(id, ',') FROM public.concrete_cylinders_supplier) = 'cyl_b1', 'B sees only its cylinder');

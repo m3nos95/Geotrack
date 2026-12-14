@@ -184,6 +184,11 @@ assert.strictEqual(CT.missingTicketRows(
   [{ truck_no: '17' }, { truck_no: '4' }],
   [{ truck_no: '17', ticket_no: 'T-1' }]
 ).length, 1);
+const parsedExpected = CT.parseExpectedTicketList('T-1\n4\n\n17');
+assert.strictEqual(parsedExpected.length, 3);
+assert.strictEqual(CT.missingTicketRows(parsedExpected, [{ ticket_no: 'T-1', truck_no: '17' }]).length, 1);
+assert.strictEqual(CT.missingTicketRows(parsedExpected, [{ ticket_no: 'T-1', truck_no: '17' }])[0].ticket_no, '4');
+assert.strictEqual(CT.expectedTicketListKey('T201904', '2026-12-14'), JSON.stringify(['T201904', '2026-12-14']));
 
 assert.ok(CT.reissueNeedsEngineerNotice({ status: 'accepted' }));
 assert.ok(CT.reissueNeedsEngineerNotice({ status: 'rejected' }));
@@ -205,5 +210,18 @@ assert.ok(evalSql.includes("IF v_kind <> 'concrete' THEN"));
 assert.ok(/AS \$fn\$/.test(evalSql));
 assert.ok(/AS \$fn\$/.test(evalFix));
 assert.ok(evalFix.includes('CREATE OR REPLACE FUNCTION public.ticket_evaluate'));
+assert.ok(evalSql.includes("to_regprocedure('public.st_current_role()')"));
+assert.ok(evalSql.includes('IF to_regclass(\'public.concrete_tickets\') IS NULL THEN RETURN; END IF;'));
+const reviewSql = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261223_eticket_review_fixes.sql'), 'utf8');
+assert.ok(reviewSql.includes('AS RESTRICTIVE'));
+assert.ok(reviewSql.includes('supplier role excluded'));
+assert.ok(reviewSql.includes('core role excluded'));
+assert.ok(reviewSql.includes('(SELECT public.st_current_role())'));
+assert.ok(reviewSql.includes("COALESCE(btrim(company_id), '') = ''"));
+assert.ok(reviewSql.includes('ticket_evaluate'));
+assert.ok(reviewSql.includes('v_verified := (v_role = \'supplier\')'));
+assert.ok(reviewSql.includes("'[]'::jsonb, NULL"));
+const recSql = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261218_admin_recovery_email.sql'), 'utf8');
+assert.ok(recSql.includes('DROP FUNCTION IF EXISTS public.st_admin_people();'));
 
 console.log('eticket-upgrade.test.js: mapping, missing-required, asphalt rules, import/export, packages');

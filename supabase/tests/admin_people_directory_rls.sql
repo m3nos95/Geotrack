@@ -26,6 +26,14 @@ BEGIN
   RETURN false;
 EXCEPTION WHEN insufficient_privilege THEN RETURN true;
 END $$;
+CREATE OR REPLACE FUNCTION pg_temp.auth_email(p_id uuid) RETURNS text
+LANGUAGE sql SECURITY DEFINER SET search_path = auth, public AS $$
+  SELECT email FROM auth.users WHERE id = p_id
+$$;
+CREATE OR REPLACE FUNCTION pg_temp.auth_email_confirmed(p_id uuid) RETURNS boolean
+LANGUAGE sql SECURITY DEFINER SET search_path = auth, public AS $$
+  SELECT email_confirmed_at IS NOT NULL FROM auth.users WHERE id = p_id
+$$;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA pg_temp TO authenticated;
 
 -- Optional R-18 roster stub so the CCRL join is exercised on any database.
@@ -68,24 +76,27 @@ SELECT pg_temp.check((SELECT r18_title FROM public.st_admin_people() WHERE app_u
 SELECT pg_temp.check((SELECT active FROM public.st_admin_people() WHERE app_user_id = 'lab_1') = false, 'inactive people are listed');
 SELECT pg_temp.check((SELECT recovery_email FROM public.st_admin_people() WHERE app_user_id = 'lab_1') IS NULL, 'recovery starts empty');
 SELECT pg_temp.check((SELECT recovery_email FROM public.st_admin_set_recovery_email('d6000000-0000-0000-0000-000000000006', 'lee.recovery@example.test')) = 'lee.recovery@example.test', 'admin can set recovery');
-SELECT pg_temp.check((SELECT email FROM auth.users WHERE id = 'd6000000-0000-0000-0000-000000000006') = 'lee.recovery@example.test', 'login email becomes recovery');
-SELECT pg_temp.check((SELECT email_confirmed_at IS NOT NULL FROM auth.users WHERE id = 'd6000000-0000-0000-0000-000000000006'), 'recovery email is confirmed so a reset can arrive');
+SELECT pg_temp.check(pg_temp.auth_email('d6000000-0000-0000-0000-000000000006') = 'lee.recovery@example.test', 'login email becomes recovery');
+SELECT pg_temp.check(pg_temp.auth_email_confirmed('d6000000-0000-0000-0000-000000000006'), 'recovery email is confirmed so a reset can arrive');
 SELECT pg_temp.check((SELECT recovery_email FROM public.st_admin_people() WHERE app_user_id = 'lab_1') = 'lee.recovery@example.test', 'directory shows recovery');
 SELECT pg_temp.check((SELECT recovery_email FROM public.st_user_profiles WHERE app_user_id = 'lab_1') = 'lee.recovery@example.test', 'profile stores recovery');
 
 -- Unused leftover invite at the recovery inbox: free it so this person receives the reset there.
+RESET ROLE;
 INSERT INTO auth.users (id, aud, role, email, created_at, last_sign_in_at) VALUES
   ('d7000000-0000-0000-0000-000000000007', 'authenticated', 'authenticated', 'unused.invite@example.test', now(), NULL)
 ON CONFLICT (id) DO NOTHING;
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('d1000000-0000-0000-0000-000000000001');
 SELECT pg_temp.check((SELECT recovery_email FROM public.st_admin_set_recovery_email('d6000000-0000-0000-0000-000000000006', 'unused.invite@example.test')) = 'unused.invite@example.test', 'admin can set recovery to an unused leftover invite inbox');
-SELECT pg_temp.check((SELECT email FROM auth.users WHERE id = 'd6000000-0000-0000-0000-000000000006') = 'unused.invite@example.test', 'unused leftover invite is released so GoTrue emails this person');
-SELECT pg_temp.check((SELECT email FROM auth.users WHERE id = 'd7000000-0000-0000-0000-000000000007') LIKE 'released-%@invalid.labtrak.invalid', 'leftover invite no longer holds the inbox');
+SELECT pg_temp.check(pg_temp.auth_email('d6000000-0000-0000-0000-000000000006') = 'unused.invite@example.test', 'unused leftover invite is released so GoTrue emails this person');
+SELECT pg_temp.check(pg_temp.auth_email('d7000000-0000-0000-0000-000000000007') LIKE 'released-%@invalid.labtrak.invalid', 'leftover invite no longer holds the inbox');
 SELECT pg_temp.check((SELECT recovery_email FROM public.st_user_profiles WHERE app_user_id = 'lab_1') = 'unused.invite@example.test', 'profile stores recovery even when the inbox had to be freed');
 
 -- A signed-in account already using that inbox: still save recovery, do not steal login.
 SELECT pg_temp.check((SELECT recovery_email FROM public.st_admin_set_recovery_email('d6000000-0000-0000-0000-000000000006', 'admin.fake@example.test')) = 'admin.fake@example.test', 'save recovery even if another signed-in user owns that inbox');
-SELECT pg_temp.check((SELECT email FROM auth.users WHERE id = 'd1000000-0000-0000-0000-000000000001') = 'admin.fake@example.test', 'do not steal a signed-in login');
-SELECT pg_temp.check((SELECT email FROM auth.users WHERE id = 'd6000000-0000-0000-0000-000000000006') = 'unused.invite@example.test', 'this person keeps their own login when recovery is someone else signed-in');
+SELECT pg_temp.check(pg_temp.auth_email('d1000000-0000-0000-0000-000000000001') = 'admin.fake@example.test', 'do not steal a signed-in login');
+SELECT pg_temp.check(pg_temp.auth_email('d6000000-0000-0000-0000-000000000006') = 'unused.invite@example.test', 'this person keeps their own login when recovery is someone else signed-in');
 SELECT pg_temp.check((SELECT recovery_email FROM public.st_user_profiles WHERE app_user_id = 'lab_1') = 'admin.fake@example.test', 'profile still stores the recovery inbox');
 
 -- Everyone else is refused

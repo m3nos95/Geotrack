@@ -62,15 +62,16 @@ assert.strictEqual(typed.source, 'manual');
 assert.ok(typed.ticket_no && typed.quantity_cy, 'typed form can issue without an upload');
 
 const mem = CT.collectFormMemory([
-  { status: 'issued', contract: 'T201904', plant: 'sup_a1', hauler_name: 'Shore Haul', truck_no: '17', mix_name_raw: 'Old Mix', weighmaster_name: 'Lee' },
-  { status: 'issued', contract: 'T201904', plant: 'sup_a1', hauler_name: 'Other Haul', truck_no: '17' },
+  { status: 'issued', contract: 'T201904', plant: 'sup_a1', owner_id: 'sup_a1', hauler_name: 'Shore Haul', truck_no: '17', mix_name_raw: 'Old Mix', weighmaster_name: 'Lee' },
+  { status: 'issued', contract: 'T201904', plant: 'ACME Dover', owner_id: 'sup_a1', hauler_name: 'Other Haul', truck_no: '17' },
   { status: 'void', contract: 'VOID-1', plant: 'gone', hauler_name: 'Nope' },
   { status: 'draft', contract: 'DRAFT-1' },
   { status: 'rejected', contract: 'REJ-1' },
   { status: 'blocked', contractor_name: 'Allan Myers', job_location: 'Sta 12+00' }
 ]);
 assert.deepStrictEqual(mem.contract, ['T201904']);
-assert.deepStrictEqual(mem.plant, ['sup_a1']);
+assert.deepStrictEqual(mem.plant, ['ACME Dover']);
+assert.ok(mem.plant.indexOf('sup_a1') < 0, 'plant key is not suggested as the plant name');
 assert.deepStrictEqual(mem.hauler_name, ['Shore Haul', 'Other Haul']);
 assert.deepStrictEqual(mem.truck_no, ['17']);
 assert.ok(mem.contractor_name.indexOf('Allan Myers') >= 0);
