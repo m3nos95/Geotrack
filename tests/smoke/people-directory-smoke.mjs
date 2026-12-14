@@ -46,7 +46,7 @@ async function setupAdmin(people, role) {
     auth: {
       getSession: async () => ({ data: { session: null } }), getUser: async () => ({ data: { user: null } }),
       onAuthStateChange() { return { data: { subscription: { unsubscribe() {} } } }; },
-      resetPasswordForEmail: async () => ({ data: {}, error: null })
+      resetPasswordForEmail: async (email) => { window._pdResetSentTo = email; return { data: {}, error: null }; }
     } };
   _stUsersCache = [{ id: 'u_admin', name: 'Alex Admin (fake)', role: 'admin', initials: 'AA', color: '#e09848' }, { id: 'u_lab', name: 'Lee Lab (fake)', role: 'lab', initials: 'LL', color: '#34d399' }, { id: 'u_pm', name: 'Pat Manager (fake)', role: 'pm', initials: 'PM', color: '#4a90e2' }];
   currentUser = { id: 'u_admin', name: 'Alex Admin (fake)', role };
@@ -89,6 +89,14 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
       await new Promise(r => setTimeout(r, 400));
       const saved = await evaluate('document.getElementById("pdOverlay") ? document.getElementById("pdOverlay").innerText : ""');
       assert.ok(/Recovery set/.test(saved) && saved.includes('lee.home@example.test'), 'admin save shows the recovery email');
+      await evaluate('document.getElementById("pdOverlay").remove()');
+      await evaluate('document.querySelector("[data-pd-open=\\"f0000000-0000-0000-0000-000000000003\\"]").click()');
+      await evaluate('(() => { window._pdResetSentTo = ""; const i = document.getElementById("pdRecoveryEmail"); i.value = "aaron.recovery@example.test"; document.querySelector("[data-pd-send-reset]").click(); })()');
+      await new Promise(r => setTimeout(r, 400));
+      const sent = await evaluate('window._pdResetSentTo || ""');
+      assert.strictEqual(sent, 'aaron.recovery@example.test', 'send reset emails typed recovery, not leftover login');
+      const afterSend = await evaluate('document.getElementById("pdOverlay") ? document.getElementById("pdOverlay").innerText : ""');
+      assert.ok(/aaron.recovery@example.test/.test(afterSend) && /Recovery set/.test(afterSend) && !/dispatch@acme-fake/.test(afterSend.split('Reset link')[1] || afterSend), 'toast/status names the recovery inbox');
       if (shotDir) {
         fs.mkdirSync(shotDir, { recursive: true });
         const shotSheet = await send('Page.captureScreenshot', { format: 'png' });
