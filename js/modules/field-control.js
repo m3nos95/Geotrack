@@ -2405,7 +2405,7 @@ async function loadDensityRecords() {
     return;
   }
   try {
-    window.allFieldTests = await loadAllFieldTestsFromCloud(true);
+    window.allFieldTests = await loadAllFieldTestsFromCloud();
     renderDensityRecords();
     _fcOpenTestsCache.closed = (window.allFieldTests || []).filter(r => r.status === 'closed' && r.field_workflow !== 'core_drill');
     if (typeof fcRenderOpenTests === 'function') fcRenderOpenTests();
@@ -2417,12 +2417,17 @@ async function loadDensityRecords() {
   }
 }
 
+let _fcOpenSessionsAt = 0;
 async function loadOpenFieldSessions() {
   const list = document.getElementById('fc_open_sessions_list');
   const card = document.getElementById('fc_open_sessions_card');
   if (!list) return;
   if (!db) {
     list.textContent = 'Connect to Supabase to see open sessions.';
+    return;
+  }
+  if (_fcOpenSessionsAt && Date.now() - _fcOpenSessionsAt < 4000 && _fcOpenTestsCache) {
+    fcRenderOpenTests();
     return;
   }
   list.textContent = 'Loading…';
@@ -2454,6 +2459,7 @@ async function loadOpenFieldSessions() {
     // Core sessions are listed in the Core Drill module, not in Field Control's open tests.
     const fieldOpen = (openTests || []).filter(r => r.field_workflow !== 'core_drill');
     _fcOpenTestsCache = { tests: fieldOpen, lab: labOnly, closed };
+    _fcOpenSessionsAt = Date.now();
     fcRenderOpenTests();
   } catch (e) {
     list.textContent = 'Could not load open sessions.';
