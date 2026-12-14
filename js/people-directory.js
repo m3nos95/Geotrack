@@ -70,6 +70,55 @@
         .some(function (x) { return x && String(x).toLowerCase().indexOf(needle) >= 0; });
     });
   }
+
+  // Cap what we keep and paint. A cartesian join or leftover invites can return
+  // thousands of rows; innerHTML of all of them is the Chrome "Aw, Snap" OOM.
+  var MAX_KEEP = 400;
+  var PAGE_SIZE = 40;
+  function slimPerson(p) {
+    if (!p || typeof p !== 'object') return p;
+    return {
+      auth_user_id: p.auth_user_id, app_user_id: p.app_user_id, display_name: p.display_name,
+      role: p.role, active: p.active, can_approve_reports: p.can_approve_reports, email: p.email,
+      created_at: p.created_at, last_sign_in_at: p.last_sign_in_at, recovery_email: p.recovery_email,
+      email_confirmed: p.email_confirmed, supplier_plant_key: p.supplier_plant_key,
+      supplier_company_id: p.supplier_company_id, supplier_company_name: p.supplier_company_name,
+      supplier_contact_name: p.supplier_contact_name, supplier_contact_email: p.supplier_contact_email,
+      supplier_phone: p.supplier_phone, supplier_address: p.supplier_address,
+      pm_project_count: p.pm_project_count, r18_title: p.r18_title, r18_section: p.r18_section
+    };
+  }
+  function takePeople(raw) {
+    var list = Array.isArray(raw) ? raw : [];
+    var scan = list.length > MAX_KEEP * 4 ? MAX_KEEP * 4 : list.length;
+    var seen = {};
+    var out = [];
+    for (var i = 0; i < scan && out.length < MAX_KEEP; i++) {
+      var p = list[i];
+      if (!p) continue;
+      var id = p.auth_user_id != null ? String(p.auth_user_id) : '';
+      if (id) {
+        if (seen[id]) continue;
+        seen[id] = 1;
+      }
+      out.push(slimPerson(p));
+    }
+    return { people: out, truncated: list.length > out.length, rawCount: list.length };
+  }
+  function listHtml(shown, now, limit, pageSize) {
+    var page = pageSize || PAGE_SIZE;
+    var cap = Math.max(0, limit == null ? page : limit);
+    var vis = (shown || []).slice(0, cap);
+    if (!vis.length) return '<li class="pd-empty">No one matches.</li>';
+    var html = '';
+    for (var i = 0; i < vis.length; i++) html += rowHtml(vis[i], now);
+    var left = shown.length - vis.length;
+    if (left > 0) {
+      var n = left < page ? left : page;
+      html += '<li class="pd-more"><button type="button" class="pd-btn" data-pd-more="1">Show ' + n + ' more</button></li>';
+    }
+    return html;
+  }
   function rolesIn(list) {
     var seen = {};
     (list || []).forEach(function (p) { if (p.role) seen[p.role] = (seen[p.role] || 0) + 1; });
@@ -152,7 +201,7 @@
     '.pd-on{color:var(--green2,#3fb950);border-color:currentColor}.pd-off{color:var(--muted)}' +
     '.pd-email{display:inline-flex;align-items:center;gap:4px;max-width:100%}.pd-copy{display:inline-flex;align-items:center;gap:6px;background:none;border:none;color:var(--text);font:13px var(--sans);padding:4px 0;cursor:pointer;min-height:32px;text-align:left;overflow-wrap:anywhere}' +
     '.pd-copy span{text-decoration:underline dotted}.pd-mail{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;border:1px solid var(--border);color:var(--accent2,#e09848)}' +
-    '.pd-go{color:var(--muted)}.pd-empty{color:var(--muted);font-size:13px;padding:8px 0}.pd-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:transparent;color:var(--text);border-radius:8px;padding:8px 12px;font:600 13px var(--sans);cursor:pointer;min-height:38px}' +
+    '.pd-go{color:var(--muted)}.pd-empty{color:var(--muted);font-size:13px;padding:8px 0}.pd-more{padding:4px 0 10px;list-style:none}.pd-more .pd-btn{width:100%;justify-content:center}.pd-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:transparent;color:var(--text);border-radius:8px;padding:8px 12px;font:600 13px var(--sans);cursor:pointer;min-height:38px}' +
     '.pd-rec{display:grid;grid-template-columns:1fr auto;gap:8px;margin:8px 0;align-items:center}.pd-rec .pd-search{min-width:0}' +
     '.pd-overlay{position:fixed;inset:0;z-index:100000;background:rgba(0,10,25,.72);display:flex;align-items:flex-end;justify-content:center}.pd-sheet{width:100%;max-width:560px;max-height:88vh;overflow:auto;background:var(--surface,#0b2038);border:1px solid var(--border);border-radius:16px 16px 0 0;padding:16px;color:var(--text)}' +
     '@media (min-width:700px){.pd-overlay{align-items:center}.pd-sheet{border-radius:16px}}' +
@@ -175,14 +224,23 @@
     opts = opts || {};
     var doc = rootEl.ownerDocument;
     ensureCss(doc);
-    var state = { people: [], q: '', role: 'all', now: opts.now || null };
+    var state = { people: [], q: '', role: 'all', now: opts.now || null, shownLimit: PAGE_SIZE, truncated: false, rawCount: 0 };
+    var loadGen = 0;
     function paintList() {
       var shown = filter(state.people, state.q, state.role);
       var list = rootEl.querySelector('#pdList'), count = rootEl.querySelector('#pdCount');
-      if (count) count.textContent = shown.length + ' of ' + state.people.length + ' people';
-      if (list) list.innerHTML = shown.length ? shown.map(function (p) { return rowHtml(p, state.now); }).join('') : '<li class="pd-empty">No one matches.</li>';
+      var extra = state.truncated ? ' (first ' + state.people.length + ' of ' + state.rawCount + ')' : '';
+      if (count) {
+        count.textContent = shown.length === state.people.length
+          ? shown.length + ' people' + extra
+          : shown.length + ' of ' + state.people.length + ' people' + extra;
+      }
+      if (list) list.innerHTML = listHtml(shown, state.now, state.shownLimit, PAGE_SIZE);
     }
-    function closeSheet() { var o = doc.getElementById('pdOverlay'); if (o) o.remove(); }
+    function closeSheet() {
+      var o;
+      while (doc && (o = doc.getElementById('pdOverlay'))) o.remove();
+    }
     function openSheet(id) {
       var p = state.people.find(function (x) { return x.auth_user_id === id; });
       if (!p) return;
@@ -265,22 +323,45 @@
       var send = t.closest && t.closest('[data-pd-send-reset]');
       if (send) { ev.stopPropagation(); sendReset(send.getAttribute('data-pd-send-reset')); return; }
       if (t.closest && t.closest('[data-pd-close]')) { closeSheet(); return; }
+      var more = t.closest && t.closest('[data-pd-more]');
+      if (more) {
+        ev.stopPropagation();
+        state.shownLimit += PAGE_SIZE;
+        paintList();
+        return;
+      }
       var r = t.closest && t.closest('[data-pd-open]');
       if (r) openSheet(r.getAttribute('data-pd-open'));
     }
     async function load() {
+      var gen = ++loadGen;
+      closeSheet();
       rootEl.innerHTML = '<p class="pd-empty">Loading people…</p>';
       var res;
       try { res = await opts.db.rpc('st_admin_people'); } catch (e) { res = { error: e }; }
+      if (gen !== loadGen) return null;
       if (!res || res.error) {
         rootEl.innerHTML = '<p class="pd-empty">' + esc(rpcMsg(res && res.error)) + '</p>';
         return null;
       }
-      state.people = res.data || [];
+      var taken = takePeople(res.data);
+      res.data = null;
+      state.people = taken.people;
+      state.truncated = taken.truncated;
+      state.rawCount = taken.rawCount;
+      state.shownLimit = PAGE_SIZE;
       rootEl.innerHTML = shell(state);
       paintList();
-      rootEl.querySelector('#pdSearch').addEventListener('input', function (e) { state.q = e.target.value; paintList(); });
-      rootEl.querySelector('#pdRole').addEventListener('change', function (e) { state.role = e.target.value; paintList(); });
+      var search = rootEl.querySelector('#pdSearch');
+      if (search) {
+        search.addEventListener('input', function (e) {
+          state.q = e.target.value;
+          state.shownLimit = PAGE_SIZE;
+          paintList();
+        });
+      }
+      var roleSel = rootEl.querySelector('#pdRole');
+      if (roleSel) roleSel.addEventListener('change', function (e) { state.role = e.target.value; state.shownLimit = PAGE_SIZE; paintList(); });
       rootEl.onclick = handle;
       rootEl.onkeydown = function (ev) { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('[data-pd-open]')) { ev.preventDefault(); handle(ev); } };
       return state.people;
@@ -291,7 +372,8 @@
   var api = {
     ROLES: ROLES, esc: esc, roleLabel: roleLabel, signIn: signIn, filter: filter, rolesIn: rolesIn,
     rowHtml: rowHtml, sheetHtml: sheetHtml, recoveryForm: recoveryForm, hasRecovery: hasRecovery,
-    cleanEmail: cleanEmail, resetTargetEmail: resetTargetEmail, rpcMsg: rpcMsg, mount: mount, CSS: CSS
+    cleanEmail: cleanEmail, resetTargetEmail: resetTargetEmail, rpcMsg: rpcMsg, mount: mount, CSS: CSS,
+    MAX_KEEP: MAX_KEEP, PAGE_SIZE: PAGE_SIZE, slimPerson: slimPerson, takePeople: takePeople, listHtml: listHtml
   };
   root.LabTrakPeopleDirectory = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

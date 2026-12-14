@@ -54,6 +54,21 @@ assert.ok(recSheet.includes('Not set. If they are locked out'), 'missing recover
 assert.ok(P.sheetHtml(people[0], NOW).includes('value="alex.home@example.test"') && P.sheetHtml(people[0], NOW).includes('Reset emails this recovery address'));
 assert.ok(!/font-size:\s*(?:[0-9]|1[01])px/.test(P.CSS) && !/font:[^;]*\b(?:[0-9]|1[01])px/.test(P.CSS), 'no text under 12px');
 
+const dupes = [];
+for (let i = 0; i < 5000; i++) {
+  dupes.push({ auth_user_id: 'dup', display_name: 'Clone ' + i, role: 'lab', email: 'c' + i + '@example.test', logo_data: 'data:image/png;base64,' + 'A'.repeat(200) });
+  dupes.push({ auth_user_id: 'u' + i, display_name: 'Person ' + i, role: 'field', email: 'p' + i + '@example.test' });
+}
+const taken = P.takePeople(dupes);
+assert.ok(taken.people.length <= P.MAX_KEEP, 'keep cap');
+assert.strictEqual(taken.people.filter(p => p.auth_user_id === 'dup').length, 1, 'dedupes cartesian copies');
+assert.ok(taken.truncated && taken.rawCount === 10000);
+assert.ok(taken.people.every(p => !p.logo_data), 'drops image payloads so Chrome does not hold them');
+const page = P.listHtml(taken.people, NOW, P.PAGE_SIZE, P.PAGE_SIZE);
+assert.strictEqual((page.match(/class="pd-row"/g) || []).length, P.PAGE_SIZE, 'first paint is one page, not the whole list');
+assert.ok(page.includes('data-pd-more'), 'Show more instead of painting everyone');
+assert.ok(!P.listHtml(people, NOW, P.PAGE_SIZE).includes('data-pd-more'), 'small lists have no pager');
+
 // Wiring
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261219_recovery_reset_target.sql'), 'utf8');
 assert.ok(/st_admin_set_recovery_email/.test(sql) && /st_set_my_recovery_email/.test(sql) && /ADD COLUMN IF NOT EXISTS recovery_email/.test(sql));
@@ -72,6 +87,11 @@ assert.strictEqual(pre.trim(), sql.trim(), 'inlined Copy SQL equals the migratio
 assert.ok(html.includes('js/people-directory.js?v=') && html.includes("id=\"peopleDirectorySection\""));
 assert.ok(/if \(peopleDir && isAdmin\)/.test(html) && html.includes("'peopleDirectorySection','userMgmtSection'"), 'shown for admin only, hidden first');
 assert.ok(/currentUser\?\.role !== 'admin' \|\| !window\.LabTrakPeopleDirectory/.test(html), 'renderer re-checks admin');
+assert.ok(/id === 'people'/.test(html) && /renderPeopleDirectory\(\)/.test(html), 'directory loads when People opens, not on every Settings paint');
+assert.ok(!/peopleDir && isAdmin\) \{ peopleDir.style.display = 'block'; renderPeopleDirectory/.test(html), 'opening Settings does not fetch every profile');
+const openFn = html.slice(html.indexOf('function openSettingsGroup'), html.indexOf('function closeSettingsGroup'));
+assert.ok(!/setSetupSectionOpen\(section, true\)/.test(openFn), 'opening People does not force invite SQL sections open');
+assert.ok(/data-pd-ready/.test(html) && /_pdBusy/.test(html), 'reuse one mount; do not stack loads');
 assert.ok(/st_admin_set_recovery_email/.test(html) && /saveMyRecoveryEmail/.test(html) && /id="acctRecoveryOn"/.test(html), 'admin sheet and My account both set recovery; no second admin UI');
 assert.ok(/resetPasswordForEmail/.test(html) && /labtrakAuthRedirectTo/.test(html), 'reset uses a real redirectTo so ConfirmationURL is populated');
 assert.ok(/id="pdResetEmailTemplate"/.test(html) && html.includes('{{ .ConfirmationURL }}') && html.includes('{{ .TokenHash }}') && html.includes('type=recovery'), 'Copy reset email template includes ConfirmationURL and RedirectTo+TokenHash');
