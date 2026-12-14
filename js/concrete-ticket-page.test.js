@@ -38,8 +38,11 @@ assert.ok(page.includes("rpc('ticket_void'"));
 
 const preStart = html.indexOf('id="siTicketSql"');
 const gt = html.indexOf('>', preStart);
-const preEnd = html.indexOf('</pre>', gt);
-assert.ok(preStart > 0 && preEnd > gt, 'siTicketSql pre not found');
+const closeTpl = html.indexOf('</template>', gt);
+const closePre = html.indexOf('</pre>', gt);
+const preEnd = (closeTpl > gt && (closePre < 0 || closeTpl < closePre)) ? closeTpl : closePre;
+assert.ok(preStart > 0 && preEnd > gt, 'siTicketSql blob not found');
+assert.ok(/<template id="siTicketSql">/.test(html), 'ticket SQL is an inert template, not a live pre');
 const inlined = html.slice(gt + 1, preEnd);
 assert.ok(inlined.includes('CREATE TABLE IF NOT EXISTS public.concrete_tickets'));
 assert.ok(inlined.includes('concrete_ticket_events'));

@@ -139,10 +139,15 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
     }
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
     await evaluate(call(many, 'admin'));
-    const paged = JSON.parse(await evaluate('JSON.stringify({ rows: document.querySelectorAll("#pdList .pd-row").length, more: !!document.querySelector("[data-pd-more]"), page: (window.LabTrakPeopleDirectory && LabTrakPeopleDirectory.PAGE_SIZE) || 0, inviteOpen: !!(document.getElementById("supplierInviteSection") && document.getElementById("supplierInviteSection").classList.contains("is-open") && document.getElementById("supplierInviteSection").style.display !== "none") })'));
+    await evaluate('localStorage.setItem("labtrak_setup_collapse", JSON.stringify({ supplierInviteSection:true, userMgmtSection:true, manageTeamsSection:true, teamAssignSection:true, peopleDirectorySection:true }))');
+    await evaluate(call(many, 'admin'));
+    const paged = JSON.parse(await evaluate('JSON.stringify({ rows: document.querySelectorAll("#pdList .pd-row").length, more: !!document.querySelector("[data-pd-more]"), page: (window.LabTrakPeopleDirectory && LabTrakPeopleDirectory.PAGE_SIZE) || 0, inviteOpen: !!(document.getElementById("supplierInviteSection") && document.getElementById("supplierInviteSection").classList.contains("is-open") && document.getElementById("supplierInviteSection").style.display !== "none"), usersOpen: !!(document.getElementById("userMgmtSection") && document.getElementById("userMgmtSection").classList.contains("is-open")), assignOpen: !!(document.getElementById("teamAssignSection") && document.getElementById("teamAssignSection").classList.contains("is-open")), umRows: document.querySelectorAll("#umUserList .um-user-row").length, assignHtml: (document.getElementById("teamAssignList") && document.getElementById("teamAssignList").innerHTML.length) || 0, ticketTpl: !!(document.getElementById("siTicketSql") && document.getElementById("siTicketSql").tagName === "TEMPLATE"), cols: (window.LabTrakPeopleDirectory && LabTrakPeopleDirectory.PEOPLE_COLS) || "" })'));
     assert.ok(paged.page >= 1 && paged.rows === paged.page, 'directory paints one page, not 120 rows');
     assert.ok(paged.more, 'Show more is offered instead of painting everyone');
-    assert.ok(!paged.inviteOpen, 'invite SQL section stays collapsed');
+    assert.ok(!paged.inviteOpen && !paged.usersOpen && !paged.assignOpen, 'leftover is-open cannot layout invite SQL or user tiles');
+    assert.strictEqual(paged.umRows, 0, 'user tiles are not painted until User management is opened');
+    assert.strictEqual(paged.assignHtml, 0, 'approver×tech grid is not painted until that section is opened');
+    assert.ok(paged.ticketTpl && paged.cols.indexOf('logo_data') < 0, 'SQL dumps are inert; RPC columns omit logos');
     await evaluate('document.querySelector("[data-pd-more]").click()');
     const afterMore = Number(await evaluate('document.querySelectorAll("#pdList .pd-row").length'));
     assert.ok(afterMore > paged.rows && afterMore <= paged.page * 2, 'Show more adds one page');

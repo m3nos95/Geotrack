@@ -71,10 +71,11 @@
     });
   }
 
-  // Cap what we keep and paint. A cartesian join or leftover invites can return
-  // thousands of rows; innerHTML of all of them is the Chrome "Aw, Snap" OOM.
+  // Cap at the wire, then again after parse. 583 capped paint only; Chrome still
+  // OOMed while JSON.parse'd a cartesian join (and any logo_data on those rows).
   var MAX_KEEP = 400;
   var PAGE_SIZE = 40;
+  var PEOPLE_COLS = 'auth_user_id,app_user_id,display_name,role,active,can_approve_reports,email,created_at,last_sign_in_at,recovery_email,email_confirmed,supplier_plant_key,supplier_company_id,supplier_company_name,supplier_contact_name,supplier_contact_email,supplier_phone,supplier_address,pm_project_count,r18_title,r18_section';
   function slimPerson(p) {
     if (!p || typeof p !== 'object') return p;
     return {
@@ -102,8 +103,23 @@
         seen[id] = 1;
       }
       out.push(slimPerson(p));
+      if (p && p.logo_data) p.logo_data = null;
     }
     return { people: out, truncated: list.length > out.length, rawCount: list.length };
+  }
+  function fetchPeople(db) {
+    if (!db || typeof db.rpc !== 'function') {
+      return Promise.resolve({ data: [], error: { message: 'No database' } });
+    }
+    var req = db.rpc('st_admin_people');
+    if (!req || typeof req.select !== 'function') return req;
+    try {
+      var slim = req.select(PEOPLE_COLS);
+      if (slim && typeof slim.limit === 'function') slim = slim.limit(MAX_KEEP);
+      return slim;
+    } catch (e) {
+      return req;
+    }
   }
   function listHtml(shown, now, limit, pageSize) {
     var page = pageSize || PAGE_SIZE;
@@ -338,14 +354,16 @@
       closeSheet();
       rootEl.innerHTML = '<p class="pd-empty">Loading people…</p>';
       var res;
-      try { res = await opts.db.rpc('st_admin_people'); } catch (e) { res = { error: e }; }
+      try { res = await fetchPeople(opts.db); } catch (e) { res = { error: e }; }
       if (gen !== loadGen) return null;
       if (!res || res.error) {
         rootEl.innerHTML = '<p class="pd-empty">' + esc(rpcMsg(res && res.error)) + '</p>';
         return null;
       }
-      var taken = takePeople(res.data);
+      var raw = res.data;
       res.data = null;
+      var taken = takePeople(raw);
+      raw = null;
       state.people = taken.people;
       state.truncated = taken.truncated;
       state.rawCount = taken.rawCount;
@@ -373,7 +391,8 @@
     ROLES: ROLES, esc: esc, roleLabel: roleLabel, signIn: signIn, filter: filter, rolesIn: rolesIn,
     rowHtml: rowHtml, sheetHtml: sheetHtml, recoveryForm: recoveryForm, hasRecovery: hasRecovery,
     cleanEmail: cleanEmail, resetTargetEmail: resetTargetEmail, rpcMsg: rpcMsg, mount: mount, CSS: CSS,
-    MAX_KEEP: MAX_KEEP, PAGE_SIZE: PAGE_SIZE, slimPerson: slimPerson, takePeople: takePeople, listHtml: listHtml
+    MAX_KEEP: MAX_KEEP, PAGE_SIZE: PAGE_SIZE, PEOPLE_COLS: PEOPLE_COLS,
+    slimPerson: slimPerson, takePeople: takePeople, fetchPeople: fetchPeople, listHtml: listHtml
   };
   root.LabTrakPeopleDirectory = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
