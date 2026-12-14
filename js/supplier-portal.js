@@ -198,7 +198,7 @@
         (statRows ? '<div class="sp-table-wrap"><table class="sp-table"><thead><tr><th>Mix</th><th>Breaks</th><th>Avg psi</th><th>Low</th></tr></thead><tbody>' + statRows + '</tbody></table></div>' : '') +
         (setRows ? '<ul class="sp-list">' + setRows + '</ul>' : '<p class="sp-empty">No concrete sets for your company yet.</p>') + '</section>' +
       '<section class="sp-card sp-span" id="spTickets">' + sectionHead('clipboard-list', 'E-tickets', tickets.length + ' ticket' + (tickets.length === 1 ? '' : 's'),
-        '<button type="button" class="sp-btn" data-sp-action="tickets">' + icon('upload') + 'Upload / manage</button>') +
+        '<button type="button" class="sp-btn" data-sp-action="tickets">' + icon('clipboard-list') + 'Fill digital ticket</button>') +
         (ticketRows ? '<ul class="sp-list">' + ticketRows + '</ul>' : '<p class="sp-empty">No tickets yet.</p>') + '</section>' +
       '</div></div>';
   }

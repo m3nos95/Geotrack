@@ -251,8 +251,9 @@
       is_calibration: false,
       paper_fallback: false,
       paper_fallback_reason: '',
-      truck_marked: false,
+      truck_marked: true,
       truck_no_observed: '',
+      air_pct: '',
       pay_items: [],
       delivered_qty: '',
       source: '',
@@ -267,6 +268,107 @@
       },
       unsure_fields: []
     };
+  }
+
+  // Fillable supplier form. Field 10 is blank in the spec; field 22 Void is optional.
+  const DIGITAL_FORM_SECTIONS = [
+    {
+      id: 'material',
+      title: 'Material',
+      fields: [
+        { key: 'material_kind', label: 'Material kind', type: 'kind' }
+      ]
+    },
+    {
+      id: 'spec',
+      title: 'Ticket',
+      fields: [
+        { key: 'ticket_no', label: 'Ticket number', specNo: 1 },
+        { key: 'contract', label: 'Contract number', specNo: 2 },
+        { key: 'contract_name', label: 'Contract name', specNo: 3 },
+        { key: 'contractor_name', label: 'Contractor name', specNo: 4 },
+        { key: 'supplier_name', label: 'Supplier name', specNo: 5 },
+        { key: 'plant', label: 'Supplier plant', specNo: 6 },
+        { key: 'job_location', label: 'Job number (location)', specNo: 7 },
+        { key: 'weighmaster_name', label: 'Weighmaster name', specNo: 8 },
+        { key: 'weighmaster_id', label: 'Weighmaster ID', specNo: 9 },
+        { key: 'mix_name', label: 'Mix design ID', specNo: 11 },
+        { key: 'material_type', label: 'Material type / product', specNo: 12 },
+        { key: 'item_no', label: 'Item no.', specNo: 13 },
+        { key: 'load_no', label: 'Load number', specNo: 14 },
+        { key: 'truck_no', label: 'Identifying vehicle number', specNo: 15 },
+        { key: 'hauler_name', label: 'Hauler', specNo: 16 },
+        { key: 'usdot_no', label: 'USDOT no.' },
+        { key: 'driver_name', label: 'Driver' },
+        { key: 'legal_gvw', label: 'Legal GVW', specNo: 17 },
+        { key: 'ticket_date', label: 'Loading date', specNo: 18, type: 'date' },
+        { key: 'batch_time', label: 'Loading time', specNo: 18, type: 'time' }
+      ]
+    },
+    {
+      id: 'qty_concrete',
+      title: 'Quantity',
+      kinds: ['concrete'],
+      fields: [
+        { key: 'quantity_cy', label: 'Quantity (cy)', specNo: 20 },
+        { key: 'daily_running_total', label: 'Daily running total (cy)', specNo: 23 }
+      ]
+    },
+    {
+      id: 'qty_ton',
+      title: 'Weights (ton)',
+      kinds: ['asphalt', 'aggregate'],
+      fields: [
+        { key: 'gross_wt', label: 'Gross weight (ton)', specNo: 19 },
+        { key: 'tare_wt', label: 'Truck tare (ton)', specNo: 21 },
+        { key: 'net_wt', label: 'Net weight (ton)', specNo: 20 },
+        { key: 'daily_running_total', label: 'Daily running total (ton)', specNo: 23 }
+      ]
+    },
+    {
+      id: 'qc',
+      title: 'Fresh concrete',
+      kinds: ['concrete'],
+      fields: [
+        { key: 'slump_ordered_in', label: 'Slump ordered (in)' },
+        { key: 'air_pct', label: 'Air (%)' },
+        { key: 'revolutions', label: 'Revolutions' },
+        { key: 'water_batched_gal', label: 'Water batched (gal)' },
+        { key: 'water_withheld_gal', label: 'Water withheld (gal)' },
+        { key: 'batch_weights', label: 'Batch weights (lb)', type: 'batch_weights' }
+      ]
+    },
+    {
+      id: 'load',
+      title: 'This load',
+      fields: [
+        { key: 'is_calibration', label: 'Calibration test ticket', type: 'checkbox' },
+        { key: 'truck_marked', label: 'Vehicle number is displayed on the truck', type: 'checkbox' }
+      ]
+    }
+  ];
+
+  function digitalFormSections(ticket) {
+    const kind = normalizeMaterialKind(ticket && ticket.material_kind);
+    return DIGITAL_FORM_SECTIONS.filter(function (sec) {
+      return !sec.kinds || sec.kinds.indexOf(kind) >= 0;
+    }).map(function (sec) {
+      return {
+        id: sec.id,
+        title: sec.title,
+        fields: sec.fields.filter(function (f) {
+          return !f.kinds || f.kinds.indexOf(kind) >= 0;
+        })
+      };
+    });
+  }
+
+  function digitalFormKeys(ticket) {
+    const keys = [];
+    digitalFormSections(ticket).forEach(function (sec) {
+      (sec.fields || []).forEach(function (f) { keys.push(f.key); });
+    });
+    return keys;
   }
 
   function normalizeRead(raw) {
@@ -313,6 +415,7 @@
     out.source = blankToEmpty(raw.source);
     out.plant = blankToEmpty(raw.plant);
     out.slump_ordered_in = parseNumber(raw.slump_ordered_in);
+    out.air_pct = parseNumber(raw.air_pct);
     out.revolutions = parseNumber(raw.revolutions);
     out.water_batched_gal = parseNumber(raw.water_batched_gal);
     out.water_withheld_gal = parseNumber(raw.water_withheld_gal);
@@ -992,6 +1095,9 @@
     queueItem: queueItem,
     newId: newId,
     emptyTicket: emptyTicket,
+    DIGITAL_FORM_SECTIONS: DIGITAL_FORM_SECTIONS,
+    digitalFormSections: digitalFormSections,
+    digitalFormKeys: digitalFormKeys,
     roundTon: roundTon,
     normalizeMaterialKind: normalizeMaterialKind,
     isConcreteKind: isConcreteKind,

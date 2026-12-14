@@ -15,6 +15,7 @@ node tests/smoke/r18-checklists-smoke.mjs || fail=1
 node tests/smoke/core-drill-smoke.mjs || fail=1
 node tests/smoke/borelog-lazy-smoke.mjs || fail=1
 node tests/smoke/supplier-portal-smoke.mjs || fail=1
+node tests/smoke/eticket-digital-form-smoke.mjs || fail=1
 node tests/smoke/people-directory-smoke.mjs || fail=1
 node tests/smoke/home-hub-drag-smoke.mjs || fail=1
 exit $fail
