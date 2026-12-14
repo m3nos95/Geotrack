@@ -1,5 +1,5 @@
 -- STAGING OR LOCAL ONLY. Do not run in production.
--- Admin people directory checks. Run after 20261217_admin_people_directory.sql.
+-- Admin people directory checks. Run after 20261218_admin_recovery_email.sql.
 -- Everything is inside BEGIN ... ROLLBACK, so nothing persists.
 BEGIN;
 CREATE OR REPLACE FUNCTION pg_temp.as_user(p_sub uuid) RETURNS void LANGUAGE plpgsql AS $$
@@ -16,6 +16,13 @@ CREATE OR REPLACE FUNCTION pg_temp.denied(p_sub uuid) RETURNS boolean LANGUAGE p
 BEGIN
   PERFORM pg_temp.as_user(p_sub);
   PERFORM * FROM public.st_admin_people();
+  RETURN false;
+EXCEPTION WHEN insufficient_privilege THEN RETURN true;
+END $$;
+CREATE OR REPLACE FUNCTION pg_temp.denied_set(p_sub uuid, p_target uuid, p_email text) RETURNS boolean LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_temp.as_user(p_sub);
+  PERFORM * FROM public.st_admin_set_recovery_email(p_target, p_email);
   RETURN false;
 EXCEPTION WHEN insufficient_privilege THEN RETURN true;
 END $$;
@@ -59,6 +66,12 @@ SELECT pg_temp.check((SELECT supplier_company_name IS NULL FROM public.st_admin_
 SELECT pg_temp.check((SELECT pm_project_count FROM public.st_admin_people() WHERE app_user_id = 'pm_1') = 2, 'PM project count matches by id or name');
 SELECT pg_temp.check((SELECT r18_title FROM public.st_admin_people() WHERE app_user_id = 'ccrl_x') = 'Assessor (fake)', 'R-18 roster title is joined for CCRL');
 SELECT pg_temp.check((SELECT active FROM public.st_admin_people() WHERE app_user_id = 'lab_1') = false, 'inactive people are listed');
+SELECT pg_temp.check((SELECT recovery_email FROM public.st_admin_people() WHERE app_user_id = 'lab_1') IS NULL, 'recovery starts empty');
+SELECT pg_temp.check((SELECT recovery_email FROM public.st_admin_set_recovery_email('d6000000-0000-0000-0000-000000000006', 'lee.recovery@example.test')) = 'lee.recovery@example.test', 'admin can set recovery');
+SELECT pg_temp.check((SELECT email FROM auth.users WHERE id = 'd6000000-0000-0000-0000-000000000006') = 'lee.recovery@example.test', 'login email becomes recovery');
+SELECT pg_temp.check((SELECT email_confirmed_at IS NOT NULL FROM auth.users WHERE id = 'd6000000-0000-0000-0000-000000000006'), 'recovery email is confirmed so a reset can arrive');
+SELECT pg_temp.check((SELECT recovery_email FROM public.st_admin_people() WHERE app_user_id = 'lab_1') = 'lee.recovery@example.test', 'directory shows recovery');
+SELECT pg_temp.check((SELECT recovery_email FROM public.st_user_profiles WHERE app_user_id = 'lab_1') = 'lee.recovery@example.test', 'profile stores recovery');
 
 -- Everyone else is refused
 SELECT pg_temp.check(pg_temp.denied('d2000000-0000-0000-0000-000000000002'), 'section_admin is refused');
@@ -67,6 +80,14 @@ SELECT pg_temp.check(pg_temp.denied('d4000000-0000-0000-0000-000000000004'), 'pm
 SELECT pg_temp.check(pg_temp.denied('d5000000-0000-0000-0000-000000000005'), 'ccrl is refused');
 SELECT pg_temp.check(pg_temp.denied('d6000000-0000-0000-0000-000000000006'), 'inactive user is refused');
 SELECT pg_temp.check(pg_temp.denied('99999999-0000-0000-0000-000000000009'), 'unknown signed-in user is refused');
+SELECT pg_temp.check(pg_temp.denied_set('d2000000-0000-0000-0000-000000000002', 'd6000000-0000-0000-0000-000000000006', 'nope@example.test'), 'section_admin cannot set recovery');
+SELECT pg_temp.check(pg_temp.denied_set('d3000000-0000-0000-0000-000000000003', 'd6000000-0000-0000-0000-000000000006', 'nope@example.test'), 'supplier cannot set someone else');
+
+-- A signed-in person can set their own
+SELECT pg_temp.as_user('d3000000-0000-0000-0000-000000000003');
+SELECT pg_temp.check((SELECT recovery_email FROM public.st_set_my_recovery_email('dispatch.home@example.test')) = 'dispatch.home@example.test', 'user can set own recovery');
+SELECT pg_temp.as_user('d1000000-0000-0000-0000-000000000001');
+SELECT pg_temp.check((SELECT recovery_email FROM public.st_admin_people() WHERE app_user_id = 'sup_t1') = 'dispatch.home@example.test', 'admin sees the user-set recovery');
 
 -- anon cannot even execute it
 RESET ROLE;
@@ -74,5 +95,8 @@ SELECT pg_temp.check(NOT has_function_privilege('anon', 'public.st_admin_people(
 SELECT pg_temp.check(NOT has_function_privilege('public', 'public.st_admin_people()', 'EXECUTE'), 'PUBLIC has no EXECUTE');
 SELECT pg_temp.check(has_function_privilege('authenticated', 'public.st_admin_people()', 'EXECUTE'), 'authenticated has EXECUTE (role check guards it)');
 SELECT pg_temp.check((SELECT prosecdef FROM pg_proc WHERE proname = 'st_admin_people'), 'function is SECURITY DEFINER');
+SELECT pg_temp.check(NOT has_function_privilege('authenticated', 'public.st_write_recovery_email(uuid, text)', 'EXECUTE'), 'write helper is not granted to clients');
+SELECT pg_temp.check(has_function_privilege('authenticated', 'public.st_admin_set_recovery_email(uuid, text)', 'EXECUTE'), 'admin setter is granted');
+SELECT pg_temp.check(has_function_privilege('authenticated', 'public.st_set_my_recovery_email(text)', 'EXECUTE'), 'self setter is granted');
 
 ROLLBACK;

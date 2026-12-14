@@ -1,8 +1,9 @@
 'use strict';
 /* People directory (admin only): everyone with a login, their role and login email.
- * Data comes from the SECURITY DEFINER function public.st_admin_people()
- * (supabase/migrations/20261217_admin_people_directory.sql), which raises for anyone
- * who is not an admin. This file only draws what it returns. */
+ * Data comes from public.st_admin_people()
+ * (supabase/migrations/20261218_admin_recovery_email.sql), which raises for anyone
+ * who is not an admin. Recovery email is set here (and in My account for yourself).
+ * This file only draws what the function returns. */
 (function (root) {
   var ROLES = {
     admin: 'Administrator', section_admin: 'Section Admin', field: 'Field Technician', lab: 'Lab Technician',
@@ -18,6 +19,26 @@
   function roleLabel(r) { return ROLES[r] || (r ? String(r) : 'No role'); }
   function nameOf(p) { return String((p && (p.display_name || p.email)) || 'Unnamed'); }
   function initial(p) { return nameOf(p).trim().charAt(0).toUpperCase() || '?'; }
+  function recoveryOf(p) { return String((p && p.recovery_email) || '').trim(); }
+  function hasRecovery(p) { return !!recoveryOf(p); }
+
+  function cleanEmail(v) {
+    var s = String(v == null ? '' : v).trim().toLowerCase();
+    if (!s) return '';
+    if (s.length > 200 || s.indexOf('@') < 1) return null;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) return null;
+    return s;
+  }
+
+  function rpcMissing(msg) {
+    return /could not find|does not exist|schema cache|PGRST202|42883/i.test(String(msg || ''));
+  }
+  function rpcMsg(err, fallback) {
+    var msg = String((err && (err.message || err)) || fallback || 'unknown error');
+    return rpcMissing(msg)
+      ? 'The people directory SQL has not been run yet. Copy it below and run it once in the Supabase SQL editor.'
+      : msg;
+  }
 
   function signIn(v, now) {
     if (!v) return 'Never signed in';
@@ -36,7 +57,7 @@
     return (list || []).filter(function (p) {
       if (role && role !== 'all' && p.role !== role) return false;
       if (!needle) return true;
-      return [p.display_name, p.email, p.role, roleLabel(p.role), p.app_user_id, p.supplier_company_name, p.supplier_contact_email, p.supplier_contact_name]
+      return [p.display_name, p.email, p.recovery_email, p.role, roleLabel(p.role), p.app_user_id, p.supplier_company_name, p.supplier_contact_email, p.supplier_contact_name]
         .some(function (x) { return x && String(x).toLowerCase().indexOf(needle) >= 0; });
     });
   }
@@ -51,12 +72,17 @@
     return '<span class="pd-email"><button type="button" class="pd-copy" data-pd-copy="' + esc(email) + '" title="Copy email">' + icon('copy') + '<span>' + esc(email) + '</span></button>' +
       '<a class="pd-mail" href="mailto:' + esc(email) + '" aria-label="Email ' + esc(email) + '">' + icon('mail') + '</a></span>';
   }
+  function recoveryChip(p) {
+    if (hasRecovery(p)) return '<span class="pd-chip pd-on">Recovery set</span>';
+    return '<span class="pd-chip pd-off">No recovery</span>';
+  }
   function rowHtml(p, now) {
     return '<li class="pd-row" data-pd-open="' + esc(p.auth_user_id) + '" tabindex="0" role="button" aria-label="Open profile for ' + esc(nameOf(p)) + '">' +
       '<div class="pd-av pd-role-' + esc(p.role) + '">' + esc(initial(p)) + '</div>' +
       '<div class="pd-main"><div class="pd-name">' + esc(nameOf(p)) + '</div>' +
       '<div class="pd-line"><span class="pd-chip pd-role-chip">' + esc(roleLabel(p.role)) + '</span>' +
-      '<span class="pd-chip ' + (p.active ? 'pd-on' : 'pd-off') + '">' + (p.active ? 'Active' : 'Inactive') + '</span></div>' +
+      '<span class="pd-chip ' + (p.active ? 'pd-on' : 'pd-off') + '">' + (p.active ? 'Active' : 'Inactive') + '</span>' +
+      recoveryChip(p) + '</div>' +
       '<div class="pd-line">' + emailCell(p.email) + '</div>' +
       '<div class="pd-sub">' + esc(signIn(p.last_sign_in_at, now)) + '</div></div>' +
       '<span class="pd-go">' + icon('chevron-right') + '</span></li>';
@@ -65,11 +91,26 @@
     if (value == null || value === '') return '';
     return '<div class="pd-kv"><span>' + esc(label) + '</span><b>' + value + '</b></div>';
   }
+  function recoveryForm(p) {
+    var rec = recoveryOf(p);
+    var hint = rec
+      ? 'Forgot password emails this address. If it is different from the login email, they sign in with it after you save.'
+      : 'Not set. If they are locked out, Forgot password has nowhere they can open. Set an inbox they can reach.';
+    var confirmNote = rec && !p.email_confirmed
+      ? '<p class="pd-muted">This email is not confirmed yet, so a reset may not arrive. Saving recovery confirms it.</p>'
+      : '';
+    return '<div class="pd-sec">Recovery email</div><p class="pd-muted">' + hint + '</p>' + confirmNote +
+      '<div class="pd-rec"><input type="email" class="pd-search" id="pdRecoveryEmail" value="' + esc(rec) + '" placeholder="name@example.com" autocomplete="off" aria-label="Recovery email">' +
+      '<button type="button" class="pd-btn" data-pd-save-recovery="' + esc(p.auth_user_id) + '">Save</button></div>' +
+      '<button type="button" class="pd-btn" data-pd-send-reset="' + esc(p.auth_user_id) + '">Send reset link</button>' +
+      '<div class="pd-muted" id="pdRecoveryMsg" role="status" aria-live="polite"></div>';
+  }
   function sheetHtml(p, now) {
     var sup = p.role === 'supplier';
     var out = '<div class="pd-sheet-head"><div class="pd-av pd-lg pd-role-' + esc(p.role) + '">' + esc(initial(p)) + '</div>' +
       '<div><div class="pd-sheet-name">' + esc(nameOf(p)) + '</div><div class="pd-line"><span class="pd-chip pd-role-chip">' + esc(roleLabel(p.role)) + '</span>' +
-      '<span class="pd-chip ' + (p.active ? 'pd-on' : 'pd-off') + '">' + (p.active ? 'Active' : 'Inactive') + '</span></div></div>' +
+      '<span class="pd-chip ' + (p.active ? 'pd-on' : 'pd-off') + '">' + (p.active ? 'Active' : 'Inactive') + '</span>' +
+      recoveryChip(p) + '</div></div>' +
       '<button type="button" class="pd-x" data-pd-close="1" aria-label="Close">' + icon('x') + '</button></div>';
     out += '<div class="pd-sec">Login</div>' +
       kv('Login email', p.email ? emailCell(p.email) : '<span class="pd-muted">None on file</span>') +
@@ -77,6 +118,7 @@
       kv('Account created', esc(day(p.created_at))) +
       kv('Can approve reports', p.can_approve_reports || p.role === 'admin' ? 'Yes' : 'No') +
       kv('LabTrak user id', esc(p.app_user_id)) + kv('Auth id', '<code>' + esc(p.auth_user_id) + '</code>');
+    out += recoveryForm(p);
     if (sup) {
       out += '<div class="pd-sec">Supplier company</div>' +
         kv('Company', esc(p.supplier_company_name)) + kv('Plant key', esc(p.supplier_plant_key)) + kv('Company id', esc(p.supplier_company_id)) +
@@ -102,6 +144,7 @@
     '.pd-email{display:inline-flex;align-items:center;gap:4px;max-width:100%}.pd-copy{display:inline-flex;align-items:center;gap:6px;background:none;border:none;color:var(--text);font:13px var(--sans);padding:4px 0;cursor:pointer;min-height:32px;text-align:left;overflow-wrap:anywhere}' +
     '.pd-copy span{text-decoration:underline dotted}.pd-mail{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;border:1px solid var(--border);color:var(--accent2,#e09848)}' +
     '.pd-go{color:var(--muted)}.pd-empty{color:var(--muted);font-size:13px;padding:8px 0}.pd-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:transparent;color:var(--text);border-radius:8px;padding:8px 12px;font:600 13px var(--sans);cursor:pointer;min-height:38px}' +
+    '.pd-rec{display:grid;grid-template-columns:1fr auto;gap:8px;margin:8px 0;align-items:center}.pd-rec .pd-search{min-width:0}' +
     '.pd-overlay{position:fixed;inset:0;z-index:100000;background:rgba(0,10,25,.72);display:flex;align-items:flex-end;justify-content:center}.pd-sheet{width:100%;max-width:560px;max-height:88vh;overflow:auto;background:var(--surface,#0b2038);border:1px solid var(--border);border-radius:16px 16px 0 0;padding:16px;color:var(--text)}' +
     '@media (min-width:700px){.pd-overlay{align-items:center}.pd-sheet{border-radius:16px}}' +
     '.pd-sheet-head{display:flex;align-items:center;gap:12px;margin-bottom:8px}.pd-sheet-head>div:nth-child(2){flex:1;min-width:0}.pd-sheet-name{font:700 18px var(--sans);overflow-wrap:anywhere}.pd-x{background:none;border:1px solid var(--border);color:var(--text);width:36px;height:36px;border-radius:8px;cursor:pointer;display:grid;place-items:center}' +
@@ -145,11 +188,56 @@
       if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) root.navigator.clipboard.writeText(text).then(done).catch(function () { if (opts.copyFallback && opts.copyFallback(text)) done(); });
       else if (opts.copyFallback && opts.copyFallback(text)) done();
     }
+    function setRecMsg(text) {
+      var msg = doc.getElementById('pdRecoveryMsg');
+      if (msg) msg.textContent = text || '';
+    }
+    function applyRow(id, row) {
+      var p = state.people.find(function (x) { return x.auth_user_id === id; });
+      if (!p || !row) return p;
+      if (row.email != null) p.email = row.email;
+      p.recovery_email = row.recovery_email || '';
+      p.email_confirmed = !!row.email_confirmed;
+      return p;
+    }
+    async function saveRecovery(id) {
+      var input = doc.getElementById('pdRecoveryEmail');
+      var raw = input ? String(input.value || '').trim() : '';
+      var cleaned = cleanEmail(raw);
+      if (raw && cleaned == null) { setRecMsg('Enter a valid email.'); return; }
+      var res;
+      try { res = await opts.db.rpc('st_admin_set_recovery_email', { p_auth_user_id: id, p_email: cleaned || '' }); }
+      catch (e) { res = { error: e }; }
+      if (!res || res.error) { setRecMsg(rpcMsg(res && res.error, 'Could not save')); return; }
+      var row = Array.isArray(res.data) ? res.data[0] : res.data;
+      applyRow(id, row);
+      paintList();
+      if (opts.toast) opts.toast(cleaned ? 'Recovery email saved' : 'Recovery email cleared');
+      openSheet(id);
+    }
+    async function sendReset(id) {
+      var p = state.people.find(function (x) { return x.auth_user_id === id; });
+      var email = (p && (recoveryOf(p) || p.email)) || '';
+      if (!email) { setRecMsg('Set a recovery email first.'); return; }
+      if (!opts.resetPassword) { setRecMsg('Cannot send a reset from this browser.'); return; }
+      try {
+        await opts.resetPassword(email);
+        setRecMsg('Reset link sent to ' + email + '. They open it on their device and choose a new password.');
+        if (opts.toast) opts.toast('Reset link sent');
+      } catch (e) {
+        setRecMsg(e && e.message ? e.message : 'Could not send the reset.');
+      }
+    }
     function handle(ev) {
       var t = ev.target;
       var c = t.closest && t.closest('[data-pd-copy]');
       if (c) { ev.stopPropagation(); copy(c.getAttribute('data-pd-copy')); return; }
       if (t.closest && t.closest('a.pd-mail')) { ev.stopPropagation(); return; }
+      if (t.closest && t.closest('#pdRecoveryEmail')) { ev.stopPropagation(); return; }
+      var save = t.closest && t.closest('[data-pd-save-recovery]');
+      if (save) { ev.stopPropagation(); saveRecovery(save.getAttribute('data-pd-save-recovery')); return; }
+      var send = t.closest && t.closest('[data-pd-send-reset]');
+      if (send) { ev.stopPropagation(); sendReset(send.getAttribute('data-pd-send-reset')); return; }
       if (t.closest && t.closest('[data-pd-close]')) { closeSheet(); return; }
       var r = t.closest && t.closest('[data-pd-open]');
       if (r) openSheet(r.getAttribute('data-pd-open'));
@@ -159,9 +247,7 @@
       var res;
       try { res = await opts.db.rpc('st_admin_people'); } catch (e) { res = { error: e }; }
       if (!res || res.error) {
-        var msg = String((res && res.error && (res.error.message || res.error)) || 'unknown error');
-        var missing = /could not find|does not exist|schema cache|PGRST202|42883/i.test(msg);
-        rootEl.innerHTML = '<p class="pd-empty">' + (missing ? 'The people directory SQL has not been run yet. Copy it below and run it once in the Supabase SQL editor.' : 'Could not load people: ' + esc(msg)) + '</p>';
+        rootEl.innerHTML = '<p class="pd-empty">' + esc(rpcMsg(res && res.error)) + '</p>';
         return null;
       }
       state.people = res.data || [];
@@ -176,7 +262,11 @@
     return load().then(function (r) { return { state: state, reload: load, openSheet: openSheet, closeSheet: closeSheet, people: r }; });
   }
 
-  var api = { ROLES: ROLES, esc: esc, roleLabel: roleLabel, signIn: signIn, filter: filter, rolesIn: rolesIn, rowHtml: rowHtml, sheetHtml: sheetHtml, mount: mount, CSS: CSS };
+  var api = {
+    ROLES: ROLES, esc: esc, roleLabel: roleLabel, signIn: signIn, filter: filter, rolesIn: rolesIn,
+    rowHtml: rowHtml, sheetHtml: sheetHtml, recoveryForm: recoveryForm, hasRecovery: hasRecovery,
+    cleanEmail: cleanEmail, rpcMsg: rpcMsg, mount: mount, CSS: CSS
+  };
   root.LabTrakPeopleDirectory = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

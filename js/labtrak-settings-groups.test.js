@@ -47,6 +47,7 @@ assert.ok(/id="borelogSqlSection"/.test(groups));
 assert.ok(/id="helpSection"/.test(groups));
 assert.ok(/id="appearanceSection"/.test(groups));
 assert.ok(/id="myAccountSection"/.test(groups));
+assert.ok(/id="acctRecoveryOn"/.test(groups) && /id="acctRecoveryEmail"/.test(groups), 'My account can set recovery email');
 assert.ok(/id="sessionActionsSection"/.test(groups));
 assert.ok(/closeSettingsGroup\(\)/.test(groups), 'group screens go back to Settings');
 assert.ok(/labtrak-lockup/.test(groups));
