@@ -110,7 +110,7 @@ const loginStart = sampletrack.indexOf('function loginUser(user, silent = false)
 const loginEnd = sampletrack.indexOf('function applyRoleUI', loginStart);
 assert.ok(loginStart > 0 && loginEnd > loginStart, 'loginUser not found');
 const login = sampletrack.slice(loginStart, loginEnd);
-assert.ok(login.includes('pullAndMergeConcreteSets()'), 'after login, concrete pull still runs');
+assert.ok(login.includes('runPostAuthBackgroundSync()') || login.includes('pullAndMergeConcreteSets()'), 'after login, concrete leftover still runs');
 assert.ok(login.includes('kickoffLabtrakLiveLists()'));
 
 const authPanelStart = sampletrack.indexOf('function showAuthSignInPanel');

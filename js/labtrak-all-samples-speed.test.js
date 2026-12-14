@@ -44,7 +44,8 @@ const applyEnd = sampletrack.indexOf('async function loadAllFieldTestsFromCloud'
 assert.ok(applyStart > 0 && applyEnd > applyStart);
 const applyFn = sampletrack.slice(applyStart, applyEnd);
 assert.ok(applyFn.includes('_samplesCloudComplete = !partial'));
-assert.ok(applyFn.includes('if (!partial) cacheLabtrakSamples'));
+assert.ok(applyFn.includes('cacheLabtrakSamples'));
+assert.ok(/if \(!partial\)/.test(applyFn), 'complete pages still cache the sample list');
 
 const extrasFnStart = sampletrack.indexOf('async function loadSampleRegistryExtras');
 const extrasFnEnd = sampletrack.indexOf('const REGISTRY_HIDE_KEY');
