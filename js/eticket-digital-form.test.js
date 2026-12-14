@@ -61,4 +61,42 @@ assert.strictEqual(typed.quantity_cy, '9');
 assert.strictEqual(typed.source, 'manual');
 assert.ok(typed.ticket_no && typed.quantity_cy, 'typed form can issue without an upload');
 
-console.log('eticket-digital-form.test.js: fillable SP 763520 form, asphalt hides QC');
+const mem = CT.collectFormMemory([
+  { status: 'issued', contract: 'T201904', plant: 'sup_a1', hauler_name: 'Shore Haul', truck_no: '17', mix_name_raw: 'Old Mix', weighmaster_name: 'Lee' },
+  { status: 'issued', contract: 'T201904', plant: 'sup_a1', hauler_name: 'Other Haul', truck_no: '17' },
+  { status: 'void', contract: 'VOID-1', plant: 'gone', hauler_name: 'Nope' },
+  { status: 'draft', contract: 'DRAFT-1' },
+  { status: 'rejected', contract: 'REJ-1' },
+  { status: 'blocked', contractor_name: 'Allan Myers', job_location: 'Sta 12+00' }
+]);
+assert.deepStrictEqual(mem.contract, ['T201904']);
+assert.deepStrictEqual(mem.plant, ['sup_a1']);
+assert.deepStrictEqual(mem.hauler_name, ['Shore Haul', 'Other Haul']);
+assert.deepStrictEqual(mem.truck_no, ['17']);
+assert.ok(mem.contractor_name.indexOf('Allan Myers') >= 0);
+assert.ok(mem.contract.indexOf('VOID-1') < 0);
+assert.ok(mem.contract.indexOf('DRAFT-1') < 0);
+assert.ok(mem.contract.indexOf('REJ-1') < 0);
+assert.ok(!mem.mix_name, 'ticket history does not own Mix Design ID');
+
+const mixes = CT.approvedMixNames([
+  { name: 'ACME 4500 Class A', status: 'approved' },
+  { name: 'Pending Mix', status: 'pending' },
+  { name: 'Rejected Mix', status: 'rejected' },
+  { name: 'acme 4500 class a', status: 'approved' },
+  { name: '  ', status: 'approved' },
+  { name: 'Bridge Mix', status: 'approved' }
+]);
+assert.deepStrictEqual(mixes, ['ACME 4500 Class A', 'Bridge Mix']);
+
+const sug = CT.digitalFormSuggestions(mem, mixes);
+assert.deepStrictEqual(sug.mix_name, ['ACME 4500 Class A', 'Bridge Mix']);
+assert.deepStrictEqual(sug.contract, ['T201904']);
+assert.ok(sug.hauler_name.indexOf('Shore Haul') >= 0);
+assert.ok(CT.FORM_MEMORY_KEYS.indexOf('mix_name') < 0, 'mix_name is approved mixes only');
+
+const typedNew = CT.normalizeRead({ mix_name: 'Brand New Mix', contract: 'NEW-1', source: 'manual' });
+assert.strictEqual(typedNew.mix_name, 'Brand New Mix');
+assert.strictEqual(typedNew.contract, 'NEW-1');
+
+console.log('eticket-digital-form.test.js: fillable SP 763520 form, asphalt hides QC, supplier memory');

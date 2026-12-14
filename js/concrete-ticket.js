@@ -371,6 +371,76 @@
     return keys;
   }
 
+  // Repeatable header fields. Mix Design ID is approved mixes only, not ticket history.
+  const FORM_MEMORY_KEYS = [
+    'contract', 'contract_name', 'contractor_name', 'supplier_name', 'plant',
+    'job_location', 'weighmaster_name', 'weighmaster_id', 'material_type', 'item_no',
+    'truck_no', 'hauler_name', 'usdot_no', 'driver_name', 'legal_gvw'
+  ];
+  const FORM_MEMORY_SKIP_STATUS = { void: true, draft: true, rejected: true };
+  const FORM_MEMORY_CAP = 40;
+
+  function ticketMemoryValue(row, key) {
+    if (!row) return '';
+    if (key === 'job_location') {
+      return blankToEmpty(row.job_location || row.delivery_location_text);
+    }
+    if (key === 'material_type') {
+      return blankToEmpty(row.material_type || row.concrete_class_raw || row.concrete_class);
+    }
+    if (key === 'supplier_name') {
+      return blankToEmpty(row.supplier_name || row.producer_name);
+    }
+    return blankToEmpty(row[key]);
+  }
+
+  function collectFormMemory(rows) {
+    const out = {};
+    FORM_MEMORY_KEYS.forEach(function (k) { out[k] = []; });
+    const seen = {};
+    (rows || []).forEach(function (row) {
+      if (!row) return;
+      const st = String(row.status || '').toLowerCase();
+      if (FORM_MEMORY_SKIP_STATUS[st]) return;
+      FORM_MEMORY_KEYS.forEach(function (k) {
+        const v = ticketMemoryValue(row, k);
+        if (!v) return;
+        const mark = k + '\0' + v.toLowerCase();
+        if (seen[mark]) return;
+        seen[mark] = true;
+        if (out[k].length >= FORM_MEMORY_CAP) return;
+        out[k].push(v);
+      });
+    });
+    return out;
+  }
+
+  function approvedMixNames(mixes) {
+    const names = [];
+    const seen = {};
+    (mixes || []).forEach(function (mix) {
+      if (!mix || String(mix.status || '').toLowerCase() !== 'approved') return;
+      const name = blankToEmpty(mix.name);
+      if (!name) return;
+      const mark = name.toLowerCase();
+      if (seen[mark]) return;
+      seen[mark] = true;
+      names.push(name);
+    });
+    names.sort(function (a, b) { return a.localeCompare(b); });
+    return names;
+  }
+
+  function digitalFormSuggestions(memory, approvedMixes) {
+    const out = {};
+    const mem = memory || {};
+    FORM_MEMORY_KEYS.forEach(function (k) {
+      if (mem[k] && mem[k].length) out[k] = mem[k].slice();
+    });
+    if (approvedMixes && approvedMixes.length) out.mix_name = approvedMixes.slice();
+    return out;
+  }
+
   function normalizeRead(raw) {
     const out = emptyTicket();
     if (!raw || typeof raw !== 'object') return out;
@@ -1098,6 +1168,10 @@
     DIGITAL_FORM_SECTIONS: DIGITAL_FORM_SECTIONS,
     digitalFormSections: digitalFormSections,
     digitalFormKeys: digitalFormKeys,
+    FORM_MEMORY_KEYS: FORM_MEMORY_KEYS,
+    collectFormMemory: collectFormMemory,
+    approvedMixNames: approvedMixNames,
+    digitalFormSuggestions: digitalFormSuggestions,
     roundTon: roundTon,
     normalizeMaterialKind: normalizeMaterialKind,
     isConcreteKind: isConcreteKind,

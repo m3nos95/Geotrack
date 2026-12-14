@@ -19,6 +19,7 @@
   let ticketScanner = null;
   let fieldPhotoMode = false;
   let queueFlushBusy = false;
+  let digitalSuggestions = {};
 
   function esc(value) {
     if (typeof mixEsc === 'function') return mixEsc(value);
@@ -867,9 +868,17 @@
     const type = field.type === 'date' ? 'date' : (field.type === 'time' ? 'time' : 'text');
     const inputMode = /_wt$|_gvw$|quantity_cy|load_no|daily_running|slump|air_pct|revolutions|water_/.test(key)
       ? ' inputmode="decimal"' : '';
+    const opts = (digitalSuggestions && digitalSuggestions[key]) || [];
+    const listId = opts.length && type === 'text' ? 'lt_df_list_' + key : '';
+    const listAttr = listId ? ' list="' + listId + '" autocomplete="off"' : '';
+    const listHtml = listId
+      ? '<datalist id="' + listId + '">' + opts.map(function (v) {
+        return '<option value="' + esc(v) + '"></option>';
+      }).join('') + '</datalist>'
+      : '';
     return '<div class="form-group"><label for="' + id + '">' + esc(field.label) + '</label>' +
-      '<input type="' + type + '" id="' + id + '" data-lt-df="' + key + '"' + inputMode +
-      ' value="' + esc(val == null ? '' : val) + '"></div>';
+      '<input type="' + type + '" id="' + id + '" data-lt-df="' + key + '"' + inputMode + listAttr +
+      ' value="' + esc(val == null ? '' : val) + '">' + listHtml + '</div>';
   }
 
   function paintDigitalForm(ticket) {
@@ -966,14 +975,51 @@
     }
   }
 
+  async function loadDigitalSuggestions() {
+    digitalSuggestions = {};
+    const client = database();
+    if (!client || sourceUnreachable() || !CT.collectFormMemory) return [];
+    try {
+      const fetched = await Promise.all([
+        pageRows(function () {
+          return client.from('concrete_tickets_supplier').select('*').order('created_at', { ascending: false });
+        }),
+        pageRows(function () {
+          return client.from('mix_designs').select('id,name,status,concrete_class,plant,owner_id').order('name', { ascending: true });
+        })
+      ]);
+      const rows = fetched[0] || [];
+      const mixes = fetched[1] || [];
+      digitalSuggestions = CT.digitalFormSuggestions(CT.collectFormMemory(rows), CT.approvedMixNames(mixes));
+      return rows;
+    } catch (e) {
+      digitalSuggestions = {};
+      return [];
+    }
+  }
+
   async function renderSupplierTickets(keepForm) {
     const root = document.getElementById('ltTicketsRoot');
     if (!root) return;
     ensureModals();
     const keep = keepForm ? readDigitalForm() : defaultDigitalTicket();
+    const client = database();
+    let rows = [];
+    let listNote = '';
+    if (!client) {
+      listNote = 'Connect to the lab database to see tickets.';
+    } else if (sourceUnreachable()) {
+      listNote = 'The lab database is unreachable. This list is not loaded from a device copy.';
+    } else {
+      try {
+        rows = await loadDigitalSuggestions();
+      } catch (e) {
+        listNote = rpcMessage(e);
+      }
+    }
     root.innerHTML =
       '<div class="mix-phone-head"><div><div class="mix-phone-title">Tickets</div>' +
-      '<div class="mix-phone-count">Fill this digital ticket and issue it. Photo, PDF, CSV, or JSON upload is a fallback. Asphalt and aggregate use tons.</div></div></div>' +
+      '<div class="mix-phone-count">Fill this digital ticket and issue it. Photo, PDF, CSV, or JSON upload is a fallback. Asphalt and aggregate use tons. Dropdowns remember this supplier\'s prior tickets. Mix Design ID lists approved mixes; you can still type a new value.</div></div></div>' +
       '<div id="ltQueueBanner" class="lt-flag lt-flag-warn" hidden></div>' +
       '<div class="lt-digital-form" id="ltDigitalForm"></div>' +
       '<div class="btn-row lt-stack">' +
@@ -993,28 +1039,16 @@
     document.getElementById('ltExportBtn').onclick = function () { exportVisibleTickets('supplier'); };
     paintQueueBanner();
     const list = document.getElementById('ltTicketList');
-    const client = database();
-    if (!client) {
-      list.innerHTML = '<p class="mix-phone-count">Connect to the lab database to see tickets.</p>';
+    if (listNote) {
+      list.innerHTML = '<p class="mix-phone-count">' + esc(listNote) + '</p>';
       return;
     }
-    if (sourceUnreachable()) {
-      list.innerHTML = '<p class="mix-phone-count">The lab database is unreachable. This list is not loaded from a device copy.</p>';
+    if (!rows.length) {
+      list.innerHTML = '<p class="mix-phone-count">No tickets yet.</p>';
       return;
     }
-    try {
-      const rows = await pageRows(function () {
-        return client.from('concrete_tickets_supplier').select('*').order('created_at', { ascending: false });
-      });
-      if (!rows.length) {
-        list.innerHTML = '<p class="mix-phone-count">No tickets yet.</p>';
-        return;
-      }
-      list.innerHTML = rows.map(function (row) { return ticketCard(row, { staff: false }); }).join('');
-      bindTicketButtons(list, rows);
-    } catch (e) {
-      list.innerHTML = '<p class="mix-phone-count">' + esc(rpcMessage(e)) + '</p>';
-    }
+    list.innerHTML = rows.map(function (row) { return ticketCard(row, { staff: false }); }).join('');
+    bindTicketButtons(list, rows);
   }
 
   function bindTicketButtons(list, rows) {

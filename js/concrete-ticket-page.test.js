@@ -242,5 +242,10 @@ assert.ok(page.indexOf('ltDigitalForm') < page.indexOf('ltUploadBtn'), 'digital 
 assert.ok(page.includes("source: 'manual'"));
 assert.ok(logic.includes('digitalFormSections'));
 assert.ok(logic.includes('DIGITAL_FORM_SECTIONS'));
+assert.ok(page.includes('<datalist id="'));
+assert.ok(page.includes("from('mix_designs')"));
+assert.ok(page.includes('approvedMixNames'));
+assert.ok(page.includes('collectFormMemory'));
+assert.ok(page.includes('you can still type a new value'));
 
 console.log('concrete-ticket-page.test.js: tabs, no direct ticket writes, inlined SQL, cache-bust');
