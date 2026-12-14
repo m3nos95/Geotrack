@@ -4,6 +4,9 @@
 // Tiles themselves are the drag target (no handle icon; move past the pixel threshold).
 // Order is stored in localStorage. When a signed-in user id exists,
 // it is also written to labtrak_shared (same pattern as fc_prefs).
+// Drag hit-tests only the home grid (not the whole LabTrak page), coalesces
+// pointermove onto one animation frame, and rearranges only when the hovered
+// tile changes. Persist runs once on drop.
 
 var HOME_TILE_ORDER_SHARED = 'home_tile_order';
 var HOME_TILE_ORDER_BROWSER_KEY = 'labtrak_home_tile_order_browser';
@@ -66,6 +69,14 @@ function homeHubTileIds(grid) {
   if (!el) return [];
   var kids = el.children ? Array.from(el.children) : [];
   return kids.map(function (n) { return n && n.id; }).filter(Boolean);
+}
+
+function homeHubOrderChanged(before, after) {
+  if (!before || !after || before.length !== after.length) return true;
+  for (var i = 0; i < before.length; i++) {
+    if (before[i] !== after[i]) return true;
+  }
+  return false;
 }
 
 function applyHomeTileOrderTo(grid, order) {
@@ -135,13 +146,40 @@ function homeHubAdoptShared(payload) {
 function homeHubMoveTile(grid, fromEl, toEl) {
   if (!grid || !fromEl || !toEl || fromEl === toEl) return false;
   if (fromEl.parentNode !== grid || toEl.parentNode !== grid) return false;
-  var tiles = Array.from(grid.children);
-  var from = tiles.indexOf(fromEl);
-  var to = tiles.indexOf(toEl);
+  var from = -1;
+  var to = -1;
+  var kids = grid.children;
+  for (var i = 0; i < kids.length; i++) {
+    if (kids[i] === fromEl) from = i;
+    else if (kids[i] === toEl) to = i;
+    if (from >= 0 && to >= 0) break;
+  }
   if (from < 0 || to < 0) return false;
   if (from < to) grid.insertBefore(fromEl, toEl.nextSibling);
   else grid.insertBefore(fromEl, toEl);
   return true;
+}
+
+function homeHubTileAtPoint(grid, x, y, skipEl) {
+  if (!grid) return null;
+  var kids = grid.children;
+  for (var i = 0; i < kids.length; i++) {
+    var el = kids[i];
+    if (!el || el === skipEl || el.hidden) continue;
+    if (typeof el.getBoundingClientRect !== 'function') continue;
+    var r = el.getBoundingClientRect();
+    if (!r || !(r.width > 0) || !(r.height > 0)) continue;
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return el;
+  }
+  return null;
+}
+
+function homeHubDragOver(grid, dragEl, overEl, lastOverEl) {
+  if (!overEl || !dragEl || overEl === dragEl) return lastOverEl || null;
+  if (overEl.parentNode !== grid || overEl.hidden) return lastOverEl || null;
+  if (overEl === lastOverEl) return lastOverEl;
+  homeHubMoveTile(grid, dragEl, overEl);
+  return overEl;
 }
 
 function initHomeHubTiles() {
@@ -157,6 +195,10 @@ function initHomeHubTiles() {
   var moved = false;
   var startX = 0;
   var startY = 0;
+  var startIds = null;
+  var raf = 0;
+  var pendingX = 0;
+  var pendingY = 0;
 
   function tileFromEvent(e) {
     var t = e.target && e.target.closest ? e.target.closest('#home-view .home-app') : null;
@@ -175,11 +217,29 @@ function initHomeHubTiles() {
     if (overEl) overEl.classList.add('is-drag-over');
   }
 
+  function cancelPending() {
+    if (raf && typeof cancelAnimationFrame === 'function') {
+      try { cancelAnimationFrame(raf); } catch (e) {}
+    }
+    raf = 0;
+  }
+
+  function flushDrag() {
+    raf = 0;
+    if (!dragEl || !dragging) return;
+    var over = homeHubTileAtPoint(grid, pendingX, pendingY, dragEl);
+    var next = homeHubDragOver(grid, dragEl, over, overEl);
+    if (next) setOver(next);
+  }
+
   function endDrag() {
     if (!dragEl) return;
+    cancelPending();
     if (dragging) {
       dragEl.classList.remove('is-dragging');
-      saveHomeTileOrder(homeHubTileIds(grid));
+      grid.classList.remove('is-reordering');
+      var ids = homeHubTileIds(grid);
+      if (homeHubOrderChanged(startIds, ids)) saveHomeTileOrder(ids);
     }
     if (moved) _homeHubSuppressClick = true;
     clearOver();
@@ -187,6 +247,7 @@ function initHomeHubTiles() {
     dragEl = null;
     dragging = false;
     moved = false;
+    startIds = null;
   }
 
   grid.addEventListener('pointerdown', function (e) {
@@ -198,6 +259,7 @@ function initHomeHubTiles() {
     moved = false;
     startX = e.clientX;
     startY = e.clientY;
+    startIds = null;
     dragEl._homePtr = e.pointerId;
   });
 
@@ -209,18 +271,19 @@ function initHomeHubTiles() {
       dragging = true;
       moved = true;
       _homeHubSuppressClick = true;
+      startIds = homeHubTileIds(grid);
       dragEl.classList.add('is-dragging');
+      grid.classList.add('is-reordering');
       try { dragEl.setPointerCapture(e.pointerId); } catch (err) {}
     }
     if (!dragging) return;
     if (e.cancelable) e.preventDefault();
-    dragEl.style.pointerEvents = 'none';
-    var hit = document.elementFromPoint(e.clientX, e.clientY);
-    dragEl.style.pointerEvents = '';
-    var over = hit && hit.closest ? hit.closest('#home-view .home-app') : null;
-    if (over && over.parentNode === grid && over !== dragEl) {
-      setOver(over);
-      homeHubMoveTile(grid, dragEl, over);
+    pendingX = e.clientX;
+    pendingY = e.clientY;
+    if (typeof requestAnimationFrame === 'function') {
+      if (!raf) raf = requestAnimationFrame(flushDrag);
+    } else {
+      flushDrag();
     }
   }, { passive: false });
 
