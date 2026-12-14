@@ -11,7 +11,7 @@
 <title>DelDOT LabTrak — Materials &amp; Research Lab</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="js/lt-icons.js?v=2026.12.42-nav"></script>
+<script src="js/lt-icons.js?v=2026.12.43-people"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -7057,7 +7057,7 @@ NOTIFY pgrst, 'reload schema';</pre>
       <p class="approval-path-note">Everyone with a login: role, login email, recovery email, and last sign-in. Tap a person to set a recovery email so they can get back in if they are locked out. Only administrators see this.</p>
       <div id="peopleDirectoryRoot"></div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">
-        <button type="button" class="btn-um-add" id="pdReloadBtn" onclick="renderPeopleDirectory()" style="grid-column:auto;background:transparent;border:1px solid var(--border);color:var(--muted);">Refresh</button>
+        <button type="button" class="btn-um-add" id="pdReloadBtn" onclick="renderPeopleDirectory(true)" style="grid-column:auto;background:transparent;border:1px solid var(--border);color:var(--muted);">Refresh</button>
         <button type="button" class="btn-um-add" id="pdCopySqlBtn" onclick="copyPeopleDirectorySql()" style="grid-column:auto;background:transparent;border:1px solid var(--border);color:var(--muted);">Copy people directory SQL</button>
         <button type="button" class="btn-um-add" id="pdCopyResetEmailBtn" onclick="copyResetEmailTemplate()" style="grid-column:auto;background:transparent;border:1px solid var(--border);color:var(--muted);">Copy reset email template</button>
       </div>
@@ -13102,7 +13102,7 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.42-nav';
+const APP_BUILD = '2026.12.43-people';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 const BORELOG_ICON_SRC = 'docs/r18-reference/borelog-icon.webp';
 const BORELOG_PATH = 'deldot-borelog-v6-uscs.html';
@@ -22111,7 +22111,7 @@ function showSetup() {
   ['peopleDirectorySection','userMgmtSection','emailSettingsSection','manageTeamsSection','hubRestrictSection','approvalPathSection','teamAssignSection','contrakAccessSection','geotrakAccessSection','sosSqlSection','borelogSqlSection','labtrakSourceSqlSection']
     .forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
 
-  if (!isAdmin) { const pdr = document.getElementById('peopleDirectoryRoot'); if (pdr) pdr.innerHTML = ''; const pdo = document.getElementById('pdOverlay'); if (pdo) pdo.remove(); }
+  if (!isAdmin) { const pdr = document.getElementById('peopleDirectoryRoot'); if (pdr) { pdr.innerHTML = ''; pdr.removeAttribute('data-pd-ready'); } const pdo = document.getElementById('pdOverlay'); if (pdo) pdo.remove(); }
   showDataMaintenancePanel(isAdmin);
 
   if (isAdmin) applyPermissionUnlockUI();
@@ -22177,7 +22177,8 @@ function applyPermissionUnlockUI() {
   const mgmt = document.getElementById('userMgmtSection');
   if (mgmt && isAdmin) { mgmt.style.display = 'block'; umRenderUsers(); }
   const peopleDir = document.getElementById('peopleDirectorySection');
-  if (peopleDir && isAdmin) { peopleDir.style.display = 'block'; renderPeopleDirectory(); }
+  if (peopleDir && isAdmin) peopleDir.style.display = 'block';
+  else if (!isAdmin) { const pdr = document.getElementById('peopleDirectoryRoot'); if (pdr) { pdr.innerHTML = ''; pdr.removeAttribute('data-pd-ready'); } }
 
   const emailSect = document.getElementById('emailSettingsSection');
   if (emailSect && isAdmin) {
@@ -26567,10 +26568,9 @@ function openSettingsGroup(id) {
   const sub = document.getElementById('settingsGroupSub');
   if (title) title.textContent = panel.getAttribute('data-settings-title') || 'Settings';
   if (sub) sub.textContent = panel.getAttribute('data-settings-sub') || '';
-  panel.querySelectorAll('.setup-collapse').forEach(function (section) {
-    if (section.style.display === 'none') return;
-    setSetupSectionOpen(section, true);
-  });
+  // Keep saved collapse state. Forcing every People section open laid out
+  // invite SQL dumps, user tiles, and the full directory at once and OOMed Chrome.
+  if (id === 'people' && typeof renderPeopleDirectory === 'function') renderPeopleDirectory();
   ov.classList.add('open');
   ov.setAttribute('aria-hidden', 'false');
   const back = ov.querySelector('.glossary-screen-back');
@@ -33867,21 +33867,35 @@ function applyRoleUI(role) {
 }
 
 // ── User management (config overlay) ──────────────────────────
-async function renderPeopleDirectory() {
+let _pdBusy = false;
+async function renderPeopleDirectory(force) {
   const root = document.getElementById('peopleDirectoryRoot');
   if (!root || currentUser?.role !== 'admin' || !window.LabTrakPeopleDirectory) return;
-  if (!db) { root.innerHTML = '<p class="mix-phone-count">Connect to the lab database to see people.</p>'; return; }
-  await window.LabTrakPeopleDirectory.mount(root, {
-    db,
-    toast: (m) => showToast(m, 'success'),
-    copyFallback: copyTextFallback,
-    resetPassword: async (email) => {
-      if (!db?.auth?.resetPasswordForEmail) throw new Error('Database not connected.');
-      const redirectTo = labtrakAuthRedirectTo();
-      const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo });
-      if (error) throw new Error(friendlyResetLinkError(error));
-    }
-  });
+  if (_pdBusy) {
+    if (!force) return;
+    for (let n = 0; n < 100 && _pdBusy; n++) await new Promise(r => setTimeout(r, 20));
+  }
+  if (!force && root.getAttribute('data-pd-ready') === '1' && root.querySelector('#pdList')) return;
+  if (_pdBusy) return;
+  if (!db) { root.innerHTML = '<p class="mix-phone-count">Connect to the lab database to see people.</p>'; root.removeAttribute('data-pd-ready'); return; }
+  _pdBusy = true;
+  try {
+    await window.LabTrakPeopleDirectory.mount(root, {
+      db,
+      toast: (m) => showToast(m, 'success'),
+      copyFallback: copyTextFallback,
+      resetPassword: async (email) => {
+        if (!db?.auth?.resetPasswordForEmail) throw new Error('Database not connected.');
+        const redirectTo = labtrakAuthRedirectTo();
+        const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo });
+        if (error) throw new Error(friendlyResetLinkError(error));
+      }
+    });
+    if (root.querySelector('#pdList')) root.setAttribute('data-pd-ready', '1');
+    else root.removeAttribute('data-pd-ready');
+  } finally {
+    _pdBusy = false;
+  }
 }
 
 function copyPeopleDirectorySql() {
@@ -37326,9 +37340,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.42-nav"></script>
-<script src="js/modules/field-control.js?v=2026.12.42-nav"></script>
-<script src="js/modules/home-hub.js?v=2026.12.42-nav"></script>
+<script src="js/modules/proctor.js?v=2026.12.43-people"></script>
+<script src="js/modules/field-control.js?v=2026.12.43-people"></script>
+<script src="js/modules/home-hub.js?v=2026.12.43-people"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -43280,11 +43294,11 @@ function openR18() {
 
 
 <script src="js/r18-methods.js?v=20261209c"></script>
-<script src="js/r18-scope.js?v=2026.12.42-nav"></script>
-<script src="js/r18-checklists.js?v=2026.12.42-nav"></script>
+<script src="js/r18-scope.js?v=2026.12.43-people"></script>
+<script src="js/r18-checklists.js?v=2026.12.43-people"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.42-nav"></script>
-<script src="js/modules/r18-checklists-ui.js?v=2026.12.42-nav"></script>
+<script src="js/modules/r18-app.js?v=2026.12.43-people"></script>
+<script src="js/modules/r18-checklists-ui.js?v=2026.12.43-people"></script>
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -47062,9 +47076,9 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 </style>
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.42-nav">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.42-nav">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.42-nav">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.43-people">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.43-people">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.43-people">
 
 <script id="motion-js">
 (function () {
@@ -47230,8 +47244,8 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
 <script src="js/concrete-ticket.js?v=20261210a"></script>
 <script src="js/concrete-ticket-page.js?v=20261212a"></script>
-<script src="js/supplier-portal.js?v=2026.12.42-nav"></script>
-<script src="js/people-directory.js?v=2026.12.42-nav"></script>
+<script src="js/supplier-portal.js?v=2026.12.43-people"></script>
+<script src="js/people-directory.js?v=2026.12.43-people"></script>
 <script>
 (function () {
   function paintLabTrakLockup() {

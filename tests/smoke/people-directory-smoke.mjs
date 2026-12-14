@@ -54,8 +54,13 @@ async function setupAdmin(people, role) {
   document.querySelectorAll('#setupOverlay,#userOverlay').forEach(e => e.style.display = 'none');
   showSetup();
   await new Promise(r => setTimeout(r, 300));
+  const pdr = document.getElementById('peopleDirectoryRoot');
+  if (pdr) pdr.removeAttribute('data-pd-ready');
+  const pdo = document.getElementById('pdOverlay');
+  if (pdo) pdo.remove();
   openSettingsGroup('people');
-  await new Promise(r => setTimeout(r, 900));
+  if (typeof renderPeopleDirectory === 'function') await renderPeopleDirectory(true);
+  await new Promise(r => setTimeout(r, 200));
   document.querySelectorAll('.toast').forEach(e => e.style.display = 'none');
   return true;
 }
@@ -123,6 +128,24 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
       assert.ok(hidden, role + ' must not see the people directory');
       assert.strictEqual(await evaluate('document.querySelectorAll("#pdList .pd-row").length'), 0, role + ' has no rows');
     }
+    const many = [];
+    for (let i = 0; i < 120; i++) {
+      many.push({
+        auth_user_id: 'f0000000-0000-0000-0000-' + String(i).padStart(12, '0'),
+        app_user_id: 'u_' + i, display_name: 'Person ' + i + ' (fake)',
+        role: i % 3 === 0 ? 'lab' : 'field', active: true,
+        email: 'p' + i + '@example.test', created_at: ago(1), last_sign_in_at: ago(1)
+      });
+    }
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+    await evaluate(call(many, 'admin'));
+    const paged = JSON.parse(await evaluate('JSON.stringify({ rows: document.querySelectorAll("#pdList .pd-row").length, more: !!document.querySelector("[data-pd-more]"), page: (window.LabTrakPeopleDirectory && LabTrakPeopleDirectory.PAGE_SIZE) || 0, inviteOpen: !!(document.getElementById("supplierInviteSection") && document.getElementById("supplierInviteSection").classList.contains("is-open") && document.getElementById("supplierInviteSection").style.display !== "none") })'));
+    assert.ok(paged.page >= 1 && paged.rows === paged.page, 'directory paints one page, not 120 rows');
+    assert.ok(paged.more, 'Show more is offered instead of painting everyone');
+    assert.ok(!paged.inviteOpen, 'invite SQL section stays collapsed');
+    await evaluate('document.querySelector("[data-pd-more]").click()');
+    const afterMore = Number(await evaluate('document.querySelectorAll("#pdList .pd-row").length'));
+    assert.ok(afterMore > paged.rows && afterMore <= paged.page * 2, 'Show more adds one page');
   }
   return 'ok';
 });
