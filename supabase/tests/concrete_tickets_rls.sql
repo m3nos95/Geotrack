@@ -374,6 +374,64 @@ BEGIN
     RAISE EXCEPTION 'issued -> accepted should write received and accepted events (recv=%, acc=%)', ev_recv, ev_acc;
   END IF;
 
+  -- Reissue: original stays put; copy is re-evaluated and delivery-only fields are cleared.
+  UPDATE public.concrete_tickets
+    SET waste_qty = 1.5,
+        delivered_qty = 8,
+        pay_items = '[{"item_no":"602001","designation":"pay","quantity":8}]'::jsonb,
+        flags = '[{"code":"STALE","severity":"warn","message":"copied"}]'::jsonb,
+        supplier_verified = true
+    WHERE id = issued_ticket;
+  v := public.ticket_reissue(issued_ticket, 'engineer notified (fake)', 'op-field-reissue');
+  IF COALESCE(v->>'original_ticket_id', '') <> issued_ticket::text THEN
+    RAISE EXCEPTION 'reissue should point at the original, got %', v;
+  END IF;
+  IF COALESCE(v->>'supplier_verified', '') NOT IN ('false', 'f') THEN
+    RAISE EXCEPTION 'staff reissue must reset supplier_verified, got %', v->>'supplier_verified';
+  END IF;
+  IF COALESCE(v->'pay_items', '[]'::jsonb) <> '[]'::jsonb THEN
+    RAISE EXCEPTION 'reissue must clear pay_items, got %', v->'pay_items';
+  END IF;
+  IF v->>'waste_qty' IS NOT NULL AND v->>'waste_qty' <> '' THEN
+    RAISE EXCEPTION 'reissue must clear waste_qty, got %', v->>'waste_qty';
+  END IF;
+  IF v->>'delivered_qty' IS NOT NULL AND v->>'delivered_qty' <> '' THEN
+    RAISE EXCEPTION 'reissue must clear delivered_qty, got %', v->>'delivered_qty';
+  END IF;
+  IF COALESCE((SELECT waste_qty FROM public.concrete_tickets WHERE id = issued_ticket), 0) <> 1.5 THEN
+    RAISE EXCEPTION 'reissue must leave the original waste_qty unchanged';
+  END IF;
+  IF COALESCE((SELECT flags FROM public.concrete_tickets WHERE id = issued_ticket), '[]'::jsonb)
+       <> '[{"code":"STALE","severity":"warn","message":"copied"}]'::jsonb THEN
+    RAISE EXCEPTION 'reissue must leave the original flags unchanged';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(COALESCE(v->'flags', '[]'::jsonb)) f
+    WHERE f->>'code' = 'STALE'
+  ) THEN
+    RAISE EXCEPTION 'reissue must not copy stale flags onto the new ticket';
+  END IF;
+
+  -- ticket_packages: staff can write; suppliers are shut out by the restrictive policy.
+  PERFORM public.ticket_package_create(
+    'T-FAKE', CURRENT_DATE, 'concrete', ARRAY[issued_ticket], 'op-field-pkg'
+  );
+  n := (SELECT count(*) FROM public.ticket_packages);
+  IF n < 1 THEN
+    RAISE EXCEPTION 'staff should create a ticket package, count=%', n;
+  END IF;
+  BEGIN
+    EXECUTE 'SET LOCAL ROLE authenticated';
+    PERFORM public.eticket_test_as(a_auth);
+    SELECT count(*) INTO n FROM public.ticket_packages;
+    IF n <> 0 THEN
+      RAISE EXCEPTION 'supplier must not read ticket_packages, count=%', n;
+    END IF;
+  EXCEPTION WHEN insufficient_privilege THEN
+    n := 0;
+  END;
+  EXECUTE 'RESET ROLE';
+
   RAISE NOTICE 'concrete_tickets_rls checks passed';
 END $$;
 

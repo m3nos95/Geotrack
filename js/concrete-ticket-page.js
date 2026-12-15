@@ -7,6 +7,7 @@
   const CT = window.LabTrakConcreteTicket;
   const PREFETCH_KEY = 'labtrak_ticket_prefetch';
   const QUEUE_KEY = 'labtrak_ticket_queue';
+  const EXPECTED_TICKETS_KEY = 'labtrak_expected_tickets';
   const AI_FUNCTION = 'labtrak-ai';
   const AI_MODEL = 'claude-sonnet-5-5';
   const QUEUE_CAP = 200;
@@ -46,6 +47,13 @@
   function ownerId() {
     if (typeof supplierPlantKey === 'function' && isSupplier()) return supplierPlantKey();
     return (typeof currentUser === 'object' && currentUser && currentUser.id) || '';
+  }
+
+  function supplierPlantDisplayName() {
+    const key = typeof supplierPlantKey === 'function' ? supplierPlantKey() : '';
+    const name = (typeof currentUser === 'object' && currentUser && currentUser.name) || '';
+    if (name && name !== key) return name;
+    return '';
   }
 
   function rpcMessage(err) {
@@ -823,8 +831,8 @@
     if (isSupplier() && typeof currentUser === 'object' && currentUser) {
       t.supplier_name = currentUser.name || t.supplier_name;
     }
-    if (typeof supplierPlantKey === 'function' && isSupplier()) {
-      t.plant = supplierPlantKey() || t.plant;
+    if (isSupplier()) {
+      t.plant = supplierPlantDisplayName() || t.plant;
     }
     t.source = 'manual';
     return t;
@@ -1188,10 +1196,12 @@
           '<button type="button" class="btn btn-ghost" id="ltImportBtn">Import JSON / CSV</button>' +
           '<button type="button" class="btn btn-ghost" id="ltPackageBtn">Ticket package</button>' +
           '<button type="button" class="btn btn-ghost" id="ltPaperListBtn">Paper fallbacks</button>' +
+          '<button type="button" class="btn btn-ghost" id="ltMissingBtn">Missing tickets</button>' +
           '<button type="button" class="btn btn-ghost" id="ltExportLoadsBtn">Export</button>' +
         '</div>' +
       '</div>' +
       '<div id="ltPackagePanel" hidden></div>' +
+      '<div id="ltMissingPanel" hidden></div>' +
       '<div id="ltLoadList"></div>' +
       '<div id="ltLoadDetail"></div>';
     document.getElementById('ltScanBtn').onclick = scanTicket;
@@ -1199,6 +1209,7 @@
     document.getElementById('ltImportBtn').onclick = openUpload;
     document.getElementById('ltPackageBtn').onclick = showPackagePanel;
     document.getElementById('ltPaperListBtn').onclick = showPaperFallbacks;
+    document.getElementById('ltMissingBtn').onclick = showMissingTickets;
     document.getElementById('ltExportLoadsBtn').onclick = function () { exportVisibleTickets('staff'); };
     document.getElementById('ltLoadSearch').oninput = function () { paintLoadList(); };
     paintQueueBanner();
@@ -1825,6 +1836,97 @@
     toast('Exported JSON and CSV. MDMS-1 names are placeholders (SP 763520 keys).', 'info');
   }
 
+  function expectedTicketsMap() {
+    const raw = loadJson(scopedStoreKey(EXPECTED_TICKETS_KEY), {});
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  }
+
+  function loadExpectedTicketText(contract, day) {
+    const key = CT.expectedTicketListKey ? CT.expectedTicketListKey(contract, day) : (contract + '|' + day);
+    return String(expectedTicketsMap()[key] || '');
+  }
+
+  function saveExpectedTicketText(contract, day, text) {
+    const key = CT.expectedTicketListKey ? CT.expectedTicketListKey(contract, day) : (contract + '|' + day);
+    const map = expectedTicketsMap();
+    const trimmed = String(text || '');
+    if (!trimmed.trim()) delete map[key];
+    else map[key] = trimmed;
+    saveJson(scopedStoreKey(EXPECTED_TICKETS_KEY), map);
+  }
+
+  function showMissingTickets() {
+    const panel = document.getElementById('ltMissingPanel');
+    if (!panel || !CT.missingTicketRows) return;
+    const pkg = document.getElementById('ltPackagePanel');
+    if (pkg) { pkg.hidden = true; pkg.innerHTML = ''; }
+    const today = todayIso();
+    const defaultContract = (loadCache[0] && loadCache[0].contract) || '';
+    const saved = loadExpectedTicketText(defaultContract, today);
+    panel.hidden = false;
+    panel.innerHTML = '<div class="card" style="margin-top:12px;" id="ltMissingCard">' +
+      '<div class="mix-phone-title">Missing tickets</div>' +
+      '<p class="mix-phone-count">Paste the ticket numbers or truck numbers expected for a pour or a day, one per line. The list is kept on this device per contract and day.</p>' +
+      fieldInput('lt_miss_contract', 'Contract', defaultContract) +
+      fieldInput('lt_miss_day', 'Day', today, 'date') +
+      '<div class="form-group"><label for="lt_miss_expected">Expected ticket or truck numbers</label>' +
+        '<textarea id="lt_miss_expected" rows="8" style="width:100%;min-height:8em;font-family:var(--mono);">' +
+        esc(saved) + '</textarea></div>' +
+      '<div class="btn-row lt-stack">' +
+        '<button type="button" class="btn btn-primary" id="ltMissFind">Find missing</button>' +
+        '<button type="button" class="btn btn-ghost" id="ltMissClose">Close</button>' +
+      '</div>' +
+      '<div id="ltMissResults"></div></div>';
+    function refreshSaved() {
+      saveExpectedTicketText(val('lt_miss_contract'), val('lt_miss_day') || todayIso(),
+        (document.getElementById('lt_miss_expected') || {}).value || '');
+    }
+    document.getElementById('lt_miss_contract').onchange = function () {
+      const next = loadExpectedTicketText(val('lt_miss_contract'), val('lt_miss_day') || todayIso());
+      const box = document.getElementById('lt_miss_expected');
+      if (box) box.value = next;
+    };
+    document.getElementById('lt_miss_day').onchange = function () {
+      const next = loadExpectedTicketText(val('lt_miss_contract'), val('lt_miss_day') || todayIso());
+      const box = document.getElementById('lt_miss_expected');
+      if (box) box.value = next;
+    };
+    document.getElementById('ltMissClose').onclick = function () { panel.hidden = true; panel.innerHTML = ''; };
+    document.getElementById('ltMissFind').onclick = function () {
+      refreshSaved();
+      const expected = CT.parseExpectedTicketList
+        ? CT.parseExpectedTicketList((document.getElementById('lt_miss_expected') || {}).value || '')
+        : [];
+      const contract = val('lt_miss_contract');
+      const day = val('lt_miss_day') || todayIso();
+      const received = (loadCache || []).filter(function (t) {
+        if (!t) return false;
+        const st = String(t.status || '').toLowerCase();
+        if (st !== 'received' && st !== 'accepted' && st !== 'rejected') return false;
+        if (contract && String(t.contract || '').trim() !== String(contract).trim()) return false;
+        const td = String(t.ticket_date || '').slice(0, 10);
+        if (day && td && td !== day) return false;
+        return true;
+      });
+      const missing = CT.missingTicketRows(expected, received);
+      const out = document.getElementById('ltMissResults');
+      if (!out) return;
+      if (!expected.length) {
+        out.innerHTML = '<p class="mix-phone-count">Paste at least one expected ticket or truck number.</p>';
+        return;
+      }
+      if (!missing.length) {
+        out.innerHTML = '<p class="mix-phone-count">Every expected ticket or truck number is on a received ticket.</p>';
+        return;
+      }
+      out.innerHTML = '<p class="mix-phone-count">' + missing.length + ' missing</p><ul id="ltMissList">' +
+        missing.map(function (row) {
+          const label = row.ticket_no || row.truck_no || '';
+          return '<li class="lt-ticket-meta">' + esc(label) + '</li>';
+        }).join('') + '</ul>';
+    };
+  }
+
   function showPaperFallbacks() {
     const list = document.getElementById('ltLoadList');
     const paper = (CT.paperLoads ? CT.paperLoads(loadCache) : loadCache.filter(function (t) {
@@ -1947,6 +2049,7 @@
     confirmRead: confirmRead,
     renderSupplierTickets: renderSupplierTickets,
     renderLoads: renderLoads,
+    showMissingTickets: showMissingTickets,
     scanTicket: scanTicket,
     openTicket: openTicket,
     saveReceipt: saveReceipt,

@@ -12,6 +12,8 @@
 
 ALTER TABLE public.st_user_profiles ADD COLUMN IF NOT EXISTS recovery_email text;
 
+DROP FUNCTION IF EXISTS public.st_admin_people();
+
 CREATE OR REPLACE FUNCTION public.st_admin_people()
 RETURNS TABLE (
   auth_user_id          uuid,

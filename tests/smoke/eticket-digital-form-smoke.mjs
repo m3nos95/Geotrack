@@ -72,7 +72,7 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
   const shoot = async (w, h, mobile, name) => {
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile });
     await evaluate(SETUP_CALL);
-    const st = JSON.parse(await evaluate('JSON.stringify({ form: !!document.getElementById("ltDigitalForm"), issue: !!document.getElementById("ltIssueDigitalBtn"), upload: !!document.getElementById("ltUploadBtn"), slump: !!document.querySelector("[data-lt-df=slump_ordered_in]"), air: !!document.querySelector("[data-lt-df=air_pct]"), ticket: !!document.querySelector("[data-lt-df=ticket_no]"), fallback: !!document.querySelector(".lt-fallback"), staffLoads: (function(){ var b=document.getElementById("ctab-loads"); return !!(b && b.offsetParent); })() })'));
+    const st = JSON.parse(await evaluate('JSON.stringify({ form: !!document.getElementById("ltDigitalForm"), issue: !!document.getElementById("ltIssueDigitalBtn"), upload: !!document.getElementById("ltUploadBtn"), slump: !!document.querySelector("[data-lt-df=slump_ordered_in]"), air: !!document.querySelector("[data-lt-df=air_pct]"), ticket: !!document.querySelector("[data-lt-df=ticket_no]"), plant: (document.querySelector("[data-lt-df=plant]")||{}).value||"", fallback: !!document.querySelector(".lt-fallback"), staffLoads: (function(){ var b=document.getElementById("ctab-loads"); return !!(b && b.offsetParent); })() })'));
     assert.ok(st.form, 'digital form is on the Tickets tab');
     assert.ok(st.issue, 'Issue e-ticket is on the Tickets tab');
     assert.ok(st.upload, 'upload fallback is present');
@@ -80,6 +80,8 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
     assert.ok(st.slump, 'concrete slump is on the form');
     assert.ok(st.air, 'air is on the concrete form');
     assert.ok(st.fallback, 'fallback section is present');
+    assert.ok(st.plant !== 'sup_a1', 'plant field is not the plant key');
+    assert.ok(st.plant === 'ACME Dover', 'plant field shows the plant name');
     assert.ok(!st.staffLoads, 'Loads tab stays hidden for supplier');
     if (shotDir) {
       const height = Number(await evaluate('Math.min(6000, Math.max(document.documentElement.scrollHeight, (document.getElementById("ltTicketsRoot")||{}).scrollHeight||0, (document.querySelector(".view.active")||{}).scrollHeight||0, ' + h + '))'));
