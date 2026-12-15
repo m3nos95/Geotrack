@@ -2468,7 +2468,7 @@ window.r18_openProcedureModal = (procedureId, equipmentId) => {
             <option value="">No custom form</option>
             ${(state.formTemplates || []).filter(t => { if (t.active === false) return false; return !isDedicatedSheetDef(definitionObject(t)); }).map(t => `<option value="${t.id}" ${proc?.formTemplateId === t.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}
           </select>
-          <div class="text-xs ink-2 mt-1">Build sheets under Inventory → Procedure Forms, then choose one here. ${proc?.formTemplateId ? '' : (procedureUsesLaForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA abrasion sheet.' : (procedureUsesUnitWtForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in unit weight measure sheet.' : (procedureUsesPycnometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in pycnometer sheet.' : (procedureUsesGlassForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in glass plate sheet.' : (procedureUsesHydrometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in hydrometer sheet.' : (procedureUsesGroovingForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in grooving tool sheet.' : (procedureUsesSieveForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in sieve inspection sheet.' : (procedureUsesCaliperForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in caliper sheet.' : 'Until you choose one, the tech gets the short completion screen.'))))))))}</div>
+          <div class="text-xs ink-2 mt-1">Build sheets under Inventory → Procedure Forms, then choose one here. ${proc?.formTemplateId ? '' : (procedureUsesLaSpheresForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA steel spheres sheet.' : (procedureUsesLaForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA abrasion sheet.' : (procedureUsesUnitWtForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in unit weight measure sheet.' : (procedureUsesPycnometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in pycnometer sheet.' : (procedureUsesGlassForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in glass plate sheet.' : (procedureUsesHydrometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in hydrometer sheet.' : (procedureUsesGroovingForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in grooving tool sheet.' : (procedureUsesSieveForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in sieve inspection sheet.' : (procedureUsesCaliperForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in caliper sheet.' : 'Until you choose one, the tech gets the short completion screen.')))))))))}</div>
         </div>
         ${isEdit ? `<div><label class="label">Status</label><select class="select" id="proc-active"><option value="true" ${proc.active !== false ? 'selected' : ''}>Active</option><option value="false" ${proc.active === false ? 'selected' : ''}>Inactive</option></select></div>` : ''}
       </div>
@@ -2543,6 +2543,7 @@ const GLASS_FORM_ID = 'glass_plate';
 const PYC_FORM_ID = 'pycnometer_calibration';
 const UNITWT_FORM_ID = 'unit_weight_calibration';
 const LA_FORM_ID = 'la_abrasion_verification';
+const LASP_FORM_ID = 'la_spheres_verification';
 let caliperSheetReturn = null;
 function caliperCleanText(value, fallback) {
   const text = String(value == null ? '' : value).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
@@ -2776,12 +2777,17 @@ function procedureUsesUnitWtForm(eq, proc) {
   const hay = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, proc && proc.name].join(' ').toLowerCase();
   return /unit\s*weight|density\s*bucket/.test(hay);
 }
+function procedureUsesLaSpheresForm(eq, proc) {
+  const hay = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, proc && proc.name].join(' ').toLowerCase();
+  return /steel\s*(sphere|ball)|(sphere|ball)s?\s*(charge|set)|abrasion.{0,24}(sphere|ball)/.test(hay);
+}
 function procedureUsesLaForm(eq, proc) {
+  if (procedureUsesLaSpheresForm(eq, proc)) return false;
   const hay = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, proc && proc.name].join(' ').toLowerCase();
   return /la\s*abrasion|los\s*angeles/.test(hay);
 }
 function isDedicatedSheetDef(def) {
-  return !!(def && (def.formKey === CALIPER_FORM_ID || def.formKey === SIEVE_FORM_ID || def.formKey === GROOVE_FORM_ID || def.formKey === HYDRO_FORM_ID || def.formKey === GLASS_FORM_ID || def.formKey === PYC_FORM_ID || def.formKey === UNITWT_FORM_ID || def.formKey === LA_FORM_ID));
+  return !!(def && (def.formKey === CALIPER_FORM_ID || def.formKey === SIEVE_FORM_ID || def.formKey === GROOVE_FORM_ID || def.formKey === HYDRO_FORM_ID || def.formKey === GLASS_FORM_ID || def.formKey === PYC_FORM_ID || def.formKey === UNITWT_FORM_ID || def.formKey === LA_FORM_ID || def.formKey === LASP_FORM_ID));
 }
 function procedureDraft(procedureId) {
   const rows = (state.procedureRecords || []).filter(r => {
@@ -3141,8 +3147,8 @@ function performProceduresHtml(eq, procs) {
   const rows = (procs || []).map(p => {
     const due = fmtDateNum(p.nextDueAt) || 'N/A';
     const template = procedureTemplate(p);
-    const draft = procedureDraft(p.id) || sieveDraft(p.id) || grooveDraft(p.id) || hydroDraft(p.id) || glassDraft(p.id) || pycDraft(p.id) || unitwtDraft(p.id) || laDraft(p.id) || (template && customDraft(p.id, template.id));
-    const formNote = template ? template.name : (procedureUsesLaForm(eq, p) ? 'LA abrasion' : (procedureUsesUnitWtForm(eq, p) ? 'Unit weight measure' : (procedureUsesPycnometerForm(eq, p) ? 'Pycnometer' : (procedureUsesGlassForm(eq, p) ? 'Glass plate' : (procedureUsesHydrometerForm(eq, p) ? 'Hydrometer' : (procedureUsesGroovingForm(eq, p) ? 'Grooving tool' : (procedureUsesSieveForm(eq, p) ? 'Sieve inspection' : (procedureUsesCaliperForm(eq, p) ? 'Caliper sheet' : ''))))))));
+    const draft = procedureDraft(p.id) || sieveDraft(p.id) || grooveDraft(p.id) || hydroDraft(p.id) || glassDraft(p.id) || pycDraft(p.id) || unitwtDraft(p.id) || laDraft(p.id) || laspDraft(p.id) || (template && customDraft(p.id, template.id));
+    const formNote = template ? template.name : (procedureUsesLaSpheresForm(eq, p) ? 'LA steel spheres' : (procedureUsesLaForm(eq, p) ? 'LA abrasion' : (procedureUsesUnitWtForm(eq, p) ? 'Unit weight measure' : (procedureUsesPycnometerForm(eq, p) ? 'Pycnometer' : (procedureUsesGlassForm(eq, p) ? 'Glass plate' : (procedureUsesHydrometerForm(eq, p) ? 'Hydrometer' : (procedureUsesGroovingForm(eq, p) ? 'Grooving tool' : (procedureUsesSieveForm(eq, p) ? 'Sieve inspection' : (procedureUsesCaliperForm(eq, p) ? 'Caliper sheet' : '')))))))));
     return '<button type="button" class="r18-perform-row" onclick="r18_openCompleteProcedureModal(\'' + p.id + '\',\'list\')">' +
       '<span class="r18-perform-row-main"><span class="r18-perform-name">' + escapeHtml(p.name) + '</span>' +
       '<span class="r18-perform-due">Due Date: ' + escapeHtml(due) + (formNote ? ' · ' + escapeHtml(formNote) : '') + '</span>' +
@@ -10361,6 +10367,835 @@ window.r18_saveLaSheet = async () => {
 };
 
 
+/* ---------- LA ABRASION STEEL SPHERES (AASHTO T 96 / ASTM C131) ---------- */
+let laspSheetReturn = null;
+const LASP_MASS_MIN = 390;
+const LASP_MASS_MAX = 445;
+function defaultLaSpheresLabels() {
+  return {
+    reason: 'Reason',
+    date: 'Date',
+    balance: 'Balance',
+    previous: 'Previous',
+    nextDue: 'Next Due',
+    verifiedBy: 'Verified By',
+    approved: 'Approved',
+    approvedDate: 'Date approved',
+    signature: 'Signature',
+    purpose: 'Purpose',
+    procedure: 'Procedure',
+    acceptance: 'Acceptance',
+    log: 'Steel sphere verification log',
+    totalMass: 'Total Charge Mass (g)',
+    sphereCount: 'No. of Spheres Used',
+    remarks: 'Remarks',
+    frequency: 'Frequency',
+    references: 'References',
+  };
+}
+function defaultLaSpheresColumns() {
+  return {
+    ball: 'Steel Ball',
+    weight: 'Weight (g)',
+    pf: 'Pass/Fail',
+  };
+}
+function defaultLaSpheresRows() {
+  const rows = [];
+  for (let i = 1; i <= 12; i++) rows.push({ id: 'b' + i, label: 'Steel Ball ' + i });
+  return rows;
+}
+function defaultLaSpheresSheet() {
+  return {
+    formKey: LASP_FORM_ID,
+    title: 'LA Abrasion Machine Verification \u2014 Steel Spheres',
+    subtitle: 'AASHTO T-96 / ASTM C-131',
+    organization: 'DelDOT M&R Dover',
+    purpose: 'Verification of steel spheres (balls) used in the LA Abrasion Machine; charge weight and individual sphere mass.',
+    procedure: 'Every 24 months or when put into service, generally with LA Unit verification. Weigh each ball to \u00b1 0.1 g. Discard outside 390\u2013445 g. Confirm total charge mass meets AASHTO T 96 for grading A/B/C/D.',
+    acceptance: '390\u2013445 g inclusive; \u00b1 0.1 g; discard and replace out of range.',
+    frequency: '24 months.',
+    references: 'AASHTO T 96 and ASTM C131/C131M.',
+    notesPrompt: 'Record replacements, out-of-range balls, or grading notes.',
+    labels: defaultLaSpheresLabels(),
+    columns: defaultLaSpheresColumns(),
+    rows: defaultLaSpheresRows(),
+  };
+}
+function normalizeLaSpheresText(value, fallback) {
+  if (value == null) return fallback;
+  return String(value).replace(/<[^>]+>/g, '').trim();
+}
+function normalizeLaSpheresLabels(raw) {
+  const base = defaultLaSpheresLabels();
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  Object.keys(base).forEach(key => { out[key] = caliperCleanText(src[key], base[key]); });
+  return out;
+}
+function normalizeLaSpheresColumns(raw) {
+  const base = defaultLaSpheresColumns();
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  Object.keys(base).forEach(key => { out[key] = caliperCleanText(src[key], base[key]); });
+  return out;
+}
+function normalizeLaSpheresRows(raw) {
+  const base = defaultLaSpheresRows();
+  if (!Array.isArray(raw) || !raw.length) return base;
+  return base.map((fallback, index) => {
+    const item = raw[index] || {};
+    return {
+      id: caliperToken(item && item.id, fallback.id),
+      label: caliperCleanText(item && item.label, fallback.label),
+    };
+  });
+}
+function normalizeLaSpheresSheet(raw) {
+  const base = defaultLaSpheresSheet();
+  const src = raw || {};
+  return {
+    formKey: LASP_FORM_ID,
+    title: caliperCleanText(src.title, base.title),
+    subtitle: caliperCleanText(src.subtitle, base.subtitle),
+    organization: caliperCleanText(src.organization, base.organization),
+    purpose: normalizeLaSpheresText(src.purpose, base.purpose),
+    procedure: normalizeLaSpheresText(src.procedure, base.procedure),
+    acceptance: normalizeLaSpheresText(src.acceptance, base.acceptance),
+    frequency: normalizeLaSpheresText(src.frequency, base.frequency),
+    references: normalizeLaSpheresText(src.references, base.references),
+    notesPrompt: normalizeLaSpheresText(src.notesPrompt, base.notesPrompt),
+    labels: normalizeLaSpheresLabels(src.labels),
+    columns: normalizeLaSpheresColumns(src.columns),
+    rows: normalizeLaSpheresRows(src.rows),
+  };
+}
+function laspTemplateRecord() {
+  return (state.formTemplates || []).find(t => {
+    const def = definitionObject(t);
+    return def && def.formKey === LASP_FORM_ID;
+  }) || null;
+}
+function laspSheetDefinition() {
+  const saved = laspTemplateRecord();
+  const def = saved ? definitionObject(saved) : null;
+  if (def && def.formKey === LASP_FORM_ID) return normalizeLaSpheresSheet(def);
+  return defaultLaSpheresSheet();
+}
+function sheetForLaSpheres(data) {
+  if (data && data.sheet && Array.isArray(data.sheet.rows) && data.sheet.rows.length) return normalizeLaSpheresSheet(data.sheet);
+  return laspSheetDefinition();
+}
+function laspDraft(procedureId) {
+  const rows = (state.procedureRecords || []).filter(r => {
+    const bag = formBag(r);
+    return r && r.procedureId === procedureId && bag.formId === LASP_FORM_ID && bag.status === 'draft';
+  });
+  rows.sort((a, b) => String(b.updatedAt || b.completedAt || '').localeCompare(String(a.updatedAt || a.completedAt || '')));
+  return rows[0] || null;
+}
+function blankLaSpheresRow() {
+  return { weight: '', pf: '' };
+}
+function laspNumber(value) {
+  const n = Number(String(value == null ? '' : value).replace(/,/g, '').trim());
+  return Number.isFinite(n) ? n : null;
+}
+function laspBallPf(weight) {
+  const n = laspNumber(weight);
+  if (n == null) return '';
+  return n >= LASP_MASS_MIN && n <= LASP_MASS_MAX ? 'P' : 'F';
+}
+function laspTotals(data) {
+  const sheet = sheetForLaSpheres(data);
+  let mass = 0;
+  let count = 0;
+  (sheet.rows || []).forEach(def => {
+    const row = (data && data.rows && data.rows[def.id]) || {};
+    const n = laspNumber(row.weight);
+    if (n == null) return;
+    mass += n;
+    count += 1;
+  });
+  return {
+    totalMass: count ? String(Math.round(mass * 10) / 10) : '',
+    sphereCount: count ? String(count) : '',
+  };
+}
+function laspDefaults(eq, proc, sheet) {
+  const today = todayInput();
+  const next = proc && proc.frequencyValue
+    ? addFrequency(today + 'T12:00:00', proc.frequencyValue, proc.frequencyUnit).slice(0, 10)
+    : (isoDay(proc && proc.nextDueAt) || '');
+  const rows = {};
+  ((sheet && sheet.rows) || defaultLaSpheresRows()).forEach(row => { rows[row.id] = blankLaSpheresRow(); });
+  return {
+    reason: '',
+    date: today,
+    balance: '',
+    previous: isoDay(proc && proc.lastCompletedAt) || '',
+    nextDue: next,
+    inspector: viewerName(),
+    approvedBy: '',
+    approvedDate: '',
+    signature: '',
+    notes: '',
+    totalMass: '',
+    sphereCount: '',
+    rows: rows,
+  };
+}
+function laspDataFrom(raw, eq, proc, sheet) {
+  const active = sheet || laspSheetDefinition();
+  const base = laspDefaults(eq, proc, active);
+  const src = raw || {};
+  const rows = {};
+  (active.rows || []).forEach(def => {
+    rows[def.id] = Object.assign(blankLaSpheresRow(), (src.rows && src.rows[def.id]) || {});
+  });
+  return Object.assign(base, src, { rows: rows });
+}
+function laspParagraph(label, text) {
+  const body = String(text || '').split(/\n/).map(line => '<p>' + escapeHtml(line) + '</p>').join('');
+  return '<div class="r18-paper-h">' + escapeHtml(label) + '</div><div class="r18-note">' + body + '</div>';
+}
+function laspPf(id, value, readonly) {
+  if (readonly) return escapeHtml(value || '');
+  const opt = (v, label) => '<option value="' + v + '"' + (value === v ? ' selected' : '') + '>' + label + '</option>';
+  return '<select class="r18-cell-select" id="' + id + '" data-lasp-key="pf">' + opt('', '\u2014') + opt('P', 'P') + opt('F', 'F') + '</select>';
+}
+function laspWeightCell(id, value, readonly) {
+  if (readonly) return escapeHtml(value || '');
+  return '<input class="r18-cell-input" id="' + id + '" data-lasp-key="weight" type="text" inputmode="decimal" value="' + escapeHtml(value || '') + '" autocomplete="off" oninput="r18_laspCheckBall(this)" />';
+}
+function laspHalfTable(defs, data, readonly, cols) {
+  let body = '';
+  defs.forEach(def => {
+    const row = (data.rows && data.rows[def.id]) || blankLaSpheresRow();
+    body += '<tr data-lasp-row="' + escapeHtml(def.id) + '">' +
+      '<td class="r18-row-label">' + escapeHtml(def.label) + '</td>' +
+      '<td>' + laspWeightCell('lasp-' + def.id + '-weight', row.weight, readonly) + '</td>' +
+      '<td>' + laspPf('lasp-' + def.id + '-pf', row.pf, readonly) + '</td></tr>';
+  });
+  const head = '<tr><th>' + escapeHtml(cols.ball) + '</th><th>' + escapeHtml(cols.weight) + '</th><th>' + escapeHtml(cols.pf) + '</th></tr>';
+  return '<table class="r18-cal-table" style="min-width:0;width:auto;flex:1"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
+}
+function laspTableHtml(sheet, data, readonly) {
+  const cols = sheet.columns;
+  const rows = sheet.rows || [];
+  const left = rows.slice(0, 6);
+  const right = rows.slice(6, 12);
+  const totals = laspTotals(data);
+  const totalShown = data.totalMass || totals.totalMass;
+  const countShown = data.sphereCount || totals.sphereCount;
+  const summary = '<div class="r18-paper-grid" style="margin-top:10px">' +
+    '<label class="r18-paper-field"><span>' + escapeHtml(sheet.labels.totalMass) + '</span><div class="r18-paper-value" id="lasp-total">' + escapeHtml(totalShown || '\u2014') + '</div></label>' +
+    '<label class="r18-paper-field"><span>' + escapeHtml(sheet.labels.sphereCount) + '</span><div class="r18-paper-value" id="lasp-count">' + escapeHtml(countShown || '\u2014') + '</div></label></div>';
+  return '<div class="r18-paper-h">' + escapeHtml(sheet.labels.log) + '</div>' +
+    '<div class="r18-cal-table-wrap" style="min-width:0"><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start">' +
+    laspHalfTable(left, data, readonly, cols) + laspHalfTable(right, data, readonly, cols) +
+    '</div></div>' + summary;
+}
+function laspFormHtml(eq, proc, data, opts) {
+  const readonly = !!(opts && opts.readonly);
+  const back = (opts && opts.back) || 'equipment';
+  const recordId = (opts && opts.recordId) || '';
+  const sheet = sheetForLaSpheres(data);
+  const labels = sheet.labels;
+  const result = readonly ? (data.result || '') : '';
+  const leave = "r18_leaveLaSpheresForm('" + (eq && eq.id ? eq.id : '') + "','" + back + "')";
+  const notes = readonly
+    ? '<div class="r18-paper-value" style="min-height:48px;white-space:pre-wrap;">' + escapeHtml(data.notes || '\u2014') + '</div>'
+    : '<textarea class="r18-paper-area" id="lasp-notes">' + escapeHtml(data.notes || '') + '</textarea>';
+  const approve = readonly && !data.approvedBy
+    ? '<div class="r18-form-actions"><label class="r18-paper-field" style="min-width:220px"><span>' + escapeHtml(labels.approved) + '</span><input class="r18-paper-input" id="lasp-approve-name" value="' + escapeHtml(viewerName()) + '" autocomplete="off" /></label><button type="button" class="btn btn-primary" onclick="r18_approveLaSpheresRecord(\'' + recordId + '\')">Approve</button></div>'
+    : '';
+  const actions = readonly
+    ? ''
+    : (opts && opts.editing
+      ? '<div class="r18-form-actions"><button type="button" class="btn btn-primary" id="lasp-save-complete" onclick="r18_saveLaSpheresForm(\'complete\')">Save changes</button></div>'
+      : '<div class="r18-form-actions"><button type="button" class="btn btn-ghost" id="lasp-save-progress" onclick="r18_saveLaSpheresForm(\'draft\')">Save Progress</button><button type="button" class="btn btn-primary" id="lasp-save-complete" onclick="r18_saveLaSpheresForm(\'complete\')">Save and Complete</button></div>');
+  return '<div class="p-5" id="r18-lasp-form" data-procedure-id="' + escapeHtml(proc && proc.id) + '" data-record-id="' + escapeHtml(recordId) + '" data-readonly="' + (readonly ? '1' : '0') + '" data-back="' + escapeHtml(back) + '">' +
+    '<div class="r18-form-top"><div><div class="r18-form-kicker">Verification Procedure</div><h2 class="text-xl serif font-semibold ink">' + escapeHtml(sheet.title) + (result ? ' \u00b7 ' + escapeHtml(result) : '') + '</h2><div class="text-sm ink-2">' + escapeHtml((eq && eq.name) || '') + '</div></div>' +
+    '<div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-ghost" id="lasp-export-pdf" onclick="r18_exportLaSpheresPdf()">Export PDF</button>' +
+    (readonly && recordId ? '<button type="button" class="btn btn-primary" onclick="r18_editLaSpheresRecord(\'' + recordId + '\')">Edit</button>' : '') +
+    '<button type="button" class="btn btn-ghost" onclick="r18_editLaSpheresSheet()">Edit form</button>' +
+    '<button type="button" class="btn btn-ghost" onclick="' + leave + '">Close</button></div></div>' +
+    '<div class="r18-perform-layout">' + caliperSideHtml(eq, proc) + '<div><div class="r18-paper" id="lasp-paper">' +
+    '<div class="r18-paper-title" id="lasp-paper-title">' + escapeHtml(sheet.title) + '</div>' +
+    '<div class="r18-paper-sub">' + escapeHtml(sheet.subtitle) + '</div>' +
+    '<div class="r18-paper-sub" style="margin-bottom:12px">' + escapeHtml(sheet.organization) + '</div>' +
+    '<div class="r18-paper-grid">' +
+    paperField(labels.reason, 'lasp-reason', data.reason, 'text', readonly) +
+    paperField(labels.date, 'lasp-date', data.date, 'date', readonly) +
+    paperField(labels.balance, 'lasp-balance', data.balance, 'text', readonly) +
+    paperField(labels.previous, 'lasp-previous', data.previous, 'date', readonly) +
+    paperField(labels.nextDue, 'lasp-next', data.nextDue, 'date', readonly) +
+    paperField(labels.verifiedBy, 'lasp-inspector', data.inspector, 'text', readonly) +
+    paperField(labels.approved, 'lasp-approved', data.approvedBy, 'text', readonly) +
+    paperField(labels.approvedDate, 'lasp-approved-date', data.approvedDate, 'date', readonly) +
+    paperField(labels.signature, 'lasp-signature', data.signature, 'text', readonly) + '</div>' +
+    laspParagraph(labels.purpose, sheet.purpose) +
+    laspParagraph(labels.procedure, sheet.procedure) +
+    laspParagraph(labels.acceptance, sheet.acceptance) +
+    laspTableHtml(sheet, data, readonly) +
+    laspParagraph(labels.frequency, sheet.frequency) +
+    laspParagraph(labels.references, sheet.references) +
+    '<div class="r18-paper-h">' + escapeHtml(labels.remarks) + '</div><div class="text-xs ink-3 mb-2">' + escapeHtml(sheet.notesPrompt) + '</div>' + notes +
+    '</div>' + actions + approve + '</div></div>' +
+    '<textarea id="r18-lasp-data" hidden readonly>' + JSON.stringify(data).replace(/</g, '\\u003c') + '</textarea></div>';
+}
+function openLaSpheresForm(proc, eq, back, record, options) {
+  const editing = !!(options && options.editing);
+  const source = record || laspDraft(proc.id);
+  const bag = source ? formBag(source) : null;
+  const complete = !!(bag && bag.status === 'complete');
+  const sheet = normalizeLaSpheresSheet((complete && bag && bag.sheet) ? bag.sheet : (complete ? null : laspSheetDefinition()));
+  const data = laspDataFrom(bag, eq, proc, sheet);
+  if (source && source.result) data.result = source.result;
+  data.sheet = sheet;
+  showModal(laspFormHtml(eq, proc, data, { back: back, recordId: source ? source.id : '', readonly: complete && !editing, editing: complete && editing }), {
+    form: true,
+    lock: true,
+    onMount: () => {
+      const root = document.getElementById('r18-lasp-form');
+      if (root && document.getElementById('lasp-inspector')) root._initial = JSON.stringify(readLaSpheresForm());
+    },
+  });
+}
+function readLaSpheresForm() {
+  const v = (id) => {
+    const el = document.getElementById(id);
+    return el ? String(el.value || '').trim() : '';
+  };
+  const rows = {};
+  document.querySelectorAll('#r18-lasp-form [data-lasp-row]').forEach(tr => {
+    const id = tr.getAttribute('data-lasp-row');
+    const row = blankLaSpheresRow();
+    tr.querySelectorAll('[data-lasp-key]').forEach(el => { row[el.getAttribute('data-lasp-key')] = String(el.value || '').trim(); });
+    rows[id] = row;
+  });
+  const live = {
+    reason: v('lasp-reason'),
+    date: v('lasp-date'),
+    balance: v('lasp-balance'),
+    previous: v('lasp-previous'),
+    nextDue: v('lasp-next'),
+    inspector: v('lasp-inspector'),
+    approvedBy: v('lasp-approved'),
+    approvedDate: v('lasp-approved-date'),
+    signature: v('lasp-signature'),
+    notes: v('lasp-notes'),
+    rows: rows,
+  };
+  const totals = laspTotals(live);
+  live.totalMass = totals.totalMass;
+  live.sphereCount = totals.sphereCount;
+  return live;
+}
+function laspRowStarted(row) {
+  return !!(row && (String(row.weight || '').trim() || String(row.pf || '').trim()));
+}
+function laspCompleteError(data) {
+  const sheet = data.sheet ? normalizeLaSpheresSheet(data.sheet) : laspSheetDefinition();
+  if (!data.inspector) return 'Enter who verified this charge.';
+  if (!data.date) return 'Enter the date.';
+  if (!data.nextDue) return 'Enter the next due date.';
+  const defs = sheet.rows || [];
+  let any = false;
+  for (let i = 0; i < defs.length; i++) {
+    const row = (data.rows || {})[defs[i].id] || {};
+    if (!laspRowStarted(row)) continue;
+    if (laspNumber(row.weight) == null) return 'Enter the weight for ' + (defs[i].label || ('ball ' + (i + 1))) + '.';
+    if (row.pf !== 'P' && row.pf !== 'F') return 'Mark Pass or Fail for ' + (defs[i].label || ('ball ' + (i + 1))) + '.';
+    any = true;
+  }
+  if (!any) return 'Weigh at least one steel sphere.';
+  return '';
+}
+function laspHasEntry(data) {
+  if (data.inspector || data.reason || data.balance || data.notes) return true;
+  const sheet = data.sheet ? normalizeLaSpheresSheet(data.sheet) : laspSheetDefinition();
+  return (sheet.rows || []).some(def => laspRowStarted((data.rows || {})[def.id]));
+}
+function laspResult(data) {
+  const sheet = data && data.sheet ? normalizeLaSpheresSheet(data.sheet) : laspSheetDefinition();
+  for (const def of sheet.rows || []) {
+    const row = (data.rows || {})[def.id] || {};
+    if (!laspRowStarted(row)) continue;
+    if (row.pf === 'F' || laspBallPf(row.weight) === 'F') return 'fail';
+  }
+  return 'pass';
+}
+function currentLaSpheresDataFromStore() {
+  const stored = document.getElementById('r18-lasp-data');
+  if (!stored) return null;
+  try { return JSON.parse(stored.value || stored.textContent); } catch (e) { return null; }
+}
+function currentLaSpheresData() {
+  if (document.getElementById('lasp-inspector')) {
+    const live = readLaSpheresForm();
+    const stored = currentLaSpheresDataFromStore();
+    if (stored && stored.sheet) live.sheet = stored.sheet;
+    return live;
+  }
+  return currentLaSpheresDataFromStore();
+}
+function laspRefreshTotals() {
+  const totals = laspTotals(readLaSpheresForm());
+  const mass = document.getElementById('lasp-total');
+  const count = document.getElementById('lasp-count');
+  if (mass) mass.textContent = totals.totalMass || '\u2014';
+  if (count) count.textContent = totals.sphereCount || '\u2014';
+}
+window.r18_laspCheckBall = (el) => {
+  const tr = el && el.closest ? el.closest('[data-lasp-row]') : null;
+  if (!tr) return;
+  const wt = tr.querySelector('[data-lasp-key="weight"]');
+  const pf = tr.querySelector('[data-lasp-key="pf"]');
+  if (wt && pf && !pf.disabled) {
+    const mark = laspBallPf(wt.value);
+    if (mark) pf.value = mark;
+    else if (!String(wt.value || '').trim()) pf.value = '';
+  }
+  laspRefreshTotals();
+};
+function laspPdfName(data) {
+  const day = (data && (data.date || data.nextDue)) || todayInput();
+  return 'LA-Abrasion-Steel-Spheres-' + day + '.pdf';
+}
+function writeLaSpheresPdf(data) {
+  const doc = new window.jspdf.jsPDF({ unit: 'in', format: 'letter' });
+  const left = 0.55;
+  const width = 7.4;
+  const head = r18PdfBegin(doc, 0.42);
+  const pos = { y: head.y };
+  const ensure = r18PdfMakeEnsure(doc, pos, 10.2, 0.5);
+  const sheet = sheetForLaSpheres(data);
+  const labels = sheet.labels;
+  r18PdfResetStroke(doc);
+  const center = (text, size) => {
+    doc.setFont('times', 'bold');
+    doc.setFontSize(size);
+    r18PdfResetStroke(doc);
+    const lines = doc.splitTextToSize(pdfSafe(text) || ' ', width);
+    pos.y = ensure(lines.length * 0.18 + 0.04);
+    doc.text(lines, head.titleX, pos.y, { align: 'center' });
+    pos.y += lines.length * 0.16 + 0.04;
+  };
+  const block = (heading, text) => {
+    pos.y = ensure(0.22);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(11);
+    r18PdfResetStroke(doc);
+    doc.text(pdfSafe(heading) || ' ', left, pos.y);
+    pos.y += 0.16;
+    doc.setFont('times', 'normal');
+    doc.setFontSize(9);
+    String(text || '').split(/\n/).map(line => line.trim()).filter(Boolean).forEach(line => {
+      const lines = doc.splitTextToSize(pdfSafe(line), width);
+      pos.y = ensure(lines.length * 0.14 + 0.02);
+      doc.text(lines, left, pos.y);
+      pos.y += lines.length * 0.14 + 0.02;
+    });
+    pos.y += 0.03;
+  };
+  center(sheet.title, 14);
+  center(sheet.subtitle, 11);
+  center(sheet.organization, 10);
+  pos.y = r18PdfPair(doc, left, pos.y, width, labels.reason, data.reason, labels.date, data.date, ensure);
+  pos.y = r18PdfPair(doc, left, pos.y, width, labels.balance, data.balance, labels.previous, r18PdfDate(data.previous), ensure);
+  pos.y = r18PdfPair(doc, left, pos.y, width, labels.nextDue, data.nextDue, labels.verifiedBy, data.inspector, ensure);
+  pos.y = ensure(0.34);
+  doc.setFont('times', 'normal');
+  doc.setFontSize(10);
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(labels.approved) + ':', left, pos.y);
+  if (data.approvedBy) doc.text(pdfSafe(data.approvedBy), left + 1.15, pos.y);
+  else doc.line(left + 1.15, pos.y, left + 3.4, pos.y);
+  doc.text(pdfSafe(labels.approvedDate) + ':', left + 3.6, pos.y);
+  if (data.approvedDate) doc.text(pdfSafe(r18PdfDate(data.approvedDate)), left + 4.85, pos.y);
+  else doc.line(left + 4.85, pos.y, left + 7.1, pos.y);
+  pos.y += 0.22;
+  doc.text(pdfSafe(labels.signature) + ':', left, pos.y);
+  if (data.signature) doc.text(pdfSafe(data.signature), left + 1.05, pos.y);
+  else doc.line(left + 1.05, pos.y, left + 4.2, pos.y);
+  pos.y += 0.22;
+  block(labels.purpose, sheet.purpose);
+  block(labels.procedure, sheet.procedure);
+  block(labels.acceptance, sheet.acceptance);
+  pos.y = ensure(0.2);
+  doc.setFont('times', 'bold');
+  doc.setFontSize(11);
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(labels.log), left, pos.y);
+  pos.y += R18_PDF_GAP;
+  const headers = [sheet.columns.ball, sheet.columns.weight, sheet.columns.pf, sheet.columns.ball, sheet.columns.weight, sheet.columns.pf];
+  const cols = [1.35, 1.15, 1.0, 1.35, 1.15, 1.4];
+  const leftRows = (sheet.rows || []).slice(0, 6);
+  const rightRows = (sheet.rows || []).slice(6, 12);
+  const tableRows = leftRows.map((def, index) => {
+    const leftRow = (data.rows && data.rows[def.id]) || {};
+    const rightDef = rightRows[index] || { label: '', id: '' };
+    const rightRow = (data.rows && data.rows[rightDef.id]) || {};
+    return [
+      def.label || '',
+      leftRow.weight || '',
+      leftRow.pf || '',
+      rightDef.label || '',
+      rightRow.weight || '',
+      rightRow.pf || '',
+    ];
+  });
+  pos.y = r18PdfTable(doc, { left: left, y: pos.y, cols: cols, headers: headers, rows: tableRows, ensure: ensure, headerSize: 8, rowSize: 9, headerH: 0.32, rowH: 0.28 });
+  pos.y += R18_PDF_GAP;
+  const totals = laspTotals(data);
+  pos.y = r18PdfPair(doc, left, pos.y, width, labels.totalMass, data.totalMass || totals.totalMass, labels.sphereCount, data.sphereCount || totals.sphereCount, ensure);
+  block(labels.frequency, sheet.frequency);
+  block(labels.references, sheet.references);
+  pos.y = ensure(0.2);
+  doc.setFont('times', 'bold');
+  doc.setFontSize(11);
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(labels.remarks), left, pos.y);
+  pos.y += R18_PDF_GAP;
+  pos.y = r18PdfNoteBox(doc, left, pos.y, width, data.notes, ensure);
+  pos.y += R18_PDF_GAP;
+  pos.y = r18PdfSignatureBlock(doc, left, pos.y, width, labels.signature, data.signature, data.inspector, data.date, ensure);
+  return doc;
+}
+window.r18_leaveLaSpheresForm = (equipmentId, back) => {
+  const root = document.getElementById('r18-lasp-form');
+  const dirty = root && root.dataset.readonly !== '1' && root._initial && JSON.stringify(readLaSpheresForm()) !== root._initial;
+  if (dirty && !confirm('Leave this verification without saving?')) return;
+  if (back === 'list' && equipmentId) window.r18_openPerformProcedures(equipmentId);
+  else if (equipmentId) window.r18_openEquipmentDetail(equipmentId);
+  else closeModal();
+};
+window.r18_saveLaSpheresForm = async (mode) => {
+  const root = document.getElementById('r18-lasp-form');
+  if (!root) return;
+  const proc = state.procedures.find(p => p.id === root.dataset.procedureId);
+  if (!proc) return;
+  const eq = equipmentById(proc.equipmentId);
+  const data = readLaSpheresForm();
+  data.sheet = sheetForLaSpheres(currentLaSpheresDataFromStore());
+  if (mode === 'complete') {
+    const err = laspCompleteError(data);
+    if (err) return toast(err);
+  } else if (!laspHasEntry(data)) {
+    return toast('Enter the verifier or a sphere weight before saving progress.');
+  }
+  const day = data.date || todayInput();
+  const completedAt = new Date(day + 'T12:00:00').toISOString();
+  const nextDueAt = data.nextDue
+    ? new Date(data.nextDue + 'T12:00:00').toISOString()
+    : addFrequency(completedAt, proc.frequencyValue, proc.frequencyUnit);
+  const result = mode === 'complete' ? laspResult(data) : null;
+  const previous = (state.procedureRecords || []).find(r => r.id === root.dataset.recordId);
+  const record = {
+    id: root.dataset.recordId || uuid(),
+    labId: state.currentLabId || proc.labId,
+    equipmentId: proc.equipmentId,
+    procedureId: proc.id,
+    completedAt: completedAt,
+    completedBy: data.inspector,
+    result: result,
+    notes: data.notes,
+    certificateNumber: '',
+    formData: Object.assign({ formId: LASP_FORM_ID, status: mode === 'complete' ? 'complete' : 'draft', revision: 'la-spheres' }, data),
+    nextDueAt: nextDueAt,
+    createdAt: previous && previous.createdAt,
+  };
+  const btn = document.getElementById(mode === 'complete' ? 'lasp-save-complete' : 'lasp-save-progress');
+  if (btn) btn.disabled = true;
+  try {
+    if (!db) throw new Error('Connect Supabase before saving this verification.');
+    await repo.put('procedure_records', calibrationRecordPayload(record));
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    console.error(e);
+    toast(saveFailureText(e));
+    return;
+  }
+  root.dataset.recordId = record.id;
+  upsertById(state.procedureRecords, record);
+  if (mode !== 'complete') {
+    root._initial = JSON.stringify(readLaSpheresForm());
+    if (btn) btn.disabled = false;
+    toast('Progress saved in the lab database.');
+    return;
+  }
+  let scheduleSaved = true;
+  try {
+    await repo.put('procedures', procedureSchedulePayload(proc, completedAt, nextDueAt));
+    if (proc.procedureType === 'calibration' && eq) await repo.put('equipment', equipmentCalibrationPayload(eq, completedAt, nextDueAt));
+  } catch (e) {
+    scheduleSaved = false;
+    console.error(e);
+  }
+  upsertById(state.procedures, Object.assign({}, proc, { lastCompletedAt: completedAt, nextDueAt: nextDueAt }));
+  if (proc.procedureType === 'calibration' && eq) upsertById(state.equipment, Object.assign({}, eq, { lastCalibration: completedAt, nextCalibration: nextDueAt }));
+  try { await refreshAll(); } catch (e) { console.warn(e); }
+  renderView();
+  window.r18_openEquipmentDetail(proc.equipmentId);
+  toast(scheduleSaved
+    ? 'Saved in the lab database. Next due ' + (fmtDateNum(data.nextDue) || fmtDateShort(nextDueAt))
+    : 'The sheet is in the lab database. The next due date could not be updated.');
+};
+window.r18_editLaSpheresRecord = (recordId) => {
+  const record = (state.procedureRecords || []).find(r => r.id === recordId);
+  if (!record) return;
+  const proc = state.procedures.find(p => p.id === record.procedureId);
+  const eq = equipmentById(record.equipmentId) || {};
+  if (!proc) return toast('This procedure is no longer on the equipment.');
+  openLaSpheresForm(proc, eq, 'equipment', record, { editing: true });
+};
+window.r18_approveLaSpheresRecord = async (recordId) => {
+  const record = (state.procedureRecords || []).find(r => r.id === recordId);
+  if (!record) return;
+  const input = document.getElementById('lasp-approve-name');
+  const name = input ? input.value.trim() : '';
+  if (!name) return toast('Enter who approved this verification.');
+  const bag = Object.assign({}, formBag(record), { approvedBy: name, approvedDate: todayInput() });
+  const next = Object.assign({}, record, { formData: bag });
+  try {
+    if (!db) throw new Error('Connect Supabase before saving this verification.');
+    await repo.put('procedure_records', calibrationRecordPayload(next));
+  } catch (e) {
+    console.error(e);
+    toast('Could not save the approval.');
+    return;
+  }
+  upsertById(state.procedureRecords, next);
+  window.r18_openProcedureRecordDetail(record.id);
+  toast('Approval saved.');
+};
+window.r18_exportLaSpheresPdf = async () => {
+  const data = currentLaSpheresData();
+  if (!data) return;
+  const btn = document.getElementById('lasp-export-pdf');
+  if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') return toast('PDF export is still loading. Try again in a moment.');
+  if (btn) btn.disabled = true;
+  try {
+    await r18PdfLoadLogo();
+    writeLaSpheresPdf(data).save(laspPdfName(data));
+    toast('PDF downloaded.');
+  } catch (e) {
+    console.error(e);
+    toast('Could not create the PDF.');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+function laspFormLibraryCard() {
+  const saved = laspTemplateRecord();
+  const sheet = laspSheetDefinition();
+  return '<div class="card mt-4"><div class="px-4 py-3 flex justify-between gap-3 flex-wrap items-start">' +
+    '<div><div class="text-sm font-medium ink">LA abrasion steel spheres</div>' +
+    '<div class="text-xs ink-2">' + escapeHtml(sheet.title) + ' \u00b7 12 balls' + (saved ? ' \u00b7 saved for this lab' : ' \u00b7 DelDOT wording') + '</div>' +
+    '<div class="text-xs ink-3 mt-1">Steel spheres / steel balls open this sheet. Edit the wording when the paper changes. A signed verification stays on the sheet it was signed with.</div></div>' +
+    '<button type="button" class="btn btn-ghost text-xs" onclick="r18_editLaSpheresSheet()">Edit form</button></div></div>';
+}
+function laspEditorValue(id) {
+  const el = document.getElementById(id);
+  return el ? String(el.value || '') : '';
+}
+function setLaspEditorValue(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.value = value == null ? '' : String(value);
+}
+function laspEditorLabel(id, caption, value) {
+  return '<label class="grow"><div class="text-xs font-medium ink-2 mb-1">' + escapeHtml(caption) + '</div><input class="input w-full" id="' + id + '" value="' + escapeHtml(value || '') + '"></label>';
+}
+function paintLaSpheresSheetEditor(sheet) {
+  const rows = document.getElementById('r18-lasp-rows');
+  if (!rows) return;
+  rows.innerHTML = (sheet.rows || []).map((row, index) =>
+    '<div class="r18-fb-field lasp-line"><div class="r18-fb-top">' +
+    '<label class="grow"><div class="text-xs font-medium ink-2 mb-1">Ball ' + (index + 1) + '</div><input class="input w-full lasp-line-label" value="' + escapeHtml(row.label || '') + '"></label>' +
+    '</div><input type="hidden" class="lasp-line-id" value="' + escapeHtml(row.id || '') + '"></div>'
+  ).join('');
+}
+function readLaSpheresSheetEditor() {
+  const rows = [];
+  document.querySelectorAll('#r18-lasp-rows .lasp-line').forEach(el => {
+    rows.push({
+      id: (el.querySelector('.lasp-line-id') || {}).value || '',
+      label: (el.querySelector('.lasp-line-label') || {}).value || '',
+    });
+  });
+  const label = (id) => laspEditorValue(id).trim();
+  return {
+    formKey: LASP_FORM_ID,
+    title: laspEditorValue('lasp-sheet-title'),
+    subtitle: laspEditorValue('lasp-sheet-sub'),
+    organization: laspEditorValue('lasp-sheet-org'),
+    purpose: laspEditorValue('lasp-purpose'),
+    procedure: laspEditorValue('lasp-procedure'),
+    acceptance: laspEditorValue('lasp-acceptance'),
+    frequency: laspEditorValue('lasp-frequency'),
+    references: laspEditorValue('lasp-references'),
+    notesPrompt: laspEditorValue('lasp-notes-prompt'),
+    labels: {
+      reason: label('lasp-lab-reason'),
+      date: label('lasp-lab-date'),
+      balance: label('lasp-lab-balance'),
+      previous: label('lasp-lab-previous'),
+      nextDue: label('lasp-lab-next'),
+      verifiedBy: label('lasp-lab-verified'),
+      approved: label('lasp-lab-approved'),
+      approvedDate: label('lasp-lab-approved-date'),
+      signature: label('lasp-lab-signature'),
+      purpose: label('lasp-lab-purpose'),
+      procedure: label('lasp-lab-procedure'),
+      acceptance: label('lasp-lab-acceptance'),
+      log: label('lasp-lab-log'),
+      totalMass: label('lasp-lab-total'),
+      sphereCount: label('lasp-lab-count'),
+      remarks: label('lasp-lab-remarks'),
+      frequency: label('lasp-lab-frequency'),
+      references: label('lasp-lab-references'),
+    },
+    columns: {
+      ball: label('lasp-col-ball'),
+      weight: label('lasp-col-weight'),
+      pf: label('lasp-col-pf'),
+    },
+    rows: rows,
+  };
+}
+function laspSheetEditorHtml(sheet) {
+  const labels = sheet.labels;
+  const cols = sheet.columns;
+  const area = (id, caption, value) => '<div class="r18-fb-field"><div class="text-xs font-medium ink-2 mb-1">' + escapeHtml(caption) + '</div><textarea class="input w-full" id="' + id + '" rows="3">' + escapeHtml(value || '') + '</textarea></div>';
+  return '<div class="p-5" id="r18-lasp-editor"><div class="r18-form-top"><div><div class="r18-form-kicker">LA steel spheres sheet</div>' +
+    '<h2 class="text-xl serif font-semibold ink">Edit form</h2>' +
+    '<div class="text-sm ink-2">This changes the whole sheet the next time steel spheres are verified. A signed verification stays on the sheet it was signed with.</div></div>' +
+    '<div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-ghost" onclick="r18_restoreLaSpheresSheet()">Restore DelDOT wording</button>' +
+    '<button type="button" class="btn btn-ghost" onclick="r18_closeLaSpheresSheetEditor()">Close</button></div></div>' +
+    '<div class="r18-fb-field"><div class="text-xs font-medium ink-2 mb-1">Title on the sheet</div><input class="input w-full" id="lasp-sheet-title" value="' + escapeHtml(sheet.title) + '"></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + laspEditorLabel('lasp-sheet-sub', 'Subtitle', sheet.subtitle) + laspEditorLabel('lasp-sheet-org', 'Organization line', sheet.organization) + '</div></div>' +
+    '<div class="text-sm font-medium ink mt-4">Header</div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + laspEditorLabel('lasp-lab-reason', 'Reason', labels.reason) + laspEditorLabel('lasp-lab-date', 'Date', labels.date) + laspEditorLabel('lasp-lab-balance', 'Balance', labels.balance) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + laspEditorLabel('lasp-lab-previous', 'Previous', labels.previous) + laspEditorLabel('lasp-lab-next', 'Next due', labels.nextDue) + laspEditorLabel('lasp-lab-verified', 'Verified by', labels.verifiedBy) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + laspEditorLabel('lasp-lab-approved', 'Approved', labels.approved) + laspEditorLabel('lasp-lab-approved-date', 'Date approved', labels.approvedDate) + laspEditorLabel('lasp-lab-signature', 'Signature', labels.signature) + '</div></div>' +
+    area('lasp-purpose', 'Purpose', sheet.purpose) +
+    area('lasp-procedure', 'Procedure', sheet.procedure) +
+    area('lasp-acceptance', 'Acceptance', sheet.acceptance) +
+    '<div class="text-sm font-medium ink mt-4">Log</div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + laspEditorLabel('lasp-lab-log', 'Log heading', labels.log) + laspEditorLabel('lasp-col-ball', 'Ball column', cols.ball) + laspEditorLabel('lasp-col-weight', 'Weight column', cols.weight) + laspEditorLabel('lasp-col-pf', 'Pass / Fail', cols.pf) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + laspEditorLabel('lasp-lab-total', 'Total charge mass', labels.totalMass) + laspEditorLabel('lasp-lab-count', 'Spheres used', labels.sphereCount) + laspEditorLabel('lasp-lab-remarks', 'Remarks heading', labels.remarks) + '</div></div>' +
+    '<div id="r18-lasp-rows"></div>' +
+    '<div class="text-sm font-medium ink mt-4">Closing</div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + laspEditorLabel('lasp-lab-frequency', 'Frequency heading', labels.frequency) + laspEditorLabel('lasp-lab-references', 'References heading', labels.references) + '</div></div>' +
+    area('lasp-frequency', 'Frequency', sheet.frequency) +
+    area('lasp-references', 'References', sheet.references) +
+    area('lasp-notes-prompt', 'Sentence above the remarks', sheet.notesPrompt) +
+    '<div class="r18-form-actions"><button type="button" class="btn btn-primary" onclick="r18_saveLaSpheresSheet()">Save form</button></div></div>';
+}
+window.r18_editLaSpheresSheet = () => {
+  const open = document.getElementById('r18-lasp-form');
+  if (open) {
+    const dirty = open.dataset.readonly !== '1' && open._initial && JSON.stringify(readLaSpheresForm()) !== open._initial;
+    if (dirty && !confirm('Leave this verification and edit the form? Readings on this screen will be kept only if you saved them.')) return;
+    laspSheetReturn = { procedureId: open.dataset.procedureId || '', recordId: open.dataset.recordId || '', back: open.dataset.back || '' };
+  } else laspSheetReturn = null;
+  const sheet = laspSheetDefinition();
+  showModal(laspSheetEditorHtml(sheet), { wide: true, sheet: true, onMount: () => paintLaSpheresSheetEditor(sheet) });
+};
+window.r18_restoreLaSpheresSheet = () => {
+  const sheet = defaultLaSpheresSheet();
+  const labels = sheet.labels;
+  const cols = sheet.columns;
+  setLaspEditorValue('lasp-sheet-title', sheet.title);
+  setLaspEditorValue('lasp-sheet-sub', sheet.subtitle);
+  setLaspEditorValue('lasp-sheet-org', sheet.organization);
+  setLaspEditorValue('lasp-purpose', sheet.purpose);
+  setLaspEditorValue('lasp-procedure', sheet.procedure);
+  setLaspEditorValue('lasp-acceptance', sheet.acceptance);
+  setLaspEditorValue('lasp-frequency', sheet.frequency);
+  setLaspEditorValue('lasp-references', sheet.references);
+  setLaspEditorValue('lasp-notes-prompt', sheet.notesPrompt);
+  setLaspEditorValue('lasp-lab-reason', labels.reason);
+  setLaspEditorValue('lasp-lab-date', labels.date);
+  setLaspEditorValue('lasp-lab-balance', labels.balance);
+  setLaspEditorValue('lasp-lab-previous', labels.previous);
+  setLaspEditorValue('lasp-lab-next', labels.nextDue);
+  setLaspEditorValue('lasp-lab-verified', labels.verifiedBy);
+  setLaspEditorValue('lasp-lab-approved', labels.approved);
+  setLaspEditorValue('lasp-lab-approved-date', labels.approvedDate);
+  setLaspEditorValue('lasp-lab-signature', labels.signature);
+  setLaspEditorValue('lasp-lab-purpose', labels.purpose);
+  setLaspEditorValue('lasp-lab-procedure', labels.procedure);
+  setLaspEditorValue('lasp-lab-acceptance', labels.acceptance);
+  setLaspEditorValue('lasp-lab-log', labels.log);
+  setLaspEditorValue('lasp-lab-total', labels.totalMass);
+  setLaspEditorValue('lasp-lab-count', labels.sphereCount);
+  setLaspEditorValue('lasp-lab-remarks', labels.remarks);
+  setLaspEditorValue('lasp-lab-frequency', labels.frequency);
+  setLaspEditorValue('lasp-lab-references', labels.references);
+  setLaspEditorValue('lasp-col-ball', cols.ball);
+  setLaspEditorValue('lasp-col-weight', cols.weight);
+  setLaspEditorValue('lasp-col-pf', cols.pf);
+  paintLaSpheresSheetEditor(sheet);
+  toast('DelDOT wording is back in the editor. Save form to use it.');
+};
+window.r18_closeLaSpheresSheetEditor = () => {
+  const back = laspSheetReturn;
+  laspSheetReturn = null;
+  if (back && back.recordId) window.r18_openProcedureRecordDetail(back.recordId);
+  else if (back && back.procedureId) window.r18_openCompleteProcedureModal(back.procedureId, back.back);
+  else closeModal();
+};
+window.r18_saveLaSpheresSheet = async () => {
+  const draft = readLaSpheresSheetEditor();
+  if (!String(draft.title || '').trim()) return toast('Enter the title on the sheet.');
+  if (!draft.rows.length) return toast('Keep the twelve steel-ball lines.');
+  if (!state.currentLabId) return toast('Choose a lab first.');
+  const existing = laspTemplateRecord();
+  const sheet = normalizeLaSpheresSheet(draft);
+  const row = {
+    id: existing ? existing.id : uuid(),
+    labId: state.currentLabId,
+    name: 'LA abrasion steel spheres',
+    definition: sheet,
+    active: true,
+  };
+  if (existing && existing.createdAt) row.createdAt = existing.createdAt;
+  try {
+    if (!db) throw new Error('Connect Supabase before saving this form.');
+    await repo.put('form_templates', row);
+    upsertById(state.formTemplates, row);
+    state.customFormsReady = true;
+    state.customFormsSchemaError = '';
+  } catch (e) {
+    const raw = String((e && (e.message || e.details)) || '');
+    const text = saveFailureText(e);
+    if (/form_templates|schema cache|relation|does not exist/i.test(raw + ' ' + text)) {
+      state.customFormsReady = false;
+      state.customFormsSchemaError = text;
+      toast('The lab database needs the procedure-forms update before this sheet can be saved. Inventory, Procedure Forms has the one-time SQL.');
+      return;
+    }
+    return toast('Could not save the form. ' + text);
+  }
+  try { await refreshAll(); } catch (e) { console.warn(e); }
+  if (!laspTemplateRecord()) upsertById(state.formTemplates, row);
+  toast('LA steel spheres form saved');
+  const back = laspSheetReturn;
+  laspSheetReturn = null;
+  if (back && back.recordId) window.r18_openProcedureRecordDetail(back.recordId);
+  else if (back && back.procedureId) window.r18_openCompleteProcedureModal(back.procedureId, back.back);
+  else {
+    closeModal();
+    state.currentTab = 'inventory';
+    state.inventorySubTab = 'procedure_forms';
+    renderView();
+  }
+};
+
+
 /* ---------- CUSTOM PROCEDURE FORMS ---------- */
 let customFormSession = null;
 const CUSTOM_FIELD_TYPES = ['text', 'number', 'date', 'longtext', 'yesno', 'passfail', 'section', 'note', 'table'];
@@ -10501,6 +11336,7 @@ function procedureFormLabel(proc) {
   const template = procedureTemplate(proc);
   if (template) return template.name;
   const eq = equipmentById(proc && proc.equipmentId);
+  if (procedureUsesLaSpheresForm(eq, proc)) return 'LA steel spheres';
   if (procedureUsesLaForm(eq, proc)) return 'LA abrasion';
   if (procedureUsesUnitWtForm(eq, proc)) return 'Unit weight measure';
   if (procedureUsesPycnometerForm(eq, proc)) return 'Pycnometer';
@@ -10681,7 +11517,7 @@ function renderProcedureFormsHtml() {
         : '<div class="text-xs ink-2 mt-2">Add a procedure on a piece of equipment, then come back and attach this form.</div>') +
       '</div>';
   }).join('');
-  return caliperFormLibraryCard() + sieveFormLibraryCard() + grooveFormLibraryCard() + hydroFormLibraryCard() + glassFormLibraryCard() + pycFormLibraryCard() + unitwtFormLibraryCard() + laFormLibraryCard() + '<div class="card mt-4"><div class="px-4 py-3 border-b border-line-2 flex justify-between items-center gap-3 flex-wrap">' +
+  return caliperFormLibraryCard() + sieveFormLibraryCard() + grooveFormLibraryCard() + hydroFormLibraryCard() + glassFormLibraryCard() + pycFormLibraryCard() + unitwtFormLibraryCard() + laFormLibraryCard() + laspFormLibraryCard() + '<div class="card mt-4"><div class="px-4 py-3 border-b border-line-2 flex justify-between items-center gap-3 flex-wrap">' +
     '<div><div class="text-sm font-semibold ink">Procedure forms (' + forms.length + ')</div>' +
     '<div class="text-xs ink-2">Build a sheet once, attach it to any procedure, and Perform Procedure opens it for the tech.</div></div>' +
     '<button type="button" class="btn btn-primary text-xs" onclick="r18_openFormBuilder()">+ New form</button></div>' +
@@ -10822,6 +11658,7 @@ window.r18_openFormBuilder = (id) => {
   if (existingDef && existingDef.formKey === PYC_FORM_ID) return window.r18_editPycSheet();
   if (existingDef && existingDef.formKey === UNITWT_FORM_ID) return window.r18_editUnitWtSheet();
   if (existingDef && existingDef.formKey === LA_FORM_ID) return window.r18_editLaSheet();
+  if (existingDef && existingDef.formKey === LASP_FORM_ID) return window.r18_editLaSpheresSheet();
   const def = existing ? templateDefinition(existing) : { title: '', footer: '', fields: defaultCustomFields() };
   paintFormBuilder({
     id: existing ? existing.id : '',
@@ -11866,10 +12703,15 @@ window.r18_openCompleteProcedureModal = (procedureId, back) => {
   const linkedPyc = !!(linkedDef && linkedDef.formKey === PYC_FORM_ID);
   const linkedUnitWt = !!(linkedDef && linkedDef.formKey === UNITWT_FORM_ID);
   const linkedLa = !!(linkedDef && linkedDef.formKey === LA_FORM_ID);
-  if (proc.formTemplateId && !template && !linkedCaliper && !linkedSieve && !linkedGroove && !linkedHydro && !linkedGlass && !linkedPyc && !linkedUnitWt && !linkedLa) {
+  const linkedLaSpheres = !!(linkedDef && linkedDef.formKey === LASP_FORM_ID);
+  if (proc.formTemplateId && !template && !linkedCaliper && !linkedSieve && !linkedGroove && !linkedHydro && !linkedGlass && !linkedPyc && !linkedUnitWt && !linkedLa && !linkedLaSpheres) {
     toast('The form on this procedure is no longer available. Attach another under Inventory → Procedure Forms.');
   } else if (template) {
     openCustomForm(proc, eq || {}, back || 'equipment', customDraft(proc.id, template.id), {});
+    return;
+  }
+  if (procedureUsesLaSpheresForm(eq, proc) || linkedLaSpheres) {
+    openLaSpheresForm(proc, eq || {}, back || 'equipment');
     return;
   }
   if (procedureUsesLaForm(eq, proc) || linkedLa) {
@@ -11983,6 +12825,18 @@ window.r18_openProcedureRecordDetail = (recordId) => {
   const bag = formBag(r);
   const proc = state.procedures.find(p => p.id === r.procedureId);
   const eq = equipmentById(r.equipmentId);
+  if (bag.formId === LASP_FORM_ID && bag.status === 'draft') {
+    if (proc) openLaSpheresForm(proc, eq || {}, 'equipment');
+    return;
+  }
+  if (bag.formId === LASP_FORM_ID) {
+    const sheet = bag.sheet ? normalizeLaSpheresSheet(bag.sheet) : defaultLaSpheresSheet();
+    const data = laspDataFrom(bag, eq, proc, sheet);
+    data.result = r.result || '';
+    data.sheet = sheet;
+    showModal(laspFormHtml(eq || {}, proc || { id: r.procedureId, name: 'LA Abrasion Steel Spheres' }, data, { readonly: true, recordId: r.id, back: 'equipment' }), { form: true, lock: true });
+    return;
+  }
   if (bag.formId === LA_FORM_ID && bag.status === 'draft') {
     if (proc) openLaForm(proc, eq || {}, 'equipment');
     return;
@@ -14020,6 +14874,7 @@ window.r18_writeGlassPdf = writeGlassPdf;
 window.r18_writePycPdf = writePycPdf;
 window.r18_writeUnitWtPdf = writeUnitWtPdf;
 window.r18_writeLaPdf = writeLaPdf;
+window.r18_writeLaSpheresPdf = writeLaSpheresPdf;
 window.r18_writeCustomPdf = writeCustomPdf;
 window.r18PdfLoadLogo = r18PdfLoadLogo;
 window.r18PdfResetLogoCache = r18PdfResetLogoCache;

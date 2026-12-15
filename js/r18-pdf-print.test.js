@@ -11,7 +11,7 @@ const app = fs.readFileSync(appPath, 'utf8');
 const sw = fs.readFileSync(path.join(ROOT, 'labtrak-sw.js'), 'utf8');
 
 assert.ok(/function r18PdfTable\(doc,/.test(app), 'shared r18PdfTable helper exists');
-['writeCaliperPdf', 'writeSievePdf', 'writeGroovePdf', 'writeHydroPdf', 'writeGlassPdf', 'writePycPdf', 'writeUnitWtPdf', 'writeLaPdf', 'writeCustomPdf'].forEach(name => {
+['writeCaliperPdf', 'writeSievePdf', 'writeGroovePdf', 'writeHydroPdf', 'writeGlassPdf', 'writePycPdf', 'writeUnitWtPdf', 'writeLaPdf', 'writeLaSpheresPdf', 'writeCustomPdf'].forEach(name => {
   const i = app.indexOf('function ' + name + '(');
   assert.ok(i >= 0, name + ' exists');
   const next = app.indexOf('\nfunction ', i + 10);
@@ -20,7 +20,7 @@ assert.ok(/function r18PdfTable\(doc,/.test(app), 'shared r18PdfTable helper exi
   assert.ok(!/\bpaintRow\b/.test(body), name + ' has no local paintRow');
 });
 assert.ok(sw.includes("'psa/assets/deldot-logo.png'"), 'service worker precaches the DelDOT logo');
-assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.61-r18-la');
+assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.62-r18-laspheres');
 
 function extractFn(src, sig) {
   const i = src.indexOf(sig);
@@ -127,6 +127,20 @@ const sample = {
   },
 };
 
+function laspSample() {
+  const rows = {};
+  for (let i = 1; i <= 12; i++) {
+    rows['b' + i] = { weight: String(400 + i), pf: 'P' };
+  }
+  return {
+    reason: '24-month verification',
+    balance: 'B-12',
+    previous: '2024-12-15',
+    inspector: 'A. Tech',
+    rows: rows,
+  };
+}
+
 const customSession = {
   title: 'Custom verification',
   templateName: 'Custom',
@@ -164,6 +178,7 @@ function writeAll(ctx) {
       revs: { measure: '155' },
     },
   }));
+  ctx.r18_writeLaSpheresPdf(Object.assign({}, sample, laspSample()));
   ctx.r18_writeCustomPdf(customSession);
 }
 
@@ -181,8 +196,8 @@ function assertTableRects(doc, label) {
   const ctx = loadApp();
   ctx.r18PdfSetLogoCache('data:image/png;base64,AAA', { w: 0.7, h: 0.7 });
   writeAll(ctx);
-  assert.strictEqual(ctx._docs.length, 9, 'nine PDFs');
-  const names = ['caliper', 'sieve', 'groove', 'hydro', 'glass', 'pyc', 'unitwt', 'la', 'custom'];
+  assert.strictEqual(ctx._docs.length, 10, 'ten PDFs');
+  const names = ['caliper', 'sieve', 'groove', 'hydro', 'glass', 'pyc', 'unitwt', 'la', 'laspheres', 'custom'];
   ctx._docs.forEach((doc, i) => {
     assertTableRects(doc, names[i]);
     const page1 = doc._rec.images.filter(im => im.page === 1);
@@ -322,6 +337,41 @@ function assertTableRects(doc, label) {
   const laFn = extractFn(app, 'function writeLaPdf(data)');
   assert.ok(laFn.includes('r18PdfTable('));
   assert.ok(laFn.includes('r18PdfResetStroke('));
+
+  const lasp = loadApp();
+  lasp.r18PdfSetLogoCache('data:image/png;base64,AAA', { w: 0.7, h: 0.7 });
+  lasp.r18_writeLaSpheresPdf(Object.assign({}, sample, laspSample(), {
+    approvedBy: '',
+    approvedDate: '',
+    signature: '',
+    date: '2026-12-15',
+    nextDue: '2028-12-15',
+  }));
+  const laspDoc = lasp._docs[0];
+  assertTableRects(laspDoc, 'laspheres-dedicated');
+  const laspPage1 = laspDoc._rec.images.filter(im => im.page === 1);
+  assert.strictEqual(laspPage1.length, 1, 'laspheres logo on page 1');
+  assert.strictEqual(laspPage1[0].fmt, 'PNG');
+  assert.strictEqual(laspPage1[0].x, 0.5);
+  assert.strictEqual(laspPage1[0].y, 0.35);
+  const laspText = laspDoc._rec.texts.join('\n');
+  assert.ok(laspText.indexOf('12/15/2026') >= 0, 'laspheres DATE prints MM/DD/YYYY');
+  assert.ok(laspText.indexOf('12/15/2028') >= 0, 'laspheres NEXT DUE prints MM/DD/YYYY');
+  assert.ok(laspText.indexOf('12/15/2024') >= 0, 'laspheres PREVIOUS prints MM/DD/YYYY');
+  assert.ok(laspText.indexOf('2026-12-15') < 0, 'laspheres date is not ISO');
+  assert.ok(laspText.indexOf('2028-12-15') < 0, 'laspheres next due is not ISO');
+  assert.ok(laspText.indexOf('2024-12-15') < 0, 'laspheres previous is not ISO');
+  assert.ok(laspText.indexOf('390-445') >= 0, 'laspheres includes 390-445 g criteria');
+  for (let i = 1; i <= 12; i++) {
+    assert.ok(laspText.indexOf('Steel Ball ' + i) >= 0, 'laspheres log includes Steel Ball ' + i);
+  }
+  laspDoc._rec.rects.forEach((r, i) => {
+    assert.ok(r.style === 'S' || r.style === 'FD', 'laspheres rect ' + i + ' style was ' + r.style);
+    assert.ok(r.style !== 'F', 'laspheres rect ' + i + ' must not be fill-only');
+  });
+  const laspFn = extractFn(app, 'function writeLaSpheresPdf(data)');
+  assert.ok(laspFn.includes('r18PdfTable('));
+  assert.ok(laspFn.includes('r18PdfResetStroke('));
 
   console.log('r18-pdf-print: ok');
 })().catch(err => {
