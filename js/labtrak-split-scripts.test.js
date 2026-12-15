@@ -32,6 +32,7 @@ for (const s of scripts) {
   execFileSync(process.execPath, ['--check', file]);
 }
 assert.ok(seen.has('js/modules/borelog-store.js'), 'js/modules/borelog-store.js is loaded');
+assert.ok(seen.has('js/modules/contrak.js'), 'js/modules/contrak.js is loaded');
 
 // 3. Nothing under js/core, js/modules or config is orphaned (on disk but not loaded).
 for (const dir of ['js/core', 'js/modules', 'config']) {
