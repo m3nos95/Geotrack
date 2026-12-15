@@ -2468,7 +2468,7 @@ window.r18_openProcedureModal = (procedureId, equipmentId) => {
             <option value="">No custom form</option>
             ${(state.formTemplates || []).filter(t => { if (t.active === false) return false; return !isDedicatedSheetDef(definitionObject(t)); }).map(t => `<option value="${t.id}" ${proc?.formTemplateId === t.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}
           </select>
-          <div class="text-xs ink-2 mt-1">Build sheets under Inventory → Procedure Forms, then choose one here. ${proc?.formTemplateId ? '' : (procedureUsesTampingRodForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in tamping rod sheet.' : (procedureUsesLaSpheresForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA steel spheres sheet.' : (procedureUsesLaForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA abrasion sheet.' : (procedureUsesUnitWtForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in unit weight measure sheet.' : (procedureUsesPycnometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in pycnometer sheet.' : (procedureUsesGlassForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in glass plate sheet.' : (procedureUsesHydrometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in hydrometer sheet.' : (procedureUsesGroovingForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in grooving tool sheet.' : (procedureUsesSieveForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in sieve inspection sheet.' : (procedureUsesCaliperForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in caliper sheet.' : 'Until you choose one, the tech gets the short completion screen.'))))))))))}</div>
+          <div class="text-xs ink-2 mt-1">Build sheets under Inventory → Procedure Forms, then choose one here. ${proc?.formTemplateId ? '' : (procedureUsesShakerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in mechanical shaker sheet.' : (procedureUsesOvenForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in oven temperature sheet.' : (procedureUsesConeTamperForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in cone and tamper sheet.' : (procedureUsesTampingRodForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in tamping rod sheet.' : (procedureUsesLaSpheresForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA steel spheres sheet.' : (procedureUsesLaForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA abrasion sheet.' : (procedureUsesUnitWtForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in unit weight measure sheet.' : (procedureUsesPycnometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in pycnometer sheet.' : (procedureUsesGlassForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in glass plate sheet.' : (procedureUsesHydrometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in hydrometer sheet.' : (procedureUsesGroovingForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in grooving tool sheet.' : (procedureUsesSieveForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in sieve inspection sheet.' : (procedureUsesCaliperForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in caliper sheet.' : 'Until you choose one, the tech gets the short completion screen.')))))))))))))}</div>
         </div>
         ${isEdit ? `<div><label class="label">Status</label><select class="select" id="proc-active"><option value="true" ${proc.active !== false ? 'selected' : ''}>Active</option><option value="false" ${proc.active === false ? 'selected' : ''}>Inactive</option></select></div>` : ''}
       </div>
@@ -2545,6 +2545,9 @@ const UNITWT_FORM_ID = 'unit_weight_calibration';
 const LA_FORM_ID = 'la_abrasion_verification';
 const LASP_FORM_ID = 'la_spheres_verification';
 const TAMP_FORM_ID = 'tamping_rod_verification';
+const SHAKER_FORM_ID = 'mech_shaker_thoroughness';
+const OVEN_FORM_ID = 'oven_temperature_verification';
+const CONE_FORM_ID = 'cone_tamper_verification';
 let caliperSheetReturn = null;
 function caliperCleanText(value, fallback) {
   const text = String(value == null ? '' : value).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
@@ -2778,6 +2781,27 @@ function procedureUsesUnitWtForm(eq, proc) {
   const hay = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, proc && proc.name].join(' ').toLowerCase();
   return /unit\s*weight|density\s*bucket/.test(hay);
 }
+// Coarse aggregate shakers: the three DelDOT IDs anywhere in the equipment's name, nickname, model, serial or
+// asset/reference ID ("TS1-22600", "ts1 22600", "TS122600"), or a name with both "coarse" and "shaker" and
+// neither "fine" nor "soil" (the seeded Soil Shakers stay off this sheet).
+function procedureUsesShakerForm(eq, proc) {
+  const ids = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, eq && eq.serialNumber, eq && eq.refId, eq && eq.assetId, eq && eq.assetTag, proc && proc.name].join(' ').toLowerCase();
+  if (/(^|[^a-z0-9])ts1[\s-]*(22600|17745|20598)(?![0-9])/.test(ids)) return true;
+  const hay = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, proc && proc.name].join(' ').toLowerCase();
+  return /\bcoarse\b/.test(hay) && /shaker/.test(hay) && !/\bfine\b|\bsoil\b/.test(hay);
+}
+// Ovens: "oven" as a word. An oven thermometer (equipment named thermometer) stays off this sheet.
+function procedureUsesOvenForm(eq, proc) {
+  const gear = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber].join(' ').toLowerCase();
+  if (/thermometer/.test(gear)) return false;
+  const hay = [gear, proc && proc.name].join(' ').toLowerCase();
+  return /\bovens?\b/.test(hay);
+}
+// Conical mold and tamper (fine aggregate SSD cone). Sand cones and slump cones do not match.
+function procedureUsesConeTamperForm(eq, proc) {
+  const hay = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, proc && proc.name].join(' ').toLowerCase();
+  return /conical\s*mold|cone\s*mold|(cone|mold)\s*(and|&|\+|\/)?\s*tamper|ssd\s*cone/.test(hay);
+}
 function procedureUsesTampingRodForm(eq, proc) {
   const hay = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, proc && proc.name].join(' ').toLowerCase();
   return /tamping\s*rod|tamp\s*rod/.test(hay);
@@ -2792,7 +2816,7 @@ function procedureUsesLaForm(eq, proc) {
   return /la\s*abrasion|los\s*angeles/.test(hay);
 }
 function isDedicatedSheetDef(def) {
-  return !!(def && (def.formKey === CALIPER_FORM_ID || def.formKey === SIEVE_FORM_ID || def.formKey === GROOVE_FORM_ID || def.formKey === HYDRO_FORM_ID || def.formKey === GLASS_FORM_ID || def.formKey === PYC_FORM_ID || def.formKey === UNITWT_FORM_ID || def.formKey === LA_FORM_ID || def.formKey === LASP_FORM_ID || def.formKey === TAMP_FORM_ID));
+  return !!(def && (def.formKey === CALIPER_FORM_ID || def.formKey === SIEVE_FORM_ID || def.formKey === GROOVE_FORM_ID || def.formKey === HYDRO_FORM_ID || def.formKey === GLASS_FORM_ID || def.formKey === PYC_FORM_ID || def.formKey === UNITWT_FORM_ID || def.formKey === LA_FORM_ID || def.formKey === LASP_FORM_ID || def.formKey === TAMP_FORM_ID || def.formKey === SHAKER_FORM_ID || def.formKey === OVEN_FORM_ID || def.formKey === CONE_FORM_ID));
 }
 function procedureDraft(procedureId) {
   const rows = (state.procedureRecords || []).filter(r => {
@@ -3153,7 +3177,7 @@ function performProceduresHtml(eq, procs) {
     const due = fmtDateNum(p.nextDueAt) || 'N/A';
     const template = procedureTemplate(p);
     const draft = procedureDraft(p.id) || sieveDraft(p.id) || grooveDraft(p.id) || hydroDraft(p.id) || glassDraft(p.id) || pycDraft(p.id) || unitwtDraft(p.id) || laDraft(p.id) || laspDraft(p.id) || (template && customDraft(p.id, template.id));
-    const formNote = template ? template.name : (procedureUsesTampingRodForm(eq, p) ? 'Tamping rod' : (procedureUsesLaSpheresForm(eq, p) ? 'LA steel spheres' : (procedureUsesLaForm(eq, p) ? 'LA abrasion' : (procedureUsesUnitWtForm(eq, p) ? 'Unit weight measure' : (procedureUsesPycnometerForm(eq, p) ? 'Pycnometer' : (procedureUsesGlassForm(eq, p) ? 'Glass plate' : (procedureUsesHydrometerForm(eq, p) ? 'Hydrometer' : (procedureUsesGroovingForm(eq, p) ? 'Grooving tool' : (procedureUsesSieveForm(eq, p) ? 'Sieve inspection' : (procedureUsesCaliperForm(eq, p) ? 'Caliper sheet' : ''))))))))));
+    const formNote = template ? template.name : (procedureUsesShakerForm(eq, p) ? 'Mechanical shaker' : (procedureUsesOvenForm(eq, p) ? 'Oven temperature' : (procedureUsesConeTamperForm(eq, p) ? 'Cone & tamper' : (procedureUsesTampingRodForm(eq, p) ? 'Tamping rod' : (procedureUsesLaSpheresForm(eq, p) ? 'LA steel spheres' : (procedureUsesLaForm(eq, p) ? 'LA abrasion' : (procedureUsesUnitWtForm(eq, p) ? 'Unit weight measure' : (procedureUsesPycnometerForm(eq, p) ? 'Pycnometer' : (procedureUsesGlassForm(eq, p) ? 'Glass plate' : (procedureUsesHydrometerForm(eq, p) ? 'Hydrometer' : (procedureUsesGroovingForm(eq, p) ? 'Grooving tool' : (procedureUsesSieveForm(eq, p) ? 'Sieve inspection' : (procedureUsesCaliperForm(eq, p) ? 'Caliper sheet' : '')))))))))))));
     return '<button type="button" class="r18-perform-row" onclick="r18_openCompleteProcedureModal(\'' + p.id + '\',\'list\')">' +
       '<span class="r18-perform-row-main"><span class="r18-perform-name">' + escapeHtml(p.name) + '</span>' +
       '<span class="r18-perform-due">Due Date: ' + escapeHtml(due) + (formNote ? ' · ' + escapeHtml(formNote) : '') + '</span>' +
@@ -12185,6 +12209,1369 @@ window.r18_saveTampSheet = async () => {
 };
 
 
+/* ---------- R-18 LOG SHEETS: shared engine for the mechanical shaker, oven and cone & tamper sheets ----------
+   Each sheet is a config (R18_LS[key]) with its own form ID, matcher, DelDOT wording, header fields, one or
+   more logs and its complete checks and result. Drafts, records, the sheet editor and the PDF work the same
+   way as the LA abrasion / tamping rod sheets. */
+const R18_LS = {};
+const r18LsReturn = {};
+function r18LsNum(value) {
+  const text = String(value == null ? '' : value).replace(/,/g, '').trim();
+  if (!text) return NaN;
+  const n = Number(text);
+  return isFinite(n) ? n : NaN;
+}
+function r18LsRows(count) {
+  const list = [];
+  for (let i = 1; i <= count; i++) list.push({ id: 'r' + i });
+  return list;
+}
+function r18LsNormalizeRows(raw, base, max) {
+  const fallback = (base || []).map(row => ({ id: row.id }));
+  if (!Array.isArray(raw) || !raw.length) return fallback;
+  const seen = {};
+  const list = [];
+  raw.slice(0, max || 24).forEach((item, index) => {
+    let id = caliperToken(item && item.id, 'r' + (index + 1));
+    while (seen[id]) id = id + 'x';
+    seen[id] = true;
+    list.push({ id: id });
+  });
+  return list.length ? list : fallback;
+}
+function r18LsNormalizeSections(raw, base) {
+  if (!Array.isArray(raw) || !raw.length) return base;
+  const seen = {};
+  const list = [];
+  raw.slice(0, 8).forEach((item, index) => {
+    let id = caliperToken(item && item.id, 'sec' + (index + 1));
+    while (seen[id]) id = id + 'x';
+    seen[id] = true;
+    const steps = Array.isArray(item && item.steps) ? item.steps.map(step => String(step).replace(/<[^>]+>/g, '').trim()).filter(Boolean).slice(0, 12) : [];
+    if (!steps.length) return;
+    list.push({ id: id, heading: caliperCleanText(item && item.heading, 'Section ' + (index + 1)), steps: steps });
+  });
+  return list.length ? list : base;
+}
+function r18LsNormalize(cfg, raw) {
+  const base = cfg.defaults();
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const text = (value, fallback) => (value == null ? fallback : String(value).replace(/<[^>]+>/g, '').trim());
+  const line = (value, fallback) => (value == null ? fallback : caliperCleanText(value, ''));
+  const srcLabels = src.labels && typeof src.labels === 'object' ? src.labels : {};
+  const srcTexts = src.texts && typeof src.texts === 'object' ? src.texts : {};
+  const labels = {};
+  Object.keys(base.labels).forEach(key => { labels[key] = caliperCleanText(srcLabels[key], base.labels[key]); });
+  const texts = {};
+  Object.keys(base.texts).forEach(key => { texts[key] = text(srcTexts[key], base.texts[key]); });
+  const columns = {};
+  const logs = {};
+  cfg.logs.forEach(log => {
+    const baseCols = base.columns[log.key];
+    const srcCols = (src.columns && src.columns[log.key]) || {};
+    columns[log.key] = {};
+    Object.keys(baseCols).forEach(key => { columns[log.key][key] = caliperCleanText(srcCols[key], baseCols[key]); });
+    logs[log.key] = r18LsNormalizeRows(src.logs && src.logs[log.key], base.logs[log.key], log.max);
+  });
+  return {
+    formKey: cfg.formId,
+    title: caliperCleanText(src.title, base.title),
+    subtitle: line(src.subtitle, base.subtitle),
+    organization: line(src.organization, base.organization),
+    documentTitle: line(src.documentTitle, base.documentTitle),
+    labels: labels,
+    texts: texts,
+    columns: columns,
+    sections: r18LsNormalizeSections(src.sections, base.sections),
+    logs: logs,
+  };
+}
+function r18LsTemplateRecord(cfg) {
+  return (state.formTemplates || []).find(t => {
+    const def = definitionObject(t);
+    return def && def.formKey === cfg.formId;
+  }) || null;
+}
+function r18LsSheetDefinition(cfg) {
+  const saved = r18LsTemplateRecord(cfg);
+  const def = saved ? definitionObject(saved) : null;
+  return r18LsNormalize(cfg, def && def.formKey === cfg.formId ? def : null);
+}
+function r18LsSheetFor(cfg, data) {
+  if (data && data.sheet && data.sheet.formKey === cfg.formId) return r18LsNormalize(cfg, data.sheet);
+  return r18LsSheetDefinition(cfg);
+}
+function r18LsDraft(cfg, procedureId) {
+  const rows = (state.procedureRecords || []).filter(r => {
+    const bag = formBag(r);
+    return r && r.procedureId === procedureId && bag.formId === cfg.formId && bag.status === 'draft';
+  });
+  rows.sort((a, b) => String(b.updatedAt || b.completedAt || '').localeCompare(String(a.updatedAt || a.completedAt || '')));
+  return rows[0] || null;
+}
+function r18LsBlankRow(log) {
+  const row = {};
+  log.columns.forEach(col => { if (col.type !== 'calc') row[col.key] = ''; });
+  return row;
+}
+function r18LsRowIds(cfg, sheet, log, src) {
+  const order = src && Array.isArray(src[log.key + 'Order']) ? src[log.key + 'Order'] : null;
+  if (order && order.length) {
+    const seen = {};
+    const ids = [];
+    order.slice(0, log.max).forEach((id, index) => {
+      let key = caliperToken(id, 'r' + (index + 1));
+      while (seen[key]) key = key + 'x';
+      seen[key] = true;
+      ids.push(key);
+    });
+    return ids;
+  }
+  return ((sheet && sheet.logs && sheet.logs[log.key]) || []).map(row => row.id);
+}
+function r18LsDefaults(cfg, eq, proc, sheet) {
+  const today = todayInput();
+  const next = proc && proc.frequencyValue
+    ? addFrequency(today + 'T12:00:00', proc.frequencyValue, proc.frequencyUnit).slice(0, 10)
+    : (isoDay(proc && proc.nextDueAt) || '');
+  const out = { date: today, nextDue: next, inspector: viewerName(), approvedBy: '', approvedDate: '', signature: '', notes: '' };
+  cfg.header.concat(cfg.extras || []).forEach(f => { if (f.type !== 'static' && !(f.key in out)) out[f.key] = ''; });
+  if (cfg.prefill) Object.assign(out, cfg.prefill(eq || {}, proc || {}) || {});
+  cfg.logs.forEach(log => {
+    const ids = r18LsRowIds(cfg, sheet, log, null);
+    const rows = {};
+    ids.forEach(id => { rows[id] = r18LsBlankRow(log); });
+    out[log.key] = rows;
+    out[log.key + 'Order'] = ids;
+  });
+  return out;
+}
+function r18LsDataFrom(cfg, raw, eq, proc, sheet) {
+  const active = sheet || r18LsSheetDefinition(cfg);
+  const base = r18LsDefaults(cfg, eq, proc, active);
+  const src = raw || {};
+  const merged = Object.assign(base, src);
+  cfg.logs.forEach(log => {
+    const ids = r18LsRowIds(cfg, active, log, src);
+    const rows = {};
+    ids.forEach(id => { rows[id] = Object.assign(r18LsBlankRow(log), (src[log.key] && src[log.key][id]) || {}); });
+    merged[log.key] = rows;
+    merged[log.key + 'Order'] = ids;
+  });
+  return merged;
+}
+function r18LsTextHtml(kind, label, text) {
+  if (!String(text || '').trim()) return '';
+  if (kind === 'inline') return '<div class="r18-note" style="margin:10px 0"><p><strong>' + escapeHtml(label) + ':</strong> ' + escapeHtml(text) + '</p></div>';
+  if (kind === 'small') return '<div class="text-xs ink-3 mt-3">' + escapeHtml(text) + '</div>';
+  const items = String(text).split(/\n/).map(line => line.trim()).filter(Boolean);
+  const head = label ? '<div class="r18-paper-h">' + escapeHtml(label) + '</div>' : '';
+  if (kind === 'bullets') return head + '<ul class="r18-paper-steps r18-sieve-steps">' + items.map(line => '<li>' + escapeHtml(line) + '</li>').join('') + '</ul>';
+  if (kind === 'numbered') return head + '<ol class="r18-paper-steps">' + items.map(line => '<li>' + escapeHtml(line) + '</li>').join('') + '</ol>';
+  return head + '<div class="r18-note">' + items.map(line => '<p>' + escapeHtml(line) + '</p>').join('') + '</div>';
+}
+function r18LsSectionsHtml(cfg, sheet) {
+  const head = '<div class="r18-paper-h">' + escapeHtml(sheet.labels.procedure) + '</div>';
+  if (cfg.flatProcedure) {
+    const steps = (sheet.sections || []).reduce((all, section) => all.concat(section.steps || []), []);
+    return head + '<ol class="r18-paper-steps">' + steps.map(step => '<li>' + escapeHtml(step) + '</li>').join('') + '</ol>';
+  }
+  const items = (sheet.sections || []).map(section =>
+    '<li><strong>' + escapeHtml(section.heading) + '</strong><ul class="r18-paper-steps r18-sieve-steps">' +
+    (section.steps || []).map(step => '<li>' + escapeHtml(step) + '</li>').join('') + '</ul></li>'
+  ).join('');
+  return head + '<ol class="r18-paper-steps">' + items + '</ol>';
+}
+function r18LsCellHtml(cfg, log, col, rowId, row, readonly) {
+  const id = cfg.key + '-' + log.key + '-' + rowId + '-' + col.key;
+  if (col.type === 'calc') {
+    const shown = col.calc(row) || '';
+    return readonly ? escapeHtml(shown) : '<span id="' + id + '" data-ls-calc="' + col.key + '">' + escapeHtml(shown) + '</span>';
+  }
+  const value = row[col.key] || '';
+  if (readonly) return escapeHtml(value);
+  if (col.type === 'pf') {
+    const opt = (v, label) => '<option value="' + v + '"' + (value === v ? ' selected' : '') + '>' + label + '</option>';
+    return '<select class="r18-cell-select" id="' + id + '" data-ls-key="' + col.key + '">' + opt('', '\u2014') + opt('P', 'P') + opt('F', 'F') + '</select>';
+  }
+  const hook = log.columns.some(c => c.type === 'calc') ? ' oninput="r18_lsRecalc(this)"' : '';
+  return '<input class="r18-cell-input" id="' + id + '" data-ls-key="' + col.key + '" type="text"' + (col.type === 'num' ? ' inputmode="decimal"' : '') + ' value="' + escapeHtml(value) + '" autocomplete="off"' + hook + ' />';
+}
+function r18LsRowHtml(cfg, log, rowId, row, readonly) {
+  const r = row || r18LsBlankRow(log);
+  return '<tr data-ls-log="' + escapeHtml(log.key) + '" data-ls-row="' + escapeHtml(rowId) + '">' +
+    log.columns.map(col => '<td>' + r18LsCellHtml(cfg, log, col, rowId, r, readonly) + '</td>').join('') + '</tr>';
+}
+function r18LsTableHtml(cfg, sheet, log, data, readonly) {
+  const cols = sheet.columns[log.key];
+  const ids = r18LsRowIds(cfg, sheet, log, data);
+  const body = ids.map(id => r18LsRowHtml(cfg, log, id, (data[log.key] || {})[id], readonly)).join('');
+  const head = '<tr>' + log.columns.map(col => '<th>' + escapeHtml(cols[col.key]) + '</th>').join('') + '</tr>';
+  const add = readonly ? '' : '<button type="button" class="btn btn-ghost text-xs mt-2" id="' + cfg.key + '-add-' + log.key + '" onclick="r18_lsAddLogRow(\'' + cfg.key + '\',\'' + log.key + '\')">' + escapeHtml(log.addLabel) + '</button>';
+  const label = log.label ? sheet.labels[log.label] : '';
+  const heading = label ? '<div class="r18-paper-h">' + escapeHtml(label) + '</div>' : '<div style="height:12px"></div>';
+  return heading + '<div class="r18-cal-table-wrap"><table class="r18-cal-table"><thead>' + head + '</thead><tbody id="' + cfg.key + '-log-' + log.key + '">' + body + '</tbody></table></div>' + add;
+}
+window.r18_lsAddLogRow = (key, logKey) => {
+  const cfg = R18_LS[key];
+  const log = cfg && cfg.logs.find(l => l.key === logKey);
+  const body = document.getElementById(key + '-log-' + logKey);
+  if (!log || !body) return;
+  const trs = body.querySelectorAll('[data-ls-row]');
+  if (trs.length >= log.max) return toast('This log holds ' + log.max + ' lines.');
+  const used = {};
+  trs.forEach(tr => { used[tr.getAttribute('data-ls-row')] = true; });
+  let n = trs.length + 1;
+  while (used['r' + n]) n += 1;
+  body.insertAdjacentHTML('beforeend', r18LsRowHtml(cfg, log, 'r' + n, r18LsBlankRow(log), false));
+  const first = body.querySelector('[data-ls-row="r' + n + '"] [data-ls-key]');
+  if (first && typeof first.focus === 'function') first.focus();
+};
+window.r18_lsRecalc = (el) => {
+  const tr = el && el.closest ? el.closest('tr[data-ls-row]') : null;
+  const root = tr ? tr.closest('[data-ls-form]') : null;
+  const cfg = root ? R18_LS[root.getAttribute('data-ls-form')] : null;
+  const log = cfg ? cfg.logs.find(l => l.key === tr.getAttribute('data-ls-log')) : null;
+  if (!log) return;
+  const row = r18LsBlankRow(log);
+  tr.querySelectorAll('[data-ls-key]').forEach(input => { row[input.getAttribute('data-ls-key')] = String(input.value || '').trim(); });
+  log.columns.filter(col => col.type === 'calc').forEach(col => {
+    const span = tr.querySelector('[data-ls-calc="' + col.key + '"]');
+    if (span) span.textContent = col.calc(row) || '';
+  });
+};
+function r18LsFieldHtml(cfg, sheet, f, data, readonly) {
+  const id = cfg.key + '-f-' + f.key;
+  const label = sheet.labels[f.key] || f.key;
+  if (f.type === 'static') return '<label class="r18-paper-field"><span>' + escapeHtml(label) + '</span><div class="r18-paper-value">' + escapeHtml(sheet.texts[f.text] || '\u2014') + '</div></label>';
+  if (f.type === 'select') {
+    if (readonly) return '<label class="r18-paper-field"><span>' + escapeHtml(label) + '</span><div class="r18-paper-value">' + escapeHtml(data[f.key] || '\u2014') + '</div></label>';
+    return '<label class="r18-paper-field"><span>' + escapeHtml(label) + '</span><select class="r18-paper-input" id="' + id + '">' +
+      [''].concat(f.options).map(o => '<option value="' + escapeHtml(o) + '"' + ((data[f.key] || '') === o ? ' selected' : '') + '>' + escapeHtml(o || '\u2014') + '</option>').join('') + '</select></label>';
+  }
+  return paperField(label, id, data[f.key], f.type === 'date' ? 'date' : 'text', readonly);
+}
+function r18LsFormHtml(cfg, eq, proc, data, opts) {
+  const k = cfg.key;
+  const readonly = !!(opts && opts.readonly);
+  const back = (opts && opts.back) || 'equipment';
+  const recordId = (opts && opts.recordId) || '';
+  const sheet = r18LsSheetFor(cfg, data);
+  const labels = sheet.labels;
+  const result = readonly ? (data.result || '') : '';
+  const leave = "r18_lsLeave('" + k + "','" + (eq && eq.id ? eq.id : '') + "','" + back + "')";
+  const grid = (list) => list.length ? '<div class="r18-paper-grid" style="margin-bottom:10px">' + list.map(f => r18LsFieldHtml(cfg, sheet, f, data, readonly)).join('') + '</div>' : '';
+  const texts = (list) => (list || []).map(t => r18LsTextHtml(t.kind, labels[t.key] || '', sheet.texts[t.key])).join('');
+  const extras = (where) => grid((cfg.extras || []).filter(f => f.where === where));
+  const notes = readonly
+    ? '<div class="r18-paper-value" style="min-height:48px;white-space:pre-wrap;">' + escapeHtml(data.notes || '\u2014') + '</div>'
+    : '<textarea class="r18-paper-area" id="' + k + '-f-notes">' + escapeHtml(data.notes || '') + '</textarea>';
+  const approve = readonly && !data.approvedBy
+    ? '<div class="r18-form-actions"><label class="r18-paper-field" style="min-width:220px"><span>' + escapeHtml(labels.approvedBy) + '</span><input class="r18-paper-input" id="' + k + '-approve-name" value="' + escapeHtml(viewerName()) + '" autocomplete="off" /></label><button type="button" class="btn btn-primary" onclick="r18_lsApprove(\'' + k + '\',\'' + recordId + '\')">Approve</button></div>'
+    : '';
+  const actions = readonly
+    ? ''
+    : (opts && opts.editing
+      ? '<div class="r18-form-actions"><button type="button" class="btn btn-primary" id="' + k + '-save-complete" onclick="r18_lsSave(\'' + k + '\',\'complete\')">Save changes</button></div>'
+      : '<div class="r18-form-actions"><button type="button" class="btn btn-ghost" id="' + k + '-save-progress" onclick="r18_lsSave(\'' + k + '\',\'draft\')">Save Progress</button><button type="button" class="btn btn-primary" id="' + k + '-save-complete" onclick="r18_lsSave(\'' + k + '\',\'complete\')">Save and Complete</button></div>');
+  const sub = (text, extra) => text ? '<div class="r18-paper-sub"' + (extra || '') + '>' + escapeHtml(text) + '</div>' : '';
+  return '<div class="p-5" id="r18-' + k + '-form" data-ls-form="' + k + '" data-procedure-id="' + escapeHtml(proc && proc.id) + '" data-record-id="' + escapeHtml(recordId) + '" data-readonly="' + (readonly ? '1' : '0') + '" data-back="' + escapeHtml(back) + '">' +
+    '<div class="r18-form-top"><div><div class="r18-form-kicker">Verification Procedure</div><h2 class="text-xl serif font-semibold ink">' + escapeHtml(sheet.title) + (result ? ' \u00b7 ' + escapeHtml(result) : '') + '</h2><div class="text-sm ink-2">' + escapeHtml((eq && eq.name) || '') + '</div></div>' +
+    '<div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-ghost" id="' + k + '-export-pdf" onclick="r18_lsExportPdf(\'' + k + '\')">Export PDF</button>' +
+    (readonly && recordId ? '<button type="button" class="btn btn-primary" onclick="r18_lsEditRecord(\'' + k + '\',\'' + recordId + '\')">Edit</button>' : '') +
+    '<button type="button" class="btn btn-ghost" onclick="r18_lsEditSheet(\'' + k + '\')">Edit form</button>' +
+    '<button type="button" class="btn btn-ghost" onclick="' + leave + '">Close</button></div></div>' +
+    '<div class="r18-perform-layout">' + caliperSideHtml(eq, proc) + '<div><div class="r18-paper" id="' + k + '-paper">' +
+    '<div class="r18-paper-title">' + escapeHtml(sheet.title) + '</div>' +
+    sub(sheet.subtitle) + sub(sheet.organization) + sub(sheet.documentTitle) + '<div style="height:12px"></div>' +
+    grid(cfg.header.filter(f => !f.bottom)) +
+    texts(cfg.textsBefore) +
+    r18LsSectionsHtml(cfg, sheet) +
+    extras('beforeLog') +
+    cfg.logs.map(log => r18LsTableHtml(cfg, sheet, log, data, readonly)).join('') +
+    texts(cfg.textsAfter) +
+    extras('afterLog') +
+    '<div class="r18-paper-h">' + escapeHtml(labels.notes) + '</div>' + (sheet.texts.notesPrompt ? '<div class="text-xs ink-3 mb-2">' + escapeHtml(sheet.texts.notesPrompt) + '</div>' : '') + notes +
+    (cfg.header.some(f => f.bottom) ? '<div style="height:12px"></div>' + grid(cfg.header.filter(f => f.bottom)) : '') +
+    texts(cfg.textsFooter) +
+    '</div>' + actions + approve + '</div></div>' +
+    '<textarea id="r18-' + k + '-data" hidden readonly>' + JSON.stringify(data).replace(/</g, '\\u003c') + '</textarea></div>';
+}
+function r18LsOpenForm(cfg, proc, eq, back, record, options) {
+  const editing = !!(options && options.editing);
+  const source = record || r18LsDraft(cfg, proc.id);
+  const bag = source ? formBag(source) : null;
+  const complete = !!(bag && bag.status === 'complete');
+  const sheet = complete ? r18LsNormalize(cfg, bag.sheet || null) : r18LsSheetDefinition(cfg);
+  const data = r18LsDataFrom(cfg, bag, eq, proc, sheet);
+  if (source && source.result) data.result = source.result;
+  data.sheet = sheet;
+  showModal(r18LsFormHtml(cfg, eq, proc, data, { back: back, recordId: source ? source.id : '', readonly: complete && !editing, editing: complete && editing }), {
+    form: true,
+    lock: true,
+    onMount: () => {
+      const root = document.getElementById('r18-' + cfg.key + '-form');
+      if (root && document.getElementById(cfg.key + '-f-inspector')) root._initial = JSON.stringify(r18LsReadForm(cfg));
+    },
+  });
+}
+function r18LsShowRecord(cfg, r, bag, proc, eq) {
+  const sheet = r18LsNormalize(cfg, bag.sheet || null);
+  const data = r18LsDataFrom(cfg, bag, eq, proc, sheet);
+  data.result = r.result || '';
+  data.sheet = sheet;
+  showModal(r18LsFormHtml(cfg, eq || {}, proc || { id: r.procedureId, name: cfg.recordTitle }, data, { readonly: true, recordId: r.id, back: 'equipment' }), { form: true, lock: true });
+}
+function r18LsReadForm(cfg) {
+  const v = (id) => {
+    const el = document.getElementById(id);
+    return el ? String(el.value || '').trim() : '';
+  };
+  const out = {};
+  cfg.header.concat(cfg.extras || []).forEach(f => { if (f.type !== 'static') out[f.key] = v(cfg.key + '-f-' + f.key); });
+  out.notes = v(cfg.key + '-f-notes');
+  cfg.logs.forEach(log => {
+    const rows = {};
+    const order = [];
+    document.querySelectorAll('#r18-' + cfg.key + '-form tr[data-ls-log="' + log.key + '"]').forEach(tr => {
+      const id = tr.getAttribute('data-ls-row');
+      const row = r18LsBlankRow(log);
+      tr.querySelectorAll('[data-ls-key]').forEach(el => { row[el.getAttribute('data-ls-key')] = String(el.value || '').trim(); });
+      rows[id] = row;
+      order.push(id);
+    });
+    out[log.key] = rows;
+    out[log.key + 'Order'] = order;
+  });
+  return out;
+}
+function r18LsRowStarted(log, row) {
+  return !!(row && log.columns.some(col => col.type !== 'calc' && String(row[col.key] || '').trim()));
+}
+function r18LsFilledRows(log, data) {
+  const bag = (data && data[log.key]) || {};
+  const order = data && Array.isArray(data[log.key + 'Order']) && data[log.key + 'Order'].length ? data[log.key + 'Order'] : Object.keys(bag);
+  return order.map((id, index) => ({ id: id, index: index, row: bag[id] })).filter(item => r18LsRowStarted(log, item.row));
+}
+function r18LsAnyFail(cfg, data) {
+  return cfg.logs.some(log => r18LsFilledRows(log, data).some(item => String(item.row.pf || '').trim().toUpperCase() === 'F'));
+}
+function r18LsCompleteError(cfg, data) {
+  const labels = r18LsNormalize(cfg, data && data.sheet && data.sheet.formKey === cfg.formId ? data.sheet : null).labels;
+  const need = ['inspector', 'date', 'nextDue'].concat(cfg.required || []);
+  for (let i = 0; i < need.length; i++) {
+    if (!String(data[need[i]] || '').trim()) return 'Fill in ' + (labels[need[i]] || need[i]) + '.';
+  }
+  let filled = 0;
+  for (let i = 0; i < cfg.logs.length; i++) {
+    const log = cfg.logs[i];
+    const rows = r18LsFilledRows(log, data);
+    filled += rows.length;
+    for (let j = 0; j < rows.length; j++) {
+      const err = cfg.rowError(log, rows[j].row, rows[j].index + 1);
+      if (err) return err;
+    }
+  }
+  if (!filled) return cfg.emptyMessage || 'Fill in at least one line in the log.';
+  return cfg.completeError ? cfg.completeError(data) : '';
+}
+function r18LsHasEntry(cfg, data) {
+  if (data.inspector || data.notes) return true;
+  if ((cfg.extras || []).some(f => f.type !== 'static' && String(data[f.key] || '').trim())) return true;
+  return cfg.logs.some(log => r18LsFilledRows(log, data).length > 0);
+}
+function r18LsDataFromStore(cfg) {
+  const stored = document.getElementById('r18-' + cfg.key + '-data');
+  if (!stored) return null;
+  try { return JSON.parse(stored.value || stored.textContent); } catch (e) { return null; }
+}
+function r18LsCurrentData(cfg) {
+  if (document.getElementById(cfg.key + '-f-inspector')) {
+    const live = r18LsReadForm(cfg);
+    const stored = r18LsDataFromStore(cfg);
+    if (stored && stored.sheet) live.sheet = stored.sheet;
+    return live;
+  }
+  return r18LsDataFromStore(cfg);
+}
+function r18LsPdfName(cfg, data) {
+  const day = (data && (data.date || data.nextDue)) || todayInput();
+  return cfg.fileBase + '-' + day + '.pdf';
+}
+function r18LsPdfText(value) {
+  return pdfSafe(String(value == null ? '' : value)
+    .replace(/\(\u00b0\s*C\)/g, '(deg C)')
+    .replace(/\u00b0\s*C/g, ' deg C')
+    .replace(/\u00b0/g, ' deg')
+    .replace(/\u00bd/g, '1/2'));
+}
+function r18LsWritePdf(cfg, data) {
+  const doc = new window.jspdf.jsPDF({ unit: 'in', format: 'letter' });
+  const left = 0.55;
+  const width = 7.4;
+  const head = r18PdfBegin(doc, 0.42);
+  const pos = { y: head.y };
+  const ensure = r18PdfMakeEnsure(doc, pos, 10.2, 0.5);
+  const sheet = r18LsSheetFor(cfg, data);
+  const labels = sheet.labels;
+  const T = r18LsPdfText;
+  r18PdfResetStroke(doc);
+  const center = (text, size) => {
+    doc.setFont('times', 'bold');
+    doc.setFontSize(size);
+    r18PdfResetStroke(doc);
+    const lines = doc.splitTextToSize(T(text) || ' ', width);
+    pos.y = ensure(lines.length * 0.18 + 0.04);
+    doc.text(lines, head.titleX, pos.y, { align: 'center' });
+    pos.y += lines.length * 0.16 + 0.04;
+  };
+  const heading = (text, size) => {
+    pos.y = ensure(0.22);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(size || 11);
+    r18PdfResetStroke(doc);
+    doc.text(T(text) || ' ', left, pos.y);
+    pos.y += 0.16;
+  };
+  const para = (line, indent, size) => {
+    doc.setFont('times', 'normal');
+    doc.setFontSize(size || 9);
+    r18PdfResetStroke(doc);
+    const lines = doc.splitTextToSize(line, width - (indent || 0));
+    pos.y = ensure(lines.length * 0.14 + 0.02);
+    doc.text(lines, left + (indent || 0), pos.y);
+    pos.y += lines.length * 0.14 + 0.02;
+  };
+  const textBlock = (t) => {
+    const text = sheet.texts[t.key];
+    if (!String(text || '').trim()) return;
+    const label = labels[t.key] || '';
+    if (t.kind === 'inline') {
+      pos.y = ensure(0.2);
+      doc.setFont('times', 'bold');
+      doc.setFontSize(10);
+      r18PdfResetStroke(doc);
+      doc.text(T(label) + ':', left, pos.y);
+      doc.setFont('times', 'normal');
+      doc.text(T(text), left + 1.55, pos.y);
+      pos.y += 0.22;
+      return;
+    }
+    if (t.kind === 'small') {
+      pos.y += 0.06;
+      para(T(text), 0, 7);
+      return;
+    }
+    if (label) heading(label);
+    String(text).split(/\n/).map(line => line.trim()).filter(Boolean).forEach((line, index) => {
+      const mark = t.kind === 'bullets' ? '\u2022 ' : (t.kind === 'numbered' ? (index + 1) + '. ' : '');
+      para(mark + T(line), 0);
+    });
+    pos.y += 0.03;
+  };
+  const fieldGrid = (all) => {
+    const list = all.filter(f => f.pdf !== false);
+    if (!list.length) return;
+    for (let i = 0; i < list.length; i += 2) {
+      pos.y = ensure(0.22);
+      doc.setFont('times', 'normal');
+      doc.setFontSize(10);
+      r18PdfResetStroke(doc);
+      [list[i], list[i + 1]].forEach((f, j) => {
+        if (!f) return;
+        const x = left + j * 3.75;
+        const raw = f.type === 'static' ? sheet.texts[f.text] : data[f.key];
+        const value = f.type === 'date' ? r18PdfDate(raw) : raw;
+        const label = T(labels[f.key] || f.key) + ':';
+        const measured = typeof doc.getTextWidth === 'function' ? doc.getTextWidth(label) + 0.12 : 0;
+        const vx = x + Math.min(2.6, Math.max(1.75, measured));
+        doc.text(label, x, pos.y);
+        if (value) doc.text(T(value), vx, pos.y);
+        else doc.line(vx, pos.y + 0.02, x + 3.55, pos.y + 0.02);
+      });
+      pos.y += 0.22;
+    }
+    pos.y += 0.04;
+  };
+  center(sheet.title, 14);
+  if (sheet.subtitle) center(sheet.subtitle, 11);
+  if (sheet.organization) center(sheet.organization, 10);
+  if (sheet.documentTitle) center(sheet.documentTitle, 11);
+  pos.y = Math.max(pos.y + 0.1, 1.3);
+  fieldGrid(cfg.header.filter(f => !f.bottom));
+  (cfg.textsBefore || []).forEach(textBlock);
+  heading(labels.procedure);
+  if (cfg.flatProcedure) {
+    (sheet.sections || []).reduce((all, section) => all.concat(section.steps || []), []).forEach((step, index) => para((index + 1) + '. ' + T(step), 0.16));
+  } else {
+    (sheet.sections || []).forEach((section, index) => {
+      heading((index + 1) + '. ' + section.heading, 10);
+      (section.steps || []).forEach(step => para('\u2022 ' + T(step), 0.16));
+    });
+  }
+  pos.y += 0.08;
+  fieldGrid((cfg.extras || []).filter(f => f.where === 'beforeLog'));
+  cfg.logs.forEach(log => {
+    const label = log.label ? labels[log.label] : '';
+    if (label) heading(label);
+    else pos.y += 0.06;
+    const cols = sheet.columns[log.key];
+    const headers = log.columns.map(col => T(cols[col.key]));
+    const blank = () => log.columns.map(() => '');
+    const tableRows = r18PdfPadRows(r18LsRowIds(cfg, sheet, log, data).map(id => {
+      const row = (data[log.key] && data[log.key][id]) || {};
+      return log.columns.map(col => T(col.type === 'calc' ? (r18LsRowStarted(log, row) ? col.calc(row) : '') : (row[col.key] || '')));
+    }), log.pdfPad || R18_PDF_MIN_LOG_ROWS, blank);
+    pos.y = r18PdfTable(doc, { left: left, y: pos.y, cols: log.pdfCols, headers: headers, rows: tableRows, ensure: ensure, headerSize: 8, rowSize: 9, headerH: log.pdfHeaderH || 0.32, rowH: 0.22 });
+    pos.y += 0.2;
+  });
+  (cfg.textsAfter || []).forEach(textBlock);
+  fieldGrid((cfg.extras || []).filter(f => f.where === 'afterLog'));
+  pos.y = ensure(1.05); // keep the notes heading, its prompt and the box together
+  heading(labels.notes);
+  if (sheet.texts.notesPrompt) para(T(sheet.texts.notesPrompt), 0);
+  pos.y = r18PdfNoteBox(doc, left, pos.y, width, data.notes, ensure);
+  pos.y += R18_PDF_GAP + 0.06;
+  fieldGrid(cfg.header.filter(f => f.bottom));
+  pos.y = r18PdfSignatureBlock(doc, left, pos.y, width, labels.signature, data.signature, data.inspector, data.date, ensure);
+  (cfg.textsFooter || []).forEach(textBlock);
+  return doc;
+}
+window.r18_lsLeave = (key, equipmentId, back) => {
+  const cfg = R18_LS[key];
+  const root = document.getElementById('r18-' + key + '-form');
+  const dirty = cfg && root && root.dataset.readonly !== '1' && root._initial && JSON.stringify(r18LsReadForm(cfg)) !== root._initial;
+  if (dirty && !confirm('Leave this verification without saving?')) return;
+  if (back === 'list' && equipmentId) window.r18_openPerformProcedures(equipmentId);
+  else if (equipmentId) window.r18_openEquipmentDetail(equipmentId);
+  else closeModal();
+};
+window.r18_lsSave = async (key, mode) => {
+  const cfg = R18_LS[key];
+  const root = document.getElementById('r18-' + key + '-form');
+  if (!cfg || !root) return;
+  const proc = state.procedures.find(p => p.id === root.dataset.procedureId);
+  if (!proc) return;
+  const eq = equipmentById(proc.equipmentId);
+  const data = r18LsReadForm(cfg);
+  data.sheet = r18LsSheetFor(cfg, r18LsDataFromStore(cfg));
+  if (mode === 'complete') {
+    const err = r18LsCompleteError(cfg, data);
+    if (err) return toast(err);
+  } else if (!r18LsHasEntry(cfg, data)) {
+    return toast('Enter the inspector or a reading before saving progress.');
+  }
+  const day = data.date || todayInput();
+  const completedAt = new Date(day + 'T12:00:00').toISOString();
+  const nextDueAt = data.nextDue
+    ? new Date(data.nextDue + 'T12:00:00').toISOString()
+    : addFrequency(completedAt, proc.frequencyValue, proc.frequencyUnit);
+  const result = mode === 'complete' ? cfg.result(data) : null;
+  const previous = (state.procedureRecords || []).find(r => r.id === root.dataset.recordId);
+  const record = {
+    id: root.dataset.recordId || uuid(),
+    labId: state.currentLabId || proc.labId,
+    equipmentId: proc.equipmentId,
+    procedureId: proc.id,
+    completedAt: completedAt,
+    completedBy: data.inspector,
+    result: result,
+    notes: data.notes,
+    certificateNumber: '',
+    formData: Object.assign({ formId: cfg.formId, status: mode === 'complete' ? 'complete' : 'draft', revision: cfg.revision }, data),
+    nextDueAt: nextDueAt,
+    createdAt: previous && previous.createdAt,
+  };
+  const btn = document.getElementById(key + (mode === 'complete' ? '-save-complete' : '-save-progress'));
+  if (btn) btn.disabled = true;
+  try {
+    if (!db) throw new Error('Connect Supabase before saving this verification.');
+    await repo.put('procedure_records', calibrationRecordPayload(record));
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    console.error(e);
+    toast(saveFailureText(e));
+    return;
+  }
+  root.dataset.recordId = record.id;
+  upsertById(state.procedureRecords, record);
+  if (mode !== 'complete') {
+    root._initial = JSON.stringify(r18LsReadForm(cfg));
+    if (btn) btn.disabled = false;
+    toast('Progress saved in the lab database.');
+    return;
+  }
+  let scheduleSaved = true;
+  try {
+    await repo.put('procedures', procedureSchedulePayload(proc, completedAt, nextDueAt));
+    if (proc.procedureType === 'calibration' && eq) await repo.put('equipment', equipmentCalibrationPayload(eq, completedAt, nextDueAt));
+  } catch (e) {
+    scheduleSaved = false;
+    console.error(e);
+  }
+  upsertById(state.procedures, Object.assign({}, proc, { lastCompletedAt: completedAt, nextDueAt: nextDueAt }));
+  if (proc.procedureType === 'calibration' && eq) upsertById(state.equipment, Object.assign({}, eq, { lastCalibration: completedAt, nextCalibration: nextDueAt }));
+  try { await refreshAll(); } catch (e) { console.warn(e); }
+  renderView();
+  window.r18_openEquipmentDetail(proc.equipmentId);
+  toast(scheduleSaved
+    ? 'Saved in the lab database. Next due ' + (fmtDateNum(data.nextDue) || fmtDateShort(nextDueAt))
+    : 'The sheet is in the lab database. The next due date could not be updated.');
+};
+window.r18_lsEditRecord = (key, recordId) => {
+  const cfg = R18_LS[key];
+  const record = (state.procedureRecords || []).find(r => r.id === recordId);
+  if (!cfg || !record) return;
+  const proc = state.procedures.find(p => p.id === record.procedureId);
+  const eq = equipmentById(record.equipmentId) || {};
+  if (!proc) return toast('This procedure is no longer on the equipment.');
+  r18LsOpenForm(cfg, proc, eq, 'equipment', record, { editing: true });
+};
+window.r18_lsApprove = async (key, recordId) => {
+  const record = (state.procedureRecords || []).find(r => r.id === recordId);
+  if (!record) return;
+  const input = document.getElementById(key + '-approve-name');
+  const name = input ? input.value.trim() : '';
+  if (!name) return toast('Enter who approved this verification.');
+  const bag = Object.assign({}, formBag(record), { approvedBy: name, approvedDate: todayInput() });
+  const next = Object.assign({}, record, { formData: bag });
+  try {
+    if (!db) throw new Error('Connect Supabase before saving this verification.');
+    await repo.put('procedure_records', calibrationRecordPayload(next));
+  } catch (e) {
+    console.error(e);
+    toast('Could not save the approval.');
+    return;
+  }
+  upsertById(state.procedureRecords, next);
+  window.r18_openProcedureRecordDetail(record.id);
+  toast('Approval saved.');
+};
+window.r18_lsExportPdf = async (key) => {
+  const cfg = R18_LS[key];
+  const data = cfg ? r18LsCurrentData(cfg) : null;
+  if (!data) return;
+  const btn = document.getElementById(key + '-export-pdf');
+  if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') return toast('PDF export is still loading. Try again in a moment.');
+  if (btn) btn.disabled = true;
+  try {
+    await r18PdfLoadLogo();
+    r18LsWritePdf(cfg, data).save(r18LsPdfName(cfg, data));
+    toast('PDF downloaded.');
+  } catch (e) {
+    console.error(e);
+    toast('Could not create the PDF.');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+function r18LsLibraryCard(cfg) {
+  const saved = r18LsTemplateRecord(cfg);
+  const sheet = r18LsSheetDefinition(cfg);
+  const lines = cfg.logs.reduce((n, log) => n + (sheet.logs[log.key] || []).length, 0);
+  return '<div class="card mt-4"><div class="px-4 py-3 flex justify-between gap-3 flex-wrap items-start">' +
+    '<div><div class="text-sm font-medium ink">' + escapeHtml(cfg.name) + '</div>' +
+    '<div class="text-xs ink-2">' + escapeHtml(sheet.title) + ' \u00b7 ' + lines + ' log lines' + (saved ? ' \u00b7 saved for this lab' : ' \u00b7 DelDOT wording') + '</div>' +
+    '<div class="text-xs ink-3 mt-1">' + escapeHtml(cfg.opensFor) + ' opens this sheet. Edit the whole form when the paper changes. A signed verification stays on the sheet it was signed with.</div></div>' +
+    '<button type="button" class="btn btn-ghost text-xs" onclick="r18_lsEditSheet(\'' + cfg.key + '\')">Edit form</button></div></div>';
+}
+function r18LsEditorInput(id, caption, value) {
+  return '<label class="grow"><div class="text-xs font-medium ink-2 mb-1">' + escapeHtml(caption) + '</div><input class="input w-full" id="' + id + '" value="' + escapeHtml(value || '') + '"></label>';
+}
+function r18LsEditorValue(id) {
+  const el = document.getElementById(id);
+  return el ? String(el.value || '') : '';
+}
+function r18LsEditorHtml(cfg, sheet) {
+  const k = cfg.key;
+  const base = cfg.defaults();
+  const rowsOf3 = (items) => {
+    let out = '';
+    for (let i = 0; i < items.length; i += 3) out += '<div class="r18-fb-field"><div class="r18-fb-top">' + items.slice(i, i + 3).join('') + '</div></div>';
+    return out;
+  };
+  const labelInputs = Object.keys(base.labels).map(key => r18LsEditorInput(k + '-lab-' + key, (cfg.labelCaptions && cfg.labelCaptions[key]) || (base.labels[key] ? base.labels[key] + ' (label)' : key + ' (label)'), sheet.labels[key]));
+  const area = (key) => '<div class="r18-fb-field"><div class="text-xs font-medium ink-2 mb-1">' + escapeHtml((cfg.textCaptions && cfg.textCaptions[key]) || key) + '</div><textarea class="input w-full" id="' + k + '-text-' + key + '" rows="3">' + escapeHtml(sheet.texts[key] || '') + '</textarea></div>';
+  const logs = cfg.logs.map(log => {
+    const cols = log.columns.map(col => r18LsEditorInput(k + '-col-' + log.key + '-' + col.key, base.columns[log.key][col.key] + ' (column)', sheet.columns[log.key][col.key]));
+    return '<div class="text-sm font-medium ink mt-4">' + escapeHtml(log.editorTitle) + '</div>' + rowsOf3(cols) +
+      '<div id="r18-' + k + '-rows-' + log.key + '"></div>' +
+      '<button type="button" class="btn btn-ghost text-xs mt-2" onclick="r18_lsEdAddRow(\'' + k + '\',\'' + log.key + '\')">+ Add log line</button>';
+  }).join('');
+  return '<div class="p-5" id="r18-' + k + '-editor"><div class="r18-form-top"><div><div class="r18-form-kicker">' + escapeHtml(cfg.short) + ' sheet</div>' +
+    '<h2 class="text-xl serif font-semibold ink">Edit form</h2>' +
+    '<div class="text-sm ink-2">This changes the whole sheet the next time ' + escapeHtml(cfg.editorWhen) + '. A signed verification stays on the sheet it was signed with.</div></div>' +
+    '<div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-ghost" onclick="r18_lsRestoreSheet(\'' + k + '\')">Restore DelDOT wording</button>' +
+    '<button type="button" class="btn btn-ghost" onclick="r18_lsCloseSheet(\'' + k + '\')">Close</button></div></div>' +
+    '<div class="r18-fb-field"><div class="text-xs font-medium ink-2 mb-1">Title on the sheet</div><input class="input w-full" id="' + k + '-sheet-title" value="' + escapeHtml(sheet.title) + '"></div>' +
+    rowsOf3([r18LsEditorInput(k + '-sheet-sub', 'Subtitle', sheet.subtitle), r18LsEditorInput(k + '-sheet-org', 'Organization line', sheet.organization), r18LsEditorInput(k + '-sheet-doc', 'Document title', sheet.documentTitle)]) +
+    '<div class="text-sm font-medium ink mt-4">Headings and field labels</div>' + rowsOf3(labelInputs) +
+    '<div class="text-sm font-medium ink mt-4">Wording</div>' + Object.keys(base.texts).map(area).join('') +
+    '<div class="text-sm font-medium ink mt-4">Procedure</div>' +
+    '<div id="r18-' + k + '-sections"></div>' +
+    '<button type="button" class="btn btn-ghost text-xs mt-2" onclick="r18_lsEdAddSection(\'' + k + '\')">+ Add section</button>' +
+    logs +
+    '<div class="r18-form-actions"><button type="button" class="btn btn-primary" onclick="r18_lsSaveSheet(\'' + k + '\')">Save form</button></div></div>';
+}
+function r18LsPaintEditor(cfg, sheet) {
+  const k = cfg.key;
+  const q = "'" + k + "'";
+  const sections = document.getElementById('r18-' + k + '-sections');
+  if (sections) {
+    sections.innerHTML = (sheet.sections || []).map((section, index) => {
+      const steps = (section.steps || []).map((step, stepIndex) =>
+        '<div class="r18-fb-top mt-2"><label class="grow"><textarea class="input w-full ls-step" rows="2">' + escapeHtml(step) + '</textarea></label>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_lsEdMoveStep(' + q + ',' + index + ',' + stepIndex + ',-1)">Up</button>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_lsEdMoveStep(' + q + ',' + index + ',' + stepIndex + ',1)">Down</button>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_lsEdRemoveStep(' + q + ',' + index + ',' + stepIndex + ')">Remove</button></div>'
+      ).join('');
+      return '<div class="r18-fb-field ls-section"><div class="r18-fb-top"><label class="grow"><div class="text-xs font-medium ink-2 mb-1">Procedure section</div><input class="input w-full ls-section-heading" value="' + escapeHtml(section.heading || '') + '"></label>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_lsEdMoveSection(' + q + ',' + index + ',-1)">Up</button>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_lsEdMoveSection(' + q + ',' + index + ',1)">Down</button>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_lsEdRemoveSection(' + q + ',' + index + ')">Remove</button></div>' +
+        steps + '<button type="button" class="btn btn-ghost text-xs mt-2" onclick="r18_lsEdAddStep(' + q + ',' + index + ')">+ Add step</button>' +
+        '<input type="hidden" class="ls-section-id" value="' + escapeHtml(section.id || '') + '"></div>';
+    }).join('');
+  }
+  cfg.logs.forEach(log => {
+    const box = document.getElementById('r18-' + k + '-rows-' + log.key);
+    if (!box) return;
+    const lq = "'" + log.key + "'";
+    box.innerHTML = ((sheet.logs && sheet.logs[log.key]) || []).map((row, index) =>
+      '<div class="r18-fb-field ls-line"><div class="r18-fb-top"><div class="grow text-sm ink">' + escapeHtml(log.editorLine) + ' ' + (index + 1) + '</div>' +
+      '<button type="button" class="btn btn-ghost text-xs" onclick="r18_lsEdMoveRow(' + q + ',' + lq + ',' + index + ',-1)">Up</button>' +
+      '<button type="button" class="btn btn-ghost text-xs" onclick="r18_lsEdMoveRow(' + q + ',' + lq + ',' + index + ',1)">Down</button>' +
+      '<button type="button" class="btn btn-ghost text-xs" onclick="r18_lsEdRemoveRow(' + q + ',' + lq + ',' + index + ')">Remove</button></div>' +
+      '<input type="hidden" class="ls-line-id" value="' + escapeHtml(row.id || '') + '"></div>'
+    ).join('');
+  });
+}
+function r18LsReadEditor(cfg) {
+  const k = cfg.key;
+  const base = cfg.defaults();
+  const sections = [];
+  document.querySelectorAll('#r18-' + k + '-sections .ls-section').forEach(el => {
+    const steps = [];
+    el.querySelectorAll('.ls-step').forEach(step => steps.push(step.value));
+    sections.push({ id: (el.querySelector('.ls-section-id') || {}).value || '', heading: (el.querySelector('.ls-section-heading') || {}).value || '', steps: steps });
+  });
+  const labels = {};
+  Object.keys(base.labels).forEach(key => { labels[key] = r18LsEditorValue(k + '-lab-' + key).trim(); });
+  const texts = {};
+  Object.keys(base.texts).forEach(key => { texts[key] = r18LsEditorValue(k + '-text-' + key); });
+  const columns = {};
+  const logs = {};
+  cfg.logs.forEach(log => {
+    columns[log.key] = {};
+    log.columns.forEach(col => { columns[log.key][col.key] = r18LsEditorValue(k + '-col-' + log.key + '-' + col.key).trim(); });
+    logs[log.key] = [];
+    document.querySelectorAll('#r18-' + k + '-rows-' + log.key + ' .ls-line').forEach(el => { logs[log.key].push({ id: (el.querySelector('.ls-line-id') || {}).value || '' }); });
+  });
+  return {
+    formKey: cfg.formId,
+    title: r18LsEditorValue(k + '-sheet-title'),
+    subtitle: r18LsEditorValue(k + '-sheet-sub'),
+    organization: r18LsEditorValue(k + '-sheet-org'),
+    documentTitle: r18LsEditorValue(k + '-sheet-doc'),
+    labels: labels,
+    texts: texts,
+    columns: columns,
+    sections: sections,
+    logs: logs,
+  };
+}
+window.r18_lsEditSheet = (key) => {
+  const cfg = R18_LS[key];
+  if (!cfg) return;
+  const open = document.getElementById('r18-' + key + '-form');
+  if (open) {
+    const dirty = open.dataset.readonly !== '1' && open._initial && JSON.stringify(r18LsReadForm(cfg)) !== open._initial;
+    if (dirty && !confirm('Leave this verification and edit the form? Readings on this screen will be kept only if you saved them.')) return;
+    r18LsReturn[key] = { procedureId: open.dataset.procedureId || '', recordId: open.dataset.recordId || '', back: open.dataset.back || '' };
+  } else r18LsReturn[key] = null;
+  const sheet = r18LsSheetDefinition(cfg);
+  showModal(r18LsEditorHtml(cfg, sheet), { wide: true, sheet: true, onMount: () => r18LsPaintEditor(cfg, sheet) });
+};
+function r18LsEditDraft(key, change) {
+  const cfg = R18_LS[key];
+  if (!cfg) return;
+  const draft = r18LsReadEditor(cfg);
+  if (change(draft, cfg) !== false) r18LsPaintEditor(cfg, draft);
+}
+window.r18_lsEdAddSection = (key) => r18LsEditDraft(key, (draft) => {
+  if (draft.sections.length >= 8) { toast('This sheet holds eight procedure sections.'); return false; }
+  draft.sections.push({ id: 'sec' + (draft.sections.length + 1), heading: 'Section', steps: [''] });
+});
+window.r18_lsEdRemoveSection = (key, index) => r18LsEditDraft(key, (draft) => {
+  if (draft.sections.length <= 1) { toast('Keep at least one procedure section.'); return false; }
+  draft.sections.splice(index, 1);
+});
+window.r18_lsEdMoveSection = (key, index, dir) => r18LsEditDraft(key, (draft) => sieveEditorListMove(draft.sections, index, dir) ? true : false);
+window.r18_lsEdAddStep = (key, index) => r18LsEditDraft(key, (draft) => {
+  const section = draft.sections[index];
+  if (!section) return false;
+  if (section.steps.length >= 12) { toast('This section holds twelve steps.'); return false; }
+  section.steps.push('');
+});
+window.r18_lsEdRemoveStep = (key, index, stepIndex) => r18LsEditDraft(key, (draft) => {
+  const section = draft.sections[index];
+  if (!section) return false;
+  if (section.steps.length <= 1) { toast('Keep at least one step in this section.'); return false; }
+  section.steps.splice(stepIndex, 1);
+});
+window.r18_lsEdMoveStep = (key, index, stepIndex, dir) => r18LsEditDraft(key, (draft) => {
+  const section = draft.sections[index];
+  return section && sieveEditorListMove(section.steps, stepIndex, dir) ? true : false;
+});
+window.r18_lsEdAddRow = (key, logKey) => r18LsEditDraft(key, (draft, cfg) => {
+  const log = cfg.logs.find(l => l.key === logKey);
+  const rows = draft.logs[logKey] || [];
+  if (rows.length >= log.max) { toast('This log holds ' + log.max + ' lines.'); return false; }
+  const used = {};
+  rows.forEach(row => { used[row.id] = true; });
+  let n = rows.length + 1;
+  while (used['r' + n]) n += 1;
+  rows.push({ id: 'r' + n });
+  draft.logs[logKey] = rows;
+});
+window.r18_lsEdRemoveRow = (key, logKey, index) => r18LsEditDraft(key, (draft) => {
+  const rows = draft.logs[logKey] || [];
+  if (rows.length <= 1) { toast('Keep at least one log line.'); return false; }
+  rows.splice(index, 1);
+});
+window.r18_lsEdMoveRow = (key, logKey, index, dir) => r18LsEditDraft(key, (draft) => sieveEditorListMove(draft.logs[logKey] || [], index, dir) ? true : false);
+window.r18_lsRestoreSheet = (key) => {
+  const cfg = R18_LS[key];
+  const root = document.getElementById('r18-' + key + '-editor');
+  if (!cfg || !root) return;
+  const sheet = r18LsNormalize(cfg, null);
+  root.outerHTML = r18LsEditorHtml(cfg, sheet);
+  r18LsPaintEditor(cfg, sheet);
+  toast('DelDOT wording is back in the editor. Save form to use it.');
+};
+window.r18_lsCloseSheet = (key) => {
+  const back = r18LsReturn[key];
+  r18LsReturn[key] = null;
+  if (back && back.recordId) window.r18_openProcedureRecordDetail(back.recordId);
+  else if (back && back.procedureId) window.r18_openCompleteProcedureModal(back.procedureId, back.back);
+  else closeModal();
+};
+window.r18_lsSaveSheet = async (key) => {
+  const cfg = R18_LS[key];
+  if (!cfg) return;
+  const draft = r18LsReadEditor(cfg);
+  if (!String(draft.title || '').trim()) return toast('Enter the title on the sheet.');
+  const sections = draft.sections.map(section => ({ id: section.id, heading: section.heading, steps: section.steps.map(step => String(step).trim()).filter(Boolean) })).filter(section => section.steps.length);
+  if (!sections.length) return toast('Add at least one procedure step.');
+  if (cfg.logs.some(log => !(draft.logs[log.key] || []).length)) return toast('Add at least one log line.');
+  if (!state.currentLabId) return toast('Choose a lab first.');
+  const existing = r18LsTemplateRecord(cfg);
+  const sheet = r18LsNormalize(cfg, Object.assign({}, draft, { sections: sections }));
+  const row = {
+    id: existing ? existing.id : uuid(),
+    labId: state.currentLabId,
+    name: cfg.name,
+    definition: sheet,
+    active: true,
+  };
+  if (existing && existing.createdAt) row.createdAt = existing.createdAt;
+  try {
+    if (!db) throw new Error('Connect Supabase before saving this form.');
+    await repo.put('form_templates', row);
+    upsertById(state.formTemplates, row);
+    state.customFormsReady = true;
+    state.customFormsSchemaError = '';
+  } catch (e) {
+    const raw = String((e && (e.message || e.details)) || '');
+    const text = saveFailureText(e);
+    if (/form_templates|schema cache|relation|does not exist/i.test(raw + ' ' + text)) {
+      state.customFormsReady = false;
+      state.customFormsSchemaError = text;
+      toast('The lab database needs the procedure-forms update before this sheet can be saved. Inventory, Procedure Forms has the one-time SQL.');
+      return;
+    }
+    return toast('Could not save the form. ' + text);
+  }
+  try { await refreshAll(); } catch (e) { console.warn(e); }
+  if (!r18LsTemplateRecord(cfg)) upsertById(state.formTemplates, row);
+  toast(cfg.short + ' form saved');
+  const back = r18LsReturn[key];
+  r18LsReturn[key] = null;
+  if (back && back.recordId) window.r18_openProcedureRecordDetail(back.recordId);
+  else if (back && back.procedureId) window.r18_openCompleteProcedureModal(back.procedureId, back.back);
+  else {
+    closeModal();
+    state.currentTab = 'inventory';
+    state.inventorySubTab = 'procedure_forms';
+    renderView();
+  }
+};
+
+
+/* ---------- MECHANICAL SHAKER (THOROUGHNESS) VERIFICATION (AASHTO T 27) ---------- */
+// Coarse aggregate shakers TS1-22600, TS1-17745 and TS1-20598 (or a generic "coarse ... shaker").
+const SHAKER_LIMIT_PCT = 0.5;
+function shakerPct(row) {
+  const passing = r18LsNum(row && row.passing);
+  const total = r18LsNum(row && row.total);
+  if (!(total > 0) || isNaN(passing)) return '';
+  return (passing / total * 100).toFixed(2);
+}
+function shakerIdFrom(eq) {
+  const hay = [eq && eq.serialNumber, eq && eq.refId, eq && eq.assetId, eq && eq.name, eq && eq.nickname, eq && eq.modelNumber].join(' ');
+  const m = hay.match(/ts1[\s-]*(22600|17745|20598)(?![0-9])/i);
+  return m ? 'TS1-' + m[1] : '';
+}
+function defaultShakerSheet() {
+  return {
+    formKey: SHAKER_FORM_ID,
+    title: 'Mechanical Shaker (Thoroughness) Verification Procedure',
+    subtitle: 'AASHTO T 27',
+    organization: '',
+    documentTitle: 'Equipment Calibration Record',
+    labels: {
+      date: 'Date',
+      inspector: 'Calibrated by',
+      previous: 'Previous Calibration Date',
+      nextDue: 'Next Due',
+      approvedBy: 'Approved By',
+      approvedDate: 'Date Approved',
+      signature: 'Signature',
+      equipmentChecked: 'Equipment Checked',
+      purpose: 'Purpose',
+      equipment: 'Inspection Equipment Required',
+      tolerance: 'Tolerance',
+      procedure: 'Procedure',
+      frequency: 'Frequency',
+      action: 'Action Recommended',
+      actionOther: 'Other',
+      shakerSerial: 'Mechanical Shaker Serial Number',
+      minutes: 'Minutes Shaken',
+      notes: 'Notes',
+    },
+    texts: {
+      equipmentChecked: 'Coarse & Fine Screen Shakers',
+      purpose: 'This method provides instructions for checking the thoroughness of sieving of mechanical shakers.',
+      equipment: 'Set of 8\u201d sieves 1 \u00bd\u201d to No. 200\nBalance, readable to 0.1 g., 20,000 g. capacity',
+      tolerance: 'The tolerance of thoroughness of sieving can be found in the test methods listed above.',
+      frequency: '12 Months',
+      notesPrompt: '',
+    },
+    columns: {
+      rows: {
+        sieveSerial: 'Sieve Serial No.',
+        sieveSize: 'Sieve Size',
+        passing: '(B) Weight Passing, Hand Shaking',
+        total: '(A) Total Wt.',
+        pct: 'AASHTO 0.5% Max (B/A) 100',
+      },
+    },
+    sections: [
+      { id: 'proc', heading: 'Procedure', steps: [
+        'Place an appropriate size sample into the shaker being checked. Record total weight of Sample (A). Set the timer for required time (approximately 10-15 min.) to meet specifications (not more than 0.5% by weight of the total sample passes a given sieve in 1 minute).',
+        'Remove a screen from the shaker if it is a Gilson.',
+        'Place the material from the screen into a 8\u201d diameter sieve, (do not overload) with the same opening size and strike the side of the sieve sharply and with an upward motion against the heel of the other hand at the rate of about 150 times per minute, turn the sieve about one sixth of a revolution at intervals of about 25 strokes. Weigh and record the weight of material that has passed (B).',
+        'Calculate thoroughness on the Calibration Record Form to determine if the 15 minute trial is adequate.',
+        'In determining the sufficiency of sieving for sizes larger than the #4 sieve, limit the material on the sieve to a single layer of particles.',
+      ] },
+    ],
+    logs: { rows: r18LsRows(10) },
+  };
+}
+R18_LS.shk = {
+  key: 'shk',
+  formId: SHAKER_FORM_ID,
+  name: 'Mechanical shaker verification',
+  short: 'Mechanical shaker',
+  recordTitle: 'Mechanical Shaker (Thoroughness) Verification',
+  revision: 'mech-shaker-t27',
+  fileBase: 'Mechanical-Shaker-Verification',
+  opensFor: 'A coarse aggregate shaker (TS1-22600, TS1-17745, TS1-20598)',
+  editorWhen: 'a coarse aggregate shaker is verified',
+  defaults: defaultShakerSheet,
+  flatProcedure: true,
+  header: [
+    { key: 'date', type: 'date' },
+    { key: 'inspector', type: 'text' },
+    { key: 'previous', type: 'date' },
+    { key: 'nextDue', type: 'date' },
+    { key: 'approvedBy', type: 'text' },
+    { key: 'approvedDate', type: 'date' },
+    { key: 'signature', type: 'text' },
+  ],
+  extras: [
+    { key: 'frequency', type: 'static', text: 'frequency', where: 'beforeLog' },
+    { key: 'action', type: 'select', options: ['Repair', 'Replace', 'None', 'Other'], where: 'beforeLog' },
+    { key: 'actionOther', type: 'text', where: 'beforeLog' },
+    { key: 'shakerSerial', type: 'text', where: 'beforeLog' },
+    { key: 'minutes', type: 'text', where: 'beforeLog' },
+  ],
+  required: ['minutes'],
+  textsBefore: [
+    { key: 'equipmentChecked', kind: 'inline' },
+    { key: 'purpose', kind: 'para' },
+    { key: 'equipment', kind: 'numbered' },
+    { key: 'tolerance', kind: 'para' },
+  ],
+  textsAfter: [],
+  textsFooter: [],
+  textCaptions: {
+    equipmentChecked: 'Equipment checked',
+    purpose: 'Purpose',
+    equipment: 'Inspection equipment required, one line per item',
+    tolerance: 'Tolerance',
+    frequency: 'Frequency',
+    notesPrompt: 'Sentence above the notes (blank for none)',
+  },
+  logs: [{
+    key: 'rows',
+    label: null,
+    addLabel: '+ Add sieve',
+    editorTitle: 'Calibration record log',
+    editorLine: 'Sieve line',
+    max: 24,
+    columns: [
+      { key: 'sieveSerial', type: 'text' },
+      { key: 'sieveSize', type: 'text' },
+      { key: 'passing', type: 'num' },
+      { key: 'total', type: 'num' },
+      { key: 'pct', type: 'calc', calc: shakerPct },
+    ],
+    pdfCols: [1.3, 1.2, 1.8, 1.4, 1.7],
+    pdfHeaderH: 0.4,
+  }],
+  prefill: (eq, proc) => ({ shakerSerial: shakerIdFrom(eq) || eq.serialNumber || eq.refId || '', previous: isoDay(proc && proc.lastCompletedAt) || '' }),
+  rowError: (log, row, n) => {
+    if (!String(row.sieveSize || '').trim()) return 'Enter the sieve size on log line ' + n + '.';
+    if (isNaN(r18LsNum(row.passing))) return 'Enter (B), the weight passing by hand shaking, on log line ' + n + '.';
+    if (!(r18LsNum(row.total) > 0)) return 'Enter (A), the total weight, on log line ' + n + '.';
+    return '';
+  },
+  emptyMessage: 'Fill in at least one sieve in the log.',
+  result: (data) => r18LsFilledRows(R18_LS.shk.logs[0], data).some(item => Number(shakerPct(item.row)) > SHAKER_LIMIT_PCT) ? 'fail' : 'pass',
+};
+function normalizeShakerSheet(raw) { return r18LsNormalize(R18_LS.shk, raw); }
+function shakerDataFrom(raw, eq, proc, sheet) { return r18LsDataFrom(R18_LS.shk, raw, eq, proc, sheet); }
+function shakerFormHtml(eq, proc, data, opts) { return r18LsFormHtml(R18_LS.shk, eq, proc, data, opts); }
+function openShakerForm(proc, eq, back, record, options) { return r18LsOpenForm(R18_LS.shk, proc, eq, back, record, options); }
+function shakerCompleteError(data) { return r18LsCompleteError(R18_LS.shk, data); }
+function shakerResult(data) { return R18_LS.shk.result(data); }
+function writeShakerPdf(data) {
+  // r18PdfBegin, r18PdfResetStroke, r18PdfTable, r18PdfPadRows(R18_PDF_MIN_LOG_ROWS) and the signature block run in r18LsWritePdf.
+  return r18LsWritePdf(R18_LS.shk, data);
+}
+function shakerFormLibraryCard() { return r18LsLibraryCard(R18_LS.shk); }
+window.r18_editShakerSheet = () => window.r18_lsEditSheet('shk');
+
+
+/* ---------- OVEN TEMPERATURE VERIFICATION ---------- */
+const OVEN_TOLERANCE_C = 3;
+function defaultOvenSheet() {
+  return {
+    formKey: OVEN_FORM_ID,
+    title: 'Oven Temperature Verification Form',
+    subtitle: '',
+    organization: 'Delaware Department of Transportation \u2013 Materials and Research Section, Dover',
+    documentTitle: 'Annual Verification of Oven Temperature',
+    labels: {
+      date: 'Date',
+      lastDone: 'Last Done',
+      nextDue: 'Next Due',
+      inspector: 'Inspector/Verifier',
+      approvedBy: 'Approved By',
+      approvedDate: 'Date Approved',
+      signature: 'Signature',
+      purpose: 'Purpose',
+      scope: 'Scope',
+      method: 'Verification Method',
+      procedure: 'Procedure',
+      log: 'Oven Temperature Verification Log',
+      notesList: 'Notes',
+      thermometerNo: 'Thermometer No.',
+      notes: 'Comments',
+    },
+    texts: {
+      purpose: 'This form documents the annual verification of oven temperature stability, ensuring compliance with departmental standards for material testing, with a focus on sand bath calibration using a verified thermometer.',
+      scope: 'This form applies to all ovens maintained by the Delaware DOT Materials and Research Section for temperature-sensitive testing.',
+      method: 'Use a calibrated, verified thermometer placed in a sand bath within the oven to measure temperature stability.\nEnsure the oven reaches and maintains the specified temperature setting.\nRecord temperature readings at multiple intervals to verify consistency.',
+      notesList: 'Conduct verification annually or when put into service.\nUse a sand bath to ensure consistent temperature measurement.',
+      notesPrompt: 'Note any repairs, replacements, or deviations from standards.',
+    },
+    columns: {
+      rows: {
+        ovenNo: 'Oven #',
+        reading: 'Thermometer Reading (\u00b0C)',
+        setting: 'Oven Setting (\u00b0C)',
+        time: 'Test Time (min)',
+        pf: 'Pass/Fail',
+      },
+    },
+    sections: [
+      { id: 'steps', heading: 'Verification Steps', steps: [
+        'Clean the oven interior to remove any debris, dust, or residue that may affect temperature accuracy. Ensure the oven is free from damage or distortion.',
+        'Place a verified thermometer in a sand bath inside the oven.',
+        'Set the oven to the desired temperature setting and allow it to equilibrate.',
+        'Record the temperature reading after stabilization (approximately 1 hour).',
+        'Check and record the temperature at regular intervals (e.g., every 15 minutes) for at least 1 hour to confirm stability.',
+        'Adjust the oven setting if necessary to match the thermometer reading.',
+      ] },
+      { id: 'accept', heading: 'Acceptance Criteria', steps: [
+        'The oven temperature must be within \u00b13\u00b0C of the specified setting.',
+        'No significant fluctuations or deviations beyond tolerance.',
+        'Reject ovens that fail these criteria and flag for repair or replacement.',
+      ] },
+      { id: 'docs', heading: 'Documentation', steps: [
+        'Record verification results in the Oven Temperature Verification Log below.',
+        'Note any repairs, replacements, or deviations from standards.',
+        'Obtain supervisor approval for verified ovens.',
+      ] },
+    ],
+    logs: { rows: r18LsRows(8) },
+  };
+}
+R18_LS.oven = {
+  key: 'oven',
+  formId: OVEN_FORM_ID,
+  name: 'Oven temperature verification',
+  short: 'Oven temperature',
+  recordTitle: 'Oven Temperature Verification',
+  revision: 'oven-temperature',
+  fileBase: 'Oven-Temperature-Verification',
+  opensFor: 'An oven',
+  editorWhen: 'an oven is verified',
+  defaults: defaultOvenSheet,
+  flatProcedure: false,
+  header: [
+    { key: 'date', type: 'date' },
+    { key: 'lastDone', type: 'date' },
+    { key: 'nextDue', type: 'date' },
+    { key: 'inspector', type: 'text' },
+    { key: 'approvedBy', type: 'text' },
+    { key: 'approvedDate', type: 'date' },
+    { key: 'signature', type: 'text' },
+  ],
+  extras: [
+    { key: 'thermometerNo', type: 'text', where: 'afterLog' },
+  ],
+  textsBefore: [
+    { key: 'purpose', kind: 'para' },
+    { key: 'scope', kind: 'para' },
+    { key: 'method', kind: 'bullets' },
+  ],
+  textsAfter: [
+    { key: 'notesList', kind: 'bullets' },
+  ],
+  textsFooter: [],
+  textCaptions: {
+    purpose: 'Purpose',
+    scope: 'Scope',
+    method: 'Verification method, one line per bullet',
+    notesList: 'Notes under the log, one line per bullet',
+    notesPrompt: 'Sentence above the comments box',
+  },
+  logs: [{
+    key: 'rows',
+    label: 'log',
+    addLabel: '+ Add reading',
+    editorTitle: 'Verification log',
+    editorLine: 'Log line',
+    max: 24,
+    columns: [
+      { key: 'ovenNo', type: 'text' },
+      { key: 'reading', type: 'num' },
+      { key: 'setting', type: 'num' },
+      { key: 'time', type: 'num' },
+      { key: 'pf', type: 'pf' },
+    ],
+    pdfCols: [1.2, 2.0, 1.7, 1.4, 1.1],
+  }],
+  prefill: (eq, proc) => ({ lastDone: isoDay(proc && proc.lastCompletedAt) || '' }),
+  rowError: (log, row, n) => {
+    if (!String(row.ovenNo || '').trim()) return 'Enter the oven number on log line ' + n + '.';
+    const reading = r18LsNum(row.reading);
+    const setting = r18LsNum(row.setting);
+    if (isNaN(reading)) return 'Enter the thermometer reading on log line ' + n + '.';
+    if (isNaN(setting)) return 'Enter the oven setting on log line ' + n + '.';
+    const pf = String(row.pf || '').trim().toUpperCase();
+    if (pf !== 'P' && pf !== 'F') return 'Choose Pass or Fail on log line ' + n + '.';
+    if (pf === 'P' && Math.abs(reading - setting) > OVEN_TOLERANCE_C) return 'Log line ' + n + ' is more than \u00b13\u00b0C from the setting. Mark it F or recheck the reading.';
+    return '';
+  },
+  emptyMessage: 'Fill in at least one oven reading in the log.',
+  result: (data) => (r18LsAnyFail(R18_LS.oven, data) ? 'fail' : 'pass'),
+};
+function normalizeOvenSheet(raw) { return r18LsNormalize(R18_LS.oven, raw); }
+function ovenDataFrom(raw, eq, proc, sheet) { return r18LsDataFrom(R18_LS.oven, raw, eq, proc, sheet); }
+function ovenFormHtml(eq, proc, data, opts) { return r18LsFormHtml(R18_LS.oven, eq, proc, data, opts); }
+function openOvenForm(proc, eq, back, record, options) { return r18LsOpenForm(R18_LS.oven, proc, eq, back, record, options); }
+function ovenCompleteError(data) { return r18LsCompleteError(R18_LS.oven, data); }
+function ovenResult(data) { return R18_LS.oven.result(data); }
+function writeOvenPdf(data) {
+  // r18PdfBegin, r18PdfResetStroke, r18PdfTable, r18PdfPadRows(R18_PDF_MIN_LOG_ROWS) and the signature block run in r18LsWritePdf.
+  return r18LsWritePdf(R18_LS.oven, data);
+}
+function ovenFormLibraryCard() { return r18LsLibraryCard(R18_LS.oven); }
+window.r18_editOvenSheet = () => window.r18_lsEditSheet('oven');
+
+
+/* ---------- CONICAL MOLD AND TAMPER VERIFICATION ---------- */
+function coneOutside(value, min, max) {
+  const n = r18LsNum(value);
+  return !isNaN(n) && (n < min || n > max);
+}
+function defaultConeSheet() {
+  return {
+    formKey: CONE_FORM_ID,
+    title: 'Conical Mold and Tamper Verification',
+    subtitle: '',
+    organization: 'Delaware Department of Transportation, Materials and Research, Dover, Delaware',
+    documentTitle: '',
+    labels: {
+      reason: 'Reason',
+      date: 'Date',
+      balance: 'Balance',
+      previous: 'Previous',
+      caliper: 'Caliper',
+      nextDue: 'Next Due',
+      moldSerial: 'Serial No. Mold',
+      tamperSerial: 'Serial No. Tamper',
+      procedure: 'Procedure',
+      molds: '',
+      tampers: '',
+      notes: 'Remarks',
+      inspector: 'Verified By',
+      approvedBy: 'Approved',
+      approvedDate: 'Date Approved',
+      signature: 'Signature',
+    },
+    texts: {
+      notesPrompt: '',
+      footer: 'MOLD&TAMP2.DOC   September 8, 2002',
+    },
+    columns: {
+      molds: {
+        moldNo: 'Mold No.',
+        top: 'Top 40+/-3mm',
+        base: 'Base 90+/-3mm',
+        side: 'Side min .8mm',
+        pf: 'Pass/Fail',
+      },
+      tampers: {
+        tamperNo: 'Tamper No.',
+        wt: 'Wt, 340+/-15g',
+        face: 'Face dia, 25+/-3mm',
+        pf: 'Pass/Fail',
+      },
+    },
+    sections: [
+      { id: 'proc', heading: 'Procedure', steps: [
+        'Verify every 24 months or when put into service.',
+        'Measure appropriate dimensions with the caliper.  For the mold it is the inside diameter.',
+        'Weigh the tamper +/- 0.1g.',
+        'Remove from service units that fail.',
+      ] },
+    ],
+    logs: { molds: r18LsRows(2), tampers: r18LsRows(2) },
+  };
+}
+R18_LS.cone = {
+  key: 'cone',
+  formId: CONE_FORM_ID,
+  name: 'Conical mold and tamper verification',
+  short: 'Cone & tamper',
+  recordTitle: 'Conical Mold and Tamper Verification',
+  revision: 'cone-tamper',
+  fileBase: 'Conical-Mold-Tamper-Verification',
+  opensFor: 'A conical mold and tamper',
+  editorWhen: 'a conical mold and tamper are verified',
+  defaults: defaultConeSheet,
+  flatProcedure: true,
+  header: [
+    { key: 'reason', type: 'text' },
+    { key: 'date', type: 'date' },
+    { key: 'balance', type: 'text' },
+    { key: 'previous', type: 'date' },
+    { key: 'caliper', type: 'text' },
+    { key: 'nextDue', type: 'date' },
+    { key: 'moldSerial', type: 'text' },
+    { key: 'tamperSerial', type: 'text' },
+    { key: 'inspector', type: 'text', bottom: true },
+    { key: 'approvedBy', type: 'text', bottom: true },
+    { key: 'approvedDate', type: 'date', bottom: true },
+    { key: 'signature', type: 'text', bottom: true, pdf: false },
+  ],
+  extras: [],
+  textsBefore: [],
+  textsAfter: [],
+  textsFooter: [{ key: 'footer', kind: 'small' }],
+  textCaptions: {
+    notesPrompt: 'Sentence above the remarks (blank for none)',
+    footer: 'Form number line at the bottom',
+  },
+  logs: [{
+    key: 'molds',
+    label: 'molds',
+    addLabel: '+ Add mold',
+    editorTitle: 'Mold table',
+    editorLine: 'Mold line',
+    max: 12,
+    pdfPad: R18_PDF_MIN_LOG_ROWS / 2,
+    columns: [
+      { key: 'moldNo', type: 'text' },
+      { key: 'top', type: 'num' },
+      { key: 'base', type: 'num' },
+      { key: 'side', type: 'num' },
+      { key: 'pf', type: 'pf' },
+    ],
+    pdfCols: [1.6, 1.5, 1.5, 1.5, 1.3],
+  }, {
+    key: 'tampers',
+    label: 'tampers',
+    addLabel: '+ Add tamper',
+    editorTitle: 'Tamper table',
+    editorLine: 'Tamper line',
+    max: 12,
+    pdfPad: R18_PDF_MIN_LOG_ROWS / 2,
+    columns: [
+      { key: 'tamperNo', type: 'text' },
+      { key: 'wt', type: 'num' },
+      { key: 'face', type: 'num' },
+      { key: 'pf', type: 'pf' },
+    ],
+    pdfCols: [1.9, 1.9, 1.9, 1.7],
+  }],
+  prefill: (eq, proc) => ({ previous: isoDay(proc && proc.lastCompletedAt) || '' }),
+  rowError: (log, row, n) => {
+    const pf = String(row.pf || '').trim().toUpperCase();
+    if (log.key === 'molds') {
+      if (!String(row.moldNo || '').trim()) return 'Enter the mold number on mold line ' + n + '.';
+      if (pf !== 'P' && pf !== 'F') return 'Choose Pass or Fail on mold line ' + n + '.';
+      const side = r18LsNum(row.side);
+      if (pf === 'P' && (coneOutside(row.top, 37, 43) || coneOutside(row.base, 87, 93) || (!isNaN(side) && side < 0.8))) return 'Mold line ' + n + ' is outside the form\u2019s tolerances. Mark it F or recheck the readings.';
+      return '';
+    }
+    if (!String(row.tamperNo || '').trim()) return 'Enter the tamper number on tamper line ' + n + '.';
+    if (pf !== 'P' && pf !== 'F') return 'Choose Pass or Fail on tamper line ' + n + '.';
+    if (pf === 'P' && (coneOutside(row.wt, 325, 355) || coneOutside(row.face, 22, 28))) return 'Tamper line ' + n + ' is outside the form\u2019s tolerances. Mark it F or recheck the readings.';
+    return '';
+  },
+  emptyMessage: 'Fill in at least one mold or tamper line.',
+  result: (data) => (r18LsAnyFail(R18_LS.cone, data) ? 'fail' : 'pass'),
+};
+function normalizeConeSheet(raw) { return r18LsNormalize(R18_LS.cone, raw); }
+function coneDataFrom(raw, eq, proc, sheet) { return r18LsDataFrom(R18_LS.cone, raw, eq, proc, sheet); }
+function coneFormHtml(eq, proc, data, opts) { return r18LsFormHtml(R18_LS.cone, eq, proc, data, opts); }
+function openConeForm(proc, eq, back, record, options) { return r18LsOpenForm(R18_LS.cone, proc, eq, back, record, options); }
+function coneCompleteError(data) { return r18LsCompleteError(R18_LS.cone, data); }
+function coneResult(data) { return R18_LS.cone.result(data); }
+function writeConePdf(data) {
+  // r18PdfBegin, r18PdfResetStroke, r18PdfTable, r18PdfPadRows(R18_PDF_MIN_LOG_ROWS / 2 per table) and the signature block run in r18LsWritePdf.
+  return r18LsWritePdf(R18_LS.cone, data);
+}
+function coneFormLibraryCard() { return r18LsLibraryCard(R18_LS.cone); }
+window.r18_editConeSheet = () => window.r18_lsEditSheet('cone');
+
+
 /* ---------- CUSTOM PROCEDURE FORMS ---------- */
 let customFormSession = null;
 const CUSTOM_FIELD_TYPES = ['text', 'number', 'date', 'longtext', 'yesno', 'passfail', 'section', 'note', 'table'];
@@ -12325,6 +13712,9 @@ function procedureFormLabel(proc) {
   const template = procedureTemplate(proc);
   if (template) return template.name;
   const eq = equipmentById(proc && proc.equipmentId);
+  if (procedureUsesShakerForm(eq, proc)) return 'Mechanical shaker';
+  if (procedureUsesOvenForm(eq, proc)) return 'Oven temperature';
+  if (procedureUsesConeTamperForm(eq, proc)) return 'Cone & tamper';
   if (procedureUsesTampingRodForm(eq, proc)) return 'Tamping rod';
   if (procedureUsesLaSpheresForm(eq, proc)) return 'LA steel spheres';
   if (procedureUsesLaForm(eq, proc)) return 'LA abrasion';
@@ -12507,7 +13897,7 @@ function renderProcedureFormsHtml() {
         : '<div class="text-xs ink-2 mt-2">Add a procedure on a piece of equipment, then come back and attach this form.</div>') +
       '</div>';
   }).join('');
-  return caliperFormLibraryCard() + sieveFormLibraryCard() + grooveFormLibraryCard() + hydroFormLibraryCard() + glassFormLibraryCard() + pycFormLibraryCard() + unitwtFormLibraryCard() + laFormLibraryCard() + laspFormLibraryCard() + tampFormLibraryCard() + '<div class="card mt-4"><div class="px-4 py-3 border-b border-line-2 flex justify-between items-center gap-3 flex-wrap">' +
+  return caliperFormLibraryCard() + sieveFormLibraryCard() + grooveFormLibraryCard() + hydroFormLibraryCard() + glassFormLibraryCard() + pycFormLibraryCard() + unitwtFormLibraryCard() + laFormLibraryCard() + laspFormLibraryCard() + tampFormLibraryCard() + shakerFormLibraryCard() + ovenFormLibraryCard() + coneFormLibraryCard() + '<div class="card mt-4"><div class="px-4 py-3 border-b border-line-2 flex justify-between items-center gap-3 flex-wrap">' +
     '<div><div class="text-sm font-semibold ink">Procedure forms (' + forms.length + ')</div>' +
     '<div class="text-xs ink-2">Build a sheet once, attach it to any procedure, and Perform Procedure opens it for the tech.</div></div>' +
     '<button type="button" class="btn btn-primary text-xs" onclick="r18_openFormBuilder()">+ New form</button></div>' +
@@ -12650,6 +14040,9 @@ window.r18_openFormBuilder = (id) => {
   if (existingDef && existingDef.formKey === LA_FORM_ID) return window.r18_editLaSheet();
   if (existingDef && existingDef.formKey === LASP_FORM_ID) return window.r18_editLaSpheresSheet();
   if (existingDef && existingDef.formKey === TAMP_FORM_ID) return window.r18_editTampSheet();
+  if (existingDef && existingDef.formKey === SHAKER_FORM_ID) return window.r18_editShakerSheet();
+  if (existingDef && existingDef.formKey === OVEN_FORM_ID) return window.r18_editOvenSheet();
+  if (existingDef && existingDef.formKey === CONE_FORM_ID) return window.r18_editConeSheet();
   const def = existing ? templateDefinition(existing) : { title: '', footer: '', fields: defaultCustomFields() };
   paintFormBuilder({
     id: existing ? existing.id : '',
@@ -13696,10 +15089,25 @@ window.r18_openCompleteProcedureModal = (procedureId, back) => {
   const linkedLa = !!(linkedDef && linkedDef.formKey === LA_FORM_ID);
   const linkedLaSpheres = !!(linkedDef && linkedDef.formKey === LASP_FORM_ID);
   const linkedTamp = !!(linkedDef && linkedDef.formKey === TAMP_FORM_ID);
-  if (proc.formTemplateId && !template && !linkedCaliper && !linkedSieve && !linkedGroove && !linkedHydro && !linkedGlass && !linkedPyc && !linkedUnitWt && !linkedLa && !linkedLaSpheres && !linkedTamp) {
+  const linkedShaker = !!(linkedDef && linkedDef.formKey === SHAKER_FORM_ID);
+  const linkedOven = !!(linkedDef && linkedDef.formKey === OVEN_FORM_ID);
+  const linkedCone = !!(linkedDef && linkedDef.formKey === CONE_FORM_ID);
+  if (proc.formTemplateId && !template && !linkedCaliper && !linkedSieve && !linkedGroove && !linkedHydro && !linkedGlass && !linkedPyc && !linkedUnitWt && !linkedLa && !linkedLaSpheres && !linkedTamp && !linkedShaker && !linkedOven && !linkedCone) {
     toast('The form on this procedure is no longer available. Attach another under Inventory → Procedure Forms.');
   } else if (template) {
     openCustomForm(proc, eq || {}, back || 'equipment', customDraft(proc.id, template.id), {});
+    return;
+  }
+  if (procedureUsesShakerForm(eq, proc) || linkedShaker) {
+    openShakerForm(proc, eq || {}, back || 'equipment');
+    return;
+  }
+  if (procedureUsesOvenForm(eq, proc) || linkedOven) {
+    openOvenForm(proc, eq || {}, back || 'equipment');
+    return;
+  }
+  if (procedureUsesConeTamperForm(eq, proc) || linkedCone) {
+    openConeForm(proc, eq || {}, back || 'equipment');
     return;
   }
   if (procedureUsesTampingRodForm(eq, proc) || linkedTamp) {
@@ -13821,6 +15229,15 @@ window.r18_openProcedureRecordDetail = (recordId) => {
   const bag = formBag(r);
   const proc = state.procedures.find(p => p.id === r.procedureId);
   const eq = equipmentById(r.equipmentId);
+  const lsCfg = Object.keys(R18_LS).map(key => R18_LS[key]).find(cfg => cfg.formId === bag.formId);
+  if (lsCfg && bag.status === 'draft') {
+    if (proc) r18LsOpenForm(lsCfg, proc, eq || {}, 'equipment');
+    return;
+  }
+  if (lsCfg) {
+    r18LsShowRecord(lsCfg, r, bag, proc, eq);
+    return;
+  }
   if (bag.formId === TAMP_FORM_ID && bag.status === 'draft') {
     if (proc) openTampForm(proc, eq || {}, 'equipment');
     return;
@@ -15884,6 +17301,11 @@ window.r18_writeUnitWtPdf = writeUnitWtPdf;
 window.r18_writeLaPdf = writeLaPdf;
 window.r18_writeLaSpheresPdf = writeLaSpheresPdf;
 window.r18_writeTampPdf = writeTampPdf;
+window.r18_writeShakerPdf = writeShakerPdf;
+window.r18_writeOvenPdf = writeOvenPdf;
+window.r18_writeConePdf = writeConePdf;
+// Test hook: the complete checks and pass/fail result of the shared log sheets (shk, oven, cone).
+window.r18_lsCheck = (key, data) => ({ error: r18LsCompleteError(R18_LS[key], data), result: R18_LS[key].result(data) });
 window.r18_writeCustomPdf = writeCustomPdf;
 window.r18PdfLoadLogo = r18PdfLoadLogo;
 window.r18PdfResetLogoCache = r18PdfResetLogoCache;
