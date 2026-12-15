@@ -3360,76 +3360,296 @@ function caliperPdfName(data) {
   const serial = String((data && data.serialNumber) || 'calipers').replace(/[^\w.-]+/g, '-').replace(/-+/g, '-').slice(0, 40);
   return 'Caliper-Calibration-' + serial + '-' + ((data && data.date) || todayInput()) + '.pdf';
 }
+const R18_PDF_GAP = 0.12;
+const R18_PDF_MIN_LOG_ROWS = 8;
+const R18_PDF_LOGO_SRC = 'psa/assets/deldot-logo.png';
+const R18_PDF_LOGO_H = 0.7;
+let r18LogoCache = undefined;
+let r18LogoLoading = null;
+let r18LogoSize = { w: R18_PDF_LOGO_H, h: R18_PDF_LOGO_H };
+
+function r18PdfResetStroke(doc) {
+  doc.setDrawColor(0);
+  doc.setFillColor(255, 255, 255);
+  doc.setLineWidth(0.01);
+  doc.setTextColor(0);
+}
+
+function r18PdfDate(value) {
+  if (value == null || value === '') return '';
+  return fmtDateNum(value) || String(value);
+}
+
+function r18PdfDateLabel(label) {
+  const s = String(label || '').toLowerCase();
+  return s.indexOf('date') >= 0 || s.indexOf('next due') >= 0;
+}
+
+function r18PdfPadRows(rows, min, blank) {
+  const out = (rows || []).slice();
+  const make = typeof blank === 'function' ? blank : function () { return blank; };
+  const need = min == null ? R18_PDF_MIN_LOG_ROWS : min;
+  while (out.length < need) out.push(make());
+  return out;
+}
+
+function r18PdfResetLogoCache() {
+  r18LogoCache = undefined;
+  r18LogoLoading = null;
+  r18LogoSize = { w: R18_PDF_LOGO_H, h: R18_PDF_LOGO_H };
+}
+
+function r18PdfSetLogoCache(dataUrl, size) {
+  r18LogoCache = dataUrl || null;
+  r18LogoLoading = null;
+  if (size && size.w && size.h) r18LogoSize = { w: size.w, h: size.h };
+  else r18LogoSize = { w: R18_PDF_LOGO_H, h: R18_PDF_LOGO_H };
+}
+
+function r18PdfMeasureLogo(dataUrl) {
+  const h = R18_PDF_LOGO_H;
+  return new Promise(resolve => {
+    if (typeof Image !== 'function') {
+      resolve({ w: h, h: h });
+      return;
+    }
+    try {
+      const img = new Image();
+      img.onload = () => {
+        const w = img.width && img.height ? h * (img.width / img.height) : h;
+        resolve({ w: w, h: h });
+      };
+      img.onerror = () => resolve({ w: h, h: h });
+      img.src = dataUrl;
+    } catch (e) {
+      resolve({ w: h, h: h });
+    }
+  });
+}
+
+function r18PdfLoadLogo() {
+  if (r18LogoCache !== undefined) return Promise.resolve(r18LogoCache);
+  if (r18LogoLoading) return r18LogoLoading;
+  r18LogoLoading = Promise.resolve()
+    .then(() => fetch(R18_PDF_LOGO_SRC))
+    .then(res => {
+      if (!res || !res.ok) throw new Error('logo');
+      return res.blob();
+    })
+    .then(blob => new Promise((resolve, reject) => {
+      try {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || new Error('FileReader'));
+        reader.readAsDataURL(blob);
+      } catch (e) {
+        reject(e);
+      }
+    }))
+    .then(dataUrl => r18PdfMeasureLogo(dataUrl).then(size => {
+      r18LogoSize = size;
+      r18LogoCache = dataUrl;
+      return dataUrl;
+    }))
+    .catch(() => {
+      r18LogoCache = null;
+      return null;
+    })
+    .then(value => {
+      r18LogoLoading = null;
+      return value;
+    });
+  return r18LogoLoading;
+}
+
+function r18PdfDrawLogo(doc) {
+  if (!r18LogoCache) return false;
+  try {
+    doc.addImage(r18LogoCache, 'PNG', 0.5, 0.35, r18LogoSize.w, r18LogoSize.h);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function r18PdfBegin(doc, fallbackY) {
+  const drew = r18PdfDrawLogo(doc);
+  const pageW = doc.internal.pageSize.getWidth();
+  let titleX = pageW / 2;
+  let y = fallbackY;
+  if (drew) {
+    const logoRight = 0.5 + r18LogoSize.w + 0.14;
+    titleX = (logoRight + pageW - 0.45) / 2;
+    y = Math.max(fallbackY, 0.52);
+  }
+  return { titleX: titleX, y: y, logo: drew };
+}
+
+function r18PdfMakeEnsure(doc, pos, bottom, top) {
+  return function (need, atY) {
+    const cur = atY == null ? pos.y : atY;
+    if (cur + need <= bottom) return cur;
+    doc.addPage();
+    if (atY == null) pos.y = top;
+    return top;
+  };
+}
+
+function r18PdfTable(doc, opts) {
+  const left = opts.left;
+  let y = opts.y;
+  const cols = opts.cols || [];
+  const ensure = opts.ensure;
+  const headerSize = opts.headerSize || 8;
+  const rowSize = opts.rowSize || 9;
+  r18PdfResetStroke(doc);
+  const paint = (cells, header) => {
+    r18PdfResetStroke(doc);
+    doc.setFont('times', header ? 'bold' : 'normal');
+    doc.setFontSize(header ? headerSize : rowSize);
+    const maxLines = header ? 3 : 2;
+    const wrapped = cells.map((cell, i) => doc.splitTextToSize(pdfSafe(cell), Math.max(0.08, (cols[i] || 0.4) - 0.06)).slice(0, maxLines));
+    const lineCount = wrapped.reduce((n, lines) => Math.max(n, lines.length), 1);
+    const h = header ? Math.max(opts.headerH || 0.36, 0.14 + lineCount * 0.12) : (opts.rowH || 0.24);
+    y = ensure(h, y);
+    let x = left;
+    cells.forEach((cell, i) => {
+      const w = cols[i];
+      r18PdfResetStroke(doc);
+      if (header) {
+        doc.setFillColor(235, 235, 235);
+        doc.setDrawColor(0);
+        doc.setTextColor(0);
+        doc.rect(x, y, w, h, 'FD');
+      } else {
+        doc.setFillColor(255, 255, 255);
+        doc.setDrawColor(0);
+        doc.setTextColor(0);
+        doc.rect(x, y, w, h, 'S');
+      }
+      doc.setFont('times', header ? 'bold' : 'normal');
+      doc.setFontSize(header ? headerSize : rowSize);
+      doc.text(wrapped[i], x + w / 2, y + (header ? 0.14 : 0.16), { align: 'center' });
+      x += w;
+    });
+    y += h;
+  };
+  if (opts.headers && opts.headers.length) paint(opts.headers, true);
+  (opts.rows || []).forEach(row => {
+    if (row && row.header && row.cells) paint(row.cells, true);
+    else paint(Array.isArray(row) ? row : [], false);
+  });
+  return y;
+}
+
+function r18PdfNoteBox(doc, left, y, width, text, ensure) {
+  r18PdfResetStroke(doc);
+  doc.setFont('times', 'normal');
+  doc.setFontSize(10);
+  const lines = doc.splitTextToSize(pdfSafe(text) || ' ', width - 0.16);
+  const h = Math.max(0.48, lines.length * 0.16 + 0.12);
+  y = ensure(h, y);
+  r18PdfResetStroke(doc);
+  doc.rect(left, y, width, h, 'S');
+  doc.text(lines, left + 0.08, y + 0.18);
+  return y + h;
+}
+
+function r18PdfPair(doc, left, y, width, aLabel, aValue, bLabel, bValue, ensure) {
+  y = ensure(0.42, y);
+  const colW = width / 2 - 0.18;
+  const draw = (x, label, value) => {
+    if (!label) return;
+    r18PdfResetStroke(doc);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(8);
+    doc.text(pdfSafe(label).toUpperCase(), x, y);
+    const shown = r18PdfDateLabel(label) ? r18PdfDate(value) : (value || '');
+    doc.setFont('times', 'normal');
+    doc.setFontSize(11);
+    if (shown) {
+      const lines = doc.splitTextToSize(pdfSafe(shown), colW);
+      doc.text(lines.slice(0, 1), x, y + 0.18);
+    }
+    doc.setDrawColor(0);
+    doc.setLineWidth(0.01);
+    doc.line(x, y + 0.24, x + colW, y + 0.24);
+  };
+  draw(left, aLabel, aValue);
+  if (bLabel) draw(left + width / 2 + 0.08, bLabel, bValue);
+  return y + 0.42;
+}
+
+function r18PdfSignatureBlock(doc, left, y, width, label, signature, name, date, ensure) {
+  y = ensure(0.55, y);
+  r18PdfResetStroke(doc);
+  doc.setFont('times', 'bold');
+  doc.setFontSize(10);
+  const caption = pdfSafe(label || 'Signature') + ':';
+  doc.text(caption, left, y);
+  const lineX = left + 1.05;
+  const lineW = Math.min(3.4, width - 1.2);
+  doc.setLineWidth(0.01);
+  doc.line(lineX, y, lineX + lineW, y);
+  if (signature) {
+    doc.setFont('times', 'normal');
+    doc.text(pdfSafe(signature), lineX + 0.08, y - 0.03);
+  }
+  y += 0.22;
+  doc.setFont('times', 'normal');
+  doc.setFontSize(9);
+  doc.text(pdfSafe(name || ''), left, y);
+  doc.text(pdfSafe(r18PdfDate(date) || date || ''), left + width / 2, y);
+  return y + 0.18;
+}
+
 function writeCaliperPdf(data) {
   const doc = new window.jspdf.jsPDF({ unit: 'in', format: 'letter' });
   const left = 0.55;
   const width = 7.4;
-  let y = 0.52;
-  const ensure = (need) => {
-    if (y + need <= 10.55) return;
-    doc.addPage();
-    y = 0.55;
-  };
+  const head = r18PdfBegin(doc, 0.52);
+  const pos = { y: head.y };
+  const ensure = r18PdfMakeEnsure(doc, pos, 10.55, 0.55);
   const center = (text, size, style) => {
     doc.setFont('times', style || 'bold');
     doc.setFontSize(size);
-    doc.setTextColor(17);
-    doc.text(text, 4.25, y, { align: 'center' });
-    y += size / 72 + 0.08;
-  };
-  const shown = (value, date) => caliperPrintValue(value, date ? 'date' : 'text') || '';
-  const fieldPair = (aLabel, aValue, bLabel, bValue) => {
-    ensure(0.42);
-    const colW = width / 2 - 0.18;
-    const draw = (x, label, value) => {
-      doc.setFont('times', 'bold');
-      doc.setFontSize(8);
-      doc.text(pdfSafe(label).toUpperCase(), x, y);
-      doc.setFont('times', 'normal');
-      doc.setFontSize(11);
-      const lines = doc.splitTextToSize(pdfSafe(value), colW);
-      doc.text(lines.slice(0, 1), x, y + 0.18);
-      doc.setDrawColor(30);
-      doc.setLineWidth(0.01);
-      doc.line(x, y + 0.24, x + colW, y + 0.24);
-    };
-    draw(left, aLabel, aValue);
-    if (bLabel) draw(left + width / 2 + 0.08, bLabel, bValue);
-    y += 0.42;
+    r18PdfResetStroke(doc);
+    doc.text(text, head.titleX, pos.y, { align: 'center' });
+    pos.y += size / 72 + 0.08;
   };
   const sheet = sheetForCaliper(data);
   const labels = sheet.labels || defaultCaliperLabels();
   center('Delaware Department of Transportation', 14, 'bold');
   center('Materials & Research Dover, Delaware', 10, 'normal');
-  y += 0.02;
+  pos.y += 0.02;
   center(pdfSafe(sheet.title) || 'Calibration of Micrometers and Calipers', 13, 'bold');
-  y += 0.06;
-  fieldPair(labels.instrument, shown(data.instrument), labels.date, shown(data.date, true));
-  fieldPair(labels.serial, shown(data.serialNumber), labels.previous, shown(data.previous, true));
-  fieldPair(labels.reason, shown(data.reason), labels.nextDue, shown(data.nextDue, true));
-  y += 0.04;
-  ensure(0.24);
+  pos.y += 0.06;
+  pos.y = r18PdfPair(doc, left, pos.y, width, labels.instrument, data.instrument, labels.date, r18PdfDate(data.date), ensure);
+  pos.y = r18PdfPair(doc, left, pos.y, width, labels.serial, data.serialNumber, labels.previous, r18PdfDate(data.previous), ensure);
+  pos.y = r18PdfPair(doc, left, pos.y, width, labels.reason, data.reason, labels.nextDue, r18PdfDate(data.nextDue), ensure);
+  pos.y += 0.04;
+  pos.y = ensure(0.24);
   doc.setFont('times', 'bold');
   doc.setFontSize(12);
-  doc.text(pdfSafe(labels.procedure) || 'Procedure', left, y);
-  y += 0.2;
+  doc.text(pdfSafe(labels.procedure) || 'Procedure', left, pos.y);
+  pos.y += 0.2;
   doc.setFont('times', 'normal');
   doc.setFontSize(9);
   (sheet.steps || []).forEach((step, index) => {
     const lines = doc.splitTextToSize((index + 1) + '. ' + pdfSafe(step), width);
-    ensure(lines.length * 0.145 + 0.02);
-    doc.text(lines, left, y);
-    y += lines.length * 0.145 + 0.03;
+    pos.y = ensure(lines.length * 0.145 + 0.02);
+    doc.text(lines, left, pos.y);
+    pos.y += lines.length * 0.145 + 0.03;
   });
-  y += 0.08;
-  ensure(0.24);
+  pos.y += 0.08;
+  pos.y = ensure(0.24);
   doc.setFont('times', 'bold');
   doc.setFontSize(12);
-  doc.text(pdfSafe(labels.calibration) || 'Calibration', left, y);
-  y += 0.22;
+  doc.text(pdfSafe(labels.calibration) || 'Calibration', left, pos.y);
+  pos.y += 0.22;
   (sheet.gauges || []).forEach(gauge => {
     const saved = caliperGaugeSaved(data, gauge);
-    fieldPair(gauge.label, shown(saved.name), gauge.serialLabel, shown(saved.serial));
+    pos.y = r18PdfPair(doc, left, pos.y, width, gauge.label, saved.name, gauge.serialLabel, saved.serial, ensure);
   });
   const headers = [sheet.corner || '-Zero-'];
   (sheet.columns || []).forEach(col => {
@@ -3444,61 +3664,47 @@ function writeCaliperPdf(data) {
   const cols = [labelW];
   (sheet.columns || []).forEach(() => { cols.push(pairW * 0.52, pairW * 0.48); });
   cols.push(passW);
-  const paintRow = (cells, header) => {
-    const rowH = header ? 0.36 : 0.26;
-    ensure(rowH);
-    let x = left;
-    doc.setFont('times', header ? 'bold' : 'normal');
-    doc.setFontSize(header ? 7 : 9);
-    cells.forEach((cell, index) => {
-      doc.setDrawColor(30);
-      doc.setLineWidth(0.008);
-      doc.rect(x, y, cols[index], rowH);
-      const lines = doc.splitTextToSize(pdfSafe(cell), cols[index] - 0.06);
-      doc.text(lines.slice(0, 2), x + cols[index] / 2, y + (header ? 0.14 : 0.16), { align: 'center' });
-      x += cols[index];
-    });
-    y += rowH;
+  const blankRow = () => {
+    const cells = [''];
+    (sheet.columns || []).forEach(() => { cells.push('', ''); });
+    cells.push('');
+    return cells;
   };
-  paintRow(headers, true);
-  const rows = data.rows || {};
-  (sheet.rows || []).forEach(def => {
-    const row = rows[def.id] || {};
+  const tableRows = r18PdfPadRows((sheet.rows || []).map(def => {
+    const row = (data.rows || {})[def.id] || {};
     const cells = [def.label];
     (sheet.columns || []).forEach(col => {
       cells.push(row[col.valueKey] || '');
       cells.push(row[col.measureKey] || '');
     });
     cells.push(row.pf || '');
-    paintRow(cells, false);
-  });
-  y += 0.16;
-  ensure(0.2);
+    return cells;
+  }), R18_PDF_MIN_LOG_ROWS, blankRow);
+  pos.y += R18_PDF_GAP;
+  pos.y = r18PdfTable(doc, { left: left, y: pos.y, cols: cols, headers: headers, rows: tableRows, ensure: ensure, headerSize: 7, rowSize: 9, rowH: 0.26 });
+  pos.y += R18_PDF_GAP;
+  pos.y = ensure(0.2);
   doc.setFont('times', 'italic');
   doc.setFontSize(8);
+  r18PdfResetStroke(doc);
   const noteLines = doc.splitTextToSize(pdfSafe(sheet.note) || ' ', width);
-  doc.text(noteLines, left, y);
-  y += Math.max(0, (noteLines.length - 1) * 0.14);
-  y += 0.22;
-  ensure(0.7);
+  doc.text(noteLines, left, pos.y);
+  pos.y += Math.max(0, (noteLines.length - 1) * 0.14);
+  pos.y += 0.22;
+  pos.y = ensure(0.2);
   doc.setFont('times', 'bold');
   doc.setFontSize(10);
-  doc.text(pdfSafe(labels.remarks) || 'Remarks', left, y);
-  y += 0.08;
-  doc.setFont('times', 'normal');
-  const remarkLines = doc.splitTextToSize(data.remarks || ' ', width - 0.16);
-  const remarkH = Math.max(0.48, remarkLines.length * 0.16 + 0.12);
-  ensure(remarkH);
-  doc.rect(left, y, width, remarkH);
-  doc.text(remarkLines, left + 0.08, y + 0.18);
-  y += remarkH + 0.22;
-  fieldPair(labels.verified, shown(data.verifiedBy), labels.approved, shown(data.approvedBy));
-  fieldPair(labels.approvedDate, shown(data.approvedDate, true), '', '');
-  y += 0.04;
-  ensure(0.2);
+  doc.text(pdfSafe(labels.remarks) || 'Remarks', left, pos.y);
+  pos.y += R18_PDF_GAP;
+  pos.y = r18PdfNoteBox(doc, left, pos.y, width, data.remarks, ensure);
+  pos.y += 0.22;
+  pos.y = r18PdfPair(doc, left, pos.y, width, labels.verified, data.verifiedBy, labels.approved, data.approvedBy, ensure);
+  pos.y = r18PdfPair(doc, left, pos.y, width, labels.approvedDate, r18PdfDate(data.approvedDate), '', '', ensure);
+  pos.y += 0.04;
+  pos.y = ensure(0.2);
   doc.setFont('times', 'normal');
   doc.setFontSize(9);
-  doc.text(pdfSafe(sheet.footer) || ' ', 4.25, y, { align: 'center' });
+  doc.text(pdfSafe(sheet.footer) || ' ', head.titleX, pos.y, { align: 'center' });
   return doc;
 }
 window.r18_editCaliperRecord = (recordId) => {
@@ -3519,6 +3725,7 @@ window.r18_exportCaliperPdf = async () => {
   }
   if (btn) btn.disabled = true;
   try {
+    await r18PdfLoadLogo();
     writeCaliperPdf(data).save(caliperPdfName(data));
     toast('PDF downloaded.');
   } catch (e) {
@@ -3933,133 +4140,107 @@ function writeSievePdf(data) {
   const doc = new window.jspdf.jsPDF({ unit: 'in', format: 'letter' });
   const left = 0.5;
   const width = 7.5;
-  let y = 0.5;
-  const ensure = (need) => {
-    if (y + need <= 10.6) return;
-    doc.addPage();
-    y = 0.5;
-  };
+  const head = r18PdfBegin(doc, 0.5);
+  const pos = { y: head.y };
+  const ensure = r18PdfMakeEnsure(doc, pos, 10.6, 0.5);
   const sheet = sheetForSieve(data);
   const labels = sheet.labels;
   const center = (text, size) => {
     doc.setFont('times', 'bold');
     doc.setFontSize(size);
+    r18PdfResetStroke(doc);
     const lines = doc.splitTextToSize(pdfSafe(text) || ' ', width);
-    ensure(lines.length * (size / 72 + 0.06));
-    doc.text(lines, 4.25, y, { align: 'center' });
-    y += lines.length * (size / 72 + 0.05) + 0.06;
+    pos.y = ensure(lines.length * (size / 72 + 0.06));
+    doc.text(lines, head.titleX, pos.y, { align: 'center' });
+    pos.y += lines.length * (size / 72 + 0.05) + 0.06;
   };
   const paragraph = (heading, text) => {
-    ensure(0.28);
+    pos.y = ensure(0.28);
     doc.setFont('times', 'bold');
     doc.setFontSize(11);
-    doc.text(pdfSafe(heading) || ' ', left, y);
-    y += 0.18;
+    r18PdfResetStroke(doc);
+    doc.text(pdfSafe(heading) || ' ', left, pos.y);
+    pos.y += 0.18;
     doc.setFont('times', 'normal');
     doc.setFontSize(9);
     String(text || '').split(/\n/).forEach(line => {
       const lines = doc.splitTextToSize(pdfSafe(line) || ' ', width);
-      ensure(lines.length * 0.15 + 0.04);
-      doc.text(lines, left, y);
-      y += lines.length * 0.15 + 0.04;
+      pos.y = ensure(lines.length * 0.15 + 0.04);
+      doc.text(lines, left, pos.y);
+      pos.y += lines.length * 0.15 + 0.04;
     });
-    y += 0.06;
+    pos.y += 0.06;
   };
   center('Delaware Department of Transportation', 13);
   center(sheet.organization, 10);
   center(sheet.title, 12);
   center(sheet.subtitle, 10);
-  const pair = (aLabel, aValue, bLabel, bValue) => {
-    ensure(0.38);
-    doc.setFont('times', 'bold');
-    doc.setFontSize(8);
-    doc.text(pdfSafe(aLabel).toUpperCase(), left, y);
-    if (bLabel) doc.text(pdfSafe(bLabel).toUpperCase(), left + width / 2, y);
-    doc.setFont('times', 'normal');
-    doc.setFontSize(11);
-    doc.text(pdfSafe(caliperPrintValue(aValue, String(aLabel).toLowerCase().indexOf('date') >= 0 ? 'date' : 'text')), left, y + 0.16);
-    if (bLabel) doc.text(pdfSafe(caliperPrintValue(bValue, String(bLabel).toLowerCase().indexOf('date') >= 0 ? 'date' : 'text')), left + width / 2, y + 0.16);
-    y += 0.36;
-  };
-  pair(labels.lastInspection, data.lastInspection, labels.nextDue, data.nextDue);
-  pair(labels.inspector, data.inspector, labels.approved, data.approvedBy);
-  pair(labels.approvedDate, data.approvedDate, '', '');
+  pos.y = r18PdfPair(doc, left, pos.y, width, labels.lastInspection, r18PdfDate(data.lastInspection), labels.nextDue, r18PdfDate(data.nextDue), ensure);
+  pos.y = r18PdfPair(doc, left, pos.y, width, labels.inspector, data.inspector, labels.approved, data.approvedBy, ensure);
+  pos.y = r18PdfPair(doc, left, pos.y, width, labels.approvedDate, r18PdfDate(data.approvedDate), '', '', ensure);
   paragraph(labels.purpose, sheet.purpose);
   paragraph(labels.scope, sheet.scope);
   paragraph(labels.method, sheet.method);
-  ensure(0.24);
+  pos.y = ensure(0.24);
   doc.setFont('times', 'bold');
   doc.setFontSize(12);
-  doc.text(pdfSafe(labels.procedure), left, y);
-  y += 0.2;
+  doc.text(pdfSafe(labels.procedure), left, pos.y);
+  pos.y += 0.2;
   (sheet.sections || []).forEach(section => {
-    ensure(0.22);
+    pos.y = ensure(0.22);
     doc.setFont('times', 'bold');
     doc.setFontSize(10);
-    doc.text(pdfSafe(section.heading), left, y);
-    y += 0.16;
+    doc.text(pdfSafe(section.heading), left, pos.y);
+    pos.y += 0.16;
     doc.setFont('times', 'normal');
     doc.setFontSize(9);
     section.steps.forEach(step => {
       const lines = doc.splitTextToSize('• ' + pdfSafe(step), width);
-      ensure(lines.length * 0.14 + 0.03);
-      doc.text(lines, left, y);
-      y += lines.length * 0.14 + 0.03;
+      pos.y = ensure(lines.length * 0.14 + 0.03);
+      doc.text(lines, left, pos.y);
+      pos.y += lines.length * 0.14 + 0.03;
     });
-    y += 0.06;
+    pos.y += 0.06;
   });
-  ensure(0.24);
+  pos.y = ensure(0.24);
   doc.setFont('times', 'bold');
   doc.setFontSize(12);
-  doc.text(pdfSafe(labels.log), left, y);
-  y += 0.08;
+  doc.text(pdfSafe(labels.log), left, pos.y);
+  pos.y += R18_PDF_GAP;
   const headers = [sheet.corner, sheet.columns.serial, sheet.columns.opening, sheet.columns.deviation, sheet.columns.pf, sheet.columns.initials, sheet.columns.date];
   const cols = [1.2, 0.95, 1.15, 1.05, 0.85, 1.15, 1.15];
-  const paintRow = (cells, header) => {
-    const rowH = header ? 0.38 : 0.24;
-    ensure(rowH);
-    let x = left;
-    doc.setFont('times', header ? 'bold' : 'normal');
-    doc.setFontSize(header ? 7 : 8);
-    cells.forEach((cell, index) => {
-      doc.rect(x, y, cols[index], rowH);
-      const lines = doc.splitTextToSize(pdfSafe(cell), cols[index] - 0.06);
-      doc.text(lines.slice(0, 2), x + cols[index] / 2, y + (header ? 0.14 : 0.15), { align: 'center' });
-      x += cols[index];
-    });
-    y += rowH;
-  };
-  paintRow(headers, true);
+  const tableRows = [];
   let last = '';
+  let dataCount = 0;
   (sheet.rows || []).forEach(def => {
     if (def.method !== last) {
       last = def.method;
-      paintRow([def.method === 'visual' ? 'Visual inspection' : 'Caliper measurement', '', '', '', '', '', ''], true);
+      tableRows.push({ header: true, cells: [def.method === 'visual' ? 'Visual inspection' : 'Caliper measurement', '', '', '', '', '', ''] });
     }
     const row = (data.rows && data.rows[def.id]) || {};
-    paintRow([
+    tableRows.push([
       def.label,
       row.serial || '',
       row.opening || '',
       row.deviation || '',
       row.pf || '',
       row.initials || '',
-      row.date ? (fmtDateNum(row.date) || row.date) : '',
-    ], false);
+      row.date ? r18PdfDate(row.date) : '',
+    ]);
+    dataCount += 1;
   });
-  y += 0.16;
+  const blank = () => ['', '', '', '', '', '', ''];
+  while (dataCount < R18_PDF_MIN_LOG_ROWS) {
+    tableRows.push(blank());
+    dataCount += 1;
+  }
+  pos.y = r18PdfTable(doc, { left: left, y: pos.y, cols: cols, headers: headers, rows: tableRows, ensure: ensure, headerSize: 7, rowSize: 8, headerH: 0.38, rowH: 0.24 });
+  pos.y += R18_PDF_GAP;
   paragraph(labels.responsibilities, sheet.responsibilities);
   paragraph(labels.frequency, sheet.frequency);
   paragraph(labels.references, sheet.references);
   paragraph(labels.notes, sheet.notesPrompt);
-  ensure(0.55);
-  doc.setFont('times', 'normal');
-  doc.setFontSize(10);
-  const noteLines = doc.splitTextToSize(pdfSafe(data.notes) || ' ', width - 0.16);
-  const noteH = Math.max(0.5, noteLines.length * 0.16 + 0.16);
-  ensure(noteH);
-  doc.rect(left, y, width, noteH);
-  doc.text(noteLines, left + 0.08, y + 0.18);
+  pos.y = r18PdfNoteBox(doc, left, pos.y, width, data.notes, ensure);
   return doc;
 }
 window.r18_leaveSieveForm = (equipmentId, back) => {
@@ -4176,6 +4357,7 @@ window.r18_exportSievePdf = async () => {
   if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') return toast('PDF export is still loading. Try again in a moment.');
   if (btn) btn.disabled = true;
   try {
+    await r18PdfLoadLogo();
     writeSievePdf(data).save(sievePdfName(data));
     toast('PDF downloaded.');
   } catch (e) {
@@ -4815,91 +4997,82 @@ function writeGroovePdf(data) {
   const doc = new window.jspdf.jsPDF({ unit: 'in', format: 'letter' });
   const left = 0.55;
   const width = 7.4;
-  let y = 0.55;
-  const ensure = (need) => {
-    if (y + need <= 10.5) return;
-    doc.addPage();
-    y = 0.55;
-  };
+  const head = r18PdfBegin(doc, 0.55);
+  const pos = { y: head.y };
+  const ensure = r18PdfMakeEnsure(doc, pos, 10.5, 0.55);
   const sheet = sheetForGroove(data);
   const center = (text, size, bold) => {
     doc.setFont('times', bold ? 'bold' : 'normal');
     doc.setFontSize(size);
+    r18PdfResetStroke(doc);
     const lines = doc.splitTextToSize(pdfSafe(text) || ' ', width);
-    ensure(lines.length * (size / 72 + 0.06));
-    doc.text(lines, 4.25, y, { align: 'center' });
-    y += lines.length * (size / 72 + 0.04) + 0.08;
+    pos.y = ensure(lines.length * (size / 72 + 0.06));
+    doc.text(lines, head.titleX, pos.y, { align: 'center' });
+    pos.y += lines.length * (size / 72 + 0.04) + 0.08;
   };
   center(sheet.organization, 14, true);
   center(sheet.department, 12, true);
   center(sheet.place, 12, false);
   center(sheet.title, 16, true);
-  y += 0.08;
-  ensure(0.4);
+  pos.y += 0.08;
+  pos.y = ensure(0.4);
   doc.setFont('times', 'normal');
   doc.setFontSize(11);
-  doc.text(pdfSafe(sheet.reasonLabel) + '  ' + pdfSafe(data.reason), left, y);
-  doc.text(pdfSafe(sheet.caliperLabel) + '  ' + pdfSafe(data.caliper), left + width / 2, y);
-  y += 0.36;
-  ensure(0.28);
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(sheet.reasonLabel) + '  ' + pdfSafe(data.reason), left, pos.y);
+  doc.text(pdfSafe(sheet.caliperLabel) + '  ' + pdfSafe(data.caliper), left + width / 2, pos.y);
+  pos.y += 0.36;
+  pos.y = ensure(0.28);
   doc.setFont('times', 'bold');
   doc.setFontSize(12);
-  doc.text(pdfSafe(sheet.procedureLabel), 4.25, y, { align: 'center' });
-  y += 0.22;
+  doc.text(pdfSafe(sheet.procedureLabel), head.titleX, pos.y, { align: 'center' });
+  pos.y += 0.22;
   doc.setFont('times', 'normal');
   doc.setFontSize(11);
   (sheet.steps || []).forEach((step, index) => {
     const lines = doc.splitTextToSize((index + 1) + '.  ' + pdfSafe(step), width - 0.3);
-    ensure(lines.length * 0.18 + 0.04);
-    doc.text(lines, left + 0.2, y);
-    y += lines.length * 0.18 + 0.04;
+    pos.y = ensure(lines.length * 0.18 + 0.04);
+    doc.text(lines, left + 0.2, pos.y);
+    pos.y += lines.length * 0.18 + 0.04;
   });
-  y += 0.12;
-  ensure(0.24);
+  pos.y += R18_PDF_GAP;
+  pos.y = ensure(0.24);
   doc.setFont('times', 'bold');
   doc.setFontSize(12);
-  doc.text(pdfSafe(sheet.verificationLabel), 4.25, y, { align: 'center' });
-  y += 0.1;
+  doc.text(pdfSafe(sheet.verificationLabel), head.titleX, pos.y, { align: 'center' });
+  pos.y += R18_PDF_GAP;
   const headers = (sheet.columns || []).map(col => col.label);
   const colW = width / Math.max(headers.length, 1);
-  const paintRow = (cells, header) => {
-    const rowH = header ? 0.32 : 0.28;
-    ensure(rowH);
-    let x = left;
-    doc.setFont('times', header ? 'bold' : 'normal');
-    doc.setFontSize(header ? 9 : 10);
-    cells.forEach(cell => {
-      doc.rect(x, y, colW, rowH);
-      const lines = doc.splitTextToSize(pdfSafe(cell), colW - 0.08);
-      doc.text(lines.slice(0, 2), x + colW / 2, y + (header ? 0.18 : 0.17), { align: 'center' });
-      x += colW;
-    });
-    y += rowH;
-  };
-  paintRow(headers, true);
-  (sheet.rows || []).forEach(def => {
+  const cols = headers.map(() => colW);
+  const blank = () => (sheet.columns || []).map(() => '');
+  const tableRows = r18PdfPadRows((sheet.rows || []).map(def => {
     const row = (data.rows && data.rows[def.id]) || {};
-    paintRow((sheet.columns || []).map(col => {
+    return (sheet.columns || []).map(col => {
       const value = row[col.id] || '';
-      return col.kind === 'date' && value ? (fmtDateNum(value) || value) : value;
-    }), false);
-  });
-  y += 0.28;
-  const line = (label, value) => {
-    ensure(0.28);
+      return col.kind === 'date' && value ? r18PdfDate(value) : value;
+    });
+  }), R18_PDF_MIN_LOG_ROWS, blank);
+  pos.y = r18PdfTable(doc, { left: left, y: pos.y, cols: cols, headers: headers, rows: tableRows, ensure: ensure, headerSize: 9, rowSize: 10, headerH: 0.32, rowH: 0.28 });
+  pos.y += R18_PDF_GAP;
+  const labeled = (label, value, sig) => {
+    pos.y = ensure(0.28);
+    r18PdfResetStroke(doc);
     doc.setFont('times', 'normal');
     doc.setFontSize(11);
-    doc.text(pdfSafe(label) + '  ' + pdfSafe(value), left, y);
-    y += 0.28;
+    const prefix = pdfSafe(label) + '  ';
+    doc.text(prefix, left, pos.y);
+    if (value) doc.text(pdfSafe(value), left + 1.6, pos.y);
+    else if (sig) doc.line(left + 1.6, pos.y, left + 4.4, pos.y);
+    pos.y += 0.28;
   };
-  line(sheet.remarksLabel, data.remarks);
-  line(sheet.verifiedLabel, data.verifiedBy);
-  line(sheet.approvedLabel, data.approvedBy);
-  y += 0.16;
-  ensure(0.25);
+  labeled(sheet.remarksLabel, data.remarks, false);
+  labeled(sheet.verifiedLabel, data.verifiedBy, true);
+  labeled(sheet.approvedLabel, data.approvedBy, true);
+  pos.y += 0.16;
+  pos.y = ensure(0.25);
   doc.setFont('times', 'normal');
   doc.setFontSize(10);
-  doc.text(pdfSafe(sheet.footer), left + width, y, { align: 'right' });
+  doc.text(pdfSafe(sheet.footer), left + width, pos.y, { align: 'right' });
   return doc;
 }
 window.r18_leaveGrooveForm = (equipmentId, back) => {
@@ -5016,6 +5189,7 @@ window.r18_exportGroovePdf = async () => {
   if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') return toast('PDF export is still loading. Try again in a moment.');
   if (btn) btn.disabled = true;
   try {
+    await r18PdfLoadLogo();
     writeGroovePdf(data).save(groovePdfName(data));
     toast('PDF downloaded.');
   } catch (e) {
@@ -5653,139 +5827,111 @@ function writeHydroPdf(data) {
   const doc = new window.jspdf.jsPDF({ unit: 'in', format: 'letter' });
   const left = 0.5;
   const width = 7.5;
-  let y = 0.48;
-  const ensure = (need) => {
-    if (y + need <= 10.6) return;
-    doc.addPage();
-    y = 0.5;
-  };
+  const head = r18PdfBegin(doc, 0.48);
+  const pos = { y: head.y };
+  const ensure = r18PdfMakeEnsure(doc, pos, 10.6, 0.5);
   const sheet = sheetForHydro(data);
   const labels = sheet.labels;
   const center = (text, size) => {
     doc.setFont('times', 'bold');
     doc.setFontSize(size);
+    r18PdfResetStroke(doc);
     const lines = doc.splitTextToSize(pdfSafe(text) || ' ', width);
-    ensure(lines.length * (size / 72 + 0.06));
-    doc.text(lines, 4.25, y, { align: 'center' });
-    y += lines.length * (size / 72 + 0.04) + 0.06;
+    pos.y = ensure(lines.length * (size / 72 + 0.06));
+    doc.text(lines, head.titleX, pos.y, { align: 'center' });
+    pos.y += lines.length * (size / 72 + 0.04) + 0.06;
   };
   const paragraph = (heading, text) => {
-    ensure(0.24);
+    pos.y = ensure(0.24);
     doc.setFont('times', 'bold');
     doc.setFontSize(11);
-    doc.text(pdfSafe(heading) || ' ', left, y);
-    y += 0.16;
+    r18PdfResetStroke(doc);
+    doc.text(pdfSafe(heading) || ' ', left, pos.y);
+    pos.y += 0.16;
     doc.setFont('times', 'normal');
     doc.setFontSize(9);
     String(text || '').split(/\n/).forEach(line => {
       const lines = doc.splitTextToSize(pdfSafe(line) || ' ', width);
-      ensure(lines.length * 0.14 + 0.03);
-      doc.text(lines, left, y);
-      y += lines.length * 0.14 + 0.03;
+      pos.y = ensure(lines.length * 0.14 + 0.03);
+      doc.text(lines, left, pos.y);
+      pos.y += lines.length * 0.14 + 0.03;
     });
-    y += 0.04;
+    pos.y += 0.04;
   };
   const bullets = (heading, text) => {
-    ensure(0.24);
+    pos.y = ensure(0.24);
     doc.setFont('times', 'bold');
     doc.setFontSize(11);
-    doc.text(pdfSafe(heading) || ' ', left, y);
-    y += 0.16;
+    r18PdfResetStroke(doc);
+    doc.text(pdfSafe(heading) || ' ', left, pos.y);
+    pos.y += 0.16;
     doc.setFont('times', 'normal');
     doc.setFontSize(9);
     String(text || '').split(/\n/).map(line => line.trim()).filter(Boolean).forEach(line => {
       const lines = doc.splitTextToSize('\u2022 ' + pdfSafe(line), width - 0.1);
-      ensure(lines.length * 0.14 + 0.02);
-      doc.text(lines, left + 0.08, y);
-      y += lines.length * 0.14 + 0.02;
+      pos.y = ensure(lines.length * 0.14 + 0.02);
+      doc.text(lines, left + 0.08, pos.y);
+      pos.y += lines.length * 0.14 + 0.02;
     });
-    y += 0.04;
+    pos.y += 0.04;
   };
   center(sheet.title, 14);
   center(sheet.subtitle, 11);
   center(sheet.organization, 10);
-  ensure(0.2);
+  pos.y = ensure(0.2);
   doc.setFont('times', 'bold');
   doc.setFontSize(11);
-  doc.text(pdfSafe(labels.documentTitle) + ': ' + pdfSafe(sheet.documentTitle), 4.25, y, { align: 'center' });
-  y += 0.24;
-  const pair = (aLabel, aValue, bLabel, bValue) => {
-    ensure(0.36);
-    doc.setFont('times', 'bold');
-    doc.setFontSize(8);
-    doc.text(pdfSafe(aLabel).toUpperCase(), left, y);
-    if (bLabel) doc.text(pdfSafe(bLabel).toUpperCase(), left + width / 2, y);
-    doc.setFont('times', 'normal');
-    doc.setFontSize(11);
-    doc.text(pdfSafe(caliperPrintValue(aValue, String(aLabel).toLowerCase().indexOf('date') >= 0 || aLabel === labels.date || aLabel === labels.nextDue ? 'date' : 'text')), left, y + 0.16);
-    if (bLabel) doc.text(pdfSafe(caliperPrintValue(bValue, String(bLabel).toLowerCase().indexOf('date') >= 0 || bLabel === labels.approvedDate ? 'date' : 'text')), left + width / 2, y + 0.16);
-    y += 0.34;
-  };
-  pair(labels.date, data.date, labels.nextDue, data.nextDue);
-  pair(labels.inspector, data.inspector, labels.approved, data.approvedBy);
-  pair(labels.approvedDate, data.approvedDate, '', '');
+  doc.text(pdfSafe(labels.documentTitle) + ': ' + pdfSafe(sheet.documentTitle), head.titleX, pos.y, { align: 'center' });
+  pos.y += 0.24;
+  pos.y = r18PdfPair(doc, left, pos.y, width, labels.date, r18PdfDate(data.date), labels.nextDue, r18PdfDate(data.nextDue), ensure);
+  pos.y = r18PdfPair(doc, left, pos.y, width, labels.inspector, data.inspector, labels.approved, data.approvedBy, ensure);
+  pos.y = r18PdfPair(doc, left, pos.y, width, labels.approvedDate, r18PdfDate(data.approvedDate), '', '', ensure);
   paragraph(labels.purpose, sheet.purpose);
   paragraph(labels.scope, sheet.scope);
   bullets(labels.method, sheet.method);
-  ensure(0.22);
+  pos.y = ensure(0.22);
   doc.setFont('times', 'bold');
   doc.setFontSize(12);
-  doc.text(pdfSafe(labels.procedure), left, y);
-  y += 0.18;
+  doc.text(pdfSafe(labels.procedure), left, pos.y);
+  pos.y += 0.18;
   (sheet.sections || []).forEach((section, index) => {
-    ensure(0.2);
+    pos.y = ensure(0.2);
     doc.setFont('times', 'bold');
     doc.setFontSize(10);
-    doc.text((index + 1) + '.  ' + pdfSafe(section.heading), left, y);
-    y += 0.15;
+    doc.text((index + 1) + '.  ' + pdfSafe(section.heading), left, pos.y);
+    pos.y += 0.15;
     doc.setFont('times', 'normal');
     doc.setFontSize(9);
     (section.steps || []).forEach(step => {
       const lines = doc.splitTextToSize('\u2022 ' + pdfSafe(step), width - 0.25);
-      ensure(lines.length * 0.14 + 0.02);
-      doc.text(lines, left + 0.22, y);
-      y += lines.length * 0.14 + 0.02;
+      pos.y = ensure(lines.length * 0.14 + 0.02);
+      doc.text(lines, left + 0.22, pos.y);
+      pos.y += lines.length * 0.14 + 0.02;
     });
     if (section.note) {
       const lines = doc.splitTextToSize(pdfSafe(section.note), width - 0.2);
-      ensure(lines.length * 0.14 + 0.02);
-      doc.text(lines, left + 0.22, y);
-      y += lines.length * 0.14 + 0.02;
+      pos.y = ensure(lines.length * 0.14 + 0.02);
+      doc.text(lines, left + 0.22, pos.y);
+      pos.y += lines.length * 0.14 + 0.02;
     }
-    y += 0.04;
+    pos.y += 0.04;
   });
-  ensure(0.22);
+  pos.y = ensure(0.22);
   doc.setFont('times', 'bold');
   doc.setFontSize(12);
-  doc.text(pdfSafe(labels.log), left, y);
-  y += 0.08;
+  doc.text(pdfSafe(labels.log), left, pos.y);
+  pos.y += R18_PDF_GAP;
   const headers = [sheet.columns.number, sheet.columns.stem, sheet.columns.bulb, sheet.columns.dia, sheet.columns.pf];
   const cols = [1.2, 1.55, 1.7, 1.7, 1.35];
-  const paintRow = (cells, header) => {
-    const rowH = header ? 0.36 : 0.24;
-    ensure(rowH);
-    let x = left;
-    doc.setFont('times', header ? 'bold' : 'normal');
-    doc.setFontSize(header ? 8 : 9);
-    cells.forEach((cell, index) => {
-      doc.rect(x, y, cols[index], rowH);
-      const lines = doc.splitTextToSize(pdfSafe(cell), cols[index] - 0.06);
-      doc.text(lines.slice(0, 2), x + cols[index] / 2, y + (header ? 0.14 : 0.15), { align: 'center' });
-      x += cols[index];
-    });
-    y += rowH;
-  };
-  paintRow(headers, true);
-  (sheet.rows || []).forEach(def => {
+  const blank = () => ['', '', '', '', ''];
+  const tableRows = r18PdfPadRows((sheet.rows || []).map(def => {
     const row = (data.rows && data.rows[def.id]) || {};
-    paintRow([def.label, row.stem || '', row.bulb || '', row.dia || '', row.pf || ''], false);
-  });
-  y += 0.14;
+    return [def.label, row.stem || '', row.bulb || '', row.dia || '', row.pf || ''];
+  }), R18_PDF_MIN_LOG_ROWS, blank);
+  pos.y = r18PdfTable(doc, { left: left, y: pos.y, cols: cols, headers: headers, rows: tableRows, ensure: ensure, headerSize: 8, rowSize: 9, headerH: 0.36, rowH: 0.24 });
+  pos.y += R18_PDF_GAP;
   bullets(labels.frequency, sheet.frequency);
-  ensure(0.3);
-  doc.setFont('times', 'bold');
-  doc.setFontSize(10);
-  doc.text(pdfSafe(labels.signature) + ':  ' + pdfSafe(data.signature), left, y);
+  pos.y = r18PdfSignatureBlock(doc, left, pos.y, width, labels.signature, data.signature, data.inspector, data.date, ensure);
   return doc;
 }
 window.r18_leaveHydroForm = (equipmentId, back) => {
@@ -5902,6 +6048,7 @@ window.r18_exportHydroPdf = async () => {
   if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') return toast('PDF export is still loading. Try again in a moment.');
   if (btn) btn.disabled = true;
   try {
+    await r18PdfLoadLogo();
     writeHydroPdf(data).save(hydroPdfName(data));
     toast('PDF downloaded.');
   } catch (e) {
@@ -6682,101 +6829,92 @@ function writeGlassPdf(data) {
   const doc = new window.jspdf.jsPDF({ unit: 'in', format: 'letter', orientation: 'landscape' });
   const left = 0.45;
   const width = 10.1;
-  let y = 0.42;
-  const ensure = (need) => {
-    if (y + need <= 7.6) return;
-    doc.addPage();
-    y = 0.42;
-  };
+  const head = r18PdfBegin(doc, 0.42);
+  const pos = { y: head.y };
+  const ensure = r18PdfMakeEnsure(doc, pos, 7.6, 0.42);
   const sheet = sheetForGlass(data);
   const labels = sheet.labels;
   const center = (text, size) => {
     doc.setFont('times', 'bold');
     doc.setFontSize(size);
+    r18PdfResetStroke(doc);
     const lines = doc.splitTextToSize(pdfSafe(text) || ' ', width);
-    ensure(lines.length * 0.18 + 0.04);
-    doc.text(lines, left + width / 2, y, { align: 'center' });
-    y += lines.length * 0.16 + 0.04;
+    pos.y = ensure(lines.length * 0.18 + 0.04);
+    doc.text(lines, head.titleX, pos.y, { align: 'center' });
+    pos.y += lines.length * 0.16 + 0.04;
   };
   const block = (heading, text, bullet) => {
-    ensure(0.22);
+    pos.y = ensure(0.22);
     doc.setFont('times', 'bold');
     doc.setFontSize(11);
-    doc.text(pdfSafe(heading) || ' ', left, y);
-    y += 0.16;
+    r18PdfResetStroke(doc);
+    doc.text(pdfSafe(heading) || ' ', left, pos.y);
+    pos.y += 0.16;
     doc.setFont('times', 'normal');
     doc.setFontSize(9);
     String(text || '').split(/\n/).map(line => line.trim()).filter(Boolean).forEach(line => {
       const lines = doc.splitTextToSize((bullet ? '\u2022 ' : '') + pdfSafe(line), width);
-      ensure(lines.length * 0.14 + 0.02);
-      doc.text(lines, left, y);
-      y += lines.length * 0.14 + 0.02;
+      pos.y = ensure(lines.length * 0.14 + 0.02);
+      doc.text(lines, left, pos.y);
+      pos.y += lines.length * 0.14 + 0.02;
     });
-    y += 0.03;
+    pos.y += 0.03;
   };
   center(sheet.title, 14);
   center(sheet.subtitle, 11);
   center(sheet.organization, 10);
   center(sheet.documentTitle, 11);
-  ensure(0.34);
+  pos.y = ensure(0.34);
   doc.setFont('times', 'normal');
   doc.setFontSize(10);
-  const headerLine = pdfSafe(labels.date) + ': ' + pdfSafe(fmtDateNum(data.date) || data.date) + '    ' +
-    pdfSafe(labels.nextDue) + ': ' + pdfSafe(fmtDateNum(data.nextDue) || data.nextDue) + '    ' +
-    pdfSafe(labels.inspector) + ': ' + pdfSafe(data.inspector);
-  doc.text(headerLine, left, y);
-  y += 0.18;
-  doc.text(pdfSafe(labels.approved) + ': ' + pdfSafe(data.approvedBy) + '    ' + pdfSafe(labels.approvedDate) + ': ' + pdfSafe(fmtDateNum(data.approvedDate) || data.approvedDate) + '    ' + pdfSafe(labels.measure) + ': ' + pdfSafe(data.measureDiameter), left, y);
-  y += 0.2;
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(labels.date) + ': ' + pdfSafe(r18PdfDate(data.date)) + '    ' +
+    pdfSafe(labels.nextDue) + ': ' + pdfSafe(r18PdfDate(data.nextDue)) + '    ' +
+    pdfSafe(labels.inspector) + ': ' + pdfSafe(data.inspector), left, pos.y);
+  pos.y += 0.22;
+  doc.text(pdfSafe(labels.approved) + ':', left, pos.y);
+  if (data.approvedBy) doc.text(pdfSafe(data.approvedBy), left + 1.15, pos.y);
+  else doc.line(left + 1.15, pos.y, left + 3.2, pos.y);
+  doc.text(pdfSafe(labels.approvedDate) + ':', left + 3.4, pos.y);
+  if (data.approvedDate) doc.text(pdfSafe(r18PdfDate(data.approvedDate)), left + 4.7, pos.y);
+  else doc.line(left + 4.7, pos.y, left + 6.3, pos.y);
+  doc.text(pdfSafe(labels.measure) + ': ' + pdfSafe(data.measureDiameter), left + 6.5, pos.y);
+  pos.y += 0.2;
   block(labels.purpose, sheet.purpose, false);
   block(labels.scope, sheet.scope, false);
   block(labels.method, sheet.method, true);
-  ensure(0.2);
+  pos.y = ensure(0.2);
   doc.setFont('times', 'bold');
   doc.setFontSize(11);
-  doc.text(pdfSafe(labels.procedure), left, y);
-  y += 0.16;
+  doc.text(pdfSafe(labels.procedure), left, pos.y);
+  pos.y += 0.16;
   (sheet.sections || []).forEach((section, index) => {
-    ensure(0.18);
+    pos.y = ensure(0.18);
     doc.setFont('times', 'bold');
     doc.setFontSize(10);
-    doc.text((index + 1) + '. ' + pdfSafe(section.heading), left, y);
-    y += 0.14;
+    doc.text((index + 1) + '. ' + pdfSafe(section.heading), left, pos.y);
+    pos.y += 0.14;
     doc.setFont('times', 'normal');
     doc.setFontSize(9);
     (section.steps || []).forEach(step => {
       const lines = doc.splitTextToSize('\u2022 ' + pdfSafe(step), width - 0.2);
-      ensure(lines.length * 0.13 + 0.02);
-      doc.text(lines, left + 0.16, y);
-      y += lines.length * 0.13 + 0.02;
+      pos.y = ensure(lines.length * 0.13 + 0.02);
+      doc.text(lines, left + 0.16, pos.y);
+      pos.y += lines.length * 0.13 + 0.02;
     });
   });
-  y += 0.06;
-  ensure(0.2);
+  pos.y += 0.06;
+  pos.y = ensure(0.2);
   doc.setFont('times', 'bold');
   doc.setFontSize(11);
-  doc.text(pdfSafe(labels.log), left, y);
-  y += 0.06;
+  doc.text(pdfSafe(labels.log), left, pos.y);
+  pos.y += R18_PDF_GAP;
   const headers = [sheet.columns.serial, sheet.columns.avg + ' ' + sheet.columns.thickness, sheet.columns.max + ' ' + sheet.columns.thickness, sheet.columns.avg + ' ' + sheet.columns.width, sheet.columns.max + ' ' + sheet.columns.width, sheet.columns.visual, sheet.columns.initials, sheet.columns.date];
   const cols = [1.35, 1.25, 1.35, 1.2, 1.3, 1.15, 1.05, 1.45];
-  const paintRow = (cells, header) => {
-    const rowH = header ? 0.42 : 0.24;
-    ensure(rowH);
-    let x = left;
-    doc.setFont('times', header ? 'bold' : 'normal');
-    doc.setFontSize(header ? 7 : 8);
-    cells.forEach((cell, index) => {
-      doc.rect(x, y, cols[index], rowH);
-      const lines = doc.splitTextToSize(pdfSafe(cell), cols[index] - 0.06);
-      doc.text(lines.slice(0, 3), x + cols[index] / 2, y + 0.12, { align: 'center' });
-      x += cols[index];
-    });
-    y += rowH;
-  };
-  paintRow(headers, true);
-  (sheet.rows || []).forEach(def => {
+  const blank = () => ['', '', '', '', '', '', '', ''];
+  const tableRows = r18PdfPadRows((sheet.rows || []).map(def => {
     const row = (data.rows && data.rows[def.id]) || {};
-    paintRow([
+    return [
       row.serial || '',
       row.tAvg || '',
       row.tMax || '',
@@ -6784,29 +6922,28 @@ function writeGlassPdf(data) {
       row.wMax || '',
       row.visual || '',
       row.initials || '',
-      row.date ? (fmtDateNum(row.date) || row.date) : '',
-    ], false);
+      row.date ? r18PdfDate(row.date) : '',
+    ];
+  }), R18_PDF_MIN_LOG_ROWS, blank);
+  pos.y = r18PdfTable(doc, { left: left, y: pos.y, cols: cols, headers: headers, rows: tableRows, ensure: ensure, headerSize: 7, rowSize: 8, headerH: 0.42, rowH: 0.24 });
+  pos.y += 0.06;
+  (sheet.rows || []).forEach(def => {
+    const row = (data.rows && data.rows[def.id]) || {};
     const rule = glassRule(row, data.measureDiameter, sheet);
     const lines = doc.splitTextToSize(pdfSafe(rule.text), width - 0.1);
-    ensure(lines.length * 0.13 + 0.04);
+    pos.y = ensure(lines.length * 0.13 + 0.04);
     doc.setFont('times', 'italic');
     doc.setFontSize(8);
-    doc.text(lines, left, y + 0.12);
-    y += lines.length * 0.13 + 0.04;
+    r18PdfResetStroke(doc);
+    doc.text(lines, left, pos.y + 0.12);
+    pos.y += lines.length * 0.13 + 0.04;
   });
-  y += 0.06;
+  pos.y += 0.06;
   block(labels.responsibilities, sheet.responsibilities, true);
   block(labels.frequency, sheet.frequency, true);
   block(labels.references, sheet.references, true);
   block(labels.notes, sheet.notesPrompt, false);
-  ensure(0.4);
-  doc.setFont('times', 'normal');
-  doc.setFontSize(10);
-  const noteLines = doc.splitTextToSize(pdfSafe(data.notes) || ' ', width - 0.12);
-  const noteH = Math.max(0.4, noteLines.length * 0.15 + 0.12);
-  ensure(noteH);
-  doc.rect(left, y, width, noteH);
-  if (data.notes) doc.text(noteLines, left + 0.06, y + 0.16);
+  pos.y = r18PdfNoteBox(doc, left, pos.y, width, data.notes, ensure);
   return doc;
 }
 window.r18_leaveGlassForm = (equipmentId, back) => {
@@ -6923,6 +7060,7 @@ window.r18_exportGlassPdf = async () => {
   if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') return toast('PDF export is still loading. Try again in a moment.');
   if (btn) btn.disabled = true;
   try {
+    await r18PdfLoadLogo();
     writeGlassPdf(data).save(glassPdfName(data));
     toast('PDF downloaded.');
   } catch (e) {
@@ -7699,98 +7837,90 @@ function writePycPdf(data) {
   const doc = new window.jspdf.jsPDF({ unit: 'in', format: 'letter', orientation: 'landscape' });
   const left = 0.4;
   const width = 10.2;
-  let y = 0.42;
-  const ensure = (need) => {
-    if (y + need <= 7.6) return;
-    doc.addPage();
-    y = 0.42;
-  };
+  const head = r18PdfBegin(doc, 0.42);
+  const pos = { y: head.y };
+  const ensure = r18PdfMakeEnsure(doc, pos, 7.6, 0.42);
   const sheet = sheetForPyc(data);
   const labels = sheet.labels;
   const center = (text, size) => {
     doc.setFont('times', 'bold');
     doc.setFontSize(size);
+    r18PdfResetStroke(doc);
     const lines = doc.splitTextToSize(pdfSafe(text) || ' ', width);
-    ensure(lines.length * 0.18 + 0.04);
-    doc.text(lines, left + width / 2, y, { align: 'center' });
-    y += lines.length * 0.16 + 0.04;
+    pos.y = ensure(lines.length * 0.18 + 0.04);
+    doc.text(lines, head.titleX, pos.y, { align: 'center' });
+    pos.y += lines.length * 0.16 + 0.04;
   };
   const block = (heading, text, bullet) => {
-    ensure(0.22);
+    pos.y = ensure(0.22);
     doc.setFont('times', 'bold');
     doc.setFontSize(11);
-    doc.text(pdfSafe(heading) || ' ', left, y);
-    y += 0.16;
+    r18PdfResetStroke(doc);
+    doc.text(pdfSafe(heading) || ' ', left, pos.y);
+    pos.y += 0.16;
     doc.setFont('times', 'normal');
     doc.setFontSize(9);
     String(text || '').split(/\n/).map(line => line.trim()).filter(Boolean).forEach(line => {
       const lines = doc.splitTextToSize((bullet ? '\u2022 ' : '') + pdfSafe(line), width);
-      ensure(lines.length * 0.14 + 0.02);
-      doc.text(lines, left, y);
-      y += lines.length * 0.14 + 0.02;
+      pos.y = ensure(lines.length * 0.14 + 0.02);
+      doc.text(lines, left, pos.y);
+      pos.y += lines.length * 0.14 + 0.02;
     });
-    y += 0.03;
+    pos.y += 0.03;
   };
   center(sheet.title, 14);
   center(sheet.subtitle, 11);
   center(sheet.organization, 10);
   center(sheet.documentTitle, 11);
-  ensure(0.34);
+  pos.y = ensure(0.34);
   doc.setFont('times', 'normal');
   doc.setFontSize(10);
-  doc.text(pdfSafe(labels.date) + ': ' + pdfSafe(fmtDateNum(data.date) || data.date) + '    ' + pdfSafe(labels.nextDue) + ': ' + pdfSafe(fmtDateNum(data.nextDue) || data.nextDue) + '    ' + pdfSafe(labels.inspector) + ': ' + pdfSafe(data.inspector), left, y);
-  y += 0.18;
-  doc.text(pdfSafe(labels.approved) + ': ' + pdfSafe(data.approvedBy) + '    ' + pdfSafe(labels.approvedDate) + ': ' + pdfSafe(fmtDateNum(data.approvedDate) || data.approvedDate) + '    ' + pdfSafe(labels.thermometer) + ': ' + pdfSafe(data.thermometer), left, y);
-  y += 0.2;
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(labels.date) + ': ' + pdfSafe(r18PdfDate(data.date)) + '    ' + pdfSafe(labels.nextDue) + ': ' + pdfSafe(r18PdfDate(data.nextDue)) + '    ' + pdfSafe(labels.inspector) + ': ' + pdfSafe(data.inspector), left, pos.y);
+  pos.y += 0.22;
+  doc.text(pdfSafe(labels.approved) + ':', left, pos.y);
+  if (data.approvedBy) doc.text(pdfSafe(data.approvedBy), left + 1.15, pos.y);
+  else doc.line(left + 1.15, pos.y, left + 3.2, pos.y);
+  doc.text(pdfSafe(labels.approvedDate) + ':', left + 3.4, pos.y);
+  if (data.approvedDate) doc.text(pdfSafe(r18PdfDate(data.approvedDate)), left + 4.7, pos.y);
+  else doc.line(left + 4.7, pos.y, left + 6.3, pos.y);
+  doc.text(pdfSafe(labels.thermometer) + ': ' + pdfSafe(data.thermometer), left + 6.5, pos.y);
+  pos.y += 0.2;
   block(labels.purpose, sheet.purpose, false);
   block(labels.scope, sheet.scope, false);
   block(labels.method, sheet.method, true);
-  ensure(0.2);
+  pos.y = ensure(0.2);
   doc.setFont('times', 'bold');
   doc.setFontSize(11);
-  doc.text(pdfSafe(labels.procedure), left, y);
-  y += 0.16;
+  doc.text(pdfSafe(labels.procedure), left, pos.y);
+  pos.y += 0.16;
   (sheet.sections || []).forEach((section, index) => {
-    ensure(0.18);
+    pos.y = ensure(0.18);
     doc.setFont('times', 'bold');
     doc.setFontSize(10);
-    doc.text((index + 1) + '. ' + pdfSafe(section.heading), left, y);
-    y += 0.14;
+    doc.text((index + 1) + '. ' + pdfSafe(section.heading), left, pos.y);
+    pos.y += 0.14;
     doc.setFont('times', 'normal');
     doc.setFontSize(9);
     (section.steps || []).forEach(step => {
       const lines = doc.splitTextToSize('\u2022 ' + pdfSafe(step), width - 0.2);
-      ensure(lines.length * 0.13 + 0.02);
-      doc.text(lines, left + 0.16, y);
-      y += lines.length * 0.13 + 0.02;
+      pos.y = ensure(lines.length * 0.13 + 0.02);
+      doc.text(lines, left + 0.16, pos.y);
+      pos.y += lines.length * 0.13 + 0.02;
     });
   });
-  y += 0.06;
-  ensure(0.2);
+  pos.y += 0.06;
+  pos.y = ensure(0.2);
   doc.setFont('times', 'bold');
   doc.setFontSize(11);
-  doc.text(pdfSafe(labels.log), left, y);
-  y += 0.16;
+  doc.text(pdfSafe(labels.log), left, pos.y);
+  pos.y += R18_PDF_GAP;
   const headers = [sheet.columns.number, 'A (g)', 'B (g)', 'B \u2212 A', sheet.columns.t20, sheet.columns.t21, sheet.columns.t22, sheet.columns.t23, sheet.columns.accept];
   const cols = [1.35, 1.05, 1.05, 1.05, 0.85, 0.85, 0.85, 0.85, 0.9];
-  const paintRow = (cells, header) => {
-    const rowH = header ? 0.32 : 0.24;
-    ensure(rowH);
-    let x = left;
-    doc.setFont('times', header ? 'bold' : 'normal');
-    doc.setFontSize(header ? 8 : 8);
-    cells.forEach((cell, index) => {
-      doc.rect(x, y, cols[index], rowH);
-      const lines = doc.splitTextToSize(pdfSafe(cell), cols[index] - 0.06);
-      doc.text(lines.slice(0, 2), x + cols[index] / 2, y + 0.14, { align: 'center' });
-      x += cols[index];
-    });
-    y += rowH;
-  };
-  paintRow(headers, true);
-  (sheet.rows || []).forEach(def => {
+  const blank = () => ['', '', '', '', '', '', '', '', ''];
+  const tableRows = r18PdfPadRows((sheet.rows || []).map(def => {
     const row = (data.rows && data.rows[def.id]) || {};
-    paintRow([
+    return [
       row.number || '',
       row.empty || '',
       row.filled || '',
@@ -7800,21 +7930,15 @@ function writePycPdf(data) {
       row.t22 || '',
       row.t23 || '',
       row.accept || '',
-    ], false);
-  });
-  y += 0.08;
+    ];
+  }), R18_PDF_MIN_LOG_ROWS, blank);
+  pos.y = r18PdfTable(doc, { left: left, y: pos.y, cols: cols, headers: headers, rows: tableRows, ensure: ensure, headerSize: 8, rowSize: 8, headerH: 0.32, rowH: 0.24 });
+  pos.y += R18_PDF_GAP;
   block(labels.responsibilities, sheet.responsibilities, true);
   block(labels.frequency, sheet.frequency, true);
   block(labels.references, sheet.references, true);
   block(labels.notes, sheet.notesPrompt, false);
-  ensure(0.4);
-  doc.setFont('times', 'normal');
-  doc.setFontSize(10);
-  const noteLines = doc.splitTextToSize(pdfSafe(data.notes) || ' ', width - 0.12);
-  const noteH = Math.max(0.4, noteLines.length * 0.15 + 0.12);
-  ensure(noteH);
-  doc.rect(left, y, width, noteH);
-  if (data.notes) doc.text(noteLines, left + 0.06, y + 0.16);
+  pos.y = r18PdfNoteBox(doc, left, pos.y, width, data.notes, ensure);
   return doc;
 }
 window.r18_leavePycForm = (equipmentId, back) => {
@@ -7931,6 +8055,7 @@ window.r18_exportPycPdf = async () => {
   if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') return toast('PDF export is still loading. Try again in a moment.');
   if (btn) btn.disabled = true;
   try {
+    await r18PdfLoadLogo();
     writePycPdf(data).save(pycPdfName(data));
     toast('PDF downloaded.');
   } catch (e) {
@@ -9250,40 +9375,42 @@ function writeCustomPdf(session) {
   const doc = new window.jspdf.jsPDF({ unit: 'in', format: 'letter' });
   const left = 0.55;
   const width = 7.4;
-  let y = 0.52;
-  const ensure = (need) => {
-    if (y + need <= 10.55) return;
-    doc.addPage();
-    y = 0.55;
-  };
+  const head = r18PdfBegin(doc, 0.52);
+  const pos = { y: head.y };
+  const ensure = r18PdfMakeEnsure(doc, pos, 10.55, 0.55);
   const center = (text, size, style) => {
     doc.setFont('times', style || 'bold');
     doc.setFontSize(size);
-    doc.text(pdfSafe(text) || ' ', 4.25, y, { align: 'center' });
-    y += size / 72 + 0.08;
+    r18PdfResetStroke(doc);
+    doc.text(pdfSafe(text) || ' ', head.titleX, pos.y, { align: 'center' });
+    pos.y += size / 72 + 0.08;
   };
   const lab = (state.labs || []).find(l => l.id === state.currentLabId);
   center('Delaware Department of Transportation', 14, 'bold');
   center((lab && lab.name) || 'Materials & Research', 10, 'normal');
-  y += 0.02;
+  pos.y += 0.02;
   center(session.title || session.templateName || 'Procedure form', 13, 'bold');
-  y += 0.08;
+  pos.y += 0.08;
   const display = (field, value) => {
-    if (field.type === 'date') return fmtDateNum(value) || value || '';
+    if (field.type === 'date') return r18PdfDate(value);
     if (field.type === 'passfail') return value === 'P' ? 'Pass' : (value === 'F' ? 'Fail' : '');
     return value || '';
   };
   const drawShort = (x, field, colW) => {
+    r18PdfResetStroke(doc);
     doc.setFont('times', 'bold');
     doc.setFontSize(8);
-    doc.text(pdfSafe(field.label || 'Field').toUpperCase(), x, y);
+    doc.text(pdfSafe(field.label || 'Field').toUpperCase(), x, pos.y);
     doc.setFont('times', 'normal');
     doc.setFontSize(11);
-    const lines = doc.splitTextToSize(pdfSafe(display(field, session.values[field.id])) || ' ', colW);
-    doc.text(lines.slice(0, 2), x, y + 0.18);
-    doc.setDrawColor(30);
+    const shown = display(field, session.values[field.id]);
+    if (shown) {
+      const lines = doc.splitTextToSize(pdfSafe(shown) || ' ', colW);
+      doc.text(lines.slice(0, 2), x, pos.y + 0.18);
+    }
+    doc.setDrawColor(0);
     doc.setLineWidth(0.01);
-    doc.line(x, y + 0.24, x + colW, y + 0.24);
+    doc.line(x, pos.y + 0.24, x + colW, pos.y + 0.24);
   };
   const isShort = (field) => field && (field.type === 'text' || field.type === 'number' || field.type === 'date' || field.type === 'yesno' || field.type === 'passfail');
   const fields = session.fields || [];
@@ -9291,107 +9418,91 @@ function writeCustomPdf(session) {
   while (index < fields.length) {
     const field = fields[index];
     if (isShort(field) && isShort(fields[index + 1])) {
-      ensure(0.46);
+      pos.y = ensure(0.46);
       const colW = width / 2 - 0.18;
       drawShort(left, field, colW);
       drawShort(left + width / 2 + 0.08, fields[index + 1], colW);
-      y += 0.46;
+      pos.y += 0.46;
       index += 2;
       continue;
     }
     if (isShort(field)) {
-      ensure(0.46);
+      pos.y = ensure(0.46);
       drawShort(left, field, width / 2 - 0.18);
-      y += 0.46;
+      pos.y += 0.46;
       index += 1;
       continue;
     }
     if (field.type === 'section' || (field.type === 'note' && field.label)) {
-      ensure(0.28);
-      y += 0.04;
+      pos.y = ensure(0.28);
+      pos.y += 0.04;
       doc.setFont('times', 'bold');
       doc.setFontSize(field.type === 'section' ? 12 : 11);
-      doc.text(pdfSafe(field.label || ' '), left, y);
-      y += 0.2;
+      r18PdfResetStroke(doc);
+      doc.text(pdfSafe(field.label || ' '), left, pos.y);
+      pos.y += 0.2;
       if (field.type === 'section') { index += 1; continue; }
     }
     if (field.type === 'note') {
       const lines = doc.splitTextToSize(pdfSafe(field.text || ' '), width);
       const need = lines.length * 0.15 + 0.08;
-      ensure(Math.min(need, 2.5));
+      pos.y = ensure(Math.min(need, 2.5));
       doc.setFont('times', 'normal');
       doc.setFontSize(9);
-      doc.text(lines, left, y);
-      y += need;
+      doc.text(lines, left, pos.y);
+      pos.y += need;
       index += 1;
       continue;
     }
     if (field.type === 'longtext') {
-      ensure(0.3);
+      pos.y = ensure(0.3);
       doc.setFont('times', 'bold');
       doc.setFontSize(10);
-      doc.text(pdfSafe(field.label || 'Notes'), left, y);
-      y += 0.08;
-      const lines = doc.splitTextToSize(pdfSafe(session.values[field.id] || ' '), width - 0.16);
-      const boxH = Math.max(0.42, lines.length * 0.16 + 0.14);
-      ensure(boxH);
-      doc.setFont('times', 'normal');
-      doc.rect(left, y, width, boxH);
-      doc.text(lines, left + 0.08, y + 0.18);
-      y += boxH + 0.16;
+      r18PdfResetStroke(doc);
+      doc.text(pdfSafe(field.label || 'Notes'), left, pos.y);
+      pos.y += R18_PDF_GAP;
+      pos.y = r18PdfNoteBox(doc, left, pos.y, width, session.values[field.id], ensure);
+      pos.y += 0.16;
       index += 1;
       continue;
     }
     if (field.type === 'table') {
       const cols = field.columns || [];
       if (!cols.length) { index += 1; continue; }
-      ensure(0.3);
+      pos.y = ensure(0.3);
       doc.setFont('times', 'bold');
       doc.setFontSize(11);
-      doc.text(pdfSafe(field.label || 'Table'), left, y);
-      y += 0.08;
+      r18PdfResetStroke(doc);
+      doc.text(pdfSafe(field.label || 'Table'), left, pos.y);
+      pos.y += R18_PDF_GAP;
       const colW = width / cols.length;
-      const paint = (cells, header) => {
-        const rowH = header ? 0.34 : 0.24;
-        ensure(rowH);
-        let x = left;
-        doc.setFont('times', header ? 'bold' : 'normal');
-        doc.setFontSize(cols.length > 6 ? 7 : (header ? 8 : 9));
-        cells.forEach(cell => {
-          doc.setDrawColor(30);
-          doc.setLineWidth(0.008);
-          doc.rect(x, y, colW, rowH);
-          const lines = doc.splitTextToSize(pdfSafe(cell) || ' ', colW - 0.06);
-          doc.text(lines.slice(0, 2), x + colW / 2, y + (header ? 0.14 : 0.15), { align: 'center' });
-          x += colW;
-        });
-        y += rowH;
+      const widths = cols.map(() => colW);
+      const cellOf = (row, col) => {
+        const value = row && row[col.id] ? row[col.id] : '';
+        if (col.kind === 'passfail') return value === 'P' ? 'Pass' : (value === 'F' ? 'Fail' : '');
+        if (col.kind === 'date') return r18PdfDate(value);
+        return value;
       };
-      paint(cols.map(col => col.label || ''), true);
-      const rows = (session.values && session.values[field.id]) || [];
-      (rows.length ? rows : [customBlankRow(field)]).forEach(row => {
-        paint(cols.map(col => {
-          const value = row && row[col.id] ? row[col.id] : '';
-          if (col.kind === 'passfail') return value === 'P' ? 'Pass' : (value === 'F' ? 'Fail' : '');
-          return value;
-        }), false);
-      });
-      y += 0.12;
+      const rawRows = (session.values && session.values[field.id]) || [];
+      const tableRows = r18PdfPadRows((rawRows.length ? rawRows : [customBlankRow(field)]).map(row => cols.map(col => cellOf(row, col))), R18_PDF_MIN_LOG_ROWS, () => cols.map(() => ''));
+      pos.y = r18PdfTable(doc, { left: left, y: pos.y, cols: widths, headers: cols.map(col => col.label || ''), rows: tableRows, ensure: ensure, headerSize: cols.length > 6 ? 7 : 8, rowSize: cols.length > 6 ? 7 : 9, headerH: 0.34, rowH: 0.24 });
+      pos.y += R18_PDF_GAP;
       index += 1;
       continue;
     }
     index += 1;
   }
   if (session.footer) {
-    y += 0.06;
-    ensure(0.24);
+    pos.y += 0.06;
+    pos.y = ensure(0.24);
     doc.setFont('times', 'normal');
     doc.setFontSize(9);
-    doc.text(pdfSafe(session.footer), 4.25, y, { align: 'center' });
+    r18PdfResetStroke(doc);
+    doc.text(pdfSafe(session.footer), head.titleX, pos.y, { align: 'center' });
   }
   return doc;
 }
-window.r18_exportCustomPdf = () => {
+window.r18_exportCustomPdf = async () => {
   if (!customFormSession) return;
   syncCustomSessionFromDom();
   if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') {
@@ -9401,6 +9512,7 @@ window.r18_exportCustomPdf = () => {
   const btn = document.querySelector('#r18-custom-form button');
   if (btn) btn.disabled = true;
   try {
+    await r18PdfLoadLogo();
     writeCustomPdf(customFormSession).save(customPdfName(customFormSession));
     toast('PDF downloaded.');
   } catch (e) {
@@ -11886,6 +11998,16 @@ window.r18_prepareCompliance = async () => {
 window.r18_state = state;
 window.r18_renderView = renderView;
 window.r18_renderTabs = renderTabs;
+window.r18_writeCaliperPdf = writeCaliperPdf;
+window.r18_writeSievePdf = writeSievePdf;
+window.r18_writeGroovePdf = writeGroovePdf;
+window.r18_writeHydroPdf = writeHydroPdf;
+window.r18_writeGlassPdf = writeGlassPdf;
+window.r18_writePycPdf = writePycPdf;
+window.r18_writeCustomPdf = writeCustomPdf;
+window.r18PdfLoadLogo = r18PdfLoadLogo;
+window.r18PdfResetLogoCache = r18PdfResetLogoCache;
+window.r18PdfSetLogoCache = r18PdfSetLogoCache;
 
 })(); // end R18 IIFE
 
