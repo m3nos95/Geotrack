@@ -11,7 +11,7 @@ const app = fs.readFileSync(appPath, 'utf8');
 const sw = fs.readFileSync(path.join(ROOT, 'labtrak-sw.js'), 'utf8');
 
 assert.ok(/function r18PdfTable\(doc,/.test(app), 'shared r18PdfTable helper exists');
-['writeCaliperPdf', 'writeSievePdf', 'writeGroovePdf', 'writeHydroPdf', 'writeGlassPdf', 'writePycPdf', 'writeCustomPdf'].forEach(name => {
+['writeCaliperPdf', 'writeSievePdf', 'writeGroovePdf', 'writeHydroPdf', 'writeGlassPdf', 'writePycPdf', 'writeUnitWtPdf', 'writeCustomPdf'].forEach(name => {
   const i = app.indexOf('function ' + name + '(');
   assert.ok(i >= 0, name + ' exists');
   const next = app.indexOf('\nfunction ', i + 10);
@@ -20,7 +20,7 @@ assert.ok(/function r18PdfTable\(doc,/.test(app), 'shared r18PdfTable helper exi
   assert.ok(!/\bpaintRow\b/.test(body), name + ' has no local paintRow');
 });
 assert.ok(sw.includes("'psa/assets/deldot-logo.png'"), 'service worker precaches the DelDOT logo');
-assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.59-concrete-split');
+assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.60-r18-unitwt');
 
 function extractFn(src, sig) {
   const i = src.indexOf(sig);
@@ -123,7 +123,7 @@ const sample = {
     s75: { serial: 'S1', opening: '75.1', deviation: '0.1', pf: 'P', initials: 'AT', date: '2026-12-15' },
     h1: { stem: '168', bulb: '31', dia: '8.5', pf: 'P' },
     h2: { stem: '170', bulb: '30', dia: '8.4', pf: 'P' },
-    r1: { serial: 'GP-1', tAvg: '6.2', tMax: '6.3', wAvg: '90', wMax: '91', visual: 'OK', initials: 'AT', date: '2026-12-15', number: 'P-1', empty: '120.1', filled: '170.4', t20: 'P', accept: 'P' },
+    r1: { serial: 'UW-1', tAvg: '6.2', tMax: '6.3', wAvg: '90', wMax: '91', visual: 'OK', initials: 'AT', date: '2026-12-15', number: 'P-1', empty: '120.1', filled: '170.4', t20: 'P', accept: 'P', size: '0.5', emptyGlass: '12.40', filledGlass: '43.55', tempF: '70', waterUnitWt: '62.301', factor: '0.5' },
   },
 };
 
@@ -149,6 +149,7 @@ function writeAll(ctx) {
   ctx.r18_writeHydroPdf(Object.assign({}, sample));
   ctx.r18_writeGlassPdf(Object.assign({}, sample));
   ctx.r18_writePycPdf(Object.assign({}, sample));
+  ctx.r18_writeUnitWtPdf(Object.assign({}, sample));
   ctx.r18_writeCustomPdf(customSession);
 }
 
@@ -166,8 +167,8 @@ function assertTableRects(doc, label) {
   const ctx = loadApp();
   ctx.r18PdfSetLogoCache('data:image/png;base64,AAA', { w: 0.7, h: 0.7 });
   writeAll(ctx);
-  assert.strictEqual(ctx._docs.length, 7, 'seven PDFs');
-  const names = ['caliper', 'sieve', 'groove', 'hydro', 'glass', 'pyc', 'custom'];
+  assert.strictEqual(ctx._docs.length, 8, 'eight PDFs');
+  const names = ['caliper', 'sieve', 'groove', 'hydro', 'glass', 'pyc', 'unitwt', 'custom'];
   ctx._docs.forEach((doc, i) => {
     assertTableRects(doc, names[i]);
     const page1 = doc._rec.images.filter(im => im.page === 1);
@@ -223,6 +224,46 @@ function assertTableRects(doc, label) {
   const hydroFn = extractFn(app, 'function writeHydroPdf(data)');
   assert.ok(hydroFn.includes('r18PdfTable('));
   assert.ok(hydroFn.includes('R18_PDF_MIN_LOG_ROWS'));
+
+  const unitwt = loadApp();
+  unitwt.r18PdfSetLogoCache('data:image/png;base64,AAA', { w: 0.7, h: 0.7 });
+  unitwt.r18_writeUnitWtPdf(Object.assign({}, sample, {
+    approvedBy: '',
+    approvedDate: '',
+    signature: '',
+    date: '2026-12-15',
+    nextDue: '2027-12-15',
+  }));
+  const uwDoc = unitwt._docs[0];
+  assertTableRects(uwDoc, 'unitwt-dedicated');
+  const uwPage1 = uwDoc._rec.images.filter(im => im.page === 1);
+  assert.strictEqual(uwPage1.length, 1, 'unitwt logo on page 1');
+  assert.strictEqual(uwPage1[0].fmt, 'PNG');
+  assert.strictEqual(uwPage1[0].x, 0.5);
+  assert.strictEqual(uwPage1[0].y, 0.35);
+  const uwText = uwDoc._rec.texts.join('\n');
+  assert.ok(uwText.indexOf('12/15/2026') >= 0, 'unitwt DATE prints MM/DD/YYYY');
+  assert.ok(uwText.indexOf('12/15/2027') >= 0, 'unitwt NEXT DUE prints MM/DD/YYYY');
+  assert.ok(uwText.indexOf('2026-12-15') < 0, 'unitwt date is not ISO');
+  assert.ok(uwText.indexOf('2027-12-15') < 0, 'unitwt next due is not ISO');
+  ['62.336', '62.326', '62.301', '62.274', '62.261', '62.216', '62.166'].forEach(v => {
+    assert.ok(uwText.indexOf(v) >= 0, 'density table includes ' + v);
+  });
+  ['60', '65', '70', '73.4', '75', '80', '85'].forEach(v => {
+    assert.ok(uwText.indexOf(v) >= 0, 'density table includes temp ' + v);
+  });
+  const strokeRows = uwDoc._rec.rects.filter(r => r.style === 'S');
+  assert.ok(strokeRows.length >= 8, 'unitwt pads log to at least 8 stroke rows, got ' + strokeRows.length);
+  uwDoc._rec.rects.forEach((r, i) => {
+    assert.ok(r.style === 'S' || r.style === 'FD', 'unitwt rect ' + i + ' style was ' + r.style);
+    assert.ok(r.style !== 'F', 'unitwt rect ' + i + ' must not be fill-only');
+  });
+
+  const unitwtFn = extractFn(app, 'function writeUnitWtPdf(data)');
+  assert.ok(unitwtFn.includes('r18PdfTable('));
+  assert.ok(unitwtFn.includes('R18_PDF_MIN_LOG_ROWS'));
+  assert.ok(unitwtFn.includes('r18PdfPadRows('));
+  assert.ok(unitwtFn.includes('r18PdfResetStroke('));
 
   console.log('r18-pdf-print: ok');
 })().catch(err => {

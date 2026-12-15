@@ -2468,7 +2468,7 @@ window.r18_openProcedureModal = (procedureId, equipmentId) => {
             <option value="">No custom form</option>
             ${(state.formTemplates || []).filter(t => { if (t.active === false) return false; return !isDedicatedSheetDef(definitionObject(t)); }).map(t => `<option value="${t.id}" ${proc?.formTemplateId === t.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}
           </select>
-          <div class="text-xs ink-2 mt-1">Build sheets under Inventory → Procedure Forms, then choose one here. ${proc?.formTemplateId ? '' : (procedureUsesPycnometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in pycnometer sheet.' : (procedureUsesGlassForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in glass plate sheet.' : (procedureUsesHydrometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in hydrometer sheet.' : (procedureUsesGroovingForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in grooving tool sheet.' : (procedureUsesSieveForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in sieve inspection sheet.' : (procedureUsesCaliperForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in caliper sheet.' : 'Until you choose one, the tech gets the short completion screen.'))))))}</div>
+          <div class="text-xs ink-2 mt-1">Build sheets under Inventory → Procedure Forms, then choose one here. ${proc?.formTemplateId ? '' : (procedureUsesUnitWtForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in unit weight measure sheet.' : (procedureUsesPycnometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in pycnometer sheet.' : (procedureUsesGlassForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in glass plate sheet.' : (procedureUsesHydrometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in hydrometer sheet.' : (procedureUsesGroovingForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in grooving tool sheet.' : (procedureUsesSieveForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in sieve inspection sheet.' : (procedureUsesCaliperForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in caliper sheet.' : 'Until you choose one, the tech gets the short completion screen.')))))))}</div>
         </div>
         ${isEdit ? `<div><label class="label">Status</label><select class="select" id="proc-active"><option value="true" ${proc.active !== false ? 'selected' : ''}>Active</option><option value="false" ${proc.active === false ? 'selected' : ''}>Inactive</option></select></div>` : ''}
       </div>
@@ -2541,6 +2541,7 @@ const GROOVE_FORM_ID = 'grooving_tool';
 const HYDRO_FORM_ID = 'hydrometer_inspection';
 const GLASS_FORM_ID = 'glass_plate';
 const PYC_FORM_ID = 'pycnometer_calibration';
+const UNITWT_FORM_ID = 'unit_weight_calibration';
 let caliperSheetReturn = null;
 function caliperCleanText(value, fallback) {
   const text = String(value == null ? '' : value).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
@@ -2770,8 +2771,12 @@ function procedureUsesPycnometerForm(eq, proc) {
   const hay = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, proc && proc.name].join(' ').toLowerCase();
   return /pycnometer/.test(hay);
 }
+function procedureUsesUnitWtForm(eq, proc) {
+  const hay = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, proc && proc.name].join(' ').toLowerCase();
+  return /unit\s*weight|density\s*bucket/.test(hay);
+}
 function isDedicatedSheetDef(def) {
-  return !!(def && (def.formKey === CALIPER_FORM_ID || def.formKey === SIEVE_FORM_ID || def.formKey === GROOVE_FORM_ID || def.formKey === HYDRO_FORM_ID || def.formKey === GLASS_FORM_ID || def.formKey === PYC_FORM_ID));
+  return !!(def && (def.formKey === CALIPER_FORM_ID || def.formKey === SIEVE_FORM_ID || def.formKey === GROOVE_FORM_ID || def.formKey === HYDRO_FORM_ID || def.formKey === GLASS_FORM_ID || def.formKey === PYC_FORM_ID || def.formKey === UNITWT_FORM_ID));
 }
 function procedureDraft(procedureId) {
   const rows = (state.procedureRecords || []).filter(r => {
@@ -3131,8 +3136,8 @@ function performProceduresHtml(eq, procs) {
   const rows = (procs || []).map(p => {
     const due = fmtDateNum(p.nextDueAt) || 'N/A';
     const template = procedureTemplate(p);
-    const draft = procedureDraft(p.id) || sieveDraft(p.id) || grooveDraft(p.id) || hydroDraft(p.id) || glassDraft(p.id) || pycDraft(p.id) || (template && customDraft(p.id, template.id));
-    const formNote = template ? template.name : (procedureUsesPycnometerForm(eq, p) ? 'Pycnometer' : (procedureUsesGlassForm(eq, p) ? 'Glass plate' : (procedureUsesHydrometerForm(eq, p) ? 'Hydrometer' : (procedureUsesGroovingForm(eq, p) ? 'Grooving tool' : (procedureUsesSieveForm(eq, p) ? 'Sieve inspection' : (procedureUsesCaliperForm(eq, p) ? 'Caliper sheet' : ''))))));
+    const draft = procedureDraft(p.id) || sieveDraft(p.id) || grooveDraft(p.id) || hydroDraft(p.id) || glassDraft(p.id) || pycDraft(p.id) || unitwtDraft(p.id) || (template && customDraft(p.id, template.id));
+    const formNote = template ? template.name : (procedureUsesUnitWtForm(eq, p) ? 'Unit weight measure' : (procedureUsesPycnometerForm(eq, p) ? 'Pycnometer' : (procedureUsesGlassForm(eq, p) ? 'Glass plate' : (procedureUsesHydrometerForm(eq, p) ? 'Hydrometer' : (procedureUsesGroovingForm(eq, p) ? 'Grooving tool' : (procedureUsesSieveForm(eq, p) ? 'Sieve inspection' : (procedureUsesCaliperForm(eq, p) ? 'Caliper sheet' : '')))))));
     return '<button type="button" class="r18-perform-row" onclick="r18_openCompleteProcedureModal(\'' + p.id + '\',\'list\')">' +
       '<span class="r18-perform-row-main"><span class="r18-perform-name">' + escapeHtml(p.name) + '</span>' +
       '<span class="r18-perform-due">Due Date: ' + escapeHtml(due) + (formNote ? ' · ' + escapeHtml(formNote) : '') + '</span>' +
@@ -8385,6 +8390,1030 @@ window.r18_savePycSheet = async () => {
 };
 
 
+/* ---------- UNIT WEIGHT MEASURE CALIBRATION (AASHTO T 19) ---------- */
+let unitwtSheetReturn = null;
+const UNITWT_WATER_TABLE = [
+  { f: 60, pcf: 62.336 },
+  { f: 65, pcf: 62.326 },
+  { f: 70, pcf: 62.301 },
+  { f: 73.4, pcf: 62.274 },
+  { f: 75, pcf: 62.261 },
+  { f: 80, pcf: 62.216 },
+  { f: 85, pcf: 62.166 },
+];
+function defaultUnitWtLabels() {
+  return {
+    documentTitle: 'Document title',
+    date: 'Date',
+    nextDue: 'Next due',
+    inspector: 'Inspector/Calibrator',
+    approved: 'Approved by',
+    approvedDate: 'Date approved',
+    balance: 'Balance No.',
+    thermometer: 'Thermometer No.',
+    signature: 'Signature',
+    purpose: 'Purpose',
+    scope: 'Scope',
+    method: 'Calibration method',
+    procedure: 'Procedure',
+    log: 'Unit weight measure calibration log',
+    density: 'Density of Water Table',
+    frequency: 'Frequency',
+    references: 'References',
+    notes: 'Notes',
+  };
+}
+function defaultUnitWtColumns() {
+  return {
+    serial: 'Serial No.',
+    size: 'Measure Size (cu.ft.)',
+    emptyGlass: 'B: Measure & Glass Wt.',
+    filledGlass: 'C: Measure & Glass & H2O Wt.',
+    tempF: 'Temp. H2O (\u00b0F)',
+    waterUnitWt: 'Unit Wt. of H2O from Chart at Temp.',
+    factor: 'Calib. Factor E/(C-B)',
+  };
+}
+function defaultUnitWtSections() {
+  return [
+    { id: 'prep', heading: 'Preparation', steps: [
+      'Clean the bucket.',
+      'Dry it. Confirm there is no damage.',
+    ] },
+    { id: 'steps', heading: 'Steps', steps: [
+      'Weigh the empty measure with the glass plate (B).',
+      'Fill to the brim, seat the glass plate, no air bubbles, stabilize (e.g. 23\u00b0C).',
+      'Weigh filled with glass (C).',
+      'Record Tf.',
+      'Unit weight of water from tables (AASHTO T 19 Table 1).',
+      'E = (C - B) / unit weight of water.',
+    ] },
+    { id: 'accept', heading: 'Acceptance', steps: [
+      'Diameter 1 to 1.25 times height.',
+      'Bowl not less than 0.075 cu.ft.',
+      'Top section graduated in increments no larger than 20% of bowl capacity from 0 at the top to 9%.',
+      'Measuring cup capacity 1.03\u00b10.04% of volume of bowl.',
+      '1728 cu.in. = cu.ft., 453.6 gr = 1 lb.',
+      'No visible damage/leaks.',
+      'Reject and flag for repair/replacement if fail.',
+    ] },
+  ];
+}
+function defaultUnitWtRows() {
+  return [{ id: 'r1' }, { id: 'r2' }];
+}
+function defaultUnitWtSheet() {
+  return {
+    formKey: UNITWT_FORM_ID,
+    title: 'UNIT WEIGHT MEASURE CALIBRATION FORM',
+    subtitle: '(AASHTO T 19 Compliance)',
+    organization: 'Delaware Department of Transportation \u2013 Materials and Research Section, Dover',
+    documentTitle: 'Annual Calibration of Unit Weight Buckets',
+    purpose: 'Annual calibration and verification of unit weight measures used for bulk density ("unit weight") and voids in aggregate testing, AASHTO T 19.',
+    scope: 'All 0.5 and 1.0 cubic foot unit weight buckets at DelDOT M&R for aggregate testing.',
+    method: 'Calibrated balance: empty, with glass plate, filled with water.\nVerified thermometer; density corrections from standard tables.\nRoom temperature typically 20\u201325\u00b0C; record temperature.',
+    frequency: 'Annually or when put into service.',
+    references: 'AASHTO T 19.',
+    notesPrompt: 'Annually or when put into service. Reference AASHTO T 19. Record Balance No., Thermometer No., and Signature.',
+    labels: defaultUnitWtLabels(),
+    columns: defaultUnitWtColumns(),
+    sections: defaultUnitWtSections(),
+    rows: defaultUnitWtRows(),
+  };
+}
+function normalizeUnitWtText(value, fallback) {
+  if (value == null) return fallback;
+  return String(value).replace(/<[^>]+>/g, '').trim();
+}
+function normalizeUnitWtLabels(raw) {
+  const base = defaultUnitWtLabels();
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  Object.keys(base).forEach(key => { out[key] = caliperCleanText(src[key], base[key]); });
+  return out;
+}
+function normalizeUnitWtColumns(raw) {
+  const base = defaultUnitWtColumns();
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  Object.keys(base).forEach(key => { out[key] = caliperCleanText(src[key], base[key]); });
+  return out;
+}
+function normalizeUnitWtSections(raw) {
+  const base = defaultUnitWtSections();
+  if (!Array.isArray(raw) || !raw.length) return base;
+  const seen = {};
+  const list = [];
+  raw.slice(0, 8).forEach((item, index) => {
+    let id = caliperToken(item && item.id, 'sec' + (index + 1));
+    while (seen[id]) id = id + 'x';
+    seen[id] = true;
+    const steps = Array.isArray(item && item.steps) ? item.steps.map(step => String(step).replace(/<[^>]+>/g, '').trim()).filter(Boolean).slice(0, 12) : [];
+    if (!steps.length) return;
+    list.push({ id: id, heading: caliperCleanText(item && item.heading, 'Section ' + (index + 1)), steps: steps });
+  });
+  return list.length ? list : base;
+}
+function normalizeUnitWtRows(raw) {
+  const base = defaultUnitWtRows();
+  if (!Array.isArray(raw) || !raw.length) return base;
+  const seen = {};
+  const list = [];
+  raw.slice(0, 24).forEach((item, index) => {
+    let id = caliperToken(item && item.id, 'r' + (index + 1));
+    while (seen[id]) id = id + 'x';
+    seen[id] = true;
+    list.push({ id: id });
+  });
+  return list.length ? list : base;
+}
+function normalizeUnitWtSheet(raw) {
+  const base = defaultUnitWtSheet();
+  const src = raw || {};
+  return {
+    formKey: UNITWT_FORM_ID,
+    title: caliperCleanText(src.title, base.title),
+    subtitle: caliperCleanText(src.subtitle, base.subtitle),
+    organization: caliperCleanText(src.organization, base.organization),
+    documentTitle: caliperCleanText(src.documentTitle, base.documentTitle),
+    purpose: normalizeUnitWtText(src.purpose, base.purpose),
+    scope: normalizeUnitWtText(src.scope, base.scope),
+    method: normalizeUnitWtText(src.method, base.method),
+    frequency: normalizeUnitWtText(src.frequency, base.frequency),
+    references: normalizeUnitWtText(src.references, base.references),
+    notesPrompt: normalizeUnitWtText(src.notesPrompt, base.notesPrompt),
+    labels: normalizeUnitWtLabels(src.labels),
+    columns: normalizeUnitWtColumns(src.columns),
+    sections: normalizeUnitWtSections(src.sections),
+    rows: normalizeUnitWtRows(src.rows),
+  };
+}
+function unitwtTemplateRecord() {
+  return (state.formTemplates || []).find(t => {
+    const def = definitionObject(t);
+    return def && def.formKey === UNITWT_FORM_ID;
+  }) || null;
+}
+function unitwtSheetDefinition() {
+  const saved = unitwtTemplateRecord();
+  const def = saved ? definitionObject(saved) : null;
+  if (def && def.formKey === UNITWT_FORM_ID) return normalizeUnitWtSheet(def);
+  return defaultUnitWtSheet();
+}
+function sheetForUnitWt(data) {
+  if (data && data.sheet && Array.isArray(data.sheet.rows) && data.sheet.rows.length) return normalizeUnitWtSheet(data.sheet);
+  return unitwtSheetDefinition();
+}
+function unitwtDraft(procedureId) {
+  const rows = (state.procedureRecords || []).filter(r => {
+    const bag = formBag(r);
+    return r && r.procedureId === procedureId && bag.formId === UNITWT_FORM_ID && bag.status === 'draft';
+  });
+  rows.sort((a, b) => String(b.updatedAt || b.completedAt || '').localeCompare(String(a.updatedAt || a.completedAt || '')));
+  return rows[0] || null;
+}
+function blankUnitWtRow() {
+  return { serial: '', size: '', emptyGlass: '', filledGlass: '', tempF: '', waterUnitWt: '', factor: '' };
+}
+function unitwtDefaults(eq, proc, sheet) {
+  const today = todayInput();
+  const next = proc && proc.frequencyValue
+    ? addFrequency(today + 'T12:00:00', proc.frequencyValue, proc.frequencyUnit).slice(0, 10)
+    : (isoDay(proc && proc.nextDueAt) || '');
+  const rows = {};
+  ((sheet && sheet.rows) || defaultUnitWtRows()).forEach(row => { rows[row.id] = blankUnitWtRow(); });
+  return {
+    date: today,
+    nextDue: next,
+    inspector: viewerName(),
+    approvedBy: '',
+    approvedDate: '',
+    balance: '',
+    thermometer: '',
+    signature: '',
+    notes: '',
+    rows: rows,
+  };
+}
+function unitwtDataFrom(raw, eq, proc, sheet) {
+  const active = sheet || unitwtSheetDefinition();
+  const base = unitwtDefaults(eq, proc, active);
+  const src = raw || {};
+  const rows = {};
+  (active.rows || []).forEach(def => {
+    rows[def.id] = Object.assign(blankUnitWtRow(), (src.rows && src.rows[def.id]) || {});
+  });
+  return Object.assign(base, src, { rows: rows });
+}
+function unitWtNumber(value) {
+  const text = String(value == null ? '' : value).trim();
+  if (!text) return null;
+  if (!/^[+-]?\d+(\.\d+)?$/.test(text)) return null;
+  const n = Number(text);
+  return Number.isFinite(n) ? n : null;
+}
+function unitWtWaterAt(temp) {
+  const t = unitWtNumber(temp);
+  if (t == null) return '';
+  for (let i = 0; i < UNITWT_WATER_TABLE.length; i++) {
+    if (UNITWT_WATER_TABLE[i].f === t) return String(UNITWT_WATER_TABLE[i].pcf);
+  }
+  return '';
+}
+function unitWtFactor(row) {
+  const b = unitWtNumber(row && row.emptyGlass);
+  const c = unitWtNumber(row && row.filledGlass);
+  const uw = unitWtNumber(row && row.waterUnitWt);
+  if (b == null || c == null || uw == null || uw === 0) return '';
+  const n = (c - b) / uw;
+  return String(Math.round(n * 10000) / 10000);
+}
+function unitwtParagraph(label, text) {
+  const body = String(text || '').split(/\n/).map(line => '<p>' + escapeHtml(line) + '</p>').join('');
+  return '<div class="r18-paper-h">' + escapeHtml(label) + '</div><div class="r18-note">' + body + '</div>';
+}
+function unitwtBullets(label, text) {
+  const items = String(text || '').split(/\n/).map(line => line.trim()).filter(Boolean);
+  return '<div class="r18-paper-h">' + escapeHtml(label) + '</div><ul class="r18-paper-steps r18-sieve-steps">' +
+    items.map(line => '<li>' + escapeHtml(line) + '</li>').join('') + '</ul>';
+}
+function unitwtSectionsHtml(sheet) {
+  const items = (sheet.sections || []).map(section =>
+    '<li><strong>' + escapeHtml(section.heading) + '</strong><ul class="r18-paper-steps r18-sieve-steps">' +
+    (section.steps || []).map(step => '<li>' + escapeHtml(step) + '</li>').join('') + '</ul></li>'
+  ).join('');
+  return '<div class="r18-paper-h">' + escapeHtml(sheet.labels.procedure) + '</div><ol class="r18-paper-steps">' + items + '</ol>';
+}
+function unitwtCell(id, value, readonly, key, type) {
+  if (readonly) {
+    const shown = type === 'date' ? (fmtDateNum(value) || value || '') : (value || '');
+    return escapeHtml(shown);
+  }
+  const hook = ' oninput="r18_unitwtCheckRow(this)"';
+  return '<input class="r18-cell-input" id="' + id + '" data-uw-key="' + key + '" type="' + type + '" value="' + escapeHtml(value || '') + '" autocomplete="off"' + hook + ' />';
+}
+function unitwtTableHtml(sheet, data, readonly) {
+  const cols = sheet.columns;
+  let body = '';
+  (sheet.rows || []).forEach(def => {
+    const row = (data.rows && data.rows[def.id]) || blankUnitWtRow();
+    const id = (key) => 'uw-' + def.id + '-' + key;
+    const factor = unitWtFactor(row) || row.factor || '';
+    const factorCell = readonly
+      ? escapeHtml(factor)
+      : '<span id="uw-factor-' + escapeHtml(def.id) + '">' + escapeHtml(factor) + '</span>';
+    body += '<tr data-uw-row="' + escapeHtml(def.id) + '">' +
+      '<td>' + unitwtCell(id('serial'), row.serial, readonly, 'serial', 'text') + '</td>' +
+      '<td>' + unitwtCell(id('size'), row.size, readonly, 'size', 'text') + '</td>' +
+      '<td>' + unitwtCell(id('emptyGlass'), row.emptyGlass, readonly, 'emptyGlass', 'text') + '</td>' +
+      '<td>' + unitwtCell(id('filledGlass'), row.filledGlass, readonly, 'filledGlass', 'text') + '</td>' +
+      '<td>' + unitwtCell(id('tempF'), row.tempF, readonly, 'tempF', 'text') + '</td>' +
+      '<td>' + unitwtCell(id('waterUnitWt'), row.waterUnitWt, readonly, 'waterUnitWt', 'text') + '</td>' +
+      '<td>' + factorCell + '</td></tr>';
+  });
+  const head = '<tr><th>' + escapeHtml(cols.serial) + '</th><th>' + escapeHtml(cols.size) + '</th><th>' + escapeHtml(cols.emptyGlass) + '</th><th>' + escapeHtml(cols.filledGlass) + '</th><th>' + escapeHtml(cols.tempF) + '</th><th>' + escapeHtml(cols.waterUnitWt) + '</th><th>' + escapeHtml(cols.factor) + '</th></tr>';
+  return '<div class="r18-paper-h">' + escapeHtml(sheet.labels.log) + '</div><div class="text-xs ink-3 mb-2">E = (C \u2212 B) / unit weight of water. Unit weight of water is from the density table at the recorded temperature.</div><div class="r18-cal-table-wrap"><table class="r18-cal-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
+}
+function unitwtDensityTableHtml(sheet) {
+  const rows = UNITWT_WATER_TABLE.map(r => '<tr><td>' + r.f + '</td><td>' + r.pcf + '</td></tr>').join('');
+  return '<div class="r18-paper-h">' + escapeHtml(sheet.labels.density) + '</div>' +
+    '<div class="r18-cal-table-wrap"><table class="r18-cal-table" style="min-width:0;width:auto;max-width:360px"><thead><tr><th>Temp. (\u00b0F)</th><th>Unit Wt. of H2O (pcf)</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+function unitwtFormHtml(eq, proc, data, opts) {
+  const readonly = !!(opts && opts.readonly);
+  const back = (opts && opts.back) || 'equipment';
+  const recordId = (opts && opts.recordId) || '';
+  const sheet = sheetForUnitWt(data);
+  const labels = sheet.labels;
+  const result = readonly ? (data.result || '') : '';
+  const leave = "r18_leaveUnitWtForm('" + (eq && eq.id ? eq.id : '') + "','" + back + "')";
+  const notes = readonly
+    ? '<div class="r18-paper-value" style="min-height:48px;white-space:pre-wrap;">' + escapeHtml(data.notes || '\u2014') + '</div>'
+    : '<textarea class="r18-paper-area" id="uw-notes">' + escapeHtml(data.notes || '') + '</textarea>';
+  const approve = readonly && !data.approvedBy
+    ? '<div class="r18-form-actions"><label class="r18-paper-field" style="min-width:220px"><span>' + escapeHtml(labels.approved) + '</span><input class="r18-paper-input" id="uw-approve-name" value="' + escapeHtml(viewerName()) + '" autocomplete="off" /></label><button type="button" class="btn btn-primary" onclick="r18_approveUnitWtRecord(\'' + recordId + '\')">Approve</button></div>'
+    : '';
+  const actions = readonly
+    ? ''
+    : (opts && opts.editing
+      ? '<div class="r18-form-actions"><button type="button" class="btn btn-primary" id="uw-save-complete" onclick="r18_saveUnitWtForm(\'complete\')">Save changes</button></div>'
+      : '<div class="r18-form-actions"><button type="button" class="btn btn-ghost" id="uw-save-progress" onclick="r18_saveUnitWtForm(\'draft\')">Save Progress</button><button type="button" class="btn btn-primary" id="uw-save-complete" onclick="r18_saveUnitWtForm(\'complete\')">Save and Complete</button></div>');
+  return '<div class="p-5" id="r18-unitwt-form" data-procedure-id="' + escapeHtml(proc && proc.id) + '" data-record-id="' + escapeHtml(recordId) + '" data-readonly="' + (readonly ? '1' : '0') + '" data-back="' + escapeHtml(back) + '">' +
+    '<div class="r18-form-top"><div><div class="r18-form-kicker">Calibration Procedure</div><h2 class="text-xl serif font-semibold ink">' + escapeHtml(sheet.title) + (result ? ' \u00b7 ' + escapeHtml(result) : '') + '</h2><div class="text-sm ink-2">' + escapeHtml((eq && eq.name) || '') + '</div></div>' +
+    '<div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-ghost" id="uw-export-pdf" onclick="r18_exportUnitWtPdf()">Export PDF</button>' +
+    (readonly && recordId ? '<button type="button" class="btn btn-primary" onclick="r18_editUnitWtRecord(\'' + recordId + '\')">Edit</button>' : '') +
+    '<button type="button" class="btn btn-ghost" onclick="r18_editUnitWtSheet()">Edit form</button>' +
+    '<button type="button" class="btn btn-ghost" onclick="' + leave + '">Close</button></div></div>' +
+    '<div class="r18-perform-layout">' + caliperSideHtml(eq, proc) + '<div><div class="r18-paper" id="uw-paper">' +
+    '<div class="r18-paper-title" id="uw-paper-title">' + escapeHtml(sheet.title) + '</div>' +
+    '<div class="r18-paper-sub">' + escapeHtml(sheet.subtitle) + '</div>' +
+    '<div class="r18-paper-sub">' + escapeHtml(sheet.organization) + '</div>' +
+    '<div class="r18-paper-sub" style="margin-bottom:12px">' + escapeHtml(sheet.documentTitle) + '</div>' +
+    '<div class="r18-paper-grid">' +
+    paperField(labels.date, 'uw-date', data.date, 'date', readonly) +
+    paperField(labels.nextDue, 'uw-next', data.nextDue, 'date', readonly) +
+    paperField(labels.inspector, 'uw-inspector', data.inspector, 'text', readonly) +
+    paperField(labels.approved, 'uw-approved', data.approvedBy, 'text', readonly) +
+    paperField(labels.approvedDate, 'uw-approved-date', data.approvedDate, 'date', readonly) +
+    paperField(labels.balance, 'uw-balance', data.balance, 'text', readonly) +
+    paperField(labels.thermometer, 'uw-thermometer', data.thermometer, 'text', readonly) +
+    paperField(labels.signature, 'uw-signature', data.signature, 'text', readonly) + '</div>' +
+    unitwtParagraph(labels.purpose, sheet.purpose) +
+    unitwtParagraph(labels.scope, sheet.scope) +
+    unitwtBullets(labels.method, sheet.method) +
+    unitwtSectionsHtml(sheet) +
+    unitwtTableHtml(sheet, data, readonly) +
+    unitwtDensityTableHtml(sheet) +
+    unitwtBullets(labels.frequency, sheet.frequency) +
+    unitwtBullets(labels.references, sheet.references) +
+    '<div class="r18-paper-h">' + escapeHtml(labels.notes) + '</div><div class="text-xs ink-3 mb-2">' + escapeHtml(sheet.notesPrompt) + '</div>' + notes +
+    '</div>' + actions + approve + '</div></div>' +
+    '<textarea id="r18-unitwt-data" hidden readonly>' + JSON.stringify(data).replace(/</g, '\\u003c') + '</textarea></div>';
+}
+function openUnitWtForm(proc, eq, back, record, options) {
+  const editing = !!(options && options.editing);
+  const source = record || unitwtDraft(proc.id);
+  const bag = source ? formBag(source) : null;
+  const complete = !!(bag && bag.status === 'complete');
+  const sheet = normalizeUnitWtSheet((complete && bag && bag.sheet) ? bag.sheet : (complete ? null : unitwtSheetDefinition()));
+  const data = unitwtDataFrom(bag, eq, proc, sheet);
+  if (source && source.result) data.result = source.result;
+  data.sheet = sheet;
+  showModal(unitwtFormHtml(eq, proc, data, { back: back, recordId: source ? source.id : '', readonly: complete && !editing, editing: complete && editing }), {
+    form: true,
+    lock: true,
+    onMount: () => {
+      const root = document.getElementById('r18-unitwt-form');
+      if (root && document.getElementById('uw-inspector')) root._initial = JSON.stringify(readUnitWtForm());
+    },
+  });
+}
+function readUnitWtForm() {
+  const v = (id) => {
+    const el = document.getElementById(id);
+    return el ? String(el.value || '').trim() : '';
+  };
+  const rows = {};
+  document.querySelectorAll('#r18-unitwt-form [data-uw-row]').forEach(tr => {
+    const id = tr.getAttribute('data-uw-row');
+    const row = blankUnitWtRow();
+    tr.querySelectorAll('[data-uw-key]').forEach(el => { row[el.getAttribute('data-uw-key')] = String(el.value || '').trim(); });
+    const looked = unitWtWaterAt(row.tempF);
+    if (looked && !row.waterUnitWt) row.waterUnitWt = looked;
+    row.factor = unitWtFactor(row);
+    rows[id] = row;
+  });
+  return {
+    date: v('uw-date'),
+    nextDue: v('uw-next'),
+    inspector: v('uw-inspector'),
+    approvedBy: v('uw-approved'),
+    approvedDate: v('uw-approved-date'),
+    balance: v('uw-balance'),
+    thermometer: v('uw-thermometer'),
+    signature: v('uw-signature'),
+    notes: v('uw-notes'),
+    rows: rows,
+  };
+}
+function unitwtRowStarted(row) {
+  return !!(row && (row.serial || row.size || row.emptyGlass || row.filledGlass || row.tempF || row.waterUnitWt));
+}
+function unitwtCompleteError(data) {
+  const sheet = data.sheet ? normalizeUnitWtSheet(data.sheet) : unitwtSheetDefinition();
+  if (!data.inspector) return 'Enter the inspector/calibrator.';
+  if (!data.date) return 'Enter the calibration date.';
+  if (!data.nextDue) return 'Enter the next due date.';
+  if (!String(data.balance || '').trim()) return 'Enter the balance number.';
+  if (!String(data.thermometer || '').trim()) return 'Enter the thermometer number.';
+  let any = false;
+  const defs = sheet.rows || [];
+  for (let i = 0; i < defs.length; i++) {
+    const row = (data.rows || {})[defs[i].id] || {};
+    const line = 'line ' + (i + 1);
+    if (!unitwtRowStarted(row)) continue;
+    if (!row.serial) return 'Enter the serial number for ' + line + '.';
+    if (!row.size) return 'Enter the measure size for ' + line + '.';
+    if (!row.emptyGlass) return 'Enter B (measure and glass weight) for ' + line + '.';
+    if (unitWtNumber(row.emptyGlass) == null) return 'Enter a number for B on ' + line + '.';
+    if (!row.filledGlass) return 'Enter C (measure, glass, and water weight) for ' + line + '.';
+    if (unitWtNumber(row.filledGlass) == null) return 'Enter a number for C on ' + line + '.';
+    if (!row.tempF) return 'Enter the water temperature for ' + line + '.';
+    if (unitWtNumber(row.tempF) == null) return 'Enter a number for water temperature on ' + line + '.';
+    if (!row.waterUnitWt) return 'Enter the unit weight of water from the chart for ' + line + '.';
+    if (unitWtNumber(row.waterUnitWt) == null) return 'Enter a number for unit weight of water on ' + line + '.';
+    any = true;
+  }
+  if (!any) return 'Enter at least one unit weight measure.';
+  return '';
+}
+function unitwtHasEntry(data) {
+  if (data.inspector || data.thermometer || data.balance || data.notes) return true;
+  const sheet = data.sheet ? normalizeUnitWtSheet(data.sheet) : unitwtSheetDefinition();
+  return (sheet.rows || []).some(def => unitwtRowStarted((data.rows || {})[def.id]));
+}
+function unitwtResult() {
+  return 'pass';
+}
+function currentUnitWtDataFromStore() {
+  const stored = document.getElementById('r18-unitwt-data');
+  if (!stored) return null;
+  try { return JSON.parse(stored.value || stored.textContent); } catch (e) { return null; }
+}
+function currentUnitWtData() {
+  if (document.getElementById('uw-inspector')) {
+    const live = readUnitWtForm();
+    const stored = currentUnitWtDataFromStore();
+    if (stored && stored.sheet) live.sheet = stored.sheet;
+    return live;
+  }
+  return currentUnitWtDataFromStore();
+}
+window.r18_unitwtCheckRow = (el) => {
+  const tr = el && el.closest ? el.closest('[data-uw-row]') : null;
+  if (!tr) return;
+  const id = tr.getAttribute('data-uw-row');
+  const row = blankUnitWtRow();
+  tr.querySelectorAll('[data-uw-key]').forEach(input => { row[input.getAttribute('data-uw-key')] = String(input.value || '').trim(); });
+  const looked = unitWtWaterAt(row.tempF);
+  if (looked) {
+    const wt = tr.querySelector('[data-uw-key="waterUnitWt"]');
+    if (wt && (el.getAttribute('data-uw-key') === 'tempF' || !String(wt.value || '').trim())) {
+      wt.value = looked;
+      row.waterUnitWt = looked;
+    }
+  }
+  const cell = document.getElementById('uw-factor-' + id);
+  if (cell) cell.textContent = unitWtFactor(row);
+};
+function unitwtPdfName(data) {
+  const day = (data && (data.date || data.nextDue)) || todayInput();
+  return 'Unit-Weight-Measure-Calibration-' + day + '.pdf';
+}
+function writeUnitWtPdf(data) {
+  const doc = new window.jspdf.jsPDF({ unit: 'in', format: 'letter', orientation: 'landscape' });
+  const left = 0.4;
+  const width = 10.2;
+  const head = r18PdfBegin(doc, 0.42);
+  const pos = { y: head.y };
+  const ensure = r18PdfMakeEnsure(doc, pos, 7.6, 0.42);
+  const sheet = sheetForUnitWt(data);
+  const labels = sheet.labels;
+  r18PdfResetStroke(doc);
+  const center = (text, size) => {
+    doc.setFont('times', 'bold');
+    doc.setFontSize(size);
+    r18PdfResetStroke(doc);
+    const lines = doc.splitTextToSize(pdfSafe(text) || ' ', width);
+    pos.y = ensure(lines.length * 0.18 + 0.04);
+    doc.text(lines, head.titleX, pos.y, { align: 'center' });
+    pos.y += lines.length * 0.16 + 0.04;
+  };
+  const block = (heading, text, bullet) => {
+    pos.y = ensure(0.22);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(11);
+    r18PdfResetStroke(doc);
+    doc.text(pdfSafe(heading) || ' ', left, pos.y);
+    pos.y += 0.16;
+    doc.setFont('times', 'normal');
+    doc.setFontSize(9);
+    String(text || '').split(/\n/).map(line => line.trim()).filter(Boolean).forEach(line => {
+      const lines = doc.splitTextToSize((bullet ? '\u2022 ' : '') + pdfSafe(line), width);
+      pos.y = ensure(lines.length * 0.14 + 0.02);
+      doc.text(lines, left, pos.y);
+      pos.y += lines.length * 0.14 + 0.02;
+    });
+    pos.y += 0.03;
+  };
+  center(sheet.title, 14);
+  center(sheet.subtitle, 11);
+  center(sheet.organization, 10);
+  center(sheet.documentTitle, 11);
+  pos.y = ensure(0.34);
+  doc.setFont('times', 'normal');
+  doc.setFontSize(10);
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(labels.date) + ': ' + pdfSafe(r18PdfDate(data.date)) + '    ' + pdfSafe(labels.nextDue) + ': ' + pdfSafe(r18PdfDate(data.nextDue)) + '    ' + pdfSafe(labels.inspector) + ': ' + pdfSafe(data.inspector), left, pos.y);
+  pos.y += 0.22;
+  doc.text(pdfSafe(labels.approved) + ':', left, pos.y);
+  if (data.approvedBy) doc.text(pdfSafe(data.approvedBy), left + 1.15, pos.y);
+  else doc.line(left + 1.15, pos.y, left + 3.2, pos.y);
+  doc.text(pdfSafe(labels.approvedDate) + ':', left + 3.4, pos.y);
+  if (data.approvedDate) doc.text(pdfSafe(r18PdfDate(data.approvedDate)), left + 4.7, pos.y);
+  else doc.line(left + 4.7, pos.y, left + 6.3, pos.y);
+  doc.text(pdfSafe(labels.balance) + ': ' + pdfSafe(data.balance), left + 6.5, pos.y);
+  pos.y += 0.2;
+  doc.text(pdfSafe(labels.thermometer) + ': ' + pdfSafe(data.thermometer), left, pos.y);
+  doc.text(pdfSafe(labels.signature) + ':', left + 3.4, pos.y);
+  if (data.signature) doc.text(pdfSafe(data.signature), left + 4.5, pos.y);
+  else doc.line(left + 4.5, pos.y, left + 7.6, pos.y);
+  pos.y += 0.22;
+  block(labels.purpose, sheet.purpose, false);
+  block(labels.scope, sheet.scope, false);
+  block(labels.method, sheet.method, true);
+  pos.y = ensure(0.2);
+  doc.setFont('times', 'bold');
+  doc.setFontSize(11);
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(labels.procedure), left, pos.y);
+  pos.y += 0.16;
+  (sheet.sections || []).forEach((section, index) => {
+    pos.y = ensure(0.18);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(10);
+    r18PdfResetStroke(doc);
+    doc.text((index + 1) + '. ' + pdfSafe(section.heading), left, pos.y);
+    pos.y += 0.14;
+    doc.setFont('times', 'normal');
+    doc.setFontSize(9);
+    (section.steps || []).forEach(step => {
+      const lines = doc.splitTextToSize('\u2022 ' + pdfSafe(step), width - 0.2);
+      pos.y = ensure(lines.length * 0.13 + 0.02);
+      doc.text(lines, left + 0.16, pos.y);
+      pos.y += lines.length * 0.13 + 0.02;
+    });
+  });
+  pos.y += 0.06;
+  pos.y = ensure(0.2);
+  doc.setFont('times', 'bold');
+  doc.setFontSize(11);
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(labels.log), left, pos.y);
+  pos.y += R18_PDF_GAP;
+  const headers = [sheet.columns.serial, sheet.columns.size, sheet.columns.emptyGlass, sheet.columns.filledGlass, sheet.columns.tempF, sheet.columns.waterUnitWt, sheet.columns.factor];
+  const cols = [1.2, 1.15, 1.55, 1.75, 1.05, 1.9, 1.6];
+  const blank = () => ['', '', '', '', '', '', ''];
+  const tableRows = r18PdfPadRows((sheet.rows || []).map(def => {
+    const row = (data.rows && data.rows[def.id]) || {};
+    return [
+      row.serial || '',
+      row.size || '',
+      row.emptyGlass || '',
+      row.filledGlass || '',
+      row.tempF || '',
+      row.waterUnitWt || '',
+      unitWtFactor(row) || row.factor || '',
+    ];
+  }), R18_PDF_MIN_LOG_ROWS, blank);
+  pos.y = r18PdfTable(doc, { left: left, y: pos.y, cols: cols, headers: headers, rows: tableRows, ensure: ensure, headerSize: 7, rowSize: 8, headerH: 0.38, rowH: 0.24 });
+  pos.y += R18_PDF_GAP;
+  pos.y = ensure(0.2);
+  doc.setFont('times', 'bold');
+  doc.setFontSize(11);
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(labels.density), left, pos.y);
+  pos.y += R18_PDF_GAP;
+  const densityRows = UNITWT_WATER_TABLE.map(r => [String(r.f), String(r.pcf)]);
+  pos.y = r18PdfTable(doc, { left: left, y: pos.y, cols: [1.4, 2.2], headers: ['Temp. (F)', 'Unit Wt. of H2O (pcf)'], rows: densityRows, ensure: ensure, headerSize: 8, rowSize: 9, headerH: 0.28, rowH: 0.22 });
+  pos.y += R18_PDF_GAP;
+  block(labels.frequency, sheet.frequency, true);
+  block(labels.references, sheet.references, true);
+  block(labels.notes, sheet.notesPrompt, false);
+  pos.y = r18PdfNoteBox(doc, left, pos.y, width, data.notes, ensure);
+  pos.y += R18_PDF_GAP;
+  pos.y = r18PdfSignatureBlock(doc, left, pos.y, width, labels.signature, data.signature, data.inspector, data.date, ensure);
+  return doc;
+}
+window.r18_leaveUnitWtForm = (equipmentId, back) => {
+  const root = document.getElementById('r18-unitwt-form');
+  const dirty = root && root.dataset.readonly !== '1' && root._initial && JSON.stringify(readUnitWtForm()) !== root._initial;
+  if (dirty && !confirm('Leave this calibration without saving?')) return;
+  if (back === 'list' && equipmentId) window.r18_openPerformProcedures(equipmentId);
+  else if (equipmentId) window.r18_openEquipmentDetail(equipmentId);
+  else closeModal();
+};
+window.r18_saveUnitWtForm = async (mode) => {
+  const root = document.getElementById('r18-unitwt-form');
+  if (!root) return;
+  const proc = state.procedures.find(p => p.id === root.dataset.procedureId);
+  if (!proc) return;
+  const eq = equipmentById(proc.equipmentId);
+  const data = readUnitWtForm();
+  data.sheet = sheetForUnitWt(currentUnitWtDataFromStore());
+  if (mode === 'complete') {
+    const err = unitwtCompleteError(data);
+    if (err) return toast(err);
+  } else if (!unitwtHasEntry(data)) {
+    return toast('Enter the inspector or a weight before saving progress.');
+  }
+  const day = data.date || todayInput();
+  const completedAt = new Date(day + 'T12:00:00').toISOString();
+  const nextDueAt = data.nextDue
+    ? new Date(data.nextDue + 'T12:00:00').toISOString()
+    : addFrequency(completedAt, proc.frequencyValue, proc.frequencyUnit);
+  const result = mode === 'complete' ? unitwtResult() : null;
+  const previous = (state.procedureRecords || []).find(r => r.id === root.dataset.recordId);
+  const record = {
+    id: root.dataset.recordId || uuid(),
+    labId: state.currentLabId || proc.labId,
+    equipmentId: proc.equipmentId,
+    procedureId: proc.id,
+    completedAt: completedAt,
+    completedBy: data.inspector,
+    result: result,
+    notes: data.notes,
+    certificateNumber: '',
+    formData: Object.assign({ formId: UNITWT_FORM_ID, status: mode === 'complete' ? 'complete' : 'draft', revision: 'unit-weight' }, data),
+    nextDueAt: nextDueAt,
+    createdAt: previous && previous.createdAt,
+  };
+  const btn = document.getElementById(mode === 'complete' ? 'uw-save-complete' : 'uw-save-progress');
+  if (btn) btn.disabled = true;
+  try {
+    if (!db) throw new Error('Connect Supabase before saving this calibration.');
+    await repo.put('procedure_records', calibrationRecordPayload(record));
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    console.error(e);
+    toast(saveFailureText(e));
+    return;
+  }
+  root.dataset.recordId = record.id;
+  upsertById(state.procedureRecords, record);
+  if (mode !== 'complete') {
+    root._initial = JSON.stringify(readUnitWtForm());
+    if (btn) btn.disabled = false;
+    toast('Progress saved in the lab database.');
+    return;
+  }
+  let scheduleSaved = true;
+  try {
+    await repo.put('procedures', procedureSchedulePayload(proc, completedAt, nextDueAt));
+    if (proc.procedureType === 'calibration' && eq) await repo.put('equipment', equipmentCalibrationPayload(eq, completedAt, nextDueAt));
+  } catch (e) {
+    scheduleSaved = false;
+    console.error(e);
+  }
+  upsertById(state.procedures, Object.assign({}, proc, { lastCompletedAt: completedAt, nextDueAt: nextDueAt }));
+  if (proc.procedureType === 'calibration' && eq) upsertById(state.equipment, Object.assign({}, eq, { lastCalibration: completedAt, nextCalibration: nextDueAt }));
+  try { await refreshAll(); } catch (e) { console.warn(e); }
+  renderView();
+  window.r18_openEquipmentDetail(proc.equipmentId);
+  toast(scheduleSaved
+    ? 'Saved in the lab database. Next due ' + (fmtDateNum(data.nextDue) || fmtDateShort(nextDueAt))
+    : 'The sheet is in the lab database. The next due date could not be updated.');
+};
+window.r18_editUnitWtRecord = (recordId) => {
+  const record = (state.procedureRecords || []).find(r => r.id === recordId);
+  if (!record) return;
+  const proc = state.procedures.find(p => p.id === record.procedureId);
+  const eq = equipmentById(record.equipmentId) || {};
+  if (!proc) return toast('This procedure is no longer on the equipment.');
+  openUnitWtForm(proc, eq, 'equipment', record, { editing: true });
+};
+window.r18_approveUnitWtRecord = async (recordId) => {
+  const record = (state.procedureRecords || []).find(r => r.id === recordId);
+  if (!record) return;
+  const input = document.getElementById('uw-approve-name');
+  const name = input ? input.value.trim() : '';
+  if (!name) return toast('Enter who approved this calibration.');
+  const bag = Object.assign({}, formBag(record), { approvedBy: name, approvedDate: todayInput() });
+  const next = Object.assign({}, record, { formData: bag });
+  try {
+    if (!db) throw new Error('Connect Supabase before saving this calibration.');
+    await repo.put('procedure_records', calibrationRecordPayload(next));
+  } catch (e) {
+    console.error(e);
+    toast('Could not save the approval.');
+    return;
+  }
+  upsertById(state.procedureRecords, next);
+  window.r18_openProcedureRecordDetail(record.id);
+  toast('Approval saved.');
+};
+window.r18_exportUnitWtPdf = async () => {
+  const data = currentUnitWtData();
+  if (!data) return;
+  const btn = document.getElementById('uw-export-pdf');
+  if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') return toast('PDF export is still loading. Try again in a moment.');
+  if (btn) btn.disabled = true;
+  try {
+    await r18PdfLoadLogo();
+    writeUnitWtPdf(data).save(unitwtPdfName(data));
+    toast('PDF downloaded.');
+  } catch (e) {
+    console.error(e);
+    toast('Could not create the PDF.');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+function unitwtFormLibraryCard() {
+  const saved = unitwtTemplateRecord();
+  const sheet = unitwtSheetDefinition();
+  return '<div class="card mt-4"><div class="px-4 py-3 flex justify-between gap-3 flex-wrap items-start">' +
+    '<div><div class="text-sm font-medium ink">Unit weight measure calibration</div>' +
+    '<div class="text-xs ink-2">' + escapeHtml(sheet.title) + ' \u00b7 ' + sheet.rows.length + ' lines' + (saved ? ' \u00b7 saved for this lab' : ' \u00b7 DelDOT wording') + '</div>' +
+    '<div class="text-xs ink-3 mt-1">A unit weight bucket or unit weight measure opens this sheet. Edit the whole form when the paper changes. A signed calibration stays on the sheet it was signed with.</div></div>' +
+    '<button type="button" class="btn btn-ghost text-xs" onclick="r18_editUnitWtSheet()">Edit form</button></div></div>';
+}
+function unitwtEditorValue(id) {
+  const el = document.getElementById(id);
+  return el ? String(el.value || '') : '';
+}
+function setUnitWtEditorValue(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.value = value == null ? '' : String(value);
+}
+function unitwtEditorLabel(id, caption, value) {
+  return '<label class="grow"><div class="text-xs font-medium ink-2 mb-1">' + escapeHtml(caption) + '</div><input class="input w-full" id="' + id + '" value="' + escapeHtml(value || '') + '"></label>';
+}
+function paintUnitWtSheetEditor(sheet) {
+  const sections = document.getElementById('r18-unitwt-sections');
+  if (sections) {
+    sections.innerHTML = (sheet.sections || []).map((section, index) => {
+      const steps = (section.steps || []).map((step, stepIndex) =>
+        '<div class="r18-fb-top mt-2"><label class="grow"><textarea class="input w-full uw-step" rows="2">' + escapeHtml(step) + '</textarea></label>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveUnitWtStep(' + index + ',' + stepIndex + ',-1)">Up</button>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveUnitWtStep(' + index + ',' + stepIndex + ',1)">Down</button>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_removeUnitWtStep(' + index + ',' + stepIndex + ')">Remove</button></div>'
+      ).join('');
+      return '<div class="r18-fb-field uw-section"><div class="r18-fb-top"><label class="grow"><div class="text-xs font-medium ink-2 mb-1">Procedure section</div><input class="input w-full uw-section-heading" value="' + escapeHtml(section.heading || '') + '"></label>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveUnitWtSection(' + index + ',-1)">Up</button>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveUnitWtSection(' + index + ',1)">Down</button>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_removeUnitWtSection(' + index + ')">Remove</button></div>' +
+        steps + '<button type="button" class="btn btn-ghost text-xs mt-2" onclick="r18_addUnitWtStep(' + index + ')">+ Add step</button>' +
+        '<input type="hidden" class="uw-section-id" value="' + escapeHtml(section.id || '') + '"></div>';
+    }).join('');
+  }
+  const rows = document.getElementById('r18-unitwt-rows');
+  if (rows) {
+    rows.innerHTML = (sheet.rows || []).map((row, index) =>
+      '<div class="r18-fb-field uw-line"><div class="r18-fb-top"><div class="grow text-sm ink">Measure line ' + (index + 1) + '</div>' +
+      '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveUnitWtRow(' + index + ',-1)">Up</button>' +
+      '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveUnitWtRow(' + index + ',1)">Down</button>' +
+      '<button type="button" class="btn btn-ghost text-xs" onclick="r18_removeUnitWtRow(' + index + ')">Remove</button></div>' +
+      '<input type="hidden" class="uw-line-id" value="' + escapeHtml(row.id || '') + '"></div>'
+    ).join('');
+  }
+}
+function readUnitWtSheetEditor() {
+  const sections = [];
+  document.querySelectorAll('#r18-unitwt-sections .uw-section').forEach(el => {
+    const steps = [];
+    el.querySelectorAll('.uw-step').forEach(step => steps.push(step.value));
+    sections.push({
+      id: (el.querySelector('.uw-section-id') || {}).value || '',
+      heading: (el.querySelector('.uw-section-heading') || {}).value || '',
+      steps: steps,
+    });
+  });
+  const rows = [];
+  document.querySelectorAll('#r18-unitwt-rows .uw-line').forEach(el => {
+    rows.push({ id: (el.querySelector('.uw-line-id') || {}).value || '' });
+  });
+  const label = (id) => unitwtEditorValue(id).trim();
+  return {
+    formKey: UNITWT_FORM_ID,
+    title: unitwtEditorValue('uw-sheet-title'),
+    subtitle: unitwtEditorValue('uw-sheet-sub'),
+    organization: unitwtEditorValue('uw-sheet-org'),
+    documentTitle: unitwtEditorValue('uw-sheet-doc'),
+    purpose: unitwtEditorValue('uw-purpose'),
+    scope: unitwtEditorValue('uw-scope'),
+    method: unitwtEditorValue('uw-method'),
+    frequency: unitwtEditorValue('uw-frequency'),
+    references: unitwtEditorValue('uw-references'),
+    notesPrompt: unitwtEditorValue('uw-notes-prompt'),
+    labels: {
+      documentTitle: label('uw-lab-doc'),
+      date: label('uw-lab-date'),
+      nextDue: label('uw-lab-next'),
+      inspector: label('uw-lab-inspector'),
+      approved: label('uw-lab-approved'),
+      approvedDate: label('uw-lab-approved-date'),
+      balance: label('uw-lab-balance'),
+      thermometer: label('uw-lab-thermometer'),
+      signature: label('uw-lab-signature'),
+      purpose: label('uw-lab-purpose'),
+      scope: label('uw-lab-scope'),
+      method: label('uw-lab-method'),
+      procedure: label('uw-lab-procedure'),
+      log: label('uw-lab-log'),
+      density: label('uw-lab-density'),
+      frequency: label('uw-lab-frequency'),
+      references: label('uw-lab-references'),
+      notes: label('uw-lab-notes'),
+    },
+    columns: {
+      serial: label('uw-col-serial'),
+      size: label('uw-col-size'),
+      emptyGlass: label('uw-col-empty'),
+      filledGlass: label('uw-col-filled'),
+      tempF: label('uw-col-temp'),
+      waterUnitWt: label('uw-col-water'),
+      factor: label('uw-col-factor'),
+    },
+    sections: sections,
+    rows: rows,
+  };
+}
+function unitwtSheetEditorHtml(sheet) {
+  const labels = sheet.labels;
+  const cols = sheet.columns;
+  const area = (id, caption, value) => '<div class="r18-fb-field"><div class="text-xs font-medium ink-2 mb-1">' + escapeHtml(caption) + '</div><textarea class="input w-full" id="' + id + '" rows="3">' + escapeHtml(value || '') + '</textarea></div>';
+  return '<div class="p-5" id="r18-unitwt-editor"><div class="r18-form-top"><div><div class="r18-form-kicker">Unit weight sheet</div>' +
+    '<h2 class="text-xl serif font-semibold ink">Edit form</h2>' +
+    '<div class="text-sm ink-2">This changes the whole sheet the next time a unit weight measure is calibrated. A signed calibration stays on the sheet it was signed with.</div></div>' +
+    '<div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-ghost" onclick="r18_restoreUnitWtSheet()">Restore DelDOT wording</button>' +
+    '<button type="button" class="btn btn-ghost" onclick="r18_closeUnitWtSheetEditor()">Close</button></div></div>' +
+    '<div class="r18-fb-field"><div class="text-xs font-medium ink-2 mb-1">Title on the sheet</div><input class="input w-full" id="uw-sheet-title" value="' + escapeHtml(sheet.title) + '"></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + unitwtEditorLabel('uw-sheet-sub', 'Subtitle', sheet.subtitle) + unitwtEditorLabel('uw-sheet-org', 'Organization line', sheet.organization) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + unitwtEditorLabel('uw-lab-doc', 'Document title label', labels.documentTitle) + unitwtEditorLabel('uw-sheet-doc', 'Document title', sheet.documentTitle) + '</div></div>' +
+    '<div class="text-sm font-medium ink mt-4">Header</div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + unitwtEditorLabel('uw-lab-date', 'Calibration date', labels.date) + unitwtEditorLabel('uw-lab-next', 'Next due', labels.nextDue) + unitwtEditorLabel('uw-lab-inspector', 'Inspector', labels.inspector) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + unitwtEditorLabel('uw-lab-approved', 'Approved by', labels.approved) + unitwtEditorLabel('uw-lab-approved-date', 'Date approved', labels.approvedDate) + unitwtEditorLabel('uw-lab-signature', 'Signature', labels.signature) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + unitwtEditorLabel('uw-lab-balance', 'Balance', labels.balance) + unitwtEditorLabel('uw-lab-thermometer', 'Thermometer', labels.thermometer) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + unitwtEditorLabel('uw-lab-purpose', 'Purpose heading', labels.purpose) + unitwtEditorLabel('uw-lab-scope', 'Scope heading', labels.scope) + unitwtEditorLabel('uw-lab-method', 'Method heading', labels.method) + '</div></div>' +
+    area('uw-purpose', 'Purpose', sheet.purpose) +
+    area('uw-scope', 'Scope', sheet.scope) +
+    area('uw-method', 'Calibration method, one line per bullet', sheet.method) +
+    '<div class="text-sm font-medium ink mt-4">Procedure</div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + unitwtEditorLabel('uw-lab-procedure', 'Procedure heading', labels.procedure) + '</div></div>' +
+    '<div id="r18-unitwt-sections"></div>' +
+    '<button type="button" class="btn btn-ghost text-xs mt-2" onclick="r18_addUnitWtSection()">+ Add section</button>' +
+    '<div class="text-sm font-medium ink mt-4">Calibration log</div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + unitwtEditorLabel('uw-lab-log', 'Log heading', labels.log) + unitwtEditorLabel('uw-col-serial', 'Serial number', cols.serial) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + unitwtEditorLabel('uw-col-size', 'Measure size', cols.size) + unitwtEditorLabel('uw-col-empty', 'B weight', cols.emptyGlass) + unitwtEditorLabel('uw-col-filled', 'C weight', cols.filledGlass) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + unitwtEditorLabel('uw-col-temp', 'Temperature', cols.tempF) + unitwtEditorLabel('uw-col-water', 'Unit weight of water', cols.waterUnitWt) + unitwtEditorLabel('uw-col-factor', 'Calibration factor', cols.factor) + '</div></div>' +
+    '<div id="r18-unitwt-rows"></div>' +
+    '<button type="button" class="btn btn-ghost text-xs mt-2" onclick="r18_addUnitWtRow()">+ Add measure line</button>' +
+    '<div class="text-sm font-medium ink mt-4">Closing</div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + unitwtEditorLabel('uw-lab-density', 'Density table heading', labels.density) + unitwtEditorLabel('uw-lab-frequency', 'Frequency heading', labels.frequency) + unitwtEditorLabel('uw-lab-references', 'References heading', labels.references) + unitwtEditorLabel('uw-lab-notes', 'Notes heading', labels.notes) + '</div></div>' +
+    area('uw-frequency', 'Frequency', sheet.frequency) +
+    area('uw-references', 'References', sheet.references) +
+    area('uw-notes-prompt', 'Sentence above the notes', sheet.notesPrompt) +
+    '<div class="r18-form-actions"><button type="button" class="btn btn-primary" onclick="r18_saveUnitWtSheet()">Save form</button></div></div>';
+}
+window.r18_editUnitWtSheet = () => {
+  const open = document.getElementById('r18-unitwt-form');
+  if (open) {
+    const dirty = open.dataset.readonly !== '1' && open._initial && JSON.stringify(readUnitWtForm()) !== open._initial;
+    if (dirty && !confirm('Leave this calibration and edit the form? Readings on this screen will be kept only if you saved them.')) return;
+    unitwtSheetReturn = { procedureId: open.dataset.procedureId || '', recordId: open.dataset.recordId || '', back: open.dataset.back || '' };
+  } else unitwtSheetReturn = null;
+  const sheet = unitwtSheetDefinition();
+  showModal(unitwtSheetEditorHtml(sheet), { wide: true, sheet: true, onMount: () => paintUnitWtSheetEditor(sheet) });
+};
+window.r18_addUnitWtSection = () => {
+  const draft = readUnitWtSheetEditor();
+  if (draft.sections.length >= 8) return toast('This sheet holds eight procedure sections.');
+  draft.sections.push({ id: 'sec' + (draft.sections.length + 1), heading: 'Section', steps: [''] });
+  paintUnitWtSheetEditor(draft);
+};
+window.r18_removeUnitWtSection = (index) => {
+  const draft = readUnitWtSheetEditor();
+  if (draft.sections.length <= 1) return toast('Keep at least one procedure section.');
+  draft.sections.splice(index, 1);
+  paintUnitWtSheetEditor(draft);
+};
+window.r18_moveUnitWtSection = (index, dir) => {
+  const draft = readUnitWtSheetEditor();
+  if (sieveEditorListMove(draft.sections, index, dir)) paintUnitWtSheetEditor(draft);
+};
+window.r18_addUnitWtStep = (index) => {
+  const draft = readUnitWtSheetEditor();
+  const section = draft.sections[index];
+  if (!section) return;
+  if (section.steps.length >= 12) return toast('This section holds twelve steps.');
+  section.steps.push('');
+  paintUnitWtSheetEditor(draft);
+};
+window.r18_removeUnitWtStep = (index, stepIndex) => {
+  const draft = readUnitWtSheetEditor();
+  const section = draft.sections[index];
+  if (!section) return;
+  if (section.steps.length <= 1) return toast('Keep at least one step in this section.');
+  section.steps.splice(stepIndex, 1);
+  paintUnitWtSheetEditor(draft);
+};
+window.r18_moveUnitWtStep = (index, stepIndex, dir) => {
+  const draft = readUnitWtSheetEditor();
+  const section = draft.sections[index];
+  if (section && sieveEditorListMove(section.steps, stepIndex, dir)) paintUnitWtSheetEditor(draft);
+};
+window.r18_addUnitWtRow = () => {
+  const draft = readUnitWtSheetEditor();
+  if (draft.rows.length >= 24) return toast('This sheet holds 24 measure lines.');
+  const used = {};
+  draft.rows.forEach(row => { used[row.id] = true; });
+  let n = draft.rows.length + 1;
+  while (used['r' + n]) n += 1;
+  draft.rows.push({ id: 'r' + n });
+  paintUnitWtSheetEditor(draft);
+};
+window.r18_removeUnitWtRow = (index) => {
+  const draft = readUnitWtSheetEditor();
+  if (draft.rows.length <= 1) return toast('Keep at least one measure line.');
+  draft.rows.splice(index, 1);
+  paintUnitWtSheetEditor(draft);
+};
+window.r18_moveUnitWtRow = (index, dir) => {
+  const draft = readUnitWtSheetEditor();
+  if (sieveEditorListMove(draft.rows, index, dir)) paintUnitWtSheetEditor(draft);
+};
+window.r18_restoreUnitWtSheet = () => {
+  const sheet = defaultUnitWtSheet();
+  const labels = sheet.labels;
+  const cols = sheet.columns;
+  setUnitWtEditorValue('uw-sheet-title', sheet.title);
+  setUnitWtEditorValue('uw-sheet-sub', sheet.subtitle);
+  setUnitWtEditorValue('uw-sheet-org', sheet.organization);
+  setUnitWtEditorValue('uw-sheet-doc', sheet.documentTitle);
+  setUnitWtEditorValue('uw-purpose', sheet.purpose);
+  setUnitWtEditorValue('uw-scope', sheet.scope);
+  setUnitWtEditorValue('uw-method', sheet.method);
+  setUnitWtEditorValue('uw-frequency', sheet.frequency);
+  setUnitWtEditorValue('uw-references', sheet.references);
+  setUnitWtEditorValue('uw-notes-prompt', sheet.notesPrompt);
+  setUnitWtEditorValue('uw-lab-doc', labels.documentTitle);
+  setUnitWtEditorValue('uw-lab-date', labels.date);
+  setUnitWtEditorValue('uw-lab-next', labels.nextDue);
+  setUnitWtEditorValue('uw-lab-inspector', labels.inspector);
+  setUnitWtEditorValue('uw-lab-approved', labels.approved);
+  setUnitWtEditorValue('uw-lab-approved-date', labels.approvedDate);
+  setUnitWtEditorValue('uw-lab-balance', labels.balance);
+  setUnitWtEditorValue('uw-lab-thermometer', labels.thermometer);
+  setUnitWtEditorValue('uw-lab-signature', labels.signature);
+  setUnitWtEditorValue('uw-lab-purpose', labels.purpose);
+  setUnitWtEditorValue('uw-lab-scope', labels.scope);
+  setUnitWtEditorValue('uw-lab-method', labels.method);
+  setUnitWtEditorValue('uw-lab-procedure', labels.procedure);
+  setUnitWtEditorValue('uw-lab-log', labels.log);
+  setUnitWtEditorValue('uw-lab-density', labels.density);
+  setUnitWtEditorValue('uw-lab-frequency', labels.frequency);
+  setUnitWtEditorValue('uw-lab-references', labels.references);
+  setUnitWtEditorValue('uw-lab-notes', labels.notes);
+  setUnitWtEditorValue('uw-col-serial', cols.serial);
+  setUnitWtEditorValue('uw-col-size', cols.size);
+  setUnitWtEditorValue('uw-col-empty', cols.emptyGlass);
+  setUnitWtEditorValue('uw-col-filled', cols.filledGlass);
+  setUnitWtEditorValue('uw-col-temp', cols.tempF);
+  setUnitWtEditorValue('uw-col-water', cols.waterUnitWt);
+  setUnitWtEditorValue('uw-col-factor', cols.factor);
+  paintUnitWtSheetEditor(sheet);
+  toast('DelDOT wording is back in the editor. Save form to use it.');
+};
+window.r18_closeUnitWtSheetEditor = () => {
+  const back = unitwtSheetReturn;
+  unitwtSheetReturn = null;
+  if (back && back.recordId) window.r18_openProcedureRecordDetail(back.recordId);
+  else if (back && back.procedureId) window.r18_openCompleteProcedureModal(back.procedureId, back.back);
+  else closeModal();
+};
+window.r18_saveUnitWtSheet = async () => {
+  const draft = readUnitWtSheetEditor();
+  const sections = (draft.sections || []).map(section => Object.assign({}, section, {
+    steps: (section.steps || []).map(step => String(step).trim()).filter(Boolean),
+  })).filter(section => section.steps.length);
+  if (!String(draft.title || '').trim()) return toast('Enter the title on the sheet.');
+  if (!sections.length) return toast('Add at least one procedure step.');
+  if (!draft.rows.length) return toast('Add at least one measure line.');
+  if (!state.currentLabId) return toast('Choose a lab first.');
+  const existing = unitwtTemplateRecord();
+  const sheet = normalizeUnitWtSheet(Object.assign({}, draft, { sections: sections }));
+  const row = {
+    id: existing ? existing.id : uuid(),
+    labId: state.currentLabId,
+    name: 'Unit weight measure calibration',
+    definition: sheet,
+    active: true,
+  };
+  if (existing && existing.createdAt) row.createdAt = existing.createdAt;
+  try {
+    if (!db) throw new Error('Connect Supabase before saving this form.');
+    await repo.put('form_templates', row);
+    upsertById(state.formTemplates, row);
+    state.customFormsReady = true;
+    state.customFormsSchemaError = '';
+  } catch (e) {
+    const raw = String((e && (e.message || e.details)) || '');
+    const text = saveFailureText(e);
+    if (/form_templates|schema cache|relation|does not exist/i.test(raw + ' ' + text)) {
+      state.customFormsReady = false;
+      state.customFormsSchemaError = text;
+      toast('The lab database needs the procedure-forms update before this sheet can be saved. Inventory, Procedure Forms has the one-time SQL.');
+      return;
+    }
+    return toast('Could not save the form. ' + text);
+  }
+  try { await refreshAll(); } catch (e) { console.warn(e); }
+  if (!unitwtTemplateRecord()) upsertById(state.formTemplates, row);
+  toast('Unit weight form saved');
+  const back = unitwtSheetReturn;
+  unitwtSheetReturn = null;
+  if (back && back.recordId) window.r18_openProcedureRecordDetail(back.recordId);
+  else if (back && back.procedureId) window.r18_openCompleteProcedureModal(back.procedureId, back.back);
+  else {
+    closeModal();
+    state.currentTab = 'inventory';
+    state.inventorySubTab = 'procedure_forms';
+    renderView();
+  }
+};
+
+
 /* ---------- CUSTOM PROCEDURE FORMS ---------- */
 let customFormSession = null;
 const CUSTOM_FIELD_TYPES = ['text', 'number', 'date', 'longtext', 'yesno', 'passfail', 'section', 'note', 'table'];
@@ -8525,6 +9554,7 @@ function procedureFormLabel(proc) {
   const template = procedureTemplate(proc);
   if (template) return template.name;
   const eq = equipmentById(proc && proc.equipmentId);
+  if (procedureUsesUnitWtForm(eq, proc)) return 'Unit weight measure';
   if (procedureUsesPycnometerForm(eq, proc)) return 'Pycnometer';
   if (procedureUsesGlassForm(eq, proc)) return 'Glass plate';
   if (procedureUsesHydrometerForm(eq, proc)) return 'Hydrometer';
@@ -8703,7 +9733,7 @@ function renderProcedureFormsHtml() {
         : '<div class="text-xs ink-2 mt-2">Add a procedure on a piece of equipment, then come back and attach this form.</div>') +
       '</div>';
   }).join('');
-  return caliperFormLibraryCard() + sieveFormLibraryCard() + grooveFormLibraryCard() + hydroFormLibraryCard() + glassFormLibraryCard() + pycFormLibraryCard() + '<div class="card mt-4"><div class="px-4 py-3 border-b border-line-2 flex justify-between items-center gap-3 flex-wrap">' +
+  return caliperFormLibraryCard() + sieveFormLibraryCard() + grooveFormLibraryCard() + hydroFormLibraryCard() + glassFormLibraryCard() + pycFormLibraryCard() + unitwtFormLibraryCard() + '<div class="card mt-4"><div class="px-4 py-3 border-b border-line-2 flex justify-between items-center gap-3 flex-wrap">' +
     '<div><div class="text-sm font-semibold ink">Procedure forms (' + forms.length + ')</div>' +
     '<div class="text-xs ink-2">Build a sheet once, attach it to any procedure, and Perform Procedure opens it for the tech.</div></div>' +
     '<button type="button" class="btn btn-primary text-xs" onclick="r18_openFormBuilder()">+ New form</button></div>' +
@@ -8842,6 +9872,7 @@ window.r18_openFormBuilder = (id) => {
   if (existingDef && existingDef.formKey === HYDRO_FORM_ID) return window.r18_editHydroSheet();
   if (existingDef && existingDef.formKey === GLASS_FORM_ID) return window.r18_editGlassSheet();
   if (existingDef && existingDef.formKey === PYC_FORM_ID) return window.r18_editPycSheet();
+  if (existingDef && existingDef.formKey === UNITWT_FORM_ID) return window.r18_editUnitWtSheet();
   const def = existing ? templateDefinition(existing) : { title: '', footer: '', fields: defaultCustomFields() };
   paintFormBuilder({
     id: existing ? existing.id : '',
@@ -9884,10 +10915,15 @@ window.r18_openCompleteProcedureModal = (procedureId, back) => {
   const linkedHydro = !!(linkedDef && linkedDef.formKey === HYDRO_FORM_ID);
   const linkedGlass = !!(linkedDef && linkedDef.formKey === GLASS_FORM_ID);
   const linkedPyc = !!(linkedDef && linkedDef.formKey === PYC_FORM_ID);
-  if (proc.formTemplateId && !template && !linkedCaliper && !linkedSieve && !linkedGroove && !linkedHydro && !linkedGlass && !linkedPyc) {
+  const linkedUnitWt = !!(linkedDef && linkedDef.formKey === UNITWT_FORM_ID);
+  if (proc.formTemplateId && !template && !linkedCaliper && !linkedSieve && !linkedGroove && !linkedHydro && !linkedGlass && !linkedPyc && !linkedUnitWt) {
     toast('The form on this procedure is no longer available. Attach another under Inventory → Procedure Forms.');
   } else if (template) {
     openCustomForm(proc, eq || {}, back || 'equipment', customDraft(proc.id, template.id), {});
+    return;
+  }
+  if (procedureUsesUnitWtForm(eq, proc) || linkedUnitWt) {
+    openUnitWtForm(proc, eq || {}, back || 'equipment');
     return;
   }
   if (procedureUsesPycnometerForm(eq, proc) || linkedPyc) {
@@ -9993,6 +11029,18 @@ window.r18_openProcedureRecordDetail = (recordId) => {
   const bag = formBag(r);
   const proc = state.procedures.find(p => p.id === r.procedureId);
   const eq = equipmentById(r.equipmentId);
+  if (bag.formId === UNITWT_FORM_ID && bag.status === 'draft') {
+    if (proc) openUnitWtForm(proc, eq || {}, 'equipment');
+    return;
+  }
+  if (bag.formId === UNITWT_FORM_ID) {
+    const sheet = bag.sheet ? normalizeUnitWtSheet(bag.sheet) : defaultUnitWtSheet();
+    const data = unitwtDataFrom(bag, eq, proc, sheet);
+    data.result = r.result || '';
+    data.sheet = sheet;
+    showModal(unitwtFormHtml(eq || {}, proc || { id: r.procedureId, name: 'Unit Weight Measure Calibration' }, data, { readonly: true, recordId: r.id, back: 'equipment' }), { form: true, lock: true });
+    return;
+  }
   if (bag.formId === PYC_FORM_ID && bag.status === 'draft') {
     if (proc) openPycForm(proc, eq || {}, 'equipment');
     return;
@@ -12004,6 +13052,7 @@ window.r18_writeGroovePdf = writeGroovePdf;
 window.r18_writeHydroPdf = writeHydroPdf;
 window.r18_writeGlassPdf = writeGlassPdf;
 window.r18_writePycPdf = writePycPdf;
+window.r18_writeUnitWtPdf = writeUnitWtPdf;
 window.r18_writeCustomPdf = writeCustomPdf;
 window.r18PdfLoadLogo = r18PdfLoadLogo;
 window.r18PdfResetLogoCache = r18PdfResetLogoCache;
