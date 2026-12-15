@@ -67,7 +67,8 @@ assert.deepStrictEqual(M.managedAgreementCodes(books, "les"), ["2019F", "2216F"]
 
 var app = fs.readFileSync(path.join(__dirname, "psa-app.js"), "utf8");
 var html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
-var lab = fs.readFileSync(path.join(__dirname, "..", "deldot-sampletrack.html"), "utf8");
+var { readLabtrakSource } = require("../js/test-support/labtrak-source");
+var lab = readLabtrakSource();
 
 assert.ok(html.includes("psa-manager.js"));
 assert.ok(app.includes('ui.view = "pick"') || app.includes("view === \"pick\""));

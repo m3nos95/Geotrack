@@ -63,8 +63,11 @@ assert.ok(loginStart > 0 && loginEnd > loginStart, 'loginUser not found');
 const login = sampletrack.slice(loginStart, loginEnd);
 assert.ok(login.includes('showToast(`Welcome, ${user.name} ✓`'), 'welcome toast stays in loginUser');
 assert.ok(login.includes('pullGeoTrakAccess()'), 'GeoTrak grants refresh on login');
-assert.ok(login.includes('pullContrakAccess()'), 'ConTrak grants refresh on login');
-assert.ok(login.includes('Promise.all(grantPulls)'), 'module grants must not delay the welcome toast');
+assert.ok(login.includes('await loadContrakAccess()'), 'ConTrak access loads from Supabase before tiles');
+const loadAt = login.indexOf('loadContrakAccess()');
+const applyAt = login.indexOf('applyRoleUI(user.role)');
+assert.ok(loadAt >= 0 && applyAt > loadAt, 'ConTrak access must load before home tiles render');
+assert.ok(login.includes('Promise.all(grantPulls)'), 'GeoTrak grants must not delay the welcome toast');
 assert.ok(!/await pullGeoTrakAccess/.test(login));
 assert.ok(!/await pullContrakAccess/.test(login));
 
