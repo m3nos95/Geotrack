@@ -2468,7 +2468,7 @@ window.r18_openProcedureModal = (procedureId, equipmentId) => {
             <option value="">No custom form</option>
             ${(state.formTemplates || []).filter(t => { if (t.active === false) return false; return !isDedicatedSheetDef(definitionObject(t)); }).map(t => `<option value="${t.id}" ${proc?.formTemplateId === t.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}
           </select>
-          <div class="text-xs ink-2 mt-1">Build sheets under Inventory → Procedure Forms, then choose one here. ${proc?.formTemplateId ? '' : (procedureUsesUnitWtForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in unit weight measure sheet.' : (procedureUsesPycnometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in pycnometer sheet.' : (procedureUsesGlassForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in glass plate sheet.' : (procedureUsesHydrometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in hydrometer sheet.' : (procedureUsesGroovingForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in grooving tool sheet.' : (procedureUsesSieveForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in sieve inspection sheet.' : (procedureUsesCaliperForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in caliper sheet.' : 'Until you choose one, the tech gets the short completion screen.')))))))}</div>
+          <div class="text-xs ink-2 mt-1">Build sheets under Inventory → Procedure Forms, then choose one here. ${proc?.formTemplateId ? '' : (procedureUsesLaForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA abrasion sheet.' : (procedureUsesUnitWtForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in unit weight measure sheet.' : (procedureUsesPycnometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in pycnometer sheet.' : (procedureUsesGlassForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in glass plate sheet.' : (procedureUsesHydrometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in hydrometer sheet.' : (procedureUsesGroovingForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in grooving tool sheet.' : (procedureUsesSieveForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in sieve inspection sheet.' : (procedureUsesCaliperForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in caliper sheet.' : 'Until you choose one, the tech gets the short completion screen.'))))))))}</div>
         </div>
         ${isEdit ? `<div><label class="label">Status</label><select class="select" id="proc-active"><option value="true" ${proc.active !== false ? 'selected' : ''}>Active</option><option value="false" ${proc.active === false ? 'selected' : ''}>Inactive</option></select></div>` : ''}
       </div>
@@ -2542,6 +2542,7 @@ const HYDRO_FORM_ID = 'hydrometer_inspection';
 const GLASS_FORM_ID = 'glass_plate';
 const PYC_FORM_ID = 'pycnometer_calibration';
 const UNITWT_FORM_ID = 'unit_weight_calibration';
+const LA_FORM_ID = 'la_abrasion_verification';
 let caliperSheetReturn = null;
 function caliperCleanText(value, fallback) {
   const text = String(value == null ? '' : value).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
@@ -2775,8 +2776,12 @@ function procedureUsesUnitWtForm(eq, proc) {
   const hay = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, proc && proc.name].join(' ').toLowerCase();
   return /unit\s*weight|density\s*bucket/.test(hay);
 }
+function procedureUsesLaForm(eq, proc) {
+  const hay = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, proc && proc.name].join(' ').toLowerCase();
+  return /la\s*abrasion|los\s*angeles/.test(hay);
+}
 function isDedicatedSheetDef(def) {
-  return !!(def && (def.formKey === CALIPER_FORM_ID || def.formKey === SIEVE_FORM_ID || def.formKey === GROOVE_FORM_ID || def.formKey === HYDRO_FORM_ID || def.formKey === GLASS_FORM_ID || def.formKey === PYC_FORM_ID || def.formKey === UNITWT_FORM_ID));
+  return !!(def && (def.formKey === CALIPER_FORM_ID || def.formKey === SIEVE_FORM_ID || def.formKey === GROOVE_FORM_ID || def.formKey === HYDRO_FORM_ID || def.formKey === GLASS_FORM_ID || def.formKey === PYC_FORM_ID || def.formKey === UNITWT_FORM_ID || def.formKey === LA_FORM_ID));
 }
 function procedureDraft(procedureId) {
   const rows = (state.procedureRecords || []).filter(r => {
@@ -3136,8 +3141,8 @@ function performProceduresHtml(eq, procs) {
   const rows = (procs || []).map(p => {
     const due = fmtDateNum(p.nextDueAt) || 'N/A';
     const template = procedureTemplate(p);
-    const draft = procedureDraft(p.id) || sieveDraft(p.id) || grooveDraft(p.id) || hydroDraft(p.id) || glassDraft(p.id) || pycDraft(p.id) || unitwtDraft(p.id) || (template && customDraft(p.id, template.id));
-    const formNote = template ? template.name : (procedureUsesUnitWtForm(eq, p) ? 'Unit weight measure' : (procedureUsesPycnometerForm(eq, p) ? 'Pycnometer' : (procedureUsesGlassForm(eq, p) ? 'Glass plate' : (procedureUsesHydrometerForm(eq, p) ? 'Hydrometer' : (procedureUsesGroovingForm(eq, p) ? 'Grooving tool' : (procedureUsesSieveForm(eq, p) ? 'Sieve inspection' : (procedureUsesCaliperForm(eq, p) ? 'Caliper sheet' : '')))))));
+    const draft = procedureDraft(p.id) || sieveDraft(p.id) || grooveDraft(p.id) || hydroDraft(p.id) || glassDraft(p.id) || pycDraft(p.id) || unitwtDraft(p.id) || laDraft(p.id) || (template && customDraft(p.id, template.id));
+    const formNote = template ? template.name : (procedureUsesLaForm(eq, p) ? 'LA abrasion' : (procedureUsesUnitWtForm(eq, p) ? 'Unit weight measure' : (procedureUsesPycnometerForm(eq, p) ? 'Pycnometer' : (procedureUsesGlassForm(eq, p) ? 'Glass plate' : (procedureUsesHydrometerForm(eq, p) ? 'Hydrometer' : (procedureUsesGroovingForm(eq, p) ? 'Grooving tool' : (procedureUsesSieveForm(eq, p) ? 'Sieve inspection' : (procedureUsesCaliperForm(eq, p) ? 'Caliper sheet' : ''))))))));
     return '<button type="button" class="r18-perform-row" onclick="r18_openCompleteProcedureModal(\'' + p.id + '\',\'list\')">' +
       '<span class="r18-perform-row-main"><span class="r18-perform-name">' + escapeHtml(p.name) + '</span>' +
       '<span class="r18-perform-due">Due Date: ' + escapeHtml(due) + (formNote ? ' · ' + escapeHtml(formNote) : '') + '</span>' +
@@ -9414,6 +9419,948 @@ window.r18_saveUnitWtSheet = async () => {
 };
 
 
+/* ---------- LA ABRASION MACHINE VERIFICATION (AASHTO T 96) ---------- */
+let laSheetReturn = null;
+function defaultLaLabels() {
+  return {
+    documentTitle: 'Document title',
+    date: 'Date of last verification',
+    nextDue: 'Next due date',
+    inspector: 'Inspector',
+    approved: 'Approved by',
+    approvedDate: 'Date approved',
+    calipers: 'Calipers',
+    tape: 'Tape',
+    signature: 'Signature',
+    purpose: 'Purpose',
+    scope: 'Scope',
+    method: 'Verification method',
+    procedure: 'Procedure',
+    log: 'LA abrasion machine verification log',
+    responsibilities: 'Responsibilities',
+    frequency: 'Frequency',
+    references: 'References',
+    notes: 'Notes',
+  };
+}
+function defaultLaColumns() {
+  return {
+    item: 'ITEM',
+    spec: 'SPECIFICATION',
+    measure: 'MEASUREMENT',
+  };
+}
+function defaultLaSections() {
+  return [
+    { id: 'prep', heading: 'Preparation', steps: [
+      'Clean the machine.',
+    ] },
+    { id: 'measure', heading: 'Measurements', steps: [
+      'Measure wall thickness, inside diameter, inside length, and shelf.',
+      'Take dimensions with a micrometer, caliper, or tape, at a minimum of 3 points.',
+    ] },
+    { id: 'rpm', heading: 'RPM', steps: [
+      'RPM 30\u201333.',
+      'Time with a stopwatch for 1 min.',
+      'Revolutions in 5 min: 150\u2013165.',
+    ] },
+    { id: 'visual', heading: 'Visual inspection', steps: [
+      'Inspect for damage/wear.',
+    ] },
+    { id: 'accept', heading: 'Acceptance', steps: [
+      'Accept if dimensions are in spec and rpm is in range.',
+    ] },
+  ];
+}
+function defaultLaRows() {
+  return [
+    { id: 'level', item: 'Horizontal Level', spec: '' },
+    { id: 'wall', item: 'Wall (R&L) (A)', spec: 'Min 12.7 mm' },
+    { id: 'opening', item: 'Opening (B)', spec: '152 +/- 2 mm' },
+    { id: 'diameter', item: 'Inside Diameter (C)', spec: '711 +/- 5 mm' },
+    { id: 'length', item: 'Inside Length (D)', spec: '508 +/- 5 mm' },
+    { id: 'shelf', item: 'Shelf (E)', spec: '89 +/- 2 mm' },
+    { id: 'circ', item: 'Circumference (F)', spec: 'Min 127 cm' },
+    { id: 'revs', item: 'Revolutions 5 Min', spec: '150-165' },
+  ];
+}
+function defaultLaSheet() {
+  return {
+    formKey: LA_FORM_ID,
+    title: 'LA Abrasion Machine Verification Form',
+    subtitle: '(AASHTO T 96 Compliance)',
+    organization: 'Delaware Department of Transportation \u2013 Materials and Research Section, Dover',
+    documentTitle: 'Biannual Verification of LA Abrasion Machines',
+    purpose: 'Annual verification of LA Abrasion Machines for resistance to degradation of small-size coarse aggregate by abrasion and impact, AASHTO T 96.',
+    scope: 'All LA Abrasion Machines at DelDOT M&R for aggregate testing.',
+    method: 'Dimensions (micrometer/caliper/tape, min 3 points).\nRPM (stopwatch, 1 min).\nVisual inspection.',
+    responsibilities: 'Inspector: verify, measure, and record.\nSupervisor: review and approve the log.',
+    frequency: 'Every 24 months.',
+    references: 'AASHTO T 96.',
+    notesPrompt: 'Record repairs, replacements, or deviations. Reference AASHTO T 96.',
+    labels: defaultLaLabels(),
+    columns: defaultLaColumns(),
+    sections: defaultLaSections(),
+    rows: defaultLaRows(),
+  };
+}
+function normalizeLaText(value, fallback) {
+  if (value == null) return fallback;
+  return String(value).replace(/<[^>]+>/g, '').trim();
+}
+function normalizeLaLabels(raw) {
+  const base = defaultLaLabels();
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  Object.keys(base).forEach(key => { out[key] = caliperCleanText(src[key], base[key]); });
+  return out;
+}
+function normalizeLaColumns(raw) {
+  const base = defaultLaColumns();
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  Object.keys(base).forEach(key => { out[key] = caliperCleanText(src[key], base[key]); });
+  return out;
+}
+function normalizeLaSections(raw) {
+  const base = defaultLaSections();
+  if (!Array.isArray(raw) || !raw.length) return base;
+  const seen = {};
+  const list = [];
+  raw.slice(0, 8).forEach((item, index) => {
+    let id = caliperToken(item && item.id, 'sec' + (index + 1));
+    while (seen[id]) id = id + 'x';
+    seen[id] = true;
+    const steps = Array.isArray(item && item.steps) ? item.steps.map(step => String(step).replace(/<[^>]+>/g, '').trim()).filter(Boolean).slice(0, 12) : [];
+    if (!steps.length) return;
+    list.push({ id: id, heading: caliperCleanText(item && item.heading, 'Section ' + (index + 1)), steps: steps });
+  });
+  return list.length ? list : base;
+}
+function normalizeLaRows(raw) {
+  const base = defaultLaRows();
+  if (!Array.isArray(raw) || !raw.length) return base;
+  const seen = {};
+  const list = [];
+  raw.slice(0, 16).forEach((item, index) => {
+    const fallback = base[index] || { id: 'r' + (index + 1), item: 'Item ' + (index + 1), spec: '' };
+    let id = caliperToken(item && item.id, fallback.id);
+    while (seen[id]) id = id + 'x';
+    seen[id] = true;
+    list.push({
+      id: id,
+      item: caliperCleanText(item && item.item, fallback.item),
+      spec: item && item.spec != null ? String(item.spec).replace(/<[^>]+>/g, '').trim() : fallback.spec,
+    });
+  });
+  return list.length ? list : base;
+}
+function normalizeLaSheet(raw) {
+  const base = defaultLaSheet();
+  const src = raw || {};
+  return {
+    formKey: LA_FORM_ID,
+    title: caliperCleanText(src.title, base.title),
+    subtitle: caliperCleanText(src.subtitle, base.subtitle),
+    organization: caliperCleanText(src.organization, base.organization),
+    documentTitle: caliperCleanText(src.documentTitle, base.documentTitle),
+    purpose: normalizeLaText(src.purpose, base.purpose),
+    scope: normalizeLaText(src.scope, base.scope),
+    method: normalizeLaText(src.method, base.method),
+    responsibilities: normalizeLaText(src.responsibilities, base.responsibilities),
+    frequency: normalizeLaText(src.frequency, base.frequency),
+    references: normalizeLaText(src.references, base.references),
+    notesPrompt: normalizeLaText(src.notesPrompt, base.notesPrompt),
+    labels: normalizeLaLabels(src.labels),
+    columns: normalizeLaColumns(src.columns),
+    sections: normalizeLaSections(src.sections),
+    rows: normalizeLaRows(src.rows),
+  };
+}
+function laTemplateRecord() {
+  return (state.formTemplates || []).find(t => {
+    const def = definitionObject(t);
+    return def && def.formKey === LA_FORM_ID;
+  }) || null;
+}
+function laSheetDefinition() {
+  const saved = laTemplateRecord();
+  const def = saved ? definitionObject(saved) : null;
+  if (def && def.formKey === LA_FORM_ID) return normalizeLaSheet(def);
+  return defaultLaSheet();
+}
+function sheetForLa(data) {
+  if (data && data.sheet && Array.isArray(data.sheet.rows) && data.sheet.rows.length) return normalizeLaSheet(data.sheet);
+  return laSheetDefinition();
+}
+function laDraft(procedureId) {
+  const rows = (state.procedureRecords || []).filter(r => {
+    const bag = formBag(r);
+    return r && r.procedureId === procedureId && bag.formId === LA_FORM_ID && bag.status === 'draft';
+  });
+  rows.sort((a, b) => String(b.updatedAt || b.completedAt || '').localeCompare(String(a.updatedAt || a.completedAt || '')));
+  return rows[0] || null;
+}
+function blankLaRow() {
+  return { measure: '' };
+}
+function laDefaults(eq, proc, sheet) {
+  const today = todayInput();
+  const next = proc && proc.frequencyValue
+    ? addFrequency(today + 'T12:00:00', proc.frequencyValue, proc.frequencyUnit).slice(0, 10)
+    : (isoDay(proc && proc.nextDueAt) || '');
+  const rows = {};
+  ((sheet && sheet.rows) || defaultLaRows()).forEach(row => { rows[row.id] = blankLaRow(); });
+  return {
+    date: today,
+    nextDue: next,
+    inspector: viewerName(),
+    approvedBy: '',
+    approvedDate: '',
+    calipers: '',
+    tape: '',
+    signature: '',
+    notes: '',
+    rows: rows,
+  };
+}
+function laDataFrom(raw, eq, proc, sheet) {
+  const active = sheet || laSheetDefinition();
+  const base = laDefaults(eq, proc, active);
+  const src = raw || {};
+  const rows = {};
+  (active.rows || []).forEach(def => {
+    rows[def.id] = Object.assign(blankLaRow(), (src.rows && src.rows[def.id]) || {});
+  });
+  return Object.assign(base, src, { rows: rows });
+}
+function laParagraph(label, text) {
+  const body = String(text || '').split(/\n/).map(line => '<p>' + escapeHtml(line) + '</p>').join('');
+  return '<div class="r18-paper-h">' + escapeHtml(label) + '</div><div class="r18-note">' + body + '</div>';
+}
+function laBullets(label, text) {
+  const items = String(text || '').split(/\n/).map(line => line.trim()).filter(Boolean);
+  return '<div class="r18-paper-h">' + escapeHtml(label) + '</div><ul class="r18-paper-steps r18-sieve-steps">' +
+    items.map(line => '<li>' + escapeHtml(line) + '</li>').join('') + '</ul>';
+}
+function laSectionsHtml(sheet) {
+  const items = (sheet.sections || []).map(section =>
+    '<li><strong>' + escapeHtml(section.heading) + '</strong><ul class="r18-paper-steps r18-sieve-steps">' +
+    (section.steps || []).map(step => '<li>' + escapeHtml(step) + '</li>').join('') + '</ul></li>'
+  ).join('');
+  return '<div class="r18-paper-h">' + escapeHtml(sheet.labels.procedure) + '</div><ol class="r18-paper-steps">' + items + '</ol>';
+}
+function laCell(id, value, readonly) {
+  if (readonly) return escapeHtml(value || '');
+  return '<input class="r18-cell-input" id="' + id + '" data-la-key="measure" type="text" value="' + escapeHtml(value || '') + '" autocomplete="off" />';
+}
+function laTableHtml(sheet, data, readonly) {
+  const cols = sheet.columns;
+  const labels = sheet.labels;
+  let body = '';
+  (sheet.rows || []).forEach(def => {
+    const row = (data.rows && data.rows[def.id]) || blankLaRow();
+    body += '<tr data-la-row="' + escapeHtml(def.id) + '">' +
+      '<td class="r18-row-label">' + escapeHtml(def.item) + '</td>' +
+      '<td>' + escapeHtml(def.spec || '') + '</td>' +
+      '<td>' + laCell('la-' + def.id + '-measure', row.measure, readonly) + '</td></tr>';
+  });
+  const tools = '<div class="r18-paper-grid" style="margin-bottom:10px">' +
+    paperField(labels.calipers, 'la-calipers', data.calipers, 'text', readonly) +
+    paperField(labels.tape, 'la-tape', data.tape, 'text', readonly) + '</div>';
+  const head = '<tr><th>' + escapeHtml(cols.item) + '</th><th>' + escapeHtml(cols.spec) + '</th><th>' + escapeHtml(cols.measure) + '</th></tr>';
+  return '<div class="r18-paper-h">' + escapeHtml(sheet.labels.log) + '</div>' + tools +
+    '<div class="r18-cal-table-wrap"><table class="r18-cal-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
+}
+function laFormHtml(eq, proc, data, opts) {
+  const readonly = !!(opts && opts.readonly);
+  const back = (opts && opts.back) || 'equipment';
+  const recordId = (opts && opts.recordId) || '';
+  const sheet = sheetForLa(data);
+  const labels = sheet.labels;
+  const result = readonly ? (data.result || '') : '';
+  const leave = "r18_leaveLaForm('" + (eq && eq.id ? eq.id : '') + "','" + back + "')";
+  const notes = readonly
+    ? '<div class="r18-paper-value" style="min-height:48px;white-space:pre-wrap;">' + escapeHtml(data.notes || '\u2014') + '</div>'
+    : '<textarea class="r18-paper-area" id="la-notes">' + escapeHtml(data.notes || '') + '</textarea>';
+  const approve = readonly && !data.approvedBy
+    ? '<div class="r18-form-actions"><label class="r18-paper-field" style="min-width:220px"><span>' + escapeHtml(labels.approved) + '</span><input class="r18-paper-input" id="la-approve-name" value="' + escapeHtml(viewerName()) + '" autocomplete="off" /></label><button type="button" class="btn btn-primary" onclick="r18_approveLaRecord(\'' + recordId + '\')">Approve</button></div>'
+    : '';
+  const actions = readonly
+    ? ''
+    : (opts && opts.editing
+      ? '<div class="r18-form-actions"><button type="button" class="btn btn-primary" id="la-save-complete" onclick="r18_saveLaForm(\'complete\')">Save changes</button></div>'
+      : '<div class="r18-form-actions"><button type="button" class="btn btn-ghost" id="la-save-progress" onclick="r18_saveLaForm(\'draft\')">Save Progress</button><button type="button" class="btn btn-primary" id="la-save-complete" onclick="r18_saveLaForm(\'complete\')">Save and Complete</button></div>');
+  return '<div class="p-5" id="r18-la-form" data-procedure-id="' + escapeHtml(proc && proc.id) + '" data-record-id="' + escapeHtml(recordId) + '" data-readonly="' + (readonly ? '1' : '0') + '" data-back="' + escapeHtml(back) + '">' +
+    '<div class="r18-form-top"><div><div class="r18-form-kicker">Verification Procedure</div><h2 class="text-xl serif font-semibold ink">' + escapeHtml(sheet.title) + (result ? ' \u00b7 ' + escapeHtml(result) : '') + '</h2><div class="text-sm ink-2">' + escapeHtml((eq && eq.name) || '') + '</div></div>' +
+    '<div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-ghost" id="la-export-pdf" onclick="r18_exportLaPdf()">Export PDF</button>' +
+    (readonly && recordId ? '<button type="button" class="btn btn-primary" onclick="r18_editLaRecord(\'' + recordId + '\')">Edit</button>' : '') +
+    '<button type="button" class="btn btn-ghost" onclick="r18_editLaSheet()">Edit form</button>' +
+    '<button type="button" class="btn btn-ghost" onclick="' + leave + '">Close</button></div></div>' +
+    '<div class="r18-perform-layout">' + caliperSideHtml(eq, proc) + '<div><div class="r18-paper" id="la-paper">' +
+    '<div class="r18-paper-title" id="la-paper-title">' + escapeHtml(sheet.title) + '</div>' +
+    '<div class="r18-paper-sub">' + escapeHtml(sheet.subtitle) + '</div>' +
+    '<div class="r18-paper-sub">' + escapeHtml(sheet.organization) + '</div>' +
+    '<div class="r18-paper-sub" style="margin-bottom:12px">' + escapeHtml(sheet.documentTitle) + '</div>' +
+    '<div class="r18-paper-grid">' +
+    paperField(labels.date, 'la-date', data.date, 'date', readonly) +
+    paperField(labels.nextDue, 'la-next', data.nextDue, 'date', readonly) +
+    paperField(labels.inspector, 'la-inspector', data.inspector, 'text', readonly) +
+    paperField(labels.approved, 'la-approved', data.approvedBy, 'text', readonly) +
+    paperField(labels.approvedDate, 'la-approved-date', data.approvedDate, 'date', readonly) +
+    paperField(labels.signature, 'la-signature', data.signature, 'text', readonly) + '</div>' +
+    laParagraph(labels.purpose, sheet.purpose) +
+    laParagraph(labels.scope, sheet.scope) +
+    laBullets(labels.method, sheet.method) +
+    laSectionsHtml(sheet) +
+    laTableHtml(sheet, data, readonly) +
+    laBullets(labels.responsibilities, sheet.responsibilities) +
+    laBullets(labels.frequency, sheet.frequency) +
+    laBullets(labels.references, sheet.references) +
+    '<div class="r18-paper-h">' + escapeHtml(labels.notes) + '</div><div class="text-xs ink-3 mb-2">' + escapeHtml(sheet.notesPrompt) + '</div>' + notes +
+    '</div>' + actions + approve + '</div></div>' +
+    '<textarea id="r18-la-data" hidden readonly>' + JSON.stringify(data).replace(/</g, '\\u003c') + '</textarea></div>';
+}
+function openLaForm(proc, eq, back, record, options) {
+  const editing = !!(options && options.editing);
+  const source = record || laDraft(proc.id);
+  const bag = source ? formBag(source) : null;
+  const complete = !!(bag && bag.status === 'complete');
+  const sheet = normalizeLaSheet((complete && bag && bag.sheet) ? bag.sheet : (complete ? null : laSheetDefinition()));
+  const data = laDataFrom(bag, eq, proc, sheet);
+  if (source && source.result) data.result = source.result;
+  data.sheet = sheet;
+  showModal(laFormHtml(eq, proc, data, { back: back, recordId: source ? source.id : '', readonly: complete && !editing, editing: complete && editing }), {
+    form: true,
+    lock: true,
+    onMount: () => {
+      const root = document.getElementById('r18-la-form');
+      if (root && document.getElementById('la-inspector')) root._initial = JSON.stringify(readLaForm());
+    },
+  });
+}
+function readLaForm() {
+  const v = (id) => {
+    const el = document.getElementById(id);
+    return el ? String(el.value || '').trim() : '';
+  };
+  const rows = {};
+  document.querySelectorAll('#r18-la-form [data-la-row]').forEach(tr => {
+    const id = tr.getAttribute('data-la-row');
+    const row = blankLaRow();
+    tr.querySelectorAll('[data-la-key]').forEach(el => { row[el.getAttribute('data-la-key')] = String(el.value || '').trim(); });
+    rows[id] = row;
+  });
+  return {
+    date: v('la-date'),
+    nextDue: v('la-next'),
+    inspector: v('la-inspector'),
+    approvedBy: v('la-approved'),
+    approvedDate: v('la-approved-date'),
+    calipers: v('la-calipers'),
+    tape: v('la-tape'),
+    signature: v('la-signature'),
+    notes: v('la-notes'),
+    rows: rows,
+  };
+}
+function laRowStarted(row) {
+  return !!(row && String(row.measure || '').trim());
+}
+function laCompleteError(data) {
+  const sheet = data.sheet ? normalizeLaSheet(data.sheet) : laSheetDefinition();
+  if (!data.inspector) return 'Enter the inspector.';
+  if (!data.date) return 'Enter the date of last verification.';
+  if (!data.nextDue) return 'Enter the next due date.';
+  const defs = sheet.rows || [];
+  for (let i = 0; i < defs.length; i++) {
+    const row = (data.rows || {})[defs[i].id] || {};
+    if (!String(row.measure || '').trim()) return 'Enter the measurement for ' + (defs[i].item || ('line ' + (i + 1))) + '.';
+  }
+  return '';
+}
+function laHasEntry(data) {
+  if (data.inspector || data.calipers || data.tape || data.notes) return true;
+  const sheet = data.sheet ? normalizeLaSheet(data.sheet) : laSheetDefinition();
+  return (sheet.rows || []).some(def => laRowStarted((data.rows || {})[def.id]));
+}
+function laResult() {
+  return 'pass';
+}
+function currentLaDataFromStore() {
+  const stored = document.getElementById('r18-la-data');
+  if (!stored) return null;
+  try { return JSON.parse(stored.value || stored.textContent); } catch (e) { return null; }
+}
+function currentLaData() {
+  if (document.getElementById('la-inspector')) {
+    const live = readLaForm();
+    const stored = currentLaDataFromStore();
+    if (stored && stored.sheet) live.sheet = stored.sheet;
+    return live;
+  }
+  return currentLaDataFromStore();
+}
+function laPdfName(data) {
+  const day = (data && (data.date || data.nextDue)) || todayInput();
+  return 'LA-Abrasion-Verification-' + day + '.pdf';
+}
+function writeLaPdf(data) {
+  const doc = new window.jspdf.jsPDF({ unit: 'in', format: 'letter' });
+  const left = 0.55;
+  const width = 7.4;
+  const head = r18PdfBegin(doc, 0.42);
+  const pos = { y: head.y };
+  const ensure = r18PdfMakeEnsure(doc, pos, 10.2, 0.5);
+  const sheet = sheetForLa(data);
+  const labels = sheet.labels;
+  r18PdfResetStroke(doc);
+  const center = (text, size) => {
+    doc.setFont('times', 'bold');
+    doc.setFontSize(size);
+    r18PdfResetStroke(doc);
+    const lines = doc.splitTextToSize(pdfSafe(text) || ' ', width);
+    pos.y = ensure(lines.length * 0.18 + 0.04);
+    doc.text(lines, head.titleX, pos.y, { align: 'center' });
+    pos.y += lines.length * 0.16 + 0.04;
+  };
+  const block = (heading, text, bullet) => {
+    pos.y = ensure(0.22);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(11);
+    r18PdfResetStroke(doc);
+    doc.text(pdfSafe(heading) || ' ', left, pos.y);
+    pos.y += 0.16;
+    doc.setFont('times', 'normal');
+    doc.setFontSize(9);
+    String(text || '').split(/\n/).map(line => line.trim()).filter(Boolean).forEach(line => {
+      const lines = doc.splitTextToSize((bullet ? '\u2022 ' : '') + pdfSafe(line), width);
+      pos.y = ensure(lines.length * 0.14 + 0.02);
+      doc.text(lines, left, pos.y);
+      pos.y += lines.length * 0.14 + 0.02;
+    });
+    pos.y += 0.03;
+  };
+  center(sheet.title, 14);
+  center(sheet.subtitle, 11);
+  center(sheet.organization, 10);
+  center(sheet.documentTitle, 11);
+  pos.y = ensure(0.34);
+  doc.setFont('times', 'normal');
+  doc.setFontSize(10);
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(labels.date) + ': ' + pdfSafe(r18PdfDate(data.date)) + '    ' + pdfSafe(labels.nextDue) + ': ' + pdfSafe(r18PdfDate(data.nextDue)), left, pos.y);
+  pos.y += 0.2;
+  doc.text(pdfSafe(labels.inspector) + ': ' + pdfSafe(data.inspector), left, pos.y);
+  pos.y += 0.22;
+  doc.text(pdfSafe(labels.approved) + ':', left, pos.y);
+  if (data.approvedBy) doc.text(pdfSafe(data.approvedBy), left + 1.15, pos.y);
+  else doc.line(left + 1.15, pos.y, left + 3.4, pos.y);
+  doc.text(pdfSafe(labels.approvedDate) + ':', left + 3.6, pos.y);
+  if (data.approvedDate) doc.text(pdfSafe(r18PdfDate(data.approvedDate)), left + 4.85, pos.y);
+  else doc.line(left + 4.85, pos.y, left + 7.1, pos.y);
+  pos.y += 0.22;
+  doc.text(pdfSafe(labels.signature) + ':', left, pos.y);
+  if (data.signature) doc.text(pdfSafe(data.signature), left + 1.05, pos.y);
+  else doc.line(left + 1.05, pos.y, left + 4.2, pos.y);
+  pos.y += 0.22;
+  block(labels.purpose, sheet.purpose, false);
+  block(labels.scope, sheet.scope, false);
+  block(labels.method, sheet.method, true);
+  pos.y = ensure(0.2);
+  doc.setFont('times', 'bold');
+  doc.setFontSize(11);
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(labels.procedure), left, pos.y);
+  pos.y += 0.16;
+  (sheet.sections || []).forEach((section, index) => {
+    pos.y = ensure(0.18);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(10);
+    r18PdfResetStroke(doc);
+    doc.text((index + 1) + '. ' + pdfSafe(section.heading), left, pos.y);
+    pos.y += 0.14;
+    doc.setFont('times', 'normal');
+    doc.setFontSize(9);
+    (section.steps || []).forEach(step => {
+      const lines = doc.splitTextToSize('\u2022 ' + pdfSafe(step), width - 0.2);
+      pos.y = ensure(lines.length * 0.13 + 0.02);
+      doc.text(lines, left + 0.16, pos.y);
+      pos.y += lines.length * 0.13 + 0.02;
+    });
+  });
+  pos.y += 0.06;
+  pos.y = ensure(0.2);
+  doc.setFont('times', 'bold');
+  doc.setFontSize(11);
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(labels.log), left, pos.y);
+  pos.y += R18_PDF_GAP;
+  doc.setFont('times', 'normal');
+  doc.setFontSize(10);
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(labels.calipers) + ':', left, pos.y);
+  if (data.calipers) doc.text(pdfSafe(data.calipers), left + 0.95, pos.y);
+  else doc.line(left + 0.95, pos.y, left + 3.2, pos.y);
+  doc.text(pdfSafe(labels.tape) + ':', left + 3.5, pos.y);
+  if (data.tape) doc.text(pdfSafe(data.tape), left + 4.15, pos.y);
+  else doc.line(left + 4.15, pos.y, left + 6.6, pos.y);
+  pos.y += 0.2;
+  const headers = [sheet.columns.item, sheet.columns.spec, sheet.columns.measure];
+  const cols = [2.6, 2.5, 2.3];
+  const tableRows = (sheet.rows || []).map(def => {
+    const row = (data.rows && data.rows[def.id]) || {};
+    return [def.item || '', def.spec || '', row.measure || ''];
+  });
+  pos.y = r18PdfTable(doc, { left: left, y: pos.y, cols: cols, headers: headers, rows: tableRows, ensure: ensure, headerSize: 8, rowSize: 9, headerH: 0.32, rowH: 0.28 });
+  pos.y += R18_PDF_GAP;
+  block(labels.responsibilities, sheet.responsibilities, true);
+  block(labels.frequency, sheet.frequency, true);
+  block(labels.references, sheet.references, true);
+  block(labels.notes, sheet.notesPrompt, false);
+  pos.y = r18PdfNoteBox(doc, left, pos.y, width, data.notes, ensure);
+  pos.y += R18_PDF_GAP;
+  pos.y = r18PdfSignatureBlock(doc, left, pos.y, width, labels.signature, data.signature, data.inspector, data.date, ensure);
+  return doc;
+}
+window.r18_leaveLaForm = (equipmentId, back) => {
+  const root = document.getElementById('r18-la-form');
+  const dirty = root && root.dataset.readonly !== '1' && root._initial && JSON.stringify(readLaForm()) !== root._initial;
+  if (dirty && !confirm('Leave this verification without saving?')) return;
+  if (back === 'list' && equipmentId) window.r18_openPerformProcedures(equipmentId);
+  else if (equipmentId) window.r18_openEquipmentDetail(equipmentId);
+  else closeModal();
+};
+window.r18_saveLaForm = async (mode) => {
+  const root = document.getElementById('r18-la-form');
+  if (!root) return;
+  const proc = state.procedures.find(p => p.id === root.dataset.procedureId);
+  if (!proc) return;
+  const eq = equipmentById(proc.equipmentId);
+  const data = readLaForm();
+  data.sheet = sheetForLa(currentLaDataFromStore());
+  if (mode === 'complete') {
+    const err = laCompleteError(data);
+    if (err) return toast(err);
+  } else if (!laHasEntry(data)) {
+    return toast('Enter the inspector or a measurement before saving progress.');
+  }
+  const day = data.date || todayInput();
+  const completedAt = new Date(day + 'T12:00:00').toISOString();
+  const nextDueAt = data.nextDue
+    ? new Date(data.nextDue + 'T12:00:00').toISOString()
+    : addFrequency(completedAt, proc.frequencyValue, proc.frequencyUnit);
+  const result = mode === 'complete' ? laResult() : null;
+  const previous = (state.procedureRecords || []).find(r => r.id === root.dataset.recordId);
+  const record = {
+    id: root.dataset.recordId || uuid(),
+    labId: state.currentLabId || proc.labId,
+    equipmentId: proc.equipmentId,
+    procedureId: proc.id,
+    completedAt: completedAt,
+    completedBy: data.inspector,
+    result: result,
+    notes: data.notes,
+    certificateNumber: '',
+    formData: Object.assign({ formId: LA_FORM_ID, status: mode === 'complete' ? 'complete' : 'draft', revision: 'la-abrasion' }, data),
+    nextDueAt: nextDueAt,
+    createdAt: previous && previous.createdAt,
+  };
+  const btn = document.getElementById(mode === 'complete' ? 'la-save-complete' : 'la-save-progress');
+  if (btn) btn.disabled = true;
+  try {
+    if (!db) throw new Error('Connect Supabase before saving this verification.');
+    await repo.put('procedure_records', calibrationRecordPayload(record));
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    console.error(e);
+    toast(saveFailureText(e));
+    return;
+  }
+  root.dataset.recordId = record.id;
+  upsertById(state.procedureRecords, record);
+  if (mode !== 'complete') {
+    root._initial = JSON.stringify(readLaForm());
+    if (btn) btn.disabled = false;
+    toast('Progress saved in the lab database.');
+    return;
+  }
+  let scheduleSaved = true;
+  try {
+    await repo.put('procedures', procedureSchedulePayload(proc, completedAt, nextDueAt));
+    if (proc.procedureType === 'calibration' && eq) await repo.put('equipment', equipmentCalibrationPayload(eq, completedAt, nextDueAt));
+  } catch (e) {
+    scheduleSaved = false;
+    console.error(e);
+  }
+  upsertById(state.procedures, Object.assign({}, proc, { lastCompletedAt: completedAt, nextDueAt: nextDueAt }));
+  if (proc.procedureType === 'calibration' && eq) upsertById(state.equipment, Object.assign({}, eq, { lastCalibration: completedAt, nextCalibration: nextDueAt }));
+  try { await refreshAll(); } catch (e) { console.warn(e); }
+  renderView();
+  window.r18_openEquipmentDetail(proc.equipmentId);
+  toast(scheduleSaved
+    ? 'Saved in the lab database. Next due ' + (fmtDateNum(data.nextDue) || fmtDateShort(nextDueAt))
+    : 'The sheet is in the lab database. The next due date could not be updated.');
+};
+window.r18_editLaRecord = (recordId) => {
+  const record = (state.procedureRecords || []).find(r => r.id === recordId);
+  if (!record) return;
+  const proc = state.procedures.find(p => p.id === record.procedureId);
+  const eq = equipmentById(record.equipmentId) || {};
+  if (!proc) return toast('This procedure is no longer on the equipment.');
+  openLaForm(proc, eq, 'equipment', record, { editing: true });
+};
+window.r18_approveLaRecord = async (recordId) => {
+  const record = (state.procedureRecords || []).find(r => r.id === recordId);
+  if (!record) return;
+  const input = document.getElementById('la-approve-name');
+  const name = input ? input.value.trim() : '';
+  if (!name) return toast('Enter who approved this verification.');
+  const bag = Object.assign({}, formBag(record), { approvedBy: name, approvedDate: todayInput() });
+  const next = Object.assign({}, record, { formData: bag });
+  try {
+    if (!db) throw new Error('Connect Supabase before saving this verification.');
+    await repo.put('procedure_records', calibrationRecordPayload(next));
+  } catch (e) {
+    console.error(e);
+    toast('Could not save the approval.');
+    return;
+  }
+  upsertById(state.procedureRecords, next);
+  window.r18_openProcedureRecordDetail(record.id);
+  toast('Approval saved.');
+};
+window.r18_exportLaPdf = async () => {
+  const data = currentLaData();
+  if (!data) return;
+  const btn = document.getElementById('la-export-pdf');
+  if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') return toast('PDF export is still loading. Try again in a moment.');
+  if (btn) btn.disabled = true;
+  try {
+    await r18PdfLoadLogo();
+    writeLaPdf(data).save(laPdfName(data));
+    toast('PDF downloaded.');
+  } catch (e) {
+    console.error(e);
+    toast('Could not create the PDF.');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+function laFormLibraryCard() {
+  const saved = laTemplateRecord();
+  const sheet = laSheetDefinition();
+  return '<div class="card mt-4"><div class="px-4 py-3 flex justify-between gap-3 flex-wrap items-start">' +
+    '<div><div class="text-sm font-medium ink">LA abrasion machine verification</div>' +
+    '<div class="text-xs ink-2">' + escapeHtml(sheet.title) + ' \u00b7 ' + sheet.rows.length + ' checks' + (saved ? ' \u00b7 saved for this lab' : ' \u00b7 DelDOT wording') + '</div>' +
+    '<div class="text-xs ink-3 mt-1">An LA abrasion machine opens this sheet. Edit the whole form when the paper changes. A signed verification stays on the sheet it was signed with.</div></div>' +
+    '<button type="button" class="btn btn-ghost text-xs" onclick="r18_editLaSheet()">Edit form</button></div></div>';
+}
+function laEditorValue(id) {
+  const el = document.getElementById(id);
+  return el ? String(el.value || '') : '';
+}
+function setLaEditorValue(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.value = value == null ? '' : String(value);
+}
+function laEditorLabel(id, caption, value) {
+  return '<label class="grow"><div class="text-xs font-medium ink-2 mb-1">' + escapeHtml(caption) + '</div><input class="input w-full" id="' + id + '" value="' + escapeHtml(value || '') + '"></label>';
+}
+function paintLaSheetEditor(sheet) {
+  const sections = document.getElementById('r18-la-sections');
+  if (sections) {
+    sections.innerHTML = (sheet.sections || []).map((section, index) => {
+      const steps = (section.steps || []).map((step, stepIndex) =>
+        '<div class="r18-fb-top mt-2"><label class="grow"><textarea class="input w-full la-step" rows="2">' + escapeHtml(step) + '</textarea></label>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveLaStep(' + index + ',' + stepIndex + ',-1)">Up</button>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveLaStep(' + index + ',' + stepIndex + ',1)">Down</button>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_removeLaStep(' + index + ',' + stepIndex + ')">Remove</button></div>'
+      ).join('');
+      return '<div class="r18-fb-field la-section"><div class="r18-fb-top"><label class="grow"><div class="text-xs font-medium ink-2 mb-1">Procedure section</div><input class="input w-full la-section-heading" value="' + escapeHtml(section.heading || '') + '"></label>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveLaSection(' + index + ',-1)">Up</button>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveLaSection(' + index + ',1)">Down</button>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_removeLaSection(' + index + ')">Remove</button></div>' +
+        steps + '<button type="button" class="btn btn-ghost text-xs mt-2" onclick="r18_addLaStep(' + index + ')">+ Add step</button>' +
+        '<input type="hidden" class="la-section-id" value="' + escapeHtml(section.id || '') + '"></div>';
+    }).join('');
+  }
+  const rows = document.getElementById('r18-la-rows');
+  if (rows) {
+    rows.innerHTML = (sheet.rows || []).map((row, index) =>
+      '<div class="r18-fb-field la-line"><div class="r18-fb-top">' +
+      '<label class="grow"><div class="text-xs font-medium ink-2 mb-1">Item</div><input class="input w-full la-line-item" value="' + escapeHtml(row.item || '') + '"></label>' +
+      '<label class="grow"><div class="text-xs font-medium ink-2 mb-1">Specification</div><input class="input w-full la-line-spec" value="' + escapeHtml(row.spec || '') + '"></label>' +
+      '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveLaRow(' + index + ',-1)">Up</button>' +
+      '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveLaRow(' + index + ',1)">Down</button>' +
+      '<button type="button" class="btn btn-ghost text-xs" onclick="r18_removeLaRow(' + index + ')">Remove</button></div>' +
+      '<input type="hidden" class="la-line-id" value="' + escapeHtml(row.id || '') + '"></div>'
+    ).join('');
+  }
+}
+function readLaSheetEditor() {
+  const sections = [];
+  document.querySelectorAll('#r18-la-sections .la-section').forEach(el => {
+    const steps = [];
+    el.querySelectorAll('.la-step').forEach(step => steps.push(step.value));
+    sections.push({
+      id: (el.querySelector('.la-section-id') || {}).value || '',
+      heading: (el.querySelector('.la-section-heading') || {}).value || '',
+      steps: steps,
+    });
+  });
+  const rows = [];
+  document.querySelectorAll('#r18-la-rows .la-line').forEach(el => {
+    rows.push({
+      id: (el.querySelector('.la-line-id') || {}).value || '',
+      item: (el.querySelector('.la-line-item') || {}).value || '',
+      spec: (el.querySelector('.la-line-spec') || {}).value || '',
+    });
+  });
+  const label = (id) => laEditorValue(id).trim();
+  return {
+    formKey: LA_FORM_ID,
+    title: laEditorValue('la-sheet-title'),
+    subtitle: laEditorValue('la-sheet-sub'),
+    organization: laEditorValue('la-sheet-org'),
+    documentTitle: laEditorValue('la-sheet-doc'),
+    purpose: laEditorValue('la-purpose'),
+    scope: laEditorValue('la-scope'),
+    method: laEditorValue('la-method'),
+    responsibilities: laEditorValue('la-responsibilities'),
+    frequency: laEditorValue('la-frequency'),
+    references: laEditorValue('la-references'),
+    notesPrompt: laEditorValue('la-notes-prompt'),
+    labels: {
+      documentTitle: label('la-lab-doc'),
+      date: label('la-lab-date'),
+      nextDue: label('la-lab-next'),
+      inspector: label('la-lab-inspector'),
+      approved: label('la-lab-approved'),
+      approvedDate: label('la-lab-approved-date'),
+      calipers: label('la-lab-calipers'),
+      tape: label('la-lab-tape'),
+      signature: label('la-lab-signature'),
+      purpose: label('la-lab-purpose'),
+      scope: label('la-lab-scope'),
+      method: label('la-lab-method'),
+      procedure: label('la-lab-procedure'),
+      log: label('la-lab-log'),
+      responsibilities: label('la-lab-responsibilities'),
+      frequency: label('la-lab-frequency'),
+      references: label('la-lab-references'),
+      notes: label('la-lab-notes'),
+    },
+    columns: {
+      item: label('la-col-item'),
+      spec: label('la-col-spec'),
+      measure: label('la-col-measure'),
+    },
+    sections: sections,
+    rows: rows,
+  };
+}
+function laSheetEditorHtml(sheet) {
+  const labels = sheet.labels;
+  const cols = sheet.columns;
+  const area = (id, caption, value) => '<div class="r18-fb-field"><div class="text-xs font-medium ink-2 mb-1">' + escapeHtml(caption) + '</div><textarea class="input w-full" id="' + id + '" rows="3">' + escapeHtml(value || '') + '</textarea></div>';
+  return '<div class="p-5" id="r18-la-editor"><div class="r18-form-top"><div><div class="r18-form-kicker">LA abrasion sheet</div>' +
+    '<h2 class="text-xl serif font-semibold ink">Edit form</h2>' +
+    '<div class="text-sm ink-2">This changes the whole sheet the next time an LA abrasion machine is verified. A signed verification stays on the sheet it was signed with.</div></div>' +
+    '<div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-ghost" onclick="r18_restoreLaSheet()">Restore DelDOT wording</button>' +
+    '<button type="button" class="btn btn-ghost" onclick="r18_closeLaSheetEditor()">Close</button></div></div>' +
+    '<div class="r18-fb-field"><div class="text-xs font-medium ink-2 mb-1">Title on the sheet</div><input class="input w-full" id="la-sheet-title" value="' + escapeHtml(sheet.title) + '"></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + laEditorLabel('la-sheet-sub', 'Subtitle', sheet.subtitle) + laEditorLabel('la-sheet-org', 'Organization line', sheet.organization) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + laEditorLabel('la-lab-doc', 'Document title label', labels.documentTitle) + laEditorLabel('la-sheet-doc', 'Document title', sheet.documentTitle) + '</div></div>' +
+    '<div class="text-sm font-medium ink mt-4">Header</div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + laEditorLabel('la-lab-date', 'Last verification', labels.date) + laEditorLabel('la-lab-next', 'Next due', labels.nextDue) + laEditorLabel('la-lab-inspector', 'Inspector', labels.inspector) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + laEditorLabel('la-lab-approved', 'Approved by', labels.approved) + laEditorLabel('la-lab-approved-date', 'Date approved', labels.approvedDate) + laEditorLabel('la-lab-signature', 'Signature', labels.signature) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + laEditorLabel('la-lab-calipers', 'Calipers', labels.calipers) + laEditorLabel('la-lab-tape', 'Tape', labels.tape) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + laEditorLabel('la-lab-purpose', 'Purpose heading', labels.purpose) + laEditorLabel('la-lab-scope', 'Scope heading', labels.scope) + laEditorLabel('la-lab-method', 'Method heading', labels.method) + '</div></div>' +
+    area('la-purpose', 'Purpose', sheet.purpose) +
+    area('la-scope', 'Scope', sheet.scope) +
+    area('la-method', 'Verification method, one line per bullet', sheet.method) +
+    '<div class="text-sm font-medium ink mt-4">Procedure</div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + laEditorLabel('la-lab-procedure', 'Procedure heading', labels.procedure) + '</div></div>' +
+    '<div id="r18-la-sections"></div>' +
+    '<button type="button" class="btn btn-ghost text-xs mt-2" onclick="r18_addLaSection()">+ Add section</button>' +
+    '<div class="text-sm font-medium ink mt-4">Verification log</div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + laEditorLabel('la-lab-log', 'Log heading', labels.log) + laEditorLabel('la-col-item', 'Item column', cols.item) + laEditorLabel('la-col-spec', 'Specification column', cols.spec) + laEditorLabel('la-col-measure', 'Measurement column', cols.measure) + '</div></div>' +
+    '<div id="r18-la-rows"></div>' +
+    '<button type="button" class="btn btn-ghost text-xs mt-2" onclick="r18_addLaRow()">+ Add check line</button>' +
+    '<div class="text-sm font-medium ink mt-4">Closing</div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + laEditorLabel('la-lab-responsibilities', 'Responsibilities heading', labels.responsibilities) + laEditorLabel('la-lab-frequency', 'Frequency heading', labels.frequency) + laEditorLabel('la-lab-references', 'References heading', labels.references) + laEditorLabel('la-lab-notes', 'Notes heading', labels.notes) + '</div></div>' +
+    area('la-responsibilities', 'Responsibilities, one line per bullet', sheet.responsibilities) +
+    area('la-frequency', 'Frequency', sheet.frequency) +
+    area('la-references', 'References', sheet.references) +
+    area('la-notes-prompt', 'Sentence above the notes', sheet.notesPrompt) +
+    '<div class="r18-form-actions"><button type="button" class="btn btn-primary" onclick="r18_saveLaSheet()">Save form</button></div></div>';
+}
+window.r18_editLaSheet = () => {
+  const open = document.getElementById('r18-la-form');
+  if (open) {
+    const dirty = open.dataset.readonly !== '1' && open._initial && JSON.stringify(readLaForm()) !== open._initial;
+    if (dirty && !confirm('Leave this verification and edit the form? Readings on this screen will be kept only if you saved them.')) return;
+    laSheetReturn = { procedureId: open.dataset.procedureId || '', recordId: open.dataset.recordId || '', back: open.dataset.back || '' };
+  } else laSheetReturn = null;
+  const sheet = laSheetDefinition();
+  showModal(laSheetEditorHtml(sheet), { wide: true, sheet: true, onMount: () => paintLaSheetEditor(sheet) });
+};
+window.r18_addLaSection = () => {
+  const draft = readLaSheetEditor();
+  if (draft.sections.length >= 8) return toast('This sheet holds eight procedure sections.');
+  draft.sections.push({ id: 'sec' + (draft.sections.length + 1), heading: 'Section', steps: [''] });
+  paintLaSheetEditor(draft);
+};
+window.r18_removeLaSection = (index) => {
+  const draft = readLaSheetEditor();
+  if (draft.sections.length <= 1) return toast('Keep at least one procedure section.');
+  draft.sections.splice(index, 1);
+  paintLaSheetEditor(draft);
+};
+window.r18_moveLaSection = (index, dir) => {
+  const draft = readLaSheetEditor();
+  if (sieveEditorListMove(draft.sections, index, dir)) paintLaSheetEditor(draft);
+};
+window.r18_addLaStep = (index) => {
+  const draft = readLaSheetEditor();
+  const section = draft.sections[index];
+  if (!section) return;
+  if (section.steps.length >= 12) return toast('This section holds twelve steps.');
+  section.steps.push('');
+  paintLaSheetEditor(draft);
+};
+window.r18_removeLaStep = (index, stepIndex) => {
+  const draft = readLaSheetEditor();
+  const section = draft.sections[index];
+  if (!section) return;
+  if (section.steps.length <= 1) return toast('Keep at least one step in this section.');
+  section.steps.splice(stepIndex, 1);
+  paintLaSheetEditor(draft);
+};
+window.r18_moveLaStep = (index, stepIndex, dir) => {
+  const draft = readLaSheetEditor();
+  const section = draft.sections[index];
+  if (section && sieveEditorListMove(section.steps, stepIndex, dir)) paintLaSheetEditor(draft);
+};
+window.r18_addLaRow = () => {
+  const draft = readLaSheetEditor();
+  if (draft.rows.length >= 16) return toast('This sheet holds 16 check lines.');
+  const used = {};
+  draft.rows.forEach(row => { used[row.id] = true; });
+  let n = draft.rows.length + 1;
+  while (used['r' + n]) n += 1;
+  draft.rows.push({ id: 'r' + n, item: 'Item', spec: '' });
+  paintLaSheetEditor(draft);
+};
+window.r18_removeLaRow = (index) => {
+  const draft = readLaSheetEditor();
+  if (draft.rows.length <= 1) return toast('Keep at least one check line.');
+  draft.rows.splice(index, 1);
+  paintLaSheetEditor(draft);
+};
+window.r18_moveLaRow = (index, dir) => {
+  const draft = readLaSheetEditor();
+  if (sieveEditorListMove(draft.rows, index, dir)) paintLaSheetEditor(draft);
+};
+window.r18_restoreLaSheet = () => {
+  const sheet = defaultLaSheet();
+  const labels = sheet.labels;
+  const cols = sheet.columns;
+  setLaEditorValue('la-sheet-title', sheet.title);
+  setLaEditorValue('la-sheet-sub', sheet.subtitle);
+  setLaEditorValue('la-sheet-org', sheet.organization);
+  setLaEditorValue('la-sheet-doc', sheet.documentTitle);
+  setLaEditorValue('la-purpose', sheet.purpose);
+  setLaEditorValue('la-scope', sheet.scope);
+  setLaEditorValue('la-method', sheet.method);
+  setLaEditorValue('la-responsibilities', sheet.responsibilities);
+  setLaEditorValue('la-frequency', sheet.frequency);
+  setLaEditorValue('la-references', sheet.references);
+  setLaEditorValue('la-notes-prompt', sheet.notesPrompt);
+  setLaEditorValue('la-lab-doc', labels.documentTitle);
+  setLaEditorValue('la-lab-date', labels.date);
+  setLaEditorValue('la-lab-next', labels.nextDue);
+  setLaEditorValue('la-lab-inspector', labels.inspector);
+  setLaEditorValue('la-lab-approved', labels.approved);
+  setLaEditorValue('la-lab-approved-date', labels.approvedDate);
+  setLaEditorValue('la-lab-calipers', labels.calipers);
+  setLaEditorValue('la-lab-tape', labels.tape);
+  setLaEditorValue('la-lab-signature', labels.signature);
+  setLaEditorValue('la-lab-purpose', labels.purpose);
+  setLaEditorValue('la-lab-scope', labels.scope);
+  setLaEditorValue('la-lab-method', labels.method);
+  setLaEditorValue('la-lab-procedure', labels.procedure);
+  setLaEditorValue('la-lab-log', labels.log);
+  setLaEditorValue('la-lab-responsibilities', labels.responsibilities);
+  setLaEditorValue('la-lab-frequency', labels.frequency);
+  setLaEditorValue('la-lab-references', labels.references);
+  setLaEditorValue('la-lab-notes', labels.notes);
+  setLaEditorValue('la-col-item', cols.item);
+  setLaEditorValue('la-col-spec', cols.spec);
+  setLaEditorValue('la-col-measure', cols.measure);
+  paintLaSheetEditor(sheet);
+  toast('DelDOT wording is back in the editor. Save form to use it.');
+};
+window.r18_closeLaSheetEditor = () => {
+  const back = laSheetReturn;
+  laSheetReturn = null;
+  if (back && back.recordId) window.r18_openProcedureRecordDetail(back.recordId);
+  else if (back && back.procedureId) window.r18_openCompleteProcedureModal(back.procedureId, back.back);
+  else closeModal();
+};
+window.r18_saveLaSheet = async () => {
+  const draft = readLaSheetEditor();
+  const sections = (draft.sections || []).map(section => Object.assign({}, section, {
+    steps: (section.steps || []).map(step => String(step).trim()).filter(Boolean),
+  })).filter(section => section.steps.length);
+  if (!String(draft.title || '').trim()) return toast('Enter the title on the sheet.');
+  if (!sections.length) return toast('Add at least one procedure step.');
+  if (!draft.rows.length) return toast('Add at least one check line.');
+  if (!state.currentLabId) return toast('Choose a lab first.');
+  const existing = laTemplateRecord();
+  const sheet = normalizeLaSheet(Object.assign({}, draft, { sections: sections }));
+  const row = {
+    id: existing ? existing.id : uuid(),
+    labId: state.currentLabId,
+    name: 'LA abrasion machine verification',
+    definition: sheet,
+    active: true,
+  };
+  if (existing && existing.createdAt) row.createdAt = existing.createdAt;
+  try {
+    if (!db) throw new Error('Connect Supabase before saving this form.');
+    await repo.put('form_templates', row);
+    upsertById(state.formTemplates, row);
+    state.customFormsReady = true;
+    state.customFormsSchemaError = '';
+  } catch (e) {
+    const raw = String((e && (e.message || e.details)) || '');
+    const text = saveFailureText(e);
+    if (/form_templates|schema cache|relation|does not exist/i.test(raw + ' ' + text)) {
+      state.customFormsReady = false;
+      state.customFormsSchemaError = text;
+      toast('The lab database needs the procedure-forms update before this sheet can be saved. Inventory, Procedure Forms has the one-time SQL.');
+      return;
+    }
+    return toast('Could not save the form. ' + text);
+  }
+  try { await refreshAll(); } catch (e) { console.warn(e); }
+  if (!laTemplateRecord()) upsertById(state.formTemplates, row);
+  toast('LA abrasion form saved');
+  const back = laSheetReturn;
+  laSheetReturn = null;
+  if (back && back.recordId) window.r18_openProcedureRecordDetail(back.recordId);
+  else if (back && back.procedureId) window.r18_openCompleteProcedureModal(back.procedureId, back.back);
+  else {
+    closeModal();
+    state.currentTab = 'inventory';
+    state.inventorySubTab = 'procedure_forms';
+    renderView();
+  }
+};
+
+
 /* ---------- CUSTOM PROCEDURE FORMS ---------- */
 let customFormSession = null;
 const CUSTOM_FIELD_TYPES = ['text', 'number', 'date', 'longtext', 'yesno', 'passfail', 'section', 'note', 'table'];
@@ -9554,6 +10501,7 @@ function procedureFormLabel(proc) {
   const template = procedureTemplate(proc);
   if (template) return template.name;
   const eq = equipmentById(proc && proc.equipmentId);
+  if (procedureUsesLaForm(eq, proc)) return 'LA abrasion';
   if (procedureUsesUnitWtForm(eq, proc)) return 'Unit weight measure';
   if (procedureUsesPycnometerForm(eq, proc)) return 'Pycnometer';
   if (procedureUsesGlassForm(eq, proc)) return 'Glass plate';
@@ -9733,7 +10681,7 @@ function renderProcedureFormsHtml() {
         : '<div class="text-xs ink-2 mt-2">Add a procedure on a piece of equipment, then come back and attach this form.</div>') +
       '</div>';
   }).join('');
-  return caliperFormLibraryCard() + sieveFormLibraryCard() + grooveFormLibraryCard() + hydroFormLibraryCard() + glassFormLibraryCard() + pycFormLibraryCard() + unitwtFormLibraryCard() + '<div class="card mt-4"><div class="px-4 py-3 border-b border-line-2 flex justify-between items-center gap-3 flex-wrap">' +
+  return caliperFormLibraryCard() + sieveFormLibraryCard() + grooveFormLibraryCard() + hydroFormLibraryCard() + glassFormLibraryCard() + pycFormLibraryCard() + unitwtFormLibraryCard() + laFormLibraryCard() + '<div class="card mt-4"><div class="px-4 py-3 border-b border-line-2 flex justify-between items-center gap-3 flex-wrap">' +
     '<div><div class="text-sm font-semibold ink">Procedure forms (' + forms.length + ')</div>' +
     '<div class="text-xs ink-2">Build a sheet once, attach it to any procedure, and Perform Procedure opens it for the tech.</div></div>' +
     '<button type="button" class="btn btn-primary text-xs" onclick="r18_openFormBuilder()">+ New form</button></div>' +
@@ -9873,6 +10821,7 @@ window.r18_openFormBuilder = (id) => {
   if (existingDef && existingDef.formKey === GLASS_FORM_ID) return window.r18_editGlassSheet();
   if (existingDef && existingDef.formKey === PYC_FORM_ID) return window.r18_editPycSheet();
   if (existingDef && existingDef.formKey === UNITWT_FORM_ID) return window.r18_editUnitWtSheet();
+  if (existingDef && existingDef.formKey === LA_FORM_ID) return window.r18_editLaSheet();
   const def = existing ? templateDefinition(existing) : { title: '', footer: '', fields: defaultCustomFields() };
   paintFormBuilder({
     id: existing ? existing.id : '',
@@ -10916,10 +11865,15 @@ window.r18_openCompleteProcedureModal = (procedureId, back) => {
   const linkedGlass = !!(linkedDef && linkedDef.formKey === GLASS_FORM_ID);
   const linkedPyc = !!(linkedDef && linkedDef.formKey === PYC_FORM_ID);
   const linkedUnitWt = !!(linkedDef && linkedDef.formKey === UNITWT_FORM_ID);
-  if (proc.formTemplateId && !template && !linkedCaliper && !linkedSieve && !linkedGroove && !linkedHydro && !linkedGlass && !linkedPyc && !linkedUnitWt) {
+  const linkedLa = !!(linkedDef && linkedDef.formKey === LA_FORM_ID);
+  if (proc.formTemplateId && !template && !linkedCaliper && !linkedSieve && !linkedGroove && !linkedHydro && !linkedGlass && !linkedPyc && !linkedUnitWt && !linkedLa) {
     toast('The form on this procedure is no longer available. Attach another under Inventory → Procedure Forms.');
   } else if (template) {
     openCustomForm(proc, eq || {}, back || 'equipment', customDraft(proc.id, template.id), {});
+    return;
+  }
+  if (procedureUsesLaForm(eq, proc) || linkedLa) {
+    openLaForm(proc, eq || {}, back || 'equipment');
     return;
   }
   if (procedureUsesUnitWtForm(eq, proc) || linkedUnitWt) {
@@ -11029,6 +11983,18 @@ window.r18_openProcedureRecordDetail = (recordId) => {
   const bag = formBag(r);
   const proc = state.procedures.find(p => p.id === r.procedureId);
   const eq = equipmentById(r.equipmentId);
+  if (bag.formId === LA_FORM_ID && bag.status === 'draft') {
+    if (proc) openLaForm(proc, eq || {}, 'equipment');
+    return;
+  }
+  if (bag.formId === LA_FORM_ID) {
+    const sheet = bag.sheet ? normalizeLaSheet(bag.sheet) : defaultLaSheet();
+    const data = laDataFrom(bag, eq, proc, sheet);
+    data.result = r.result || '';
+    data.sheet = sheet;
+    showModal(laFormHtml(eq || {}, proc || { id: r.procedureId, name: 'LA Abrasion Machine Verification' }, data, { readonly: true, recordId: r.id, back: 'equipment' }), { form: true, lock: true });
+    return;
+  }
   if (bag.formId === UNITWT_FORM_ID && bag.status === 'draft') {
     if (proc) openUnitWtForm(proc, eq || {}, 'equipment');
     return;
@@ -13053,6 +14019,7 @@ window.r18_writeHydroPdf = writeHydroPdf;
 window.r18_writeGlassPdf = writeGlassPdf;
 window.r18_writePycPdf = writePycPdf;
 window.r18_writeUnitWtPdf = writeUnitWtPdf;
+window.r18_writeLaPdf = writeLaPdf;
 window.r18_writeCustomPdf = writeCustomPdf;
 window.r18PdfLoadLogo = r18PdfLoadLogo;
 window.r18PdfResetLogoCache = r18PdfResetLogoCache;

@@ -11,7 +11,7 @@ const app = fs.readFileSync(appPath, 'utf8');
 const sw = fs.readFileSync(path.join(ROOT, 'labtrak-sw.js'), 'utf8');
 
 assert.ok(/function r18PdfTable\(doc,/.test(app), 'shared r18PdfTable helper exists');
-['writeCaliperPdf', 'writeSievePdf', 'writeGroovePdf', 'writeHydroPdf', 'writeGlassPdf', 'writePycPdf', 'writeUnitWtPdf', 'writeCustomPdf'].forEach(name => {
+['writeCaliperPdf', 'writeSievePdf', 'writeGroovePdf', 'writeHydroPdf', 'writeGlassPdf', 'writePycPdf', 'writeUnitWtPdf', 'writeLaPdf', 'writeCustomPdf'].forEach(name => {
   const i = app.indexOf('function ' + name + '(');
   assert.ok(i >= 0, name + ' exists');
   const next = app.indexOf('\nfunction ', i + 10);
@@ -20,7 +20,7 @@ assert.ok(/function r18PdfTable\(doc,/.test(app), 'shared r18PdfTable helper exi
   assert.ok(!/\bpaintRow\b/.test(body), name + ' has no local paintRow');
 });
 assert.ok(sw.includes("'psa/assets/deldot-logo.png'"), 'service worker precaches the DelDOT logo');
-assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.60-r18-unitwt');
+assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.61-r18-la');
 
 function extractFn(src, sig) {
   const i = src.indexOf(sig);
@@ -150,6 +150,20 @@ function writeAll(ctx) {
   ctx.r18_writeGlassPdf(Object.assign({}, sample));
   ctx.r18_writePycPdf(Object.assign({}, sample));
   ctx.r18_writeUnitWtPdf(Object.assign({}, sample));
+  ctx.r18_writeLaPdf(Object.assign({}, sample, {
+    calipers: 'C-1',
+    tape: 'T-4',
+    rows: {
+      level: { measure: 'OK' },
+      wall: { measure: '13.0' },
+      opening: { measure: '152' },
+      diameter: { measure: '711' },
+      length: { measure: '508' },
+      shelf: { measure: '89' },
+      circ: { measure: '128' },
+      revs: { measure: '155' },
+    },
+  }));
   ctx.r18_writeCustomPdf(customSession);
 }
 
@@ -167,8 +181,8 @@ function assertTableRects(doc, label) {
   const ctx = loadApp();
   ctx.r18PdfSetLogoCache('data:image/png;base64,AAA', { w: 0.7, h: 0.7 });
   writeAll(ctx);
-  assert.strictEqual(ctx._docs.length, 8, 'eight PDFs');
-  const names = ['caliper', 'sieve', 'groove', 'hydro', 'glass', 'pyc', 'unitwt', 'custom'];
+  assert.strictEqual(ctx._docs.length, 9, 'nine PDFs');
+  const names = ['caliper', 'sieve', 'groove', 'hydro', 'glass', 'pyc', 'unitwt', 'la', 'custom'];
   ctx._docs.forEach((doc, i) => {
     assertTableRects(doc, names[i]);
     const page1 = doc._rec.images.filter(im => im.page === 1);
@@ -264,6 +278,50 @@ function assertTableRects(doc, label) {
   assert.ok(unitwtFn.includes('R18_PDF_MIN_LOG_ROWS'));
   assert.ok(unitwtFn.includes('r18PdfPadRows('));
   assert.ok(unitwtFn.includes('r18PdfResetStroke('));
+
+  const la = loadApp();
+  la.r18PdfSetLogoCache('data:image/png;base64,AAA', { w: 0.7, h: 0.7 });
+  la.r18_writeLaPdf(Object.assign({}, sample, {
+    approvedBy: '',
+    approvedDate: '',
+    signature: '',
+    date: '2026-12-15',
+    nextDue: '2028-12-15',
+    calipers: 'C-1',
+    tape: 'T-4',
+    rows: {
+      level: { measure: 'OK' },
+      wall: { measure: '13.0' },
+      opening: { measure: '152' },
+      diameter: { measure: '711' },
+      length: { measure: '508' },
+      shelf: { measure: '89' },
+      circ: { measure: '128' },
+      revs: { measure: '155' },
+    },
+  }));
+  const laDoc = la._docs[0];
+  assertTableRects(laDoc, 'la-dedicated');
+  const laPage1 = laDoc._rec.images.filter(im => im.page === 1);
+  assert.strictEqual(laPage1.length, 1, 'la logo on page 1');
+  assert.strictEqual(laPage1[0].fmt, 'PNG');
+  assert.strictEqual(laPage1[0].x, 0.5);
+  assert.strictEqual(laPage1[0].y, 0.35);
+  const laText = laDoc._rec.texts.join('\n');
+  assert.ok(laText.indexOf('12/15/2026') >= 0, 'la DATE prints MM/DD/YYYY');
+  assert.ok(laText.indexOf('12/15/2028') >= 0, 'la NEXT DUE prints MM/DD/YYYY');
+  assert.ok(laText.indexOf('2026-12-15') < 0, 'la date is not ISO');
+  assert.ok(laText.indexOf('2028-12-15') < 0, 'la next due is not ISO');
+  ['Min 12.7 mm', '152 +/- 2 mm', '711 +/- 5 mm', '508 +/- 5 mm', '89 +/- 2 mm', 'Min 127 cm', '150-165', 'Horizontal Level'].forEach(v => {
+    assert.ok(laText.indexOf(v) >= 0, 'la log includes spec ' + v);
+  });
+  laDoc._rec.rects.forEach((r, i) => {
+    assert.ok(r.style === 'S' || r.style === 'FD', 'la rect ' + i + ' style was ' + r.style);
+    assert.ok(r.style !== 'F', 'la rect ' + i + ' must not be fill-only');
+  });
+  const laFn = extractFn(app, 'function writeLaPdf(data)');
+  assert.ok(laFn.includes('r18PdfTable('));
+  assert.ok(laFn.includes('r18PdfResetStroke('));
 
   console.log('r18-pdf-print: ok');
 })().catch(err => {
