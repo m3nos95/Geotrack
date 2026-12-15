@@ -2,7 +2,9 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const { readLabtrakSource, EXPECTED_APP_BUILD, EXPECTED_BORELOG_BUILD } = require('./test-support/labtrak-source');
+const CT = require('./concrete-ticket.js');
 
 const root = path.join(__dirname, '..');
 const html = readLabtrakSource();
@@ -118,7 +120,8 @@ assert.ok(html.includes('js/concrete-ticket-page.js?v=' + EXPECTED_APP_BUILD));
 assert.ok(html.includes('id="ltReview"'));
 assert.ok(html.includes('id="ltQrModal"'));
 assert.ok(html.includes('id="ltScanModal"'));
-['ltReview', 'ltQrModal', 'ltScanModal'].forEach(function (id) {
+assert.ok(html.includes('id="ltPaperModal"'));
+['ltReview', 'ltQrModal', 'ltScanModal', 'ltPaperModal'].forEach(function (id) {
   const re = new RegExp('<div id="' + id + '" class="lt-modal lt-theme" hidden>');
   assert.ok(re.test(html), id + ' is an lt-theme modal in the page');
 });
@@ -279,4 +282,81 @@ assert.ok(html.includes('Copy mix company SQL'));
 assert.ok(mixCompanySql.includes('mix_designs_supplier_read'));
 assert.ok(mixCompanySql.includes('lower(btrim(supplier))'));
 
-console.log('concrete-ticket-page.test.js: tabs, no direct ticket writes, inlined SQL, cache-bust');
+assert.ok(page.includes('Scan the e-ticket QR. Paper only if you can'));
+assert.ok(page.includes('Can\\\'t scan? Use paper ticket') || page.includes("Can't scan? Use paper ticket"));
+assert.ok(page.includes('id="ltScanBtn"'));
+assert.ok(page.includes('id="ltPaperLink"'));
+assert.ok(!page.includes('Photograph paper ticket'));
+assert.ok(!page.includes('id="ltPhotoBtn"'));
+assert.ok(!/photographPaper[\s\S]{0,500}window\.prompt/.test(page), 'paper fallback uses a modal, not window.prompt');
+assert.ok(page.includes('function isOfficeLoads'));
+assert.ok(page.includes('mixDesignCanReview()'));
+assert.ok(page.includes('id="ltLoadsMore"'));
+assert.ok(page.includes('id="ltMoreBtn"'));
+assert.ok(page.includes('id="ltMoreMenu"'));
+assert.ok(page.includes('document.getElementById(\'ltImportBtn\').onclick = openUpload'));
+assert.ok(page.includes('document.getElementById(\'ltPackageBtn\').onclick = showPackagePanel'));
+assert.ok(page.includes('document.getElementById(\'ltPaperListBtn\').onclick = showPaperFallbacks'));
+assert.ok(page.includes('document.getElementById(\'ltMissingBtn\').onclick = showMissingTickets'));
+assert.ok(page.includes("exportVisibleTickets('staff')"));
+assert.ok(page.includes('Paper tickets, last 30 days'));
+assert.ok(page.includes('This supplier sends e-tickets. Paper should be rare and will be flagged.'));
+assert.ok(logic.includes('paperFallbackReasonValue'));
+assert.ok(logic.includes('supplierEticketEnrolled'));
+assert.ok(logic.includes('paperUsageBySupplier'));
+
+function officeLoadsForRole(role) {
+  const ctx = { currentUser: { role: role } };
+  vm.createContext(ctx);
+  vm.runInContext(
+    'function mixDesignCanReview() {\n' +
+    '  const r = (currentUser && currentUser.role) || "";\n' +
+    '  return r === "admin" || r === "section_admin" || r === "concrete";\n' +
+    '}\n' +
+    page.slice(page.indexOf('function isOfficeLoads'), page.indexOf('function ownerId')) +
+    '\nthis.result = isOfficeLoads();',
+    ctx
+  );
+  return ctx.result;
+}
+['admin', 'section_admin', 'concrete'].forEach(function (role) {
+  assert.strictEqual(officeLoadsForRole(role), true, role + ' sees the More menu');
+});
+['field', 'lab', 'core', 'ccrl', 'supplier'].forEach(function (role) {
+  assert.strictEqual(officeLoadsForRole(role), false, role + ' does not see the More menu');
+});
+
+assert.strictEqual(CT.paperFallbackReasonValue('', 'typed'), '');
+assert.strictEqual(CT.paperFallbackReasonValue(null, 'typed'), '');
+assert.strictEqual(CT.paperFallbackReasonValue('Other', '  '), '');
+assert.ok(page.includes("toast('A paper-fallback reason is required.'"));
+assert.strictEqual(CT.paperFallbackReasonValue('E-ticket system down', ''), 'E-ticket system down');
+assert.strictEqual(CT.paperFallbackReasonValue('Other', ' plant radio died '), 'plant radio died');
+
+const enrolledChoices = CT.paperFallbackReasonChoices(true);
+const openChoices = CT.paperFallbackReasonChoices(false);
+assert.ok(openChoices.indexOf('Supplier not set up for e-tickets') >= 0);
+assert.ok(enrolledChoices.indexOf('Supplier not set up for e-tickets') < 0, 'Supplier not set up is hidden for an enrolled supplier');
+assert.ok(CT.supplierEticketEnrolled(
+  { supplier_name: 'ACME Ready Mix', plant: 'Dover' },
+  [{ plant_key: 'sup_a1', company_name: 'ACME Ready Mix' }]
+));
+assert.ok(!CT.supplierEticketEnrolled(
+  { supplier_name: 'Walk-up Ready Mix' },
+  [{ plant_key: 'sup_a1', company_name: 'ACME Ready Mix' }]
+));
+
+const now = Date.parse('2026-12-15T12:00:00Z');
+const usage = CT.paperUsageBySupplier([
+  { paper_fallback: true, supplier_name: 'ACME Ready Mix', ticket_date: '2026-12-10' },
+  { source: 'field_photo', supplier_name: 'ACME Ready Mix', ticket_date: '2026-12-01' },
+  { paper_fallback: true, supplier_name: 'Shore Mix', ticket_date: '2026-12-14' },
+  { paper_fallback: true, supplier_name: 'Old Plant', ticket_date: '2026-10-01' }
+], now, 30);
+assert.strictEqual(usage[0].supplier, 'ACME Ready Mix');
+assert.strictEqual(usage[0].count, 2);
+assert.strictEqual(usage[1].supplier, 'Shore Mix');
+assert.strictEqual(usage[1].count, 1);
+assert.ok(!usage.some(function (row) { return row.supplier === 'Old Plant'; }));
+
+console.log('concrete-ticket-page.test.js: tabs, no direct ticket writes, inlined SQL, cache-bust, digital-first loads');

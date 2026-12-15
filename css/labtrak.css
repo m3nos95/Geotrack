@@ -604,6 +604,25 @@ svg.lab-tile-img { width: 52px; height: 52px; border-radius: 0; }
 .lt-digital-form .form-grid { margin-bottom:4px; }
 .lt-digital-form .form-group input, .lt-digital-form .form-group select { min-height:44px; }
 .lt-fallback { margin:18px 0 8px; padding-top:14px; border-top:1px solid var(--border); }
+.lt-paper-link {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font: 500 13px var(--sans);
+  padding: 8px 0 4px;
+  text-align: left;
+  text-decoration: underline;
+  width: auto;
+}
+.lt-paper-link:hover, .lt-paper-link:focus { color: var(--text); }
+.lt-more { margin-top: 4px; }
+.lt-more > .btn { width: 100%; justify-content: center; min-height: 44px; border-radius: 12px; }
+.lt-more-menu { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.lt-more-menu .btn { width: 100%; justify-content: center; min-height: 48px; border-radius: 12px; }
+.lt-paper-usage { margin: 12px 0; }
+.lt-paper-usage ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font: 500 13px var(--sans); }
+#ltPaperOtherWrap textarea { min-height: 72px; }
 @media (min-width: 800px) {
   .lt-stack, .lt-actions { flex-direction:row; flex-wrap:wrap; }
   .lt-modal { align-items:center; }

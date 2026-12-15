@@ -1117,6 +1117,86 @@
     });
   }
 
+  const PAPER_FALLBACK_SUPPLIER_UNSET = 'Supplier not set up for e-tickets';
+  const PAPER_FALLBACK_REASONS = [
+    'E-ticket system down',
+    'No signal / offline',
+    'Device dead or broken',
+    PAPER_FALLBACK_SUPPLIER_UNSET,
+    'Other'
+  ];
+
+  function paperFallbackReasonChoices(enrolled) {
+    return PAPER_FALLBACK_REASONS.filter(function (reason) {
+      return !enrolled || reason !== PAPER_FALLBACK_SUPPLIER_UNSET;
+    });
+  }
+
+  function paperFallbackReasonValue(choice, otherText) {
+    const picked = String(choice == null ? '' : choice).trim();
+    if (!picked) return '';
+    if (picked === 'Other') return String(otherText == null ? '' : otherText).trim();
+    return picked;
+  }
+
+  function normMatchKey(value) {
+    return String(value == null ? '' : value).trim().toLowerCase();
+  }
+
+  function profileKeys(row) {
+    if (!row) return [];
+    return [
+      row.plant_key, row.company_name, row.company_id, row.plant,
+      row.supplier_plant_key, row.supplier_company_name, row.supplier_company_id,
+      row.app_user_id, row.owner_id
+    ];
+  }
+
+  function supplierEticketEnrolled(ticket, profiles, plants) {
+    const t = ticket || {};
+    const want = [
+      t.supplier_name, t.plant, t.owner_id, t.company_id, t.supplier_company_id
+    ].map(normMatchKey).filter(Boolean);
+    if (!want.length) return false;
+    function rowMatches(row) {
+      if (!row || row.active === false) return false;
+      return profileKeys(row).some(function (key) {
+        const n = normMatchKey(key);
+        return !!n && want.indexOf(n) >= 0;
+      });
+    }
+    if ((profiles || []).some(rowMatches)) return true;
+    return (plants || []).some(function (row) {
+      if (row && row.role && row.role !== 'supplier') return false;
+      return rowMatches(row);
+    });
+  }
+
+  function paperTicketMs(ticket) {
+    const raw = (ticket && (ticket.ticket_date || ticket.batch_at || ticket.created_at)) || '';
+    const ms = Date.parse(raw);
+    return isNaN(ms) ? 0 : ms;
+  }
+
+  function paperUsageBySupplier(tickets, nowMs, days) {
+    const windowDays = days == null ? 30 : days;
+    const now = nowMs || Date.now();
+    const cutoff = now - windowDays * 24 * 60 * 60 * 1000;
+    const counts = {};
+    paperLoads(tickets).forEach(function (ticket) {
+      const ms = paperTicketMs(ticket);
+      if (ms && ms < cutoff) return;
+      const supplier = String((ticket && (ticket.supplier_name || ticket.plant || ticket.owner_id)) || '').trim() || '(unknown)';
+      counts[supplier] = (counts[supplier] || 0) + 1;
+    });
+    return Object.keys(counts).map(function (supplier) {
+      return { supplier: supplier, count: counts[supplier] };
+    }).sort(function (a, b) {
+      if (b.count !== a.count) return b.count - a.count;
+      return a.supplier.localeCompare(b.supplier);
+    });
+  }
+
   function parseExpectedTicketList(text) {
     return String(text || '').split(/\r?\n/).map(function (line) {
       return String(line || '').trim();
@@ -1212,6 +1292,12 @@
     canAddToPackage: canAddToPackage,
     packageSummary: packageSummary,
     paperLoads: paperLoads,
+    PAPER_FALLBACK_REASONS: PAPER_FALLBACK_REASONS,
+    PAPER_FALLBACK_SUPPLIER_UNSET: PAPER_FALLBACK_SUPPLIER_UNSET,
+    paperFallbackReasonChoices: paperFallbackReasonChoices,
+    paperFallbackReasonValue: paperFallbackReasonValue,
+    supplierEticketEnrolled: supplierEticketEnrolled,
+    paperUsageBySupplier: paperUsageBySupplier,
     parseExpectedTicketList: parseExpectedTicketList,
     expectedTicketListKey: expectedTicketListKey,
     missingTicketRows: missingTicketRows,
