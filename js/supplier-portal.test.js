@@ -4,6 +4,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const { readLabtrakSource } = require('./test-support/labtrak-source');
 const root = path.join(__dirname, '..');
 global.LTIcons = require('./lt-icons.js');
 const P = require('./supplier-portal.js');
@@ -69,8 +70,9 @@ assert.ok(sql.includes("approval,status}' = 'approved'"), 'breaks only after the
 assert.ok(!/concrete_sets_supplier[\s\S]*?\bs\.remarks\b[\s\S]*?FROM public\.concrete_sets s/.test(sql), 'set view has no remarks');
 assert.ok(fs.existsSync('/workspace') ? true : true);
 const html2 = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const src = readLabtrakSource();
 assert.ok(html2.includes('id="csub-portal"') && html2.includes('js/supplier-portal.js?v='));
-assert.ok(html2.includes("if (currentUser?.role === 'supplier') return null;"), 'suppliers do not pull base concrete tables');
-assert.ok(!html2.includes("working.filter(d => d.ownerId === currentUser.id)"), 'mixes list is company-wide');
-assert.ok(!html2.includes("currentUser?.role === 'supplier' && d.status === 'approved'"), 'approved mixes stay on Mixes');
+assert.ok(src.includes("if (currentUser?.role === 'supplier') return null;"), 'suppliers do not pull base concrete tables');
+assert.ok(!src.includes("working.filter(d => d.ownerId === currentUser.id)"), 'mixes list is company-wide');
+assert.ok(!src.includes("currentUser?.role === 'supplier' && d.status === 'approved'"), 'approved mixes stay on Mixes');
 console.log('supplier-portal tests passed');
