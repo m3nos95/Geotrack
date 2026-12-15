@@ -31,8 +31,8 @@ async function setupField(M) {
     auth: { getSession: async () => ({ data: { session: null } }), getUser: async () => ({ data: { user: null } }), onAuthStateChange() { return { data: { subscription: { unsubscribe() {} } } }; } },
     storage: { from() { return { createSignedUrl: async () => ({ data: null }) }; } } };
   if (typeof _labtrakSourceState !== 'undefined') _labtrakSourceState = 'ok';
-  currentUser = { id: 'field_1', name: 'Field Staff (fake)', role: 'field' };
-  if (typeof applyRoleUI === 'function') applyRoleUI('field');
+  currentUser = { id: 'admin_1', name: 'Admin (fake)', role: 'admin' };
+  if (typeof applyRoleUI === 'function') applyRoleUI('admin');
   switchView('concrete');
   if (typeof switchConcreteTab === 'function') switchConcreteTab('loads');
   if (window.LabTrakTickets && typeof LabTrakTickets.renderLoads === 'function') {
@@ -40,6 +40,8 @@ async function setupField(M) {
   }
   document.querySelectorAll('#setupOverlay,#userOverlay').forEach(e => e.style.display = 'none');
   document.querySelectorAll('.toast, [class*="source-banner"], [id*="SourceBanner"]').forEach(e => e.style.display = 'none');
+  const moreBtn = document.getElementById('ltMoreBtn');
+  if (moreBtn) moreBtn.click();
   const missBtn = document.getElementById('ltMissingBtn');
   if (missBtn) missBtn.click();
   const box = document.getElementById('lt_miss_expected');
@@ -75,7 +77,7 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
       };
     })())`));
     assert.ok(st.loads, 'Loads tab is rendered');
-    assert.ok(st.missingBtn, 'Missing tickets button is on Loads');
+    assert.ok(st.missingBtn, 'Missing tickets is in the office More menu');
     assert.ok(st.panel, 'Missing tickets panel is visible');
     assert.ok(st.title, 'Missing tickets card is visible');
     assert.ok(st.expected.indexOf('T-2') >= 0, 'expected list is filled');

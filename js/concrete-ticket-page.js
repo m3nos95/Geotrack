@@ -43,6 +43,9 @@
   function isSupplier() { return role() === 'supplier'; }
   function isStaff() { return ['admin', 'section_admin', 'field', 'lab', 'concrete'].indexOf(role()) >= 0; }
   function isAdmin() { return role() === 'admin' || role() === 'section_admin'; }
+  function isOfficeLoads() {
+    return typeof mixDesignCanReview === 'function' && mixDesignCanReview();
+  }
 
   function ownerId() {
     if (typeof supplierPlantKey === 'function' && isSupplier()) return supplierPlantKey();
@@ -326,8 +329,14 @@
             '<div id="lt-reader" style="width:100%;max-width:320px;margin:0 auto;"></div>' +
             '<div class="btn-row"><button type="button" class="btn btn-ghost" id="ltScanClose">Close</button></div>' +
           '</div>' +
-        '</div>';
+        '</div>' +
+        paperFallbackModalHtml();
       document.body.appendChild(wrap);
+    }
+    if (!document.getElementById('ltPaperModal')) {
+      const paperWrap = document.createElement('div');
+      paperWrap.innerHTML = paperFallbackModalHtml();
+      document.body.appendChild(paperWrap);
     }
     if (modalsBound) return;
     modalsBound = true;
@@ -337,6 +346,132 @@
     document.getElementById('ltQrModal').addEventListener('click', function (e) {
       if (e.target.id === 'ltQrModal') document.getElementById('ltQrModal').hidden = true;
     });
+    bindPaperFallbackModal();
+  }
+
+  function paperFallbackModalHtml() {
+    return '<div id="ltPaperModal" class="lt-modal lt-theme" hidden>' +
+      '<div class="lt-modal-card" role="dialog" aria-labelledby="ltPaperTitle">' +
+        '<h2 id="ltPaperTitle">Paper ticket</h2>' +
+        '<p class="mix-phone-count">Paper is only allowed when the cause is beyond the contractor.</p>' +
+        '<p id="ltPaperEnrolledNote" class="lt-flag lt-flag-warn" hidden>This supplier sends e-tickets. Paper should be rare and will be flagged.</p>' +
+        '<div class="form-group"><label for="ltPaperReason">Why is there no electronic ticket?</label>' +
+          '<select id="ltPaperReason" required><option value="">Select a reason</option></select></div>' +
+        '<div class="form-group" id="ltPaperOtherWrap" hidden>' +
+          '<label for="ltPaperReasonOther">Describe the reason</label>' +
+          '<textarea id="ltPaperReasonOther" rows="3"></textarea></div>' +
+        '<div class="btn-row">' +
+          '<button type="button" class="btn btn-primary" id="ltPaperContinue">Continue</button>' +
+          '<button type="button" class="btn btn-ghost" id="ltPaperCancel">Cancel</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  let paperReasonResolver = null;
+
+  function bindPaperFallbackModal() {
+    const modal = document.getElementById('ltPaperModal');
+    const select = document.getElementById('ltPaperReason');
+    const cancel = document.getElementById('ltPaperCancel');
+    const cont = document.getElementById('ltPaperContinue');
+    if (!modal || !select || !cancel || !cont) return;
+    select.addEventListener('change', syncPaperOtherField);
+    cancel.addEventListener('click', function () { finishPaperFallbackReason(null); });
+    cont.addEventListener('click', confirmPaperFallbackReason);
+    modal.addEventListener('click', function (e) {
+      if (e.target.id === 'ltPaperModal') finishPaperFallbackReason(null);
+    });
+  }
+
+  function syncPaperOtherField() {
+    const select = document.getElementById('ltPaperReason');
+    const wrap = document.getElementById('ltPaperOtherWrap');
+    if (!select || !wrap) return;
+    wrap.hidden = select.value !== 'Other';
+  }
+
+  function paintPaperFallbackModal(enrolled) {
+    const select = document.getElementById('ltPaperReason');
+    const other = document.getElementById('ltPaperReasonOther');
+    const note = document.getElementById('ltPaperEnrolledNote');
+    const choices = CT.paperFallbackReasonChoices ? CT.paperFallbackReasonChoices(!!enrolled) : [];
+    if (select) {
+      select.innerHTML = '<option value="">Select a reason</option>' +
+        choices.map(function (reason) {
+          return '<option value="' + esc(reason) + '">' + esc(reason) + '</option>';
+        }).join('');
+      select.value = '';
+    }
+    if (other) other.value = '';
+    if (note) note.hidden = !enrolled;
+    syncPaperOtherField();
+  }
+
+  function finishPaperFallbackReason(value) {
+    const modal = document.getElementById('ltPaperModal');
+    if (modal) modal.hidden = true;
+    if (paperReasonResolver) {
+      const resolve = paperReasonResolver;
+      paperReasonResolver = null;
+      resolve(value);
+    }
+  }
+
+  function confirmPaperFallbackReason() {
+    const select = document.getElementById('ltPaperReason');
+    const other = document.getElementById('ltPaperReasonOther');
+    const reason = CT.paperFallbackReasonValue
+      ? CT.paperFallbackReasonValue(select && select.value, other && other.value)
+      : String((select && select.value) || '').trim();
+    if (!reason) {
+      toast('A paper-fallback reason is required.', 'error');
+      return;
+    }
+    finishPaperFallbackReason(reason);
+  }
+
+  function promptPaperFallbackReason(enrolled) {
+    ensureModals();
+    paintPaperFallbackModal(!!enrolled);
+    const modal = document.getElementById('ltPaperModal');
+    if (modal) modal.hidden = false;
+    return new Promise(function (resolve) {
+      paperReasonResolver = resolve;
+    });
+  }
+
+  function guessLoadSupplier() {
+    if (currentTicket) return currentTicket;
+    const rows = loadCache || [];
+    const byKey = {};
+    rows.forEach(function (row) {
+      const key = String((row && (row.supplier_name || row.plant || row.owner_id)) || '').trim().toLowerCase();
+      if (key) byKey[key] = row;
+    });
+    const keys = Object.keys(byKey);
+    return keys.length === 1 ? byKey[keys[0]] : null;
+  }
+
+  async function detectEticketEnrollment() {
+    const ticket = guessLoadSupplier();
+    if (!ticket) return false;
+    let profiles = [];
+    let plants = [];
+    const client = database();
+    if (client && online() && !sourceUnreachable()) {
+      try {
+        profiles = await pageRows(function () {
+          return client.from('supplier_profiles').select('plant_key,company_name,company_id');
+        });
+      } catch (e) {}
+      try {
+        plants = await pageRows(function () {
+          return client.from('st_user_profiles').select('app_user_id,role,active,supplier_plant_key,supplier_company_id,supplier_company_name').eq('role', 'supplier').eq('active', true);
+        });
+      } catch (e) {}
+    }
+    return !!(CT.supplierEticketEnrolled && CT.supplierEticketEnrolled(ticket, profiles, plants));
   }
 
   function qrPrintSrc(box) {
@@ -554,7 +689,8 @@
 
   async function photographPaper() {
     fieldPhotoMode = true;
-    const reason = window.prompt('Paper tickets are only allowed when the cause is beyond the contractor. Why is there no electronic ticket?');
+    const enrolled = await detectEticketEnrollment();
+    const reason = await promptPaperFallbackReason(enrolled);
     if (reason == null) return;
     if (!String(reason).trim()) { toast('A paper-fallback reason is required.', 'error'); return; }
     const files = await pickFile('image/*,application/pdf', false);
@@ -1184,33 +1320,44 @@
     if (!root) return;
     ensureModals();
     await fetchRules();
+    const office = isOfficeLoads();
     root.innerHTML =
       '<div class="mix-phone-head"><div><div class="mix-phone-title">Loads</div>' +
-      '<div class="mix-phone-count">Scan, import JSON/CSV, or photograph paper. Asphalt and aggregate use tons. Ticket packages live here.</div></div></div>' +
+      '<div class="mix-phone-count">Scan the e-ticket QR. Paper only if you can\'t.</div></div></div>' +
       '<div id="ltQueueBanner" class="lt-flag lt-flag-warn" hidden></div>' +
       '<div class="lt-stack">' +
         '<input type="search" id="ltLoadSearch" class="mix-phone-search" placeholder="Ticket no. or truck no.">' +
         '<div class="btn-row lt-stack">' +
           '<button type="button" class="btn btn-primary" id="ltScanBtn">Scan ticket QR</button>' +
-          '<button type="button" class="btn btn-ghost" id="ltPhotoBtn">Photograph paper ticket</button>' +
-          '<button type="button" class="btn btn-ghost" id="ltImportBtn">Import JSON / CSV</button>' +
-          '<button type="button" class="btn btn-ghost" id="ltPackageBtn">Ticket package</button>' +
-          '<button type="button" class="btn btn-ghost" id="ltPaperListBtn">Paper fallbacks</button>' +
-          '<button type="button" class="btn btn-ghost" id="ltMissingBtn">Missing tickets</button>' +
-          '<button type="button" class="btn btn-ghost" id="ltExportLoadsBtn">Export</button>' +
         '</div>' +
+        '<button type="button" class="lt-paper-link" id="ltPaperLink">Can\'t scan? Use paper ticket</button>' +
+        (office
+          ? '<div class="lt-more" id="ltLoadsMore">' +
+              '<button type="button" class="btn btn-ghost" id="ltMoreBtn" aria-expanded="false" aria-controls="ltMoreMenu">More</button>' +
+              '<div id="ltMoreMenu" class="lt-more-menu" hidden>' +
+                '<button type="button" class="btn btn-ghost" id="ltImportBtn">Import JSON / CSV</button>' +
+                '<button type="button" class="btn btn-ghost" id="ltPackageBtn">Ticket package</button>' +
+                '<button type="button" class="btn btn-ghost" id="ltPaperListBtn">Paper fallbacks</button>' +
+                '<button type="button" class="btn btn-ghost" id="ltMissingBtn">Missing tickets</button>' +
+                '<button type="button" class="btn btn-ghost" id="ltExportLoadsBtn">Export</button>' +
+              '</div>' +
+            '</div>'
+          : '') +
       '</div>' +
       '<div id="ltPackagePanel" hidden></div>' +
       '<div id="ltMissingPanel" hidden></div>' +
       '<div id="ltLoadList"></div>' +
       '<div id="ltLoadDetail"></div>';
     document.getElementById('ltScanBtn').onclick = scanTicket;
-    document.getElementById('ltPhotoBtn').onclick = photographPaper;
-    document.getElementById('ltImportBtn').onclick = openUpload;
-    document.getElementById('ltPackageBtn').onclick = showPackagePanel;
-    document.getElementById('ltPaperListBtn').onclick = showPaperFallbacks;
-    document.getElementById('ltMissingBtn').onclick = showMissingTickets;
-    document.getElementById('ltExportLoadsBtn').onclick = function () { exportVisibleTickets('staff'); };
+    document.getElementById('ltPaperLink').onclick = photographPaper;
+    if (office) {
+      document.getElementById('ltMoreBtn').onclick = toggleLoadsMore;
+      document.getElementById('ltImportBtn').onclick = openUpload;
+      document.getElementById('ltPackageBtn').onclick = showPackagePanel;
+      document.getElementById('ltPaperListBtn').onclick = showPaperFallbacks;
+      document.getElementById('ltMissingBtn').onclick = showMissingTickets;
+      document.getElementById('ltExportLoadsBtn').onclick = function () { exportVisibleTickets('staff'); };
+    }
     document.getElementById('ltLoadSearch').oninput = function () { paintLoadList(); };
     paintQueueBanner();
     if (online()) {
@@ -1927,17 +2074,52 @@
     };
   }
 
-  function showPaperFallbacks() {
+  function toggleLoadsMore() {
+    const menu = document.getElementById('ltMoreMenu');
+    const btn = document.getElementById('ltMoreBtn');
+    if (!menu || !btn) return;
+    const open = !!menu.hidden;
+    menu.hidden = !open;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function isoDaysAgo(days) {
+    const parts = String(todayIso() || '').split('-').map(Number);
+    const d = new Date(Date.UTC(parts[0] || 2026, (parts[1] || 1) - 1, parts[2] || 1));
+    d.setUTCDate(d.getUTCDate() - days);
+    return d.toISOString().slice(0, 10);
+  }
+
+  async function showPaperFallbacks() {
     const list = document.getElementById('ltLoadList');
-    const paper = (CT.paperLoads ? CT.paperLoads(loadCache) : loadCache.filter(function (t) {
+    if (!list) return;
+    let rows = loadCache || [];
+    const client = database();
+    if (client && online() && !sourceUnreachable()) {
+      try {
+        const since = isoDaysAgo(30);
+        const fetched = await pageRows(function () {
+          return client.from('concrete_tickets').select('*').gte('ticket_date', since).order('batch_at', { ascending: false });
+        });
+        if (fetched && fetched.length) rows = fetched;
+      } catch (e) {}
+    }
+    const paper = (CT.paperLoads ? CT.paperLoads(rows) : rows.filter(function (t) {
       return t.paper_fallback || t.source === 'field_photo';
     }));
-    if (!list) return;
+    const usage = CT.paperUsageBySupplier ? CT.paperUsageBySupplier(paper, Date.now(), 30) : [];
+    const usageHtml = usage.length
+      ? '<div class="lt-paper-usage"><div class="mix-phone-title">Paper tickets, last 30 days</div><ul id="ltPaperUsageList">' +
+        usage.map(function (row) {
+          return '<li>' + esc(row.supplier) + ' — ' + row.count + '</li>';
+        }).join('') +
+        '</ul></div>'
+      : '';
     if (!paper.length) {
-      list.innerHTML = '<p class="mix-phone-count">No paper / photo fallback loads in today\'s list.</p>';
+      list.innerHTML = usageHtml + '<p class="mix-phone-count">No paper / photo fallback loads in today\'s list.</p>';
       return;
     }
-    list.innerHTML = '<p class="mix-phone-count">Loads that arrived without an electronic ticket.</p>' +
+    list.innerHTML = usageHtml + '<p class="mix-phone-count">Loads that arrived without an electronic ticket.</p>' +
       paper.map(function (row) { return ticketCard(row, { staff: true }); }).join('');
     bindTicketButtons(list, paper);
   }
