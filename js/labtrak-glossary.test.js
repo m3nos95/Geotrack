@@ -5,9 +5,10 @@ const path = require('path');
 
 const glossary = require('./labtrak-glossary.js');
 const sheets = require('./hand-sheet.js');
-const { readLabtrakSource } = require('./test-support/labtrak-source');
+const { readLabtrakSource, readLabtrakCss } = require('./test-support/labtrak-source');
 const root = path.join(__dirname, '..');
 const html = readLabtrakSource();
+const css = readLabtrakCss();
 const page = fs.readFileSync(path.join(__dirname, 'hand-sheet-page.js'), 'utf8');
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261204_labtrak_glossary.sql'), 'utf8');
 
@@ -347,10 +348,10 @@ assert.ok(!/max-height:280px/.test(glossaryChunk));
 assert.ok(!/guideVoice|Speak/.test(glossaryChunk), 'Speak stays off the glossary screen');
 assert.ok(/Settings does not show a Speak control/.test(html));
 assert.ok(/localStorage\.setItem\(GUIDE_SPEAK_KEY, '0'\)/.test(html));
-assert.ok(/body:not\(\.guide-speak-on\) \.guide-voice-fab/.test(html));
-assert.ok(/@media print \{[\s\S]*#phoneTabBar[\s\S]*display:\s*none !important/.test(html));
-assert.ok(/#app\.on-home #phoneTabBar/.test(html));
-assert.ok(/#setupOverlay,\s*\n\s*#glossaryOverlay/.test(html) || /#glossaryOverlay/.test(html));
+assert.ok(/body:not\(\.guide-speak-on\) \.guide-voice-fab/.test(css));
+assert.ok(/@media print \{[\s\S]*#phoneTabBar[\s\S]*display:\s*none !important/.test(css));
+assert.ok(/#app\.on-home #phoneTabBar/.test(css));
+assert.ok(/#setupOverlay,\s*\n\s*#glossaryOverlay/.test(css) || /#glossaryOverlay/.test(css));
 
 assert.ok(/LabTrakGlossary/.test(page));
 assert.ok(/applyToValues/.test(page));

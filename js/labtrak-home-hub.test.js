@@ -12,6 +12,7 @@ const html = readLabtrakHtml();
 const source = readLabtrakSource();
 const hubJs = fs.readFileSync(path.join(ROOT, 'js/modules/home-hub.js'), 'utf8');
 const sw = fs.readFileSync(path.join(ROOT, 'labtrak-sw.js'), 'utf8');
+const motionCss = fs.readFileSync(path.join(ROOT, 'css/motion.css'), 'utf8');
 
 assert.ok(html.includes(`const APP_BUILD = '${EXPECTED_APP_BUILD}'`));
 assert.ok(html.includes(`const BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}'`));
@@ -44,25 +45,25 @@ assert.ok(!moveFn.includes('loadAllFieldTestsFromCloud') && !moveFn.includes('sw
   !moveFn.includes('loadSamples') && !moveFn.includes('maptrak'),
   'drag must not refetch Field Control, samples, or MapTrak');
 assert.ok(/saveHomeTileOrder\(ids\)/.test(hubJs), 'persist once on drop');
-assert.ok(html.includes('contain: layout'), 'home grid isolates tile layout from the rest of the page');
+assert.ok(motionCss.includes('contain: layout'), 'home grid isolates tile layout from the rest of the page');
 assert.ok(!/^\s*(import|export)\s/m.test(hubJs), 'classic script');
 assert.ok(html.includes('<script src="js/modules/home-hub.js?v=' + EXPECTED_APP_BUILD + '"></script>'));
 assert.ok(sw.includes("'js/modules/home-hub.js?v=" + EXPECTED_APP_BUILD + "'"));
 
-assert.ok(/#app\.on-home \.home-app \{[\s\S]*?align-items:\s*center/.test(html),
+assert.ok(/#app\.on-home \.home-app \{[\s\S]*?align-items:\s*center/.test(motionCss),
   'phone tiles center icon and title');
-assert.ok(/#app\.on-home \.home-app-name \{[^}]*text-align:\s*center/.test(html),
+assert.ok(/#app\.on-home \.home-app-name \{[^}]*text-align:\s*center/.test(motionCss),
   'phone title is centered');
-assert.ok(/#app\.on-home \.home-app-copy \{[^}]*align-items:\s*center/.test(html),
+assert.ok(/#app\.on-home \.home-app-copy \{[^}]*align-items:\s*center/.test(motionCss),
   'phone copy column is centered');
-assert.ok(!/#app\.on-home \.home-app-sub \{[^}]*display:\s*block/.test(html),
+assert.ok(!/#app\.on-home \.home-app-sub \{[^}]*display:\s*block/.test(motionCss),
   'phone stylesheet does not show a subtitle');
-assert.ok(/\.home-app-sub \{ display: none/.test(html), 'subtitle stays hidden if leftover');
-assert.ok(!/#app\.on-home \.home-app::after \{[\s\S]*content:\s*'›'/.test(html),
+assert.ok(/\.home-app-sub \{ display: none/.test(motionCss), 'subtitle stays hidden if leftover');
+assert.ok(!/#app\.on-home \.home-app::after \{[\s\S]*content:\s*'›'/.test(motionCss),
   'phone chevron is gone so the title can sit in the center');
-assert.ok(html.includes('grid-template-columns: repeat(4, minmax(0, 148px))'));
-assert.ok(html.includes('grid-template-columns: repeat(2, minmax(0, 158px))'));
-assert.ok(html.includes('grid-template-columns: repeat(6, minmax(0, 1fr))'));
+assert.ok(motionCss.includes('grid-template-columns: repeat(4, minmax(0, 148px))'));
+assert.ok(motionCss.includes('grid-template-columns: repeat(2, minmax(0, 158px))'));
+assert.ok(motionCss.includes('grid-template-columns: repeat(6, minmax(0, 1fr))'));
 assert.ok(html.includes("sharedOfficeLoad('home_tile_order')"));
 assert.ok(source.includes('if (typeof restoreHomeTileOrder === \'function\') restoreHomeTileOrder();'));
 

@@ -5,9 +5,10 @@ const path = require('path');
 const vm = require('vm');
 
 const Offline = require('./labtrak-offline-samples.js');
-const { readLabtrakSource, EXPECTED_APP_BUILD } = require('./test-support/labtrak-source');
+const { readLabtrakSource, readLabtrakCss, EXPECTED_APP_BUILD } = require('./test-support/labtrak-source');
 const root = path.join(__dirname, '..');
 const sampletrack = readLabtrakSource();
+const css = readLabtrakCss();
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_labtrak_source.sql'), 'utf8');
 
@@ -19,9 +20,9 @@ assert.ok(sheetPage.includes('Type the sample number. Nothing is saved until you
 assert.ok(sheetPage.includes('Type the Set ID. Nothing is saved until you confirm.'));
 assert.ok(sampletrack.includes('Type the sample number. It stays on this draft'));
 assert.ok(sampletrack.includes('Type the Set ID. It stays on this draft'));
-assert.ok(sampletrack.includes('background: #071e3a'));
-assert.ok(sampletrack.includes('background: #0b2748'));
-assert.ok(!/#offlineBanner[\s\S]{0,200}#1e293b/.test(sampletrack));
+assert.ok(css.includes('background: #071e3a'));
+assert.ok(css.includes('background: #0b2748'));
+assert.ok(!/#offlineBanner[\s\S]{0,200}#1e293b/.test(css));
 assert.ok(sampletrack.includes('Waiting to push'));
 assert.ok(sampletrack.includes('labtrakQueueSampleCreate'));
 assert.ok(sampletrack.includes('queueConcreteDraft'));

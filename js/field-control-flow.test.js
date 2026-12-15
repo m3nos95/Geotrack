@@ -4,10 +4,11 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { execSync } = require('child_process');
-const { readLabtrakSource, EXPECTED_APP_BUILD, EXPECTED_BORELOG_BUILD } = require('./test-support/labtrak-source');
+const { readLabtrakSource, readLabtrakCss, EXPECTED_APP_BUILD, EXPECTED_BORELOG_BUILD } = require('./test-support/labtrak-source');
 
 const root = path.join(__dirname, '..');
 const html = readLabtrakSource();
+const css = readLabtrakCss();
 
 function extractFn(src, sig) {
   const i = src.indexOf(sig);
@@ -259,9 +260,9 @@ keys.forEach(k => {
 });
 
 // 10. iPad CSS
-assert.ok(/@media \(pointer: coarse\)/.test(html), 'pointer: coarse media query');
-const cssAt = html.indexOf('@media (pointer: coarse)');
-const cssBlock = html.slice(cssAt, cssAt + 2500);
+assert.ok(/@media \(pointer: coarse\)/.test(css), 'pointer: coarse media query');
+const cssAt = css.indexOf('@media (pointer: coarse)');
+const cssBlock = css.slice(cssAt, cssAt + 2500);
 assert.ok(cssBlock.includes('#fieldcontrol-view'), 'CSS scoped to fieldcontrol-view');
 assert.ok(cssBlock.includes('#nuclearOverlay'), 'CSS scoped to nuclearOverlay');
 assert.ok(cssBlock.includes('#densityOverlay'), 'CSS scoped to densityOverlay');

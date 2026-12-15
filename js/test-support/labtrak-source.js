@@ -15,7 +15,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = path.join(ROOT, 'deldot-sampletrack.html');
 
-const EXPECTED_APP_BUILD = '2026.12.51-eticket-review';
+const EXPECTED_APP_BUILD = '2026.12.52-css-split';
 const EXPECTED_BORELOG_BUILD = '2026.12.09-drive';
 
 // Only these folders are "split-out LabTrak source". Older standalone helpers such as
@@ -42,6 +42,11 @@ function readLabtrakSource() {
   });
 }
 
+function readLabtrakCss() {
+  return fs.readFileSync(path.join(ROOT, 'css', 'labtrak.css'), 'utf8') +
+    '\n' + fs.readFileSync(path.join(ROOT, 'css', 'motion.css'), 'utf8');
+}
+
 module.exports = {
   ROOT,
   PAGE,
@@ -49,5 +54,6 @@ module.exports = {
   EXPECTED_BORELOG_BUILD,
   readLabtrakHtml,
   readLabtrakSource,
+  readLabtrakCss,
   splitScripts,
 };
