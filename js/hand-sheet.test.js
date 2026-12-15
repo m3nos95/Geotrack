@@ -5,9 +5,10 @@ const path = require('path');
 
 const next = require('./next-sample.js');
 const sheets = require('./hand-sheet.js');
-const { readLabtrakSource } = require('./test-support/labtrak-source');
+const { readLabtrakSource, readLabtrakCss } = require('./test-support/labtrak-source');
 const root = path.join(__dirname, '..');
 const html = readLabtrakSource();
+const css = readLabtrakCss();
 const page = fs.readFileSync(path.join(__dirname, 'hand-sheet-page.js'), 'utf8');
 const edge = fs.readFileSync(path.join(root, 'supabase/functions/labtrak-ai/index.ts'), 'utf8');
 
@@ -165,7 +166,7 @@ assert.ok(/collectRecentForTech/.test(page));
 assert.ok(/qrImage\(Next\.payloadUrl\(pageUrl\(\), section, reportId, kind\), 456\)/.test(page));
 assert.ok(/qrImage\(Next\.payloadThisUrl\(pageUrl\(\), section, reportId\)\)/.test(page));
 assert.ok(/logoSrc: logo/.test(page));
-assert.ok(/\.lt-next-qr \{ width: 68px; height: 68px;/.test(html));
+assert.ok(/\.lt-next-qr \{ width: 68px; height: 68px;/.test(css));
 assert.ok(/id="hsCamera"/.test(html));
 assert.ok(/hsTakeSheetPhoto\(\)/.test(html));
 assert.ok(/does not scan the next-sample code/.test(html));
@@ -184,7 +185,7 @@ assert.ok(/asks whether to enter sample info or photograph the sheet/.test(html)
 assert.ok(!/a handwritten sheet/.test(html));
 const thisQr = page.slice(page.indexOf('window.ltThisQrHtml'), page.indexOf('function setStatus'));
 assert.ok(/Internal use only/.test(thisQr));
-assert.ok(/lt-next-qr-internal/.test(html));
+assert.ok(/lt-next-qr-internal/.test(css));
 assert.ok(!/Internal use only/.test(fs.readFileSync(path.join(__dirname, 'hand-sheet.js'), 'utf8')));
 assert.ok(!/ltNextQrHtml\(/.test(html));
 assert.strictEqual((html.match(/ltThisQrHtml\('field', sample\.id\)/g) || []).length, 2);

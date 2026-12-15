@@ -4,9 +4,10 @@ const fs = require('fs');
 const path = require('path');
 
 const M = require('./r18-methods.js');
-const { readLabtrakSource } = require('./test-support/labtrak-source');
+const { readLabtrakSource, readLabtrakCss } = require('./test-support/labtrak-source');
 const root = path.join(__dirname, '..');
 const html = readLabtrakSource();
+const css = readLabtrakCss();
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261209_r18_methods.sql'), 'utf8');
 
 assert.strictEqual(M.normalizeCode('T-88'), 'T-88');
@@ -139,7 +140,7 @@ assert.ok(!/placeholder="e\.g\. AASHTO T 99, T 180, R 75"/.test(html), 'new trai
 assert.ok(/report: 'car'/.test(html) || /report: "car"/.test(html) || /report:'car'/.test(html));
 assert.ok(/report: 'lb44'/.test(html) || /report: "lb44"/.test(html) || /report:'lb44'/.test(html));
 assert.ok(/Missing/.test(html));
-assert.ok(/r18-cert missing/.test(html) || /r18-cert\.missing/.test(html));
+assert.ok(/r18-cert missing/.test(css) || /r18-cert\.missing/.test(css));
 assert.ok(/kind: document\.getElementById\('t-kind'\)/.test(html) || /id="t-kind"/.test(html));
 
 assert.strictEqual(M.testById('soil_sieve').methods.join(','), 'T-88');

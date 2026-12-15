@@ -40,7 +40,7 @@ localScripts.forEach(src => {
     'precache includes local script ' + src);
 });
 
-['css/lt-theme.css', 'css/fc-theme.css', 'css/r18-checklists.css'].forEach(file => {
+['css/labtrak.css', 'css/motion.css', 'css/lt-theme.css', 'css/fc-theme.css', 'css/r18-checklists.css'].forEach(file => {
   const tagged = file + '?v=' + EXPECTED_APP_BUILD;
   assert.ok(html.includes(tagged), 'page links ' + tagged);
   assert.ok(sw.includes(tagged), 'precache includes ' + tagged);

@@ -2,11 +2,12 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { readLabtrakSource, EXPECTED_APP_BUILD, EXPECTED_BORELOG_BUILD } = require('./test-support/labtrak-source');
+const { readLabtrakSource, readLabtrakCss, EXPECTED_APP_BUILD, EXPECTED_BORELOG_BUILD } = require('./test-support/labtrak-source');
 
 const root = path.join(__dirname, '..');
 const sampletrack = readLabtrakSource();
 const html = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const css = readLabtrakCss();
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 const fc = fs.readFileSync(path.join(root, 'js/modules/field-control.js'), 'utf8');
 
@@ -67,8 +68,8 @@ const goFn = sampletrack.slice(goStart, sampletrack.indexOf('const VIEW_LABELS')
 assert.ok(goFn.includes('navDismissStaleSignInOverlay()'), 'Back clears leftover splash before history');
 
 const boot = html.slice(html.indexOf('window._scriptsReady'), html.indexOf('End offline-safe script loader'));
-assert.ok(html.includes('body:has(#userOverlay.open) #labtrakSourceBanner'), 'source banner must not cover Sign In');
-assert.ok(html.includes('body:has(#userOverlay.open) #toast'), 'saved-list toast must not cover Sign In');
+assert.ok(css.includes('body:has(#userOverlay.open) #labtrakSourceBanner'), 'source banner must not cover Sign In');
+assert.ok(css.includes('body:has(#userOverlay.open) #toast'), 'saved-list toast must not cover Sign In');
 
 assert.ok(boot.includes('_markSupabaseCdn'), 'connect starts when Supabase is ready');
 assert.ok(boot.includes('_supabaseCdnReady'), 'supabase CDN ready flag exists');
