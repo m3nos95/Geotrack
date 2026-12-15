@@ -11,7 +11,7 @@ const app = fs.readFileSync(appPath, 'utf8');
 const sw = fs.readFileSync(path.join(ROOT, 'labtrak-sw.js'), 'utf8');
 
 assert.ok(/function r18PdfTable\(doc,/.test(app), 'shared r18PdfTable helper exists');
-['writeCaliperPdf', 'writeSievePdf', 'writeGroovePdf', 'writeHydroPdf', 'writeGlassPdf', 'writePycPdf', 'writeUnitWtPdf', 'writeLaPdf', 'writeLaSpheresPdf', 'writeCustomPdf'].forEach(name => {
+['writeCaliperPdf', 'writeSievePdf', 'writeGroovePdf', 'writeHydroPdf', 'writeGlassPdf', 'writePycPdf', 'writeUnitWtPdf', 'writeLaPdf', 'writeLaSpheresPdf', 'writeTampPdf', 'writeCustomPdf'].forEach(name => {
   const i = app.indexOf('function ' + name + '(');
   assert.ok(i >= 0, name + ' exists');
   const next = app.indexOf('\nfunction ', i + 10);
@@ -20,7 +20,7 @@ assert.ok(/function r18PdfTable\(doc,/.test(app), 'shared r18PdfTable helper exi
   assert.ok(!/\bpaintRow\b/.test(body), name + ' has no local paintRow');
 });
 assert.ok(sw.includes("'psa/assets/deldot-logo.png'"), 'service worker precaches the DelDOT logo');
-assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.62-r18-laspheres');
+assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.63-r18-tamp');
 
 function extractFn(src, sig) {
   const i = src.indexOf(sig);
@@ -156,6 +156,17 @@ const customSession = {
   values: { d: '2026-12-15', n: '2028-12-15', a: '', ad: '', log: [{ u: '1', r: 'P' }], notes: '' },
 };
 
+function tampSample() {
+  return {
+    calipers: 'CAL-7',
+    rowOrder: ['r1', 'r2'],
+    rows: {
+      r1: { serial: 'TR-01', diameter: '15.9', length: '600', initials: 'AT', pf: 'P' },
+      r2: { serial: 'TR-02', diameter: '16.1', length: '601', initials: 'AT', pf: 'P' },
+    },
+  };
+}
+
 function writeAll(ctx) {
   ctx.r18_writeCaliperPdf(Object.assign({}, sample));
   ctx.r18_writeSievePdf(Object.assign({}, sample));
@@ -179,6 +190,7 @@ function writeAll(ctx) {
     },
   }));
   ctx.r18_writeLaSpheresPdf(Object.assign({}, sample, laspSample()));
+  ctx.r18_writeTampPdf(Object.assign({}, sample, tampSample()));
   ctx.r18_writeCustomPdf(customSession);
 }
 
@@ -196,8 +208,8 @@ function assertTableRects(doc, label) {
   const ctx = loadApp();
   ctx.r18PdfSetLogoCache('data:image/png;base64,AAA', { w: 0.7, h: 0.7 });
   writeAll(ctx);
-  assert.strictEqual(ctx._docs.length, 10, 'ten PDFs');
-  const names = ['caliper', 'sieve', 'groove', 'hydro', 'glass', 'pyc', 'unitwt', 'la', 'laspheres', 'custom'];
+  assert.strictEqual(ctx._docs.length, 11, 'eleven PDFs');
+  const names = ['caliper', 'sieve', 'groove', 'hydro', 'glass', 'pyc', 'unitwt', 'la', 'laspheres', 'tamp', 'custom'];
   ctx._docs.forEach((doc, i) => {
     assertTableRects(doc, names[i]);
     const page1 = doc._rec.images.filter(im => im.page === 1);
@@ -372,6 +384,70 @@ function assertTableRects(doc, label) {
   const laspFn = extractFn(app, 'function writeLaSpheresPdf(data)');
   assert.ok(laspFn.includes('r18PdfTable('));
   assert.ok(laspFn.includes('r18PdfResetStroke('));
+
+  const tamp = loadApp();
+  tamp.r18PdfSetLogoCache('data:image/png;base64,AAA', { w: 0.7, h: 0.7 });
+  tamp.r18_writeTampPdf(Object.assign({}, sample, tampSample(), {
+    approvedBy: '',
+    approvedDate: '',
+    signature: '',
+    date: '2026-12-15',
+    nextDue: '2027-12-15',
+  }));
+  const tampDoc = tamp._docs[0];
+  assertTableRects(tampDoc, 'tamp-dedicated');
+  const tampPage1 = tampDoc._rec.images.filter(im => im.page === 1);
+  assert.strictEqual(tampPage1.length, 1, 'tamp logo on page 1');
+  assert.strictEqual(tampPage1[0].fmt, 'PNG');
+  assert.strictEqual(tampPage1[0].x, 0.5);
+  assert.strictEqual(tampPage1[0].y, 0.35);
+  const tampText = tampDoc._rec.texts.join('\n');
+  assert.ok(tampText.indexOf('12/15/2026') >= 0, 'tamp DATE prints MM/DD/YYYY');
+  assert.ok(tampText.indexOf('12/15/2027') >= 0, 'tamp NEXT DUE prints MM/DD/YYYY');
+  assert.ok(tampText.indexOf('2026-12-15') < 0, 'tamp date is not ISO');
+  assert.ok(tampText.indexOf('2027-12-15') < 0, 'tamp next due is not ISO');
+  ['Tamping Rod Verification Form (AASHTO T 19)', 'Annual Verification of Tamping Rods', 'Serial Number', 'Diameter, 16mm', 'Length, 600mm', 'Initials', 'Pass/Fail', 'TR-01', 'CAL-7'].forEach(v => {
+    assert.ok(tampText.indexOf(v) >= 0, 'tamp prints ' + v);
+  });
+  const tampPlain = tamp.pdfSafe ? tampText : tampText;
+  assert.ok(/16 mm (\u00b1|\+\/-) 0\.5 mm/.test(tampPlain), 'tamp prints the 16 mm diameter tolerance');
+  assert.ok(/600 mm (\u00b1|\+\/-) 2 mm/.test(tampPlain), 'tamp prints the 600 mm length tolerance');
+  const tampStroke = tampDoc._rec.rects.filter(r => r.style === 'S');
+  assert.ok(tampStroke.length >= 8, 'tamp pads log to at least 8 stroke rows, got ' + tampStroke.length);
+  tampDoc._rec.rects.forEach((r, i) => {
+    assert.ok(r.style === 'S' || r.style === 'FD', 'tamp rect ' + i + ' style was ' + r.style);
+    assert.ok(r.style !== 'F', 'tamp rect ' + i + ' must not be fill-only');
+  });
+  const tampFn = extractFn(app, 'function writeTampPdf(data)');
+  assert.ok(tampFn.includes('r18PdfTable('));
+  assert.ok(tampFn.includes('R18_PDF_MIN_LOG_ROWS'));
+  assert.ok(tampFn.includes('r18PdfPadRows('));
+  assert.ok(tampFn.includes('r18PdfResetStroke('));
+
+  const m = {};
+  vm.runInNewContext(['procedureUsesTampingRodForm', 'procedureUsesLaSpheresForm', 'procedureUsesLaForm', 'procedureUsesUnitWtForm', 'procedureUsesCaliperForm', 'tampRowStarted', 'tampFilledRows', 'tampCompleteError', 'tampResult']
+    .map(name => extractFn(app, 'function ' + name + '(')).join('\n') + '\nObject.assign(m, { procedureUsesTampingRodForm, procedureUsesLaSpheresForm, procedureUsesLaForm, procedureUsesUnitWtForm, procedureUsesCaliperForm, tampCompleteError, tampResult });', { m: m });
+  assert.ok(app.includes("const TAMP_FORM_ID = 'tamping_rod_verification';"), 'TAMP_FORM_ID');
+  const eqOf = (name) => ({ name: name, nickname: '', modelNumber: '' });
+  ['Tamping Rod', 'Tamping rod #3', 'Tamp Rod 16mm'].forEach(name => {
+    assert.ok(m.procedureUsesTampingRodForm(eqOf(name), { name: 'Annual verification' }), name + ' opens the tamping rod sheet');
+    assert.ok(!m.procedureUsesLaForm(eqOf(name), { name: 'Annual verification' }), name + ' does not open LA');
+    assert.ok(!m.procedureUsesLaSpheresForm(eqOf(name), { name: 'Annual verification' }), name + ' does not open spheres');
+    assert.ok(!m.procedureUsesUnitWtForm(eqOf(name), { name: 'Annual verification' }), name + ' does not open unit weight');
+    assert.ok(!m.procedureUsesCaliperForm(eqOf(name), { name: 'Annual verification' }), name + ' does not open caliper');
+  });
+  ['Digital Caliper', 'LA Abrasion Machine', 'LA Abrasion Steel Spheres', 'Unit Weight Measure'].forEach(name => {
+    assert.ok(!m.procedureUsesTampingRodForm(eqOf(name), { name: 'Annual verification' }), name + ' does not open the tamping rod sheet');
+  });
+  assert.ok(/def\.formKey === TAMP_FORM_ID\)\);/.test(extractFn(app, 'function isDedicatedSheetDef(')), 'tamping rod sheet is dedicated');
+  const filled = { inspector: 'A', date: '2026-12-15', nextDue: '2027-12-15', rowOrder: ['r1', 'r2'], rows: { r1: { serial: 'TR-1', pf: 'P' }, r2: { serial: '', diameter: '', length: '', initials: '', pf: '' } } };
+  assert.strictEqual(m.tampCompleteError(filled), '');
+  assert.strictEqual(m.tampResult(filled), 'pass');
+  assert.ok(m.tampCompleteError(Object.assign({}, filled, { rows: { r1: { serial: '', diameter: '16' } } })), 'filled row needs a serial');
+  assert.ok(m.tampCompleteError(Object.assign({}, filled, { rows: { r1: { serial: 'TR-1', pf: '' } } })), 'filled row needs pass/fail');
+  assert.ok(m.tampCompleteError(Object.assign({}, filled, { rows: { r1: {} }, rowOrder: ['r1'] })), 'needs one filled row');
+  assert.ok(m.tampCompleteError(Object.assign({}, filled, { nextDue: '' })), 'needs next due');
+  assert.strictEqual(m.tampResult(Object.assign({}, filled, { rows: { r1: { serial: 'TR-1', pf: 'P' }, r2: { serial: 'TR-2', pf: 'F' } } })), 'fail');
 
   console.log('r18-pdf-print: ok');
 })().catch(err => {
