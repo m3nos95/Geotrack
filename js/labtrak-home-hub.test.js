@@ -15,7 +15,7 @@ const sw = fs.readFileSync(path.join(ROOT, 'labtrak-sw.js'), 'utf8');
 const motionCss = fs.readFileSync(path.join(ROOT, 'css/motion.css'), 'utf8');
 
 assert.ok(html.includes(`const APP_BUILD = '${EXPECTED_APP_BUILD}'`));
-assert.ok(html.includes(`const BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}'`));
+assert.ok(source.includes(`const BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}'`));
 assert.strictEqual(EXPECTED_BORELOG_BUILD, '2026.12.09-drive');
 assert.ok(!/guide-speak-on/.test(hubJs), 'home hub does not touch Speak');
 

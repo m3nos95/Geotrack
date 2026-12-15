@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const {
-  ROOT, EXPECTED_APP_BUILD, EXPECTED_BORELOG_BUILD, readLabtrakHtml,
+  ROOT, EXPECTED_APP_BUILD, EXPECTED_BORELOG_BUILD, readLabtrakHtml, readLabtrakSource,
 } = require('./test-support/labtrak-source');
 
 const swPath = path.join(ROOT, 'labtrak-sw.js');
@@ -90,7 +90,7 @@ assert.ok(!/createObjectURL\([^)]*\)\s*;?\s*\n\s*navigator\.serviceWorker\.regis
   'createObjectURL must not be used to register a worker');
 assert.ok(!html.includes('const swCode'), 'inline swCode template is gone');
 
-assert.ok(html.includes("BORELOG_BUILD = '" + EXPECTED_BORELOG_BUILD + "'"),
+assert.ok(readLabtrakSource().includes("BORELOG_BUILD = '" + EXPECTED_BORELOG_BUILD + "'"),
   "BORELOG_BUILD stays '" + EXPECTED_BORELOG_BUILD + "'");
 assert.strictEqual(EXPECTED_BORELOG_BUILD, '2026.12.09-drive');
 

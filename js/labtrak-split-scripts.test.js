@@ -14,7 +14,7 @@ const source = readLabtrakSource();
 
 // 1. Build strings live in one place.
 assert.ok(html.includes(`const APP_BUILD = '${EXPECTED_APP_BUILD}';`), 'APP_BUILD matches test-support');
-assert.ok(html.includes(`const BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}';`), 'BORELOG_BUILD unchanged');
+assert.ok(source.includes(`const BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}';`), 'BORELOG_BUILD unchanged');
 
 // 2. Every split-out script exists, parses, is cache-busted with APP_BUILD, and is
 //    a classic script (no ES module syntax; inline onclick handlers need globals).
@@ -31,6 +31,7 @@ for (const s of scripts) {
   assert.ok(!/^\s*(import|export)\s/m.test(body), `${s.file} is a classic script`);
   execFileSync(process.execPath, ['--check', file]);
 }
+assert.ok(seen.has('js/modules/borelog-store.js'), 'js/modules/borelog-store.js is loaded');
 
 // 3. Nothing under js/core, js/modules or config is orphaned (on disk but not loaded).
 for (const dir of ['js/core', 'js/modules', 'config']) {
