@@ -2468,7 +2468,7 @@ window.r18_openProcedureModal = (procedureId, equipmentId) => {
             <option value="">No custom form</option>
             ${(state.formTemplates || []).filter(t => { if (t.active === false) return false; return !isDedicatedSheetDef(definitionObject(t)); }).map(t => `<option value="${t.id}" ${proc?.formTemplateId === t.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}
           </select>
-          <div class="text-xs ink-2 mt-1">Build sheets under Inventory → Procedure Forms, then choose one here. ${proc?.formTemplateId ? '' : (procedureUsesLaSpheresForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA steel spheres sheet.' : (procedureUsesLaForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA abrasion sheet.' : (procedureUsesUnitWtForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in unit weight measure sheet.' : (procedureUsesPycnometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in pycnometer sheet.' : (procedureUsesGlassForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in glass plate sheet.' : (procedureUsesHydrometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in hydrometer sheet.' : (procedureUsesGroovingForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in grooving tool sheet.' : (procedureUsesSieveForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in sieve inspection sheet.' : (procedureUsesCaliperForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in caliper sheet.' : 'Until you choose one, the tech gets the short completion screen.')))))))))}</div>
+          <div class="text-xs ink-2 mt-1">Build sheets under Inventory → Procedure Forms, then choose one here. ${proc?.formTemplateId ? '' : (procedureUsesTampingRodForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in tamping rod sheet.' : (procedureUsesLaSpheresForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA steel spheres sheet.' : (procedureUsesLaForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA abrasion sheet.' : (procedureUsesUnitWtForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in unit weight measure sheet.' : (procedureUsesPycnometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in pycnometer sheet.' : (procedureUsesGlassForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in glass plate sheet.' : (procedureUsesHydrometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in hydrometer sheet.' : (procedureUsesGroovingForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in grooving tool sheet.' : (procedureUsesSieveForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in sieve inspection sheet.' : (procedureUsesCaliperForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in caliper sheet.' : 'Until you choose one, the tech gets the short completion screen.'))))))))))}</div>
         </div>
         ${isEdit ? `<div><label class="label">Status</label><select class="select" id="proc-active"><option value="true" ${proc.active !== false ? 'selected' : ''}>Active</option><option value="false" ${proc.active === false ? 'selected' : ''}>Inactive</option></select></div>` : ''}
       </div>
@@ -2544,6 +2544,7 @@ const PYC_FORM_ID = 'pycnometer_calibration';
 const UNITWT_FORM_ID = 'unit_weight_calibration';
 const LA_FORM_ID = 'la_abrasion_verification';
 const LASP_FORM_ID = 'la_spheres_verification';
+const TAMP_FORM_ID = 'tamping_rod_verification';
 let caliperSheetReturn = null;
 function caliperCleanText(value, fallback) {
   const text = String(value == null ? '' : value).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
@@ -2777,6 +2778,10 @@ function procedureUsesUnitWtForm(eq, proc) {
   const hay = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, proc && proc.name].join(' ').toLowerCase();
   return /unit\s*weight|density\s*bucket/.test(hay);
 }
+function procedureUsesTampingRodForm(eq, proc) {
+  const hay = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, proc && proc.name].join(' ').toLowerCase();
+  return /tamping\s*rod|tamp\s*rod/.test(hay);
+}
 function procedureUsesLaSpheresForm(eq, proc) {
   const hay = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, proc && proc.name].join(' ').toLowerCase();
   return /steel\s*(sphere|ball)|(sphere|ball)s?\s*(charge|set)|abrasion.{0,24}(sphere|ball)/.test(hay);
@@ -2787,7 +2792,7 @@ function procedureUsesLaForm(eq, proc) {
   return /la\s*abrasion|los\s*angeles/.test(hay);
 }
 function isDedicatedSheetDef(def) {
-  return !!(def && (def.formKey === CALIPER_FORM_ID || def.formKey === SIEVE_FORM_ID || def.formKey === GROOVE_FORM_ID || def.formKey === HYDRO_FORM_ID || def.formKey === GLASS_FORM_ID || def.formKey === PYC_FORM_ID || def.formKey === UNITWT_FORM_ID || def.formKey === LA_FORM_ID || def.formKey === LASP_FORM_ID));
+  return !!(def && (def.formKey === CALIPER_FORM_ID || def.formKey === SIEVE_FORM_ID || def.formKey === GROOVE_FORM_ID || def.formKey === HYDRO_FORM_ID || def.formKey === GLASS_FORM_ID || def.formKey === PYC_FORM_ID || def.formKey === UNITWT_FORM_ID || def.formKey === LA_FORM_ID || def.formKey === LASP_FORM_ID || def.formKey === TAMP_FORM_ID));
 }
 function procedureDraft(procedureId) {
   const rows = (state.procedureRecords || []).filter(r => {
@@ -3148,7 +3153,7 @@ function performProceduresHtml(eq, procs) {
     const due = fmtDateNum(p.nextDueAt) || 'N/A';
     const template = procedureTemplate(p);
     const draft = procedureDraft(p.id) || sieveDraft(p.id) || grooveDraft(p.id) || hydroDraft(p.id) || glassDraft(p.id) || pycDraft(p.id) || unitwtDraft(p.id) || laDraft(p.id) || laspDraft(p.id) || (template && customDraft(p.id, template.id));
-    const formNote = template ? template.name : (procedureUsesLaSpheresForm(eq, p) ? 'LA steel spheres' : (procedureUsesLaForm(eq, p) ? 'LA abrasion' : (procedureUsesUnitWtForm(eq, p) ? 'Unit weight measure' : (procedureUsesPycnometerForm(eq, p) ? 'Pycnometer' : (procedureUsesGlassForm(eq, p) ? 'Glass plate' : (procedureUsesHydrometerForm(eq, p) ? 'Hydrometer' : (procedureUsesGroovingForm(eq, p) ? 'Grooving tool' : (procedureUsesSieveForm(eq, p) ? 'Sieve inspection' : (procedureUsesCaliperForm(eq, p) ? 'Caliper sheet' : '')))))))));
+    const formNote = template ? template.name : (procedureUsesTampingRodForm(eq, p) ? 'Tamping rod' : (procedureUsesLaSpheresForm(eq, p) ? 'LA steel spheres' : (procedureUsesLaForm(eq, p) ? 'LA abrasion' : (procedureUsesUnitWtForm(eq, p) ? 'Unit weight measure' : (procedureUsesPycnometerForm(eq, p) ? 'Pycnometer' : (procedureUsesGlassForm(eq, p) ? 'Glass plate' : (procedureUsesHydrometerForm(eq, p) ? 'Hydrometer' : (procedureUsesGroovingForm(eq, p) ? 'Grooving tool' : (procedureUsesSieveForm(eq, p) ? 'Sieve inspection' : (procedureUsesCaliperForm(eq, p) ? 'Caliper sheet' : ''))))))))));
     return '<button type="button" class="r18-perform-row" onclick="r18_openCompleteProcedureModal(\'' + p.id + '\',\'list\')">' +
       '<span class="r18-perform-row-main"><span class="r18-perform-name">' + escapeHtml(p.name) + '</span>' +
       '<span class="r18-perform-due">Due Date: ' + escapeHtml(due) + (formNote ? ' · ' + escapeHtml(formNote) : '') + '</span>' +
@@ -11196,6 +11201,990 @@ window.r18_saveLaSpheresSheet = async () => {
 };
 
 
+/* ---------- TAMPING ROD VERIFICATION (AASHTO T 19) ---------- */
+let tampSheetReturn = null;
+function defaultTampLabels() {
+  return {
+    documentTitle: 'Document Title',
+    date: 'Date of Last Verification',
+    nextDue: 'Next Due Date',
+    inspector: 'Inspector',
+    approved: 'Approved By',
+    approvedDate: 'Date Approved',
+    calipers: 'Calipers',
+    signature: 'Signature',
+    purpose: 'Purpose',
+    scope: 'Scope',
+    method: 'Verification Method',
+    procedure: 'Procedure',
+    log: 'Tamping Rod Verification Log',
+    responsibilities: 'Responsibilities',
+    frequency: 'Frequency',
+    references: 'References',
+    notes: 'Notes',
+  };
+}
+function defaultTampColumns() {
+  return {
+    serial: 'Serial Number',
+    diameter: 'Diameter, 16mm',
+    length: 'Length, 600mm',
+    initials: 'Initials',
+    pf: 'Pass/Fail',
+  };
+}
+function defaultTampSections() {
+  return [
+    { id: 'prep', heading: 'Preparation', steps: [
+      'Clean the tamping rod thoroughly to remove any debris, rust, or residue that may affect verification accuracy.',
+      'Ensure the rod is free from visible damage or distortion before measurement.',
+    ] },
+    { id: 'measure', heading: 'Measurement', steps: [
+      'Use a calibrated caliper or tape measure to measure the diameter of the tamping rod at multiple points along its length (minimum of three points, evenly distributed). Record the average diameter (mm) and maximum diameter (mm).',
+      'Measure the length of the tamping rod from end to end (minimum of three points, if applicable, to check for straightness). Record the average length (mm) and maximum length (mm).',
+      'Ensure measurements meet AASHTO specifications (e.g., 16 mm diameter \u00b1 tolerance, 600 mm length \u00b1 tolerance, as per standards like AASHTO T 19).',
+    ] },
+    { id: 'visual', heading: 'Visual Inspection', steps: [
+      'Visually inspect the tamping rod for bends, dents, wear, corrosion, or deformation.',
+      'Check for any irregularities that could impact compaction uniformity or accuracy.',
+      'Record any visible defects or anomalies in the verification log.',
+    ] },
+    { id: 'accept', heading: 'Acceptance Criteria', steps: [
+      'Tamping rods are acceptable if:',
+      'Diameter and length measurements are within AASHTO tolerances (e.g., 16 mm \u00b1 0.5 mm for diameter, 600 mm \u00b1 2 mm for length, or as specified in the standard).',
+      'No visible bends, dents, wear, or deformation are present.',
+      'Reject rods that fail these criteria and flag for repair or replacement.',
+    ] },
+    { id: 'docs', heading: 'Documentation', steps: [
+      'Record verification results in the Tamping Rod Verification Log below.',
+      'Note any repairs, replacements, or deviations from standards.',
+      'Obtain supervisor approval for verified rods.',
+    ] },
+  ];
+}
+const TAMP_MAX_RODS = 24;
+function defaultTampRows() {
+  const list = [];
+  for (let i = 1; i <= 8; i++) list.push({ id: 'r' + i });
+  return list;
+}
+function defaultTampSheet() {
+  return {
+    formKey: TAMP_FORM_ID,
+    title: 'Tamping Rod Verification Form (AASHTO T 19)',
+    subtitle: '',
+    organization: 'Delaware Department of Transportation \u2013 Materials and Research Section, Dover',
+    documentTitle: 'Annual Verification of Tamping Rods',
+    purpose: 'This form documents the annual verification of tamping rods used for compacting aggregates or soils in testing procedures, ensuring compliance with AASHTO T 19 (for aggregates), or other applicable standards.',
+    scope: 'This form applies to all tamping rods maintained by the Delaware DOT Materials and Research Section for compaction testing of aggregates or soils, including those with standard dimensions (e.g., 16 mm diameter, 600 mm length).',
+    method: 'Measurement (Diameter and Length): Use a calibrated caliper or tape measure to measure the diameter (mm) and length (mm) of the tamping rod at multiple points (minimum of three per dimension). Record average and maximum values in millimeters (mm).\nVisual Inspection: Visually inspect the tamping rod for bends, dents, wear, or other damage that could affect compaction accuracy.',
+    responsibilities: 'Inspector: Conduct the verification, record measurements, and document results.\nSupervisor: Review and approve the verification log, ensuring compliance with AASHTO standards.',
+    frequency: 'Perform this verification annually or as required by AASHTO T 19, or departmental policies.',
+    references: 'AASHTO T 19, \u201cStandard Method of Test for Bulk Density (\u2018Unit Weight\u2019) and Voids in Aggregate.\u201d',
+    notesPrompt: 'Immediately replace or repair any tamping rods that fail verification to ensure testing accuracy. Document any rods removed from or added to service in the section below.',
+    labels: defaultTampLabels(),
+    columns: defaultTampColumns(),
+    sections: defaultTampSections(),
+    rows: defaultTampRows(),
+  };
+}
+function normalizeTampText(value, fallback) {
+  if (value == null) return fallback;
+  return String(value).replace(/<[^>]+>/g, '').trim();
+}
+function normalizeTampLabels(raw) {
+  const base = defaultTampLabels();
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  Object.keys(base).forEach(key => { out[key] = caliperCleanText(src[key], base[key]); });
+  return out;
+}
+function normalizeTampColumns(raw) {
+  const base = defaultTampColumns();
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  Object.keys(base).forEach(key => { out[key] = caliperCleanText(src[key], base[key]); });
+  return out;
+}
+function normalizeTampSections(raw) {
+  const base = defaultTampSections();
+  if (!Array.isArray(raw) || !raw.length) return base;
+  const seen = {};
+  const list = [];
+  raw.slice(0, 8).forEach((item, index) => {
+    let id = caliperToken(item && item.id, 'sec' + (index + 1));
+    while (seen[id]) id = id + 'x';
+    seen[id] = true;
+    const steps = Array.isArray(item && item.steps) ? item.steps.map(step => String(step).replace(/<[^>]+>/g, '').trim()).filter(Boolean).slice(0, 12) : [];
+    if (!steps.length) return;
+    list.push({ id: id, heading: caliperCleanText(item && item.heading, 'Section ' + (index + 1)), steps: steps });
+  });
+  return list.length ? list : base;
+}
+function normalizeTampRows(raw) {
+  const base = defaultTampRows();
+  if (!Array.isArray(raw) || !raw.length) return base;
+  const seen = {};
+  const list = [];
+  raw.slice(0, TAMP_MAX_RODS).forEach((item, index) => {
+    let id = caliperToken(item && item.id, 'r' + (index + 1));
+    while (seen[id]) id = id + 'x';
+    seen[id] = true;
+    list.push({ id: id });
+  });
+  return list.length ? list : base;
+}
+function normalizeTampSheet(raw) {
+  const base = defaultTampSheet();
+  const src = raw || {};
+  return {
+    formKey: TAMP_FORM_ID,
+    title: caliperCleanText(src.title, base.title),
+    subtitle: src.subtitle == null ? base.subtitle : caliperCleanText(src.subtitle, ''),
+    organization: caliperCleanText(src.organization, base.organization),
+    documentTitle: caliperCleanText(src.documentTitle, base.documentTitle),
+    purpose: normalizeTampText(src.purpose, base.purpose),
+    scope: normalizeTampText(src.scope, base.scope),
+    method: normalizeTampText(src.method, base.method),
+    responsibilities: normalizeTampText(src.responsibilities, base.responsibilities),
+    frequency: normalizeTampText(src.frequency, base.frequency),
+    references: normalizeTampText(src.references, base.references),
+    notesPrompt: normalizeTampText(src.notesPrompt, base.notesPrompt),
+    labels: normalizeTampLabels(src.labels),
+    columns: normalizeTampColumns(src.columns),
+    sections: normalizeTampSections(src.sections),
+    rows: normalizeTampRows(src.rows),
+  };
+}
+function tampTemplateRecord() {
+  return (state.formTemplates || []).find(t => {
+    const def = definitionObject(t);
+    return def && def.formKey === TAMP_FORM_ID;
+  }) || null;
+}
+function tampSheetDefinition() {
+  const saved = tampTemplateRecord();
+  const def = saved ? definitionObject(saved) : null;
+  if (def && def.formKey === TAMP_FORM_ID) return normalizeTampSheet(def);
+  return defaultTampSheet();
+}
+function sheetForTamp(data) {
+  if (data && data.sheet && Array.isArray(data.sheet.rows) && data.sheet.rows.length) return normalizeTampSheet(data.sheet);
+  return tampSheetDefinition();
+}
+function tampDraft(procedureId) {
+  const rows = (state.procedureRecords || []).filter(r => {
+    const bag = formBag(r);
+    return r && r.procedureId === procedureId && bag.formId === TAMP_FORM_ID && bag.status === 'draft';
+  });
+  rows.sort((a, b) => String(b.updatedAt || b.completedAt || '').localeCompare(String(a.updatedAt || a.completedAt || '')));
+  return rows[0] || null;
+}
+function blankTampRow() {
+  return { serial: '', diameter: '', length: '', initials: '', pf: '' };
+}
+function tampRowIds(sheet, src) {
+  const order = src && Array.isArray(src.rowOrder) ? src.rowOrder : null;
+  if (order && order.length) {
+    const seen = {};
+    const ids = [];
+    order.slice(0, TAMP_MAX_RODS).forEach((id, index) => {
+      let key = caliperToken(id, 'r' + (index + 1));
+      while (seen[key]) key = key + 'x';
+      seen[key] = true;
+      ids.push(key);
+    });
+    return ids;
+  }
+  return ((sheet && sheet.rows) || defaultTampRows()).map(row => row.id);
+}
+function tampDefaults(eq, proc, sheet) {
+  const today = todayInput();
+  const next = proc && proc.frequencyValue
+    ? addFrequency(today + 'T12:00:00', proc.frequencyValue, proc.frequencyUnit).slice(0, 10)
+    : (isoDay(proc && proc.nextDueAt) || '');
+  const ids = tampRowIds(sheet, null);
+  const rows = {};
+  ids.forEach(id => { rows[id] = blankTampRow(); });
+  return {
+    date: today,
+    nextDue: next,
+    inspector: viewerName(),
+    approvedBy: '',
+    approvedDate: '',
+    calipers: '',
+    signature: '',
+    notes: '',
+    rows: rows,
+    rowOrder: ids,
+  };
+}
+function tampDataFrom(raw, eq, proc, sheet) {
+  const active = sheet || tampSheetDefinition();
+  const base = tampDefaults(eq, proc, active);
+  const src = raw || {};
+  const ids = tampRowIds(active, src);
+  const rows = {};
+  ids.forEach(id => {
+    rows[id] = Object.assign(blankTampRow(), (src.rows && src.rows[id]) || {});
+  });
+  return Object.assign(base, src, { rows: rows, rowOrder: ids });
+}
+function tampParagraph(label, text) {
+  const body = String(text || '').split(/\n/).map(line => '<p>' + escapeHtml(line) + '</p>').join('');
+  return '<div class="r18-paper-h">' + escapeHtml(label) + '</div><div class="r18-note">' + body + '</div>';
+}
+function tampBullets(label, text) {
+  const items = String(text || '').split(/\n/).map(line => line.trim()).filter(Boolean);
+  return '<div class="r18-paper-h">' + escapeHtml(label) + '</div><ul class="r18-paper-steps r18-sieve-steps">' +
+    items.map(line => '<li>' + escapeHtml(line) + '</li>').join('') + '</ul>';
+}
+function tampSectionsHtml(sheet) {
+  const items = (sheet.sections || []).map(section =>
+    '<li><strong>' + escapeHtml(section.heading) + '</strong><ul class="r18-paper-steps r18-sieve-steps">' +
+    (section.steps || []).map(step => '<li>' + escapeHtml(step) + '</li>').join('') + '</ul></li>'
+  ).join('');
+  return '<div class="r18-paper-h">' + escapeHtml(sheet.labels.procedure) + '</div><ol class="r18-paper-steps">' + items + '</ol>';
+}
+function tampCell(id, key, value, readonly) {
+  if (readonly) return escapeHtml(value || '');
+  return '<input class="r18-cell-input" id="' + id + '" data-tamp-key="' + key + '" type="text" value="' + escapeHtml(value || '') + '" autocomplete="off" />';
+}
+function tampPf(id, value, readonly) {
+  if (readonly) return escapeHtml(value || '');
+  const opt = (v, label) => '<option value="' + v + '"' + (value === v ? ' selected' : '') + '>' + label + '</option>';
+  return '<select class="r18-cell-select" id="' + id + '" data-tamp-key="pf">' + opt('', '\u2014') + opt('P', 'P') + opt('F', 'F') + '</select>';
+}
+function tampRowHtml(id, row, readonly) {
+  const r = row || blankTampRow();
+  const cell = (key) => tampCell('tamp-' + id + '-' + key, key, r[key], readonly);
+  return '<tr data-tamp-row="' + escapeHtml(id) + '">' +
+    '<td>' + cell('serial') + '</td>' +
+    '<td>' + cell('diameter') + '</td>' +
+    '<td>' + cell('length') + '</td>' +
+    '<td>' + cell('initials') + '</td>' +
+    '<td>' + tampPf('tamp-' + id + '-pf', r.pf, readonly) + '</td></tr>';
+}
+function tampTableHtml(sheet, data, readonly) {
+  const cols = sheet.columns;
+  const labels = sheet.labels;
+  const ids = tampRowIds(sheet, data);
+  const body = ids.map(id => tampRowHtml(id, (data.rows && data.rows[id]) || blankTampRow(), readonly)).join('');
+  const tools = '<div class="r18-paper-grid" style="margin-bottom:10px">' +
+    paperField(labels.calipers, 'tamp-calipers', data.calipers, 'text', readonly) + '</div>';
+  const head = '<tr><th>' + escapeHtml(cols.serial) + '</th><th>' + escapeHtml(cols.diameter) + '</th><th>' + escapeHtml(cols.length) + '</th><th>' + escapeHtml(cols.initials) + '</th><th>' + escapeHtml(cols.pf) + '</th></tr>';
+  const add = readonly ? '' : '<button type="button" class="btn btn-ghost text-xs mt-2" id="tamp-add-rod" onclick="r18_addTampRod()">+ Add rod</button>';
+  return '<div class="r18-paper-h">' + escapeHtml(labels.log) + '</div>' + tools +
+    '<div class="r18-cal-table-wrap"><table class="r18-cal-table"><thead>' + head + '</thead><tbody id="tamp-log-body">' + body + '</tbody></table></div>' + add;
+}
+window.r18_addTampRod = () => {
+  const body = document.getElementById('tamp-log-body');
+  if (!body) return;
+  const trs = body.querySelectorAll('[data-tamp-row]');
+  if (trs.length >= TAMP_MAX_RODS) return toast('This log holds ' + TAMP_MAX_RODS + ' rods.');
+  const used = {};
+  trs.forEach(tr => { used[tr.getAttribute('data-tamp-row')] = true; });
+  let n = trs.length + 1;
+  while (used['r' + n]) n += 1;
+  body.insertAdjacentHTML('beforeend', tampRowHtml('r' + n, blankTampRow(), false));
+  const first = document.getElementById('tamp-r' + n + '-serial');
+  if (first && typeof first.focus === 'function') first.focus();
+};
+function tampFormHtml(eq, proc, data, opts) {
+  const readonly = !!(opts && opts.readonly);
+  const back = (opts && opts.back) || 'equipment';
+  const recordId = (opts && opts.recordId) || '';
+  const sheet = sheetForTamp(data);
+  const labels = sheet.labels;
+  const result = readonly ? (data.result || '') : '';
+  const leave = "r18_leaveTampForm('" + (eq && eq.id ? eq.id : '') + "','" + back + "')";
+  const notes = readonly
+    ? '<div class="r18-paper-value" style="min-height:48px;white-space:pre-wrap;">' + escapeHtml(data.notes || '\u2014') + '</div>'
+    : '<textarea class="r18-paper-area" id="tamp-notes">' + escapeHtml(data.notes || '') + '</textarea>';
+  const approve = readonly && !data.approvedBy
+    ? '<div class="r18-form-actions"><label class="r18-paper-field" style="min-width:220px"><span>' + escapeHtml(labels.approved) + '</span><input class="r18-paper-input" id="tamp-approve-name" value="' + escapeHtml(viewerName()) + '" autocomplete="off" /></label><button type="button" class="btn btn-primary" onclick="r18_approveTampRecord(\'' + recordId + '\')">Approve</button></div>'
+    : '';
+  const actions = readonly
+    ? ''
+    : (opts && opts.editing
+      ? '<div class="r18-form-actions"><button type="button" class="btn btn-primary" id="tamp-save-complete" onclick="r18_saveTampForm(\'complete\')">Save changes</button></div>'
+      : '<div class="r18-form-actions"><button type="button" class="btn btn-ghost" id="tamp-save-progress" onclick="r18_saveTampForm(\'draft\')">Save Progress</button><button type="button" class="btn btn-primary" id="tamp-save-complete" onclick="r18_saveTampForm(\'complete\')">Save and Complete</button></div>');
+  return '<div class="p-5" id="r18-tamp-form" data-procedure-id="' + escapeHtml(proc && proc.id) + '" data-record-id="' + escapeHtml(recordId) + '" data-readonly="' + (readonly ? '1' : '0') + '" data-back="' + escapeHtml(back) + '">' +
+    '<div class="r18-form-top"><div><div class="r18-form-kicker">Verification Procedure</div><h2 class="text-xl serif font-semibold ink">' + escapeHtml(sheet.title) + (result ? ' \u00b7 ' + escapeHtml(result) : '') + '</h2><div class="text-sm ink-2">' + escapeHtml((eq && eq.name) || '') + '</div></div>' +
+    '<div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-ghost" id="tamp-export-pdf" onclick="r18_exportTampPdf()">Export PDF</button>' +
+    (readonly && recordId ? '<button type="button" class="btn btn-primary" onclick="r18_editTampRecord(\'' + recordId + '\')">Edit</button>' : '') +
+    '<button type="button" class="btn btn-ghost" onclick="r18_editTampSheet()">Edit form</button>' +
+    '<button type="button" class="btn btn-ghost" onclick="' + leave + '">Close</button></div></div>' +
+    '<div class="r18-perform-layout">' + caliperSideHtml(eq, proc) + '<div><div class="r18-paper" id="tamp-paper">' +
+    '<div class="r18-paper-title" id="tamp-paper-title">' + escapeHtml(sheet.title) + '</div>' +
+    (sheet.subtitle ? '<div class="r18-paper-sub">' + escapeHtml(sheet.subtitle) + '</div>' : '') +
+    '<div class="r18-paper-sub">' + escapeHtml(sheet.organization) + '</div>' +
+    '<div class="r18-paper-sub" style="margin-bottom:12px">' + escapeHtml(sheet.documentTitle) + '</div>' +
+    '<div class="r18-paper-grid">' +
+    paperField(labels.date, 'tamp-date', data.date, 'date', readonly) +
+    paperField(labels.nextDue, 'tamp-next', data.nextDue, 'date', readonly) +
+    paperField(labels.inspector, 'tamp-inspector', data.inspector, 'text', readonly) +
+    paperField(labels.approved, 'tamp-approved', data.approvedBy, 'text', readonly) +
+    paperField(labels.approvedDate, 'tamp-approved-date', data.approvedDate, 'date', readonly) +
+    paperField(labels.signature, 'tamp-signature', data.signature, 'text', readonly) + '</div>' +
+    tampParagraph(labels.purpose, sheet.purpose) +
+    tampParagraph(labels.scope, sheet.scope) +
+    tampBullets(labels.method, sheet.method) +
+    tampSectionsHtml(sheet) +
+    tampTableHtml(sheet, data, readonly) +
+    tampBullets(labels.responsibilities, sheet.responsibilities) +
+    tampBullets(labels.frequency, sheet.frequency) +
+    tampBullets(labels.references, sheet.references) +
+    '<div class="r18-paper-h">' + escapeHtml(labels.notes) + '</div><div class="text-xs ink-3 mb-2">' + escapeHtml(sheet.notesPrompt) + '</div>' + notes +
+    '</div>' + actions + approve + '</div></div>' +
+    '<textarea id="r18-tamp-data" hidden readonly>' + JSON.stringify(data).replace(/</g, '\\u003c') + '</textarea></div>';
+}
+function openTampForm(proc, eq, back, record, options) {
+  const editing = !!(options && options.editing);
+  const source = record || tampDraft(proc.id);
+  const bag = source ? formBag(source) : null;
+  const complete = !!(bag && bag.status === 'complete');
+  const sheet = normalizeTampSheet((complete && bag && bag.sheet) ? bag.sheet : (complete ? null : tampSheetDefinition()));
+  const data = tampDataFrom(bag, eq, proc, sheet);
+  if (source && source.result) data.result = source.result;
+  data.sheet = sheet;
+  showModal(tampFormHtml(eq, proc, data, { back: back, recordId: source ? source.id : '', readonly: complete && !editing, editing: complete && editing }), {
+    form: true,
+    lock: true,
+    onMount: () => {
+      const root = document.getElementById('r18-tamp-form');
+      if (root && document.getElementById('tamp-inspector')) root._initial = JSON.stringify(readTampForm());
+    },
+  });
+}
+function readTampForm() {
+  const v = (id) => {
+    const el = document.getElementById(id);
+    return el ? String(el.value || '').trim() : '';
+  };
+  const rows = {};
+  const order = [];
+  document.querySelectorAll('#r18-tamp-form [data-tamp-row]').forEach(tr => {
+    const id = tr.getAttribute('data-tamp-row');
+    const row = blankTampRow();
+    tr.querySelectorAll('[data-tamp-key]').forEach(el => { row[el.getAttribute('data-tamp-key')] = String(el.value || '').trim(); });
+    rows[id] = row;
+    order.push(id);
+  });
+  return {
+    date: v('tamp-date'),
+    nextDue: v('tamp-next'),
+    inspector: v('tamp-inspector'),
+    approvedBy: v('tamp-approved'),
+    approvedDate: v('tamp-approved-date'),
+    calipers: v('tamp-calipers'),
+    signature: v('tamp-signature'),
+    notes: v('tamp-notes'),
+    rows: rows,
+    rowOrder: order,
+  };
+}
+function tampRowStarted(row) {
+  return !!(row && ['serial', 'diameter', 'length', 'initials', 'pf'].some(key => String(row[key] || '').trim()));
+}
+function tampFilledRows(data) {
+  const ids = Array.isArray(data && data.rowOrder) && data.rowOrder.length ? data.rowOrder : Object.keys((data && data.rows) || {});
+  return ids.map((id, index) => ({ index: index, row: ((data && data.rows) || {})[id] })).filter(item => tampRowStarted(item.row));
+}
+function tampCompleteError(data) {
+  if (!data.inspector) return 'Enter the inspector.';
+  if (!data.date) return 'Enter the date of last verification.';
+  if (!data.nextDue) return 'Enter the next due date.';
+  const filled = tampFilledRows(data);
+  if (!filled.length) return 'Fill in at least one rod in the log.';
+  for (let i = 0; i < filled.length; i++) {
+    const row = filled[i].row;
+    const line = 'log line ' + (filled[i].index + 1);
+    if (!String(row.serial || '').trim()) return 'Enter the serial number on ' + line + '.';
+    const pf = String(row.pf || '').trim().toUpperCase();
+    if (pf !== 'P' && pf !== 'F') return 'Choose Pass or Fail for rod ' + String(row.serial).trim() + '.';
+  }
+  return '';
+}
+function tampHasEntry(data) {
+  if (data.inspector || data.calipers || data.notes) return true;
+  return tampFilledRows(data).length > 0;
+}
+function tampResult(data) {
+  return tampFilledRows(data).some(item => String(item.row.pf || '').trim().toUpperCase() === 'F') ? 'fail' : 'pass';
+}
+function currentTampDataFromStore() {
+  const stored = document.getElementById('r18-tamp-data');
+  if (!stored) return null;
+  try { return JSON.parse(stored.value || stored.textContent); } catch (e) { return null; }
+}
+function currentTampData() {
+  if (document.getElementById('tamp-inspector')) {
+    const live = readTampForm();
+    const stored = currentTampDataFromStore();
+    if (stored && stored.sheet) live.sheet = stored.sheet;
+    return live;
+  }
+  return currentTampDataFromStore();
+}
+function tampPdfName(data) {
+  const day = (data && (data.date || data.nextDue)) || todayInput();
+  return 'Tamping-Rod-Verification-' + day + '.pdf';
+}
+function writeTampPdf(data) {
+  const doc = new window.jspdf.jsPDF({ unit: 'in', format: 'letter' });
+  const left = 0.55;
+  const width = 7.4;
+  const head = r18PdfBegin(doc, 0.42);
+  const pos = { y: head.y };
+  const ensure = r18PdfMakeEnsure(doc, pos, 10.2, 0.5);
+  const sheet = sheetForTamp(data);
+  const labels = sheet.labels;
+  r18PdfResetStroke(doc);
+  const center = (text, size) => {
+    doc.setFont('times', 'bold');
+    doc.setFontSize(size);
+    r18PdfResetStroke(doc);
+    const lines = doc.splitTextToSize(pdfSafe(text) || ' ', width);
+    pos.y = ensure(lines.length * 0.18 + 0.04);
+    doc.text(lines, head.titleX, pos.y, { align: 'center' });
+    pos.y += lines.length * 0.16 + 0.04;
+  };
+  const block = (heading, text, bullet) => {
+    pos.y = ensure(0.22);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(11);
+    r18PdfResetStroke(doc);
+    doc.text(pdfSafe(heading) || ' ', left, pos.y);
+    pos.y += 0.16;
+    doc.setFont('times', 'normal');
+    doc.setFontSize(9);
+    String(text || '').split(/\n/).map(line => line.trim()).filter(Boolean).forEach(line => {
+      const lines = doc.splitTextToSize((bullet ? '\u2022 ' : '') + pdfSafe(line), width);
+      pos.y = ensure(lines.length * 0.14 + 0.02);
+      doc.text(lines, left, pos.y);
+      pos.y += lines.length * 0.14 + 0.02;
+    });
+    pos.y += 0.03;
+  };
+  center(sheet.title, 14);
+  if (sheet.subtitle) center(sheet.subtitle, 11);
+  else pos.y += 0.2;
+  center(sheet.organization, 10);
+  center(sheet.documentTitle, 11);
+  pos.y = ensure(0.34);
+  doc.setFont('times', 'normal');
+  doc.setFontSize(10);
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(labels.date) + ': ' + pdfSafe(r18PdfDate(data.date)) + '    ' + pdfSafe(labels.nextDue) + ': ' + pdfSafe(r18PdfDate(data.nextDue)), left, pos.y);
+  pos.y += 0.2;
+  doc.text(pdfSafe(labels.inspector) + ': ' + pdfSafe(data.inspector), left, pos.y);
+  pos.y += 0.22;
+  doc.text(pdfSafe(labels.approved) + ':', left, pos.y);
+  if (data.approvedBy) doc.text(pdfSafe(data.approvedBy), left + 1.15, pos.y);
+  else doc.line(left + 1.15, pos.y, left + 3.4, pos.y);
+  doc.text(pdfSafe(labels.approvedDate) + ':', left + 3.6, pos.y);
+  if (data.approvedDate) doc.text(pdfSafe(r18PdfDate(data.approvedDate)), left + 4.85, pos.y);
+  else doc.line(left + 4.85, pos.y, left + 7.1, pos.y);
+  pos.y += 0.22;
+  doc.text(pdfSafe(labels.signature) + ':', left, pos.y);
+  if (data.signature) doc.text(pdfSafe(data.signature), left + 1.05, pos.y);
+  else doc.line(left + 1.05, pos.y, left + 4.2, pos.y);
+  pos.y += 0.22;
+  block(labels.purpose, sheet.purpose, false);
+  block(labels.scope, sheet.scope, false);
+  block(labels.method, sheet.method, true);
+  pos.y = ensure(0.2);
+  doc.setFont('times', 'bold');
+  doc.setFontSize(11);
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(labels.procedure), left, pos.y);
+  pos.y += 0.16;
+  (sheet.sections || []).forEach((section, index) => {
+    pos.y = ensure(0.18);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(10);
+    r18PdfResetStroke(doc);
+    doc.text((index + 1) + '. ' + pdfSafe(section.heading), left, pos.y);
+    pos.y += 0.14;
+    doc.setFont('times', 'normal');
+    doc.setFontSize(9);
+    (section.steps || []).forEach(step => {
+      const lines = doc.splitTextToSize('\u2022 ' + pdfSafe(step), width - 0.2);
+      pos.y = ensure(lines.length * 0.13 + 0.02);
+      doc.text(lines, left + 0.16, pos.y);
+      pos.y += lines.length * 0.13 + 0.02;
+    });
+  });
+  pos.y += 0.06;
+  pos.y = ensure(0.2);
+  doc.setFont('times', 'bold');
+  doc.setFontSize(11);
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(labels.log), left, pos.y);
+  pos.y += 0.22;
+  doc.setFont('times', 'normal');
+  doc.setFontSize(10);
+  r18PdfResetStroke(doc);
+  doc.text(pdfSafe(labels.calipers) + ':', left, pos.y);
+  if (data.calipers) doc.text(pdfSafe(data.calipers), left + 0.95, pos.y);
+  else doc.line(left + 0.95, pos.y, left + 3.2, pos.y);
+  pos.y += 0.2;
+  const headers = [sheet.columns.serial, sheet.columns.diameter, sheet.columns.length, sheet.columns.initials, sheet.columns.pf];
+  const cols = [2.0, 1.6, 1.6, 1.1, 1.1];
+  const blank = () => ['', '', '', '', ''];
+  const tableRows = r18PdfPadRows(tampRowIds(sheet, data).map(id => {
+    const row = (data.rows && data.rows[id]) || {};
+    return [row.serial || '', row.diameter || '', row.length || '', row.initials || '', row.pf || ''];
+  }), R18_PDF_MIN_LOG_ROWS, blank);
+  pos.y = r18PdfTable(doc, { left: left, y: pos.y, cols: cols, headers: headers, rows: tableRows, ensure: ensure, headerSize: 8, rowSize: 9, headerH: 0.32, rowH: 0.26 });
+  pos.y += 0.24;
+  block(labels.responsibilities, sheet.responsibilities, true);
+  block(labels.frequency, sheet.frequency, true);
+  block(labels.references, sheet.references, true);
+  block(labels.notes, sheet.notesPrompt, false);
+  pos.y = r18PdfNoteBox(doc, left, pos.y, width, data.notes, ensure);
+  pos.y += R18_PDF_GAP;
+  pos.y = r18PdfSignatureBlock(doc, left, pos.y, width, labels.signature, data.signature, data.inspector, data.date, ensure);
+  return doc;
+}
+window.r18_leaveTampForm = (equipmentId, back) => {
+  const root = document.getElementById('r18-tamp-form');
+  const dirty = root && root.dataset.readonly !== '1' && root._initial && JSON.stringify(readTampForm()) !== root._initial;
+  if (dirty && !confirm('Leave this verification without saving?')) return;
+  if (back === 'list' && equipmentId) window.r18_openPerformProcedures(equipmentId);
+  else if (equipmentId) window.r18_openEquipmentDetail(equipmentId);
+  else closeModal();
+};
+window.r18_saveTampForm = async (mode) => {
+  const root = document.getElementById('r18-tamp-form');
+  if (!root) return;
+  const proc = state.procedures.find(p => p.id === root.dataset.procedureId);
+  if (!proc) return;
+  const eq = equipmentById(proc.equipmentId);
+  const data = readTampForm();
+  data.sheet = sheetForTamp(currentTampDataFromStore());
+  if (mode === 'complete') {
+    const err = tampCompleteError(data);
+    if (err) return toast(err);
+  } else if (!tampHasEntry(data)) {
+    return toast('Enter the inspector or a measurement before saving progress.');
+  }
+  const day = data.date || todayInput();
+  const completedAt = new Date(day + 'T12:00:00').toISOString();
+  const nextDueAt = data.nextDue
+    ? new Date(data.nextDue + 'T12:00:00').toISOString()
+    : addFrequency(completedAt, proc.frequencyValue, proc.frequencyUnit);
+  const result = mode === 'complete' ? tampResult(data) : null;
+  const previous = (state.procedureRecords || []).find(r => r.id === root.dataset.recordId);
+  const record = {
+    id: root.dataset.recordId || uuid(),
+    labId: state.currentLabId || proc.labId,
+    equipmentId: proc.equipmentId,
+    procedureId: proc.id,
+    completedAt: completedAt,
+    completedBy: data.inspector,
+    result: result,
+    notes: data.notes,
+    certificateNumber: '',
+    formData: Object.assign({ formId: TAMP_FORM_ID, status: mode === 'complete' ? 'complete' : 'draft', revision: 'tamping-rod' }, data),
+    nextDueAt: nextDueAt,
+    createdAt: previous && previous.createdAt,
+  };
+  const btn = document.getElementById(mode === 'complete' ? 'tamp-save-complete' : 'tamp-save-progress');
+  if (btn) btn.disabled = true;
+  try {
+    if (!db) throw new Error('Connect Supabase before saving this verification.');
+    await repo.put('procedure_records', calibrationRecordPayload(record));
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    console.error(e);
+    toast(saveFailureText(e));
+    return;
+  }
+  root.dataset.recordId = record.id;
+  upsertById(state.procedureRecords, record);
+  if (mode !== 'complete') {
+    root._initial = JSON.stringify(readTampForm());
+    if (btn) btn.disabled = false;
+    toast('Progress saved in the lab database.');
+    return;
+  }
+  let scheduleSaved = true;
+  try {
+    await repo.put('procedures', procedureSchedulePayload(proc, completedAt, nextDueAt));
+    if (proc.procedureType === 'calibration' && eq) await repo.put('equipment', equipmentCalibrationPayload(eq, completedAt, nextDueAt));
+  } catch (e) {
+    scheduleSaved = false;
+    console.error(e);
+  }
+  upsertById(state.procedures, Object.assign({}, proc, { lastCompletedAt: completedAt, nextDueAt: nextDueAt }));
+  if (proc.procedureType === 'calibration' && eq) upsertById(state.equipment, Object.assign({}, eq, { lastCalibration: completedAt, nextCalibration: nextDueAt }));
+  try { await refreshAll(); } catch (e) { console.warn(e); }
+  renderView();
+  window.r18_openEquipmentDetail(proc.equipmentId);
+  toast(scheduleSaved
+    ? 'Saved in the lab database. Next due ' + (fmtDateNum(data.nextDue) || fmtDateShort(nextDueAt))
+    : 'The sheet is in the lab database. The next due date could not be updated.');
+};
+window.r18_editTampRecord = (recordId) => {
+  const record = (state.procedureRecords || []).find(r => r.id === recordId);
+  if (!record) return;
+  const proc = state.procedures.find(p => p.id === record.procedureId);
+  const eq = equipmentById(record.equipmentId) || {};
+  if (!proc) return toast('This procedure is no longer on the equipment.');
+  openTampForm(proc, eq, 'equipment', record, { editing: true });
+};
+window.r18_approveTampRecord = async (recordId) => {
+  const record = (state.procedureRecords || []).find(r => r.id === recordId);
+  if (!record) return;
+  const input = document.getElementById('tamp-approve-name');
+  const name = input ? input.value.trim() : '';
+  if (!name) return toast('Enter who approved this verification.');
+  const bag = Object.assign({}, formBag(record), { approvedBy: name, approvedDate: todayInput() });
+  const next = Object.assign({}, record, { formData: bag });
+  try {
+    if (!db) throw new Error('Connect Supabase before saving this verification.');
+    await repo.put('procedure_records', calibrationRecordPayload(next));
+  } catch (e) {
+    console.error(e);
+    toast('Could not save the approval.');
+    return;
+  }
+  upsertById(state.procedureRecords, next);
+  window.r18_openProcedureRecordDetail(record.id);
+  toast('Approval saved.');
+};
+window.r18_exportTampPdf = async () => {
+  const data = currentTampData();
+  if (!data) return;
+  const btn = document.getElementById('tamp-export-pdf');
+  if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') return toast('PDF export is still loading. Try again in a moment.');
+  if (btn) btn.disabled = true;
+  try {
+    await r18PdfLoadLogo();
+    writeTampPdf(data).save(tampPdfName(data));
+    toast('PDF downloaded.');
+  } catch (e) {
+    console.error(e);
+    toast('Could not create the PDF.');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+function tampFormLibraryCard() {
+  const saved = tampTemplateRecord();
+  const sheet = tampSheetDefinition();
+  return '<div class="card mt-4"><div class="px-4 py-3 flex justify-between gap-3 flex-wrap items-start">' +
+    '<div><div class="text-sm font-medium ink">Tamping rod verification</div>' +
+    '<div class="text-xs ink-2">' + escapeHtml(sheet.title) + ' \u00b7 ' + sheet.rows.length + ' log lines' + (saved ? ' \u00b7 saved for this lab' : ' \u00b7 DelDOT wording') + '</div>' +
+    '<div class="text-xs ink-3 mt-1">A tamping rod opens this sheet. Edit the whole form when the paper changes. A signed verification stays on the sheet it was signed with.</div></div>' +
+    '<button type="button" class="btn btn-ghost text-xs" onclick="r18_editTampSheet()">Edit form</button></div></div>';
+}
+function tampEditorValue(id) {
+  const el = document.getElementById(id);
+  return el ? String(el.value || '') : '';
+}
+function setTampEditorValue(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.value = value == null ? '' : String(value);
+}
+function tampEditorLabel(id, caption, value) {
+  return '<label class="grow"><div class="text-xs font-medium ink-2 mb-1">' + escapeHtml(caption) + '</div><input class="input w-full" id="' + id + '" value="' + escapeHtml(value || '') + '"></label>';
+}
+function paintTampSheetEditor(sheet) {
+  const sections = document.getElementById('r18-tamp-sections');
+  if (sections) {
+    sections.innerHTML = (sheet.sections || []).map((section, index) => {
+      const steps = (section.steps || []).map((step, stepIndex) =>
+        '<div class="r18-fb-top mt-2"><label class="grow"><textarea class="input w-full tamp-step" rows="2">' + escapeHtml(step) + '</textarea></label>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveTampStep(' + index + ',' + stepIndex + ',-1)">Up</button>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveTampStep(' + index + ',' + stepIndex + ',1)">Down</button>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_removeTampStep(' + index + ',' + stepIndex + ')">Remove</button></div>'
+      ).join('');
+      return '<div class="r18-fb-field tamp-section"><div class="r18-fb-top"><label class="grow"><div class="text-xs font-medium ink-2 mb-1">Procedure section</div><input class="input w-full tamp-section-heading" value="' + escapeHtml(section.heading || '') + '"></label>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveTampSection(' + index + ',-1)">Up</button>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveTampSection(' + index + ',1)">Down</button>' +
+        '<button type="button" class="btn btn-ghost text-xs" onclick="r18_removeTampSection(' + index + ')">Remove</button></div>' +
+        steps + '<button type="button" class="btn btn-ghost text-xs mt-2" onclick="r18_addTampStep(' + index + ')">+ Add step</button>' +
+        '<input type="hidden" class="tamp-section-id" value="' + escapeHtml(section.id || '') + '"></div>';
+    }).join('');
+  }
+  const rows = document.getElementById('r18-tamp-rows');
+  if (rows) {
+    rows.innerHTML = (sheet.rows || []).map((row, index) =>
+      '<div class="r18-fb-field tamp-line"><div class="r18-fb-top"><div class="grow text-sm ink">Log line ' + (index + 1) + '</div>' +
+      '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveTampRow(' + index + ',-1)">Up</button>' +
+      '<button type="button" class="btn btn-ghost text-xs" onclick="r18_moveTampRow(' + index + ',1)">Down</button>' +
+      '<button type="button" class="btn btn-ghost text-xs" onclick="r18_removeTampRow(' + index + ')">Remove</button></div>' +
+      '<input type="hidden" class="tamp-line-id" value="' + escapeHtml(row.id || '') + '"></div>'
+    ).join('');
+  }
+}
+function readTampSheetEditor() {
+  const sections = [];
+  document.querySelectorAll('#r18-tamp-sections .tamp-section').forEach(el => {
+    const steps = [];
+    el.querySelectorAll('.tamp-step').forEach(step => steps.push(step.value));
+    sections.push({
+      id: (el.querySelector('.tamp-section-id') || {}).value || '',
+      heading: (el.querySelector('.tamp-section-heading') || {}).value || '',
+      steps: steps,
+    });
+  });
+  const rows = [];
+  document.querySelectorAll('#r18-tamp-rows .tamp-line').forEach(el => {
+    rows.push({
+      id: (el.querySelector('.tamp-line-id') || {}).value || '',
+    });
+  });
+  const label = (id) => tampEditorValue(id).trim();
+  return {
+    formKey: TAMP_FORM_ID,
+    title: tampEditorValue('tamp-sheet-title'),
+    subtitle: tampEditorValue('tamp-sheet-sub'),
+    organization: tampEditorValue('tamp-sheet-org'),
+    documentTitle: tampEditorValue('tamp-sheet-doc'),
+    purpose: tampEditorValue('tamp-purpose'),
+    scope: tampEditorValue('tamp-scope'),
+    method: tampEditorValue('tamp-method'),
+    responsibilities: tampEditorValue('tamp-responsibilities'),
+    frequency: tampEditorValue('tamp-frequency'),
+    references: tampEditorValue('tamp-references'),
+    notesPrompt: tampEditorValue('tamp-notes-prompt'),
+    labels: {
+      documentTitle: label('tamp-lab-doc'),
+      date: label('tamp-lab-date'),
+      nextDue: label('tamp-lab-next'),
+      inspector: label('tamp-lab-inspector'),
+      approved: label('tamp-lab-approved'),
+      approvedDate: label('tamp-lab-approved-date'),
+      calipers: label('tamp-lab-calipers'),
+      signature: label('tamp-lab-signature'),
+      purpose: label('tamp-lab-purpose'),
+      scope: label('tamp-lab-scope'),
+      method: label('tamp-lab-method'),
+      procedure: label('tamp-lab-procedure'),
+      log: label('tamp-lab-log'),
+      responsibilities: label('tamp-lab-responsibilities'),
+      frequency: label('tamp-lab-frequency'),
+      references: label('tamp-lab-references'),
+      notes: label('tamp-lab-notes'),
+    },
+    columns: {
+      serial: label('tamp-col-serial'),
+      diameter: label('tamp-col-diameter'),
+      length: label('tamp-col-length'),
+      initials: label('tamp-col-initials'),
+      pf: label('tamp-col-pf'),
+    },
+    sections: sections,
+    rows: rows,
+  };
+}
+function tampSheetEditorHtml(sheet) {
+  const labels = sheet.labels;
+  const cols = sheet.columns;
+  const area = (id, caption, value) => '<div class="r18-fb-field"><div class="text-xs font-medium ink-2 mb-1">' + escapeHtml(caption) + '</div><textarea class="input w-full" id="' + id + '" rows="3">' + escapeHtml(value || '') + '</textarea></div>';
+  return '<div class="p-5" id="r18-tamp-editor"><div class="r18-form-top"><div><div class="r18-form-kicker">Tamping rod sheet</div>' +
+    '<h2 class="text-xl serif font-semibold ink">Edit form</h2>' +
+    '<div class="text-sm ink-2">This changes the whole sheet the next time a tamping rod is verified. A signed verification stays on the sheet it was signed with.</div></div>' +
+    '<div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-ghost" onclick="r18_restoreTampSheet()">Restore DelDOT wording</button>' +
+    '<button type="button" class="btn btn-ghost" onclick="r18_closeTampSheetEditor()">Close</button></div></div>' +
+    '<div class="r18-fb-field"><div class="text-xs font-medium ink-2 mb-1">Title on the sheet</div><input class="input w-full" id="tamp-sheet-title" value="' + escapeHtml(sheet.title) + '"></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + tampEditorLabel('tamp-sheet-sub', 'Subtitle', sheet.subtitle) + tampEditorLabel('tamp-sheet-org', 'Organization line', sheet.organization) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + tampEditorLabel('tamp-lab-doc', 'Document title label', labels.documentTitle) + tampEditorLabel('tamp-sheet-doc', 'Document title', sheet.documentTitle) + '</div></div>' +
+    '<div class="text-sm font-medium ink mt-4">Header</div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + tampEditorLabel('tamp-lab-date', 'Last verification', labels.date) + tampEditorLabel('tamp-lab-next', 'Next due', labels.nextDue) + tampEditorLabel('tamp-lab-inspector', 'Inspector', labels.inspector) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + tampEditorLabel('tamp-lab-approved', 'Approved by', labels.approved) + tampEditorLabel('tamp-lab-approved-date', 'Date approved', labels.approvedDate) + tampEditorLabel('tamp-lab-signature', 'Signature', labels.signature) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + tampEditorLabel('tamp-lab-calipers', 'Calipers', labels.calipers) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + tampEditorLabel('tamp-lab-purpose', 'Purpose heading', labels.purpose) + tampEditorLabel('tamp-lab-scope', 'Scope heading', labels.scope) + tampEditorLabel('tamp-lab-method', 'Method heading', labels.method) + '</div></div>' +
+    area('tamp-purpose', 'Purpose', sheet.purpose) +
+    area('tamp-scope', 'Scope', sheet.scope) +
+    area('tamp-method', 'Verification method, one line per bullet', sheet.method) +
+    '<div class="text-sm font-medium ink mt-4">Procedure</div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + tampEditorLabel('tamp-lab-procedure', 'Procedure heading', labels.procedure) + '</div></div>' +
+    '<div id="r18-tamp-sections"></div>' +
+    '<button type="button" class="btn btn-ghost text-xs mt-2" onclick="r18_addTampSection()">+ Add section</button>' +
+    '<div class="text-sm font-medium ink mt-4">Verification log</div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + tampEditorLabel('tamp-lab-log', 'Log heading', labels.log) + '</div></div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + tampEditorLabel('tamp-col-serial', 'Serial column', cols.serial) + tampEditorLabel('tamp-col-diameter', 'Diameter column', cols.diameter) + tampEditorLabel('tamp-col-length', 'Length column', cols.length) + tampEditorLabel('tamp-col-initials', 'Initials column', cols.initials) + tampEditorLabel('tamp-col-pf', 'Pass/Fail column', cols.pf) + '</div></div>' +
+    '<div id="r18-tamp-rows"></div>' +
+    '<button type="button" class="btn btn-ghost text-xs mt-2" onclick="r18_addTampRow()">+ Add log line</button>' +
+    '<div class="text-sm font-medium ink mt-4">Closing</div>' +
+    '<div class="r18-fb-field"><div class="r18-fb-top">' + tampEditorLabel('tamp-lab-responsibilities', 'Responsibilities heading', labels.responsibilities) + tampEditorLabel('tamp-lab-frequency', 'Frequency heading', labels.frequency) + tampEditorLabel('tamp-lab-references', 'References heading', labels.references) + tampEditorLabel('tamp-lab-notes', 'Notes heading', labels.notes) + '</div></div>' +
+    area('tamp-responsibilities', 'Responsibilities, one line per bullet', sheet.responsibilities) +
+    area('tamp-frequency', 'Frequency', sheet.frequency) +
+    area('tamp-references', 'References', sheet.references) +
+    area('tamp-notes-prompt', 'Sentence above the notes', sheet.notesPrompt) +
+    '<div class="r18-form-actions"><button type="button" class="btn btn-primary" onclick="r18_saveTampSheet()">Save form</button></div></div>';
+}
+window.r18_editTampSheet = () => {
+  const open = document.getElementById('r18-tamp-form');
+  if (open) {
+    const dirty = open.dataset.readonly !== '1' && open._initial && JSON.stringify(readTampForm()) !== open._initial;
+    if (dirty && !confirm('Leave this verification and edit the form? Readings on this screen will be kept only if you saved them.')) return;
+    tampSheetReturn = { procedureId: open.dataset.procedureId || '', recordId: open.dataset.recordId || '', back: open.dataset.back || '' };
+  } else tampSheetReturn = null;
+  const sheet = tampSheetDefinition();
+  showModal(tampSheetEditorHtml(sheet), { wide: true, sheet: true, onMount: () => paintTampSheetEditor(sheet) });
+};
+window.r18_addTampSection = () => {
+  const draft = readTampSheetEditor();
+  if (draft.sections.length >= 8) return toast('This sheet holds eight procedure sections.');
+  draft.sections.push({ id: 'sec' + (draft.sections.length + 1), heading: 'Section', steps: [''] });
+  paintTampSheetEditor(draft);
+};
+window.r18_removeTampSection = (index) => {
+  const draft = readTampSheetEditor();
+  if (draft.sections.length <= 1) return toast('Keep at least one procedure section.');
+  draft.sections.splice(index, 1);
+  paintTampSheetEditor(draft);
+};
+window.r18_moveTampSection = (index, dir) => {
+  const draft = readTampSheetEditor();
+  if (sieveEditorListMove(draft.sections, index, dir)) paintTampSheetEditor(draft);
+};
+window.r18_addTampStep = (index) => {
+  const draft = readTampSheetEditor();
+  const section = draft.sections[index];
+  if (!section) return;
+  if (section.steps.length >= 12) return toast('This section holds twelve steps.');
+  section.steps.push('');
+  paintTampSheetEditor(draft);
+};
+window.r18_removeTampStep = (index, stepIndex) => {
+  const draft = readTampSheetEditor();
+  const section = draft.sections[index];
+  if (!section) return;
+  if (section.steps.length <= 1) return toast('Keep at least one step in this section.');
+  section.steps.splice(stepIndex, 1);
+  paintTampSheetEditor(draft);
+};
+window.r18_moveTampStep = (index, stepIndex, dir) => {
+  const draft = readTampSheetEditor();
+  const section = draft.sections[index];
+  if (section && sieveEditorListMove(section.steps, stepIndex, dir)) paintTampSheetEditor(draft);
+};
+window.r18_addTampRow = () => {
+  const draft = readTampSheetEditor();
+  if (draft.rows.length >= TAMP_MAX_RODS) return toast('This sheet holds ' + TAMP_MAX_RODS + ' log lines.');
+  const used = {};
+  draft.rows.forEach(row => { used[row.id] = true; });
+  let n = draft.rows.length + 1;
+  while (used['r' + n]) n += 1;
+  draft.rows.push({ id: 'r' + n });
+  paintTampSheetEditor(draft);
+};
+window.r18_removeTampRow = (index) => {
+  const draft = readTampSheetEditor();
+  if (draft.rows.length <= 1) return toast('Keep at least one log line.');
+  draft.rows.splice(index, 1);
+  paintTampSheetEditor(draft);
+};
+window.r18_moveTampRow = (index, dir) => {
+  const draft = readTampSheetEditor();
+  if (sieveEditorListMove(draft.rows, index, dir)) paintTampSheetEditor(draft);
+};
+window.r18_restoreTampSheet = () => {
+  const sheet = defaultTampSheet();
+  const labels = sheet.labels;
+  const cols = sheet.columns;
+  setTampEditorValue('tamp-sheet-title', sheet.title);
+  setTampEditorValue('tamp-sheet-sub', sheet.subtitle);
+  setTampEditorValue('tamp-sheet-org', sheet.organization);
+  setTampEditorValue('tamp-sheet-doc', sheet.documentTitle);
+  setTampEditorValue('tamp-purpose', sheet.purpose);
+  setTampEditorValue('tamp-scope', sheet.scope);
+  setTampEditorValue('tamp-method', sheet.method);
+  setTampEditorValue('tamp-responsibilities', sheet.responsibilities);
+  setTampEditorValue('tamp-frequency', sheet.frequency);
+  setTampEditorValue('tamp-references', sheet.references);
+  setTampEditorValue('tamp-notes-prompt', sheet.notesPrompt);
+  setTampEditorValue('tamp-lab-doc', labels.documentTitle);
+  setTampEditorValue('tamp-lab-date', labels.date);
+  setTampEditorValue('tamp-lab-next', labels.nextDue);
+  setTampEditorValue('tamp-lab-inspector', labels.inspector);
+  setTampEditorValue('tamp-lab-approved', labels.approved);
+  setTampEditorValue('tamp-lab-approved-date', labels.approvedDate);
+  setTampEditorValue('tamp-lab-calipers', labels.calipers);
+  setTampEditorValue('tamp-lab-signature', labels.signature);
+  setTampEditorValue('tamp-lab-purpose', labels.purpose);
+  setTampEditorValue('tamp-lab-scope', labels.scope);
+  setTampEditorValue('tamp-lab-method', labels.method);
+  setTampEditorValue('tamp-lab-procedure', labels.procedure);
+  setTampEditorValue('tamp-lab-log', labels.log);
+  setTampEditorValue('tamp-lab-responsibilities', labels.responsibilities);
+  setTampEditorValue('tamp-lab-frequency', labels.frequency);
+  setTampEditorValue('tamp-lab-references', labels.references);
+  setTampEditorValue('tamp-lab-notes', labels.notes);
+  setTampEditorValue('tamp-col-serial', cols.serial);
+  setTampEditorValue('tamp-col-diameter', cols.diameter);
+  setTampEditorValue('tamp-col-length', cols.length);
+  setTampEditorValue('tamp-col-initials', cols.initials);
+  setTampEditorValue('tamp-col-pf', cols.pf);
+  paintTampSheetEditor(sheet);
+  toast('DelDOT wording is back in the editor. Save form to use it.');
+};
+window.r18_closeTampSheetEditor = () => {
+  const back = tampSheetReturn;
+  tampSheetReturn = null;
+  if (back && back.recordId) window.r18_openProcedureRecordDetail(back.recordId);
+  else if (back && back.procedureId) window.r18_openCompleteProcedureModal(back.procedureId, back.back);
+  else closeModal();
+};
+window.r18_saveTampSheet = async () => {
+  const draft = readTampSheetEditor();
+  const sections = (draft.sections || []).map(section => Object.assign({}, section, {
+    steps: (section.steps || []).map(step => String(step).trim()).filter(Boolean),
+  })).filter(section => section.steps.length);
+  if (!String(draft.title || '').trim()) return toast('Enter the title on the sheet.');
+  if (!sections.length) return toast('Add at least one procedure step.');
+  if (!draft.rows.length) return toast('Add at least one log line.');
+  if (!state.currentLabId) return toast('Choose a lab first.');
+  const existing = tampTemplateRecord();
+  const sheet = normalizeTampSheet(Object.assign({}, draft, { sections: sections }));
+  const row = {
+    id: existing ? existing.id : uuid(),
+    labId: state.currentLabId,
+    name: 'Tamping rod verification',
+    definition: sheet,
+    active: true,
+  };
+  if (existing && existing.createdAt) row.createdAt = existing.createdAt;
+  try {
+    if (!db) throw new Error('Connect Supabase before saving this form.');
+    await repo.put('form_templates', row);
+    upsertById(state.formTemplates, row);
+    state.customFormsReady = true;
+    state.customFormsSchemaError = '';
+  } catch (e) {
+    const raw = String((e && (e.message || e.details)) || '');
+    const text = saveFailureText(e);
+    if (/form_templates|schema cache|relation|does not exist/i.test(raw + ' ' + text)) {
+      state.customFormsReady = false;
+      state.customFormsSchemaError = text;
+      toast('The lab database needs the procedure-forms update before this sheet can be saved. Inventory, Procedure Forms has the one-time SQL.');
+      return;
+    }
+    return toast('Could not save the form. ' + text);
+  }
+  try { await refreshAll(); } catch (e) { console.warn(e); }
+  if (!tampTemplateRecord()) upsertById(state.formTemplates, row);
+  toast('Tamping rod form saved');
+  const back = tampSheetReturn;
+  tampSheetReturn = null;
+  if (back && back.recordId) window.r18_openProcedureRecordDetail(back.recordId);
+  else if (back && back.procedureId) window.r18_openCompleteProcedureModal(back.procedureId, back.back);
+  else {
+    closeModal();
+    state.currentTab = 'inventory';
+    state.inventorySubTab = 'procedure_forms';
+    renderView();
+  }
+};
+
+
 /* ---------- CUSTOM PROCEDURE FORMS ---------- */
 let customFormSession = null;
 const CUSTOM_FIELD_TYPES = ['text', 'number', 'date', 'longtext', 'yesno', 'passfail', 'section', 'note', 'table'];
@@ -11336,6 +12325,7 @@ function procedureFormLabel(proc) {
   const template = procedureTemplate(proc);
   if (template) return template.name;
   const eq = equipmentById(proc && proc.equipmentId);
+  if (procedureUsesTampingRodForm(eq, proc)) return 'Tamping rod';
   if (procedureUsesLaSpheresForm(eq, proc)) return 'LA steel spheres';
   if (procedureUsesLaForm(eq, proc)) return 'LA abrasion';
   if (procedureUsesUnitWtForm(eq, proc)) return 'Unit weight measure';
@@ -11517,7 +12507,7 @@ function renderProcedureFormsHtml() {
         : '<div class="text-xs ink-2 mt-2">Add a procedure on a piece of equipment, then come back and attach this form.</div>') +
       '</div>';
   }).join('');
-  return caliperFormLibraryCard() + sieveFormLibraryCard() + grooveFormLibraryCard() + hydroFormLibraryCard() + glassFormLibraryCard() + pycFormLibraryCard() + unitwtFormLibraryCard() + laFormLibraryCard() + laspFormLibraryCard() + '<div class="card mt-4"><div class="px-4 py-3 border-b border-line-2 flex justify-between items-center gap-3 flex-wrap">' +
+  return caliperFormLibraryCard() + sieveFormLibraryCard() + grooveFormLibraryCard() + hydroFormLibraryCard() + glassFormLibraryCard() + pycFormLibraryCard() + unitwtFormLibraryCard() + laFormLibraryCard() + laspFormLibraryCard() + tampFormLibraryCard() + '<div class="card mt-4"><div class="px-4 py-3 border-b border-line-2 flex justify-between items-center gap-3 flex-wrap">' +
     '<div><div class="text-sm font-semibold ink">Procedure forms (' + forms.length + ')</div>' +
     '<div class="text-xs ink-2">Build a sheet once, attach it to any procedure, and Perform Procedure opens it for the tech.</div></div>' +
     '<button type="button" class="btn btn-primary text-xs" onclick="r18_openFormBuilder()">+ New form</button></div>' +
@@ -11659,6 +12649,7 @@ window.r18_openFormBuilder = (id) => {
   if (existingDef && existingDef.formKey === UNITWT_FORM_ID) return window.r18_editUnitWtSheet();
   if (existingDef && existingDef.formKey === LA_FORM_ID) return window.r18_editLaSheet();
   if (existingDef && existingDef.formKey === LASP_FORM_ID) return window.r18_editLaSpheresSheet();
+  if (existingDef && existingDef.formKey === TAMP_FORM_ID) return window.r18_editTampSheet();
   const def = existing ? templateDefinition(existing) : { title: '', footer: '', fields: defaultCustomFields() };
   paintFormBuilder({
     id: existing ? existing.id : '',
@@ -12704,10 +13695,15 @@ window.r18_openCompleteProcedureModal = (procedureId, back) => {
   const linkedUnitWt = !!(linkedDef && linkedDef.formKey === UNITWT_FORM_ID);
   const linkedLa = !!(linkedDef && linkedDef.formKey === LA_FORM_ID);
   const linkedLaSpheres = !!(linkedDef && linkedDef.formKey === LASP_FORM_ID);
-  if (proc.formTemplateId && !template && !linkedCaliper && !linkedSieve && !linkedGroove && !linkedHydro && !linkedGlass && !linkedPyc && !linkedUnitWt && !linkedLa && !linkedLaSpheres) {
+  const linkedTamp = !!(linkedDef && linkedDef.formKey === TAMP_FORM_ID);
+  if (proc.formTemplateId && !template && !linkedCaliper && !linkedSieve && !linkedGroove && !linkedHydro && !linkedGlass && !linkedPyc && !linkedUnitWt && !linkedLa && !linkedLaSpheres && !linkedTamp) {
     toast('The form on this procedure is no longer available. Attach another under Inventory → Procedure Forms.');
   } else if (template) {
     openCustomForm(proc, eq || {}, back || 'equipment', customDraft(proc.id, template.id), {});
+    return;
+  }
+  if (procedureUsesTampingRodForm(eq, proc) || linkedTamp) {
+    openTampForm(proc, eq || {}, back || 'equipment');
     return;
   }
   if (procedureUsesLaSpheresForm(eq, proc) || linkedLaSpheres) {
@@ -12825,6 +13821,18 @@ window.r18_openProcedureRecordDetail = (recordId) => {
   const bag = formBag(r);
   const proc = state.procedures.find(p => p.id === r.procedureId);
   const eq = equipmentById(r.equipmentId);
+  if (bag.formId === TAMP_FORM_ID && bag.status === 'draft') {
+    if (proc) openTampForm(proc, eq || {}, 'equipment');
+    return;
+  }
+  if (bag.formId === TAMP_FORM_ID) {
+    const sheet = bag.sheet ? normalizeTampSheet(bag.sheet) : defaultTampSheet();
+    const data = tampDataFrom(bag, eq, proc, sheet);
+    data.result = r.result || '';
+    data.sheet = sheet;
+    showModal(tampFormHtml(eq || {}, proc || { id: r.procedureId, name: 'Tamping Rod Verification' }, data, { readonly: true, recordId: r.id, back: 'equipment' }), { form: true, lock: true });
+    return;
+  }
   if (bag.formId === LASP_FORM_ID && bag.status === 'draft') {
     if (proc) openLaSpheresForm(proc, eq || {}, 'equipment');
     return;
@@ -14875,6 +15883,7 @@ window.r18_writePycPdf = writePycPdf;
 window.r18_writeUnitWtPdf = writeUnitWtPdf;
 window.r18_writeLaPdf = writeLaPdf;
 window.r18_writeLaSpheresPdf = writeLaSpheresPdf;
+window.r18_writeTampPdf = writeTampPdf;
 window.r18_writeCustomPdf = writeCustomPdf;
 window.r18PdfLoadLogo = r18PdfLoadLogo;
 window.r18PdfResetLogoCache = r18PdfResetLogoCache;
