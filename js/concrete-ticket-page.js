@@ -262,14 +262,17 @@
   }
 
   let currentRulesCache = null;
+  let rulesFetchedAt = 0;
 
   async function fetchRules() {
     const client = database();
     if (!client || !isStaff()) return currentRulesCache;
+    if (currentRulesCache && (Date.now() - rulesFetchedAt) < 60000) return currentRulesCache;
     try {
       const { data, error } = await client.from('concrete_ticket_rules').select('*').eq('scope_type', 'global').eq('scope_key', '').maybeSingle();
       if (error) throw error;
       currentRulesCache = data || currentRulesCache;
+      if (currentRulesCache) rulesFetchedAt = Date.now();
     } catch (e) {}
     return currentRulesCache;
   }
@@ -1299,14 +1302,36 @@
     }
   }
 
+  let _activeTicketsAt = 0;
+  let _activeTicketsRows = null;
+  let _activeTicketsInFlight = null;
+
+  async function fetchActiveTickets() {
+    if (_activeTicketsInFlight) return _activeTicketsInFlight;
+    if (_activeTicketsRows && (Date.now() - _activeTicketsAt) < 3000) return _activeTicketsRows;
+    const client = database();
+    if (!client) return _activeTicketsRows || [];
+    _activeTicketsInFlight = (async function () {
+      try {
+        const rows = await pageRows(function () {
+          return client.from('concrete_tickets').select('*').in('status', ['issued', 'received']).order('batch_at', { ascending: false });
+        });
+        _activeTicketsRows = rows || [];
+        _activeTicketsAt = Date.now();
+        return _activeTicketsRows;
+      } finally {
+        _activeTicketsInFlight = null;
+      }
+    })();
+    return _activeTicketsInFlight;
+  }
+
   async function prefetchToday() {
     const client = database();
     if (!client || !online() || sourceUnreachable()) return;
     try {
       const today = todayIso();
-      const rows = await pageRows(function () {
-        return client.from('concrete_tickets').select('*').in('status', ['issued', 'received']).order('batch_at', { ascending: false });
-      });
+      const rows = await fetchActiveTickets();
       const keep = (rows || []).filter(function (r) {
         const d = String(r.ticket_date || (r.batch_at || '')).slice(0, 10);
         return d === today || r.status === 'issued' || r.status === 'received';
@@ -1386,10 +1411,11 @@
     }
     try {
       const today = todayIso();
-      const rows = await pageRows(function () {
-        let query = client.from('concrete_tickets').select('*').in('status', ['issued', 'received', 'accepted', 'rejected']).order('batch_at', { ascending: false });
-        return query;
-      });
+      const rows = q
+        ? await pageRows(function () {
+            return client.from('concrete_tickets').select('*').in('status', ['issued', 'received', 'accepted', 'rejected']).order('batch_at', { ascending: false });
+          })
+        : await fetchActiveTickets();
       loadCache = rows || [];
       const filtered = loadCache.filter(function (r) {
         const d = String(r.ticket_date || '').slice(0, 10);

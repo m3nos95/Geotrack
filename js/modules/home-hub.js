@@ -246,6 +246,11 @@ function initHomeHubTiles() {
     try { if (dragEl.releasePointerCapture) dragEl.releasePointerCapture(dragEl._homePtr); } catch (e) {}
     dragEl = null;
     dragging = false;
+    window._homeHubDragging = false;
+    if (window._sampleLiveDeferred) {
+      window._sampleLiveDeferred = false;
+      if (typeof scheduleLabtrakSampleLive === 'function') scheduleLabtrakSampleLive('drag-end');
+    }
     moved = false;
     startIds = null;
   }
@@ -269,6 +274,7 @@ function initHomeHubTiles() {
     var dy = e.clientY - startY;
     if (!dragging && (Math.abs(dx) > HOME_TILE_DRAG_PX || Math.abs(dy) > HOME_TILE_DRAG_PX)) {
       dragging = true;
+      window._homeHubDragging = true;
       moved = true;
       _homeHubSuppressClick = true;
       startIds = homeHubTileIds(grid);

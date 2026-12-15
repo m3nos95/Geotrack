@@ -11,7 +11,7 @@
 <title>DelDOT LabTrak — Materials &amp; Research Lab</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="js/lt-icons.js?v=2026.12.57-maptrak-split"></script>
+<script src="js/lt-icons.js?v=2026.12.58-memory-fix"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -85,7 +85,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.57-maptrak-split">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.58-memory-fix">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -10063,10 +10063,10 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.57-maptrak-split';
+const APP_BUILD = '2026.12.58-memory-fix';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.57-maptrak-split"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.58-memory-fix"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -10141,7 +10141,7 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.57-maptrak-split"></script>
+<script src="js/modules/maptrak.js?v=2026.12.58-memory-fix"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -11235,7 +11235,10 @@ function canApproveReports() {
 }
 
 // ── Update approval badge + dashboard banner ───────────────────
+let _refreshApprovalBadgeInFlight = null;
 async function refreshApprovalBadge() {
+  if (_refreshApprovalBadgeInFlight) return _refreshApprovalBadgeInFlight;
+  _refreshApprovalBadgeInFlight = (async () => {
   const badge  = document.getElementById('approvalBadge');
   const banner = document.getElementById('approvalAlertBanner');
   const text   = document.getElementById('approvalAlertText');
@@ -11255,7 +11258,7 @@ async function refreshApprovalBadge() {
   let mine = await collectMyApprovalQueue();
 
   // Fall back to a direct query when the in-memory lab list has not caught up
-  if (!mine.some(sample => isSoilLabSample(sample)) && db) {
+  if (!mine.some(sample => isSoilLabSample(sample)) && db && !(typeof _samplesCloudComplete !== 'undefined' && _samplesCloudComplete && (allSamples || []).length)) {
     try {
       const data = await fetchAllLabtrakRows(() => db.from('samples')
         .select('id, dist_status, dist_submitted_by, test_category, dist_approved_by, record_kind, sample_type, status, deleted_at')
@@ -11280,6 +11283,8 @@ async function refreshApprovalBadge() {
     if (badge)  badge.style.display  = 'none';
     if (banner) banner.style.display = 'none';
   }
+  })().finally(() => { _refreshApprovalBadgeInFlight = null; });
+  return _refreshApprovalBadgeInFlight;
 }
 
 // Show/hide toolbar buttons based on dist status and user role
@@ -16629,6 +16634,9 @@ let _sampleLiveChannel = null;
 let _sampleLiveInFlight = null;
 let _sampleLiveDebounce = null;
 let _lastSampleLiveAt = 0;
+let _samplePaintPending = false;
+let _samplePaintRaf = 0;
+let _samplePaintTimer = 0;
 let _fieldTestsCloudAt = 0;
 let _coreDrillsCloudAt = 0;
 const SAMPLE_LIVE_MIN_MS = 8000;
@@ -17011,17 +17019,22 @@ function scheduleLabtrakSampleLive(reason) {
 async function refreshLabtrakSampleLive(opts) {
   opts = opts || {};
   if (!db || !samplesReadAllowed()) return;
+  if (window._homeHubDragging && !opts.force) { window._sampleLiveDeferred = true; return; }
   const now = Date.now();
   if (!opts.force && now - _lastSampleLiveAt < SAMPLE_LIVE_MIN_MS) return;
   if (_sampleLiveInFlight) return _sampleLiveInFlight;
   _lastSampleLiveAt = now;
   _sampleLiveInFlight = (async () => {
     try {
+      const concreteOnly = opts.reason === 'realtime-concrete' && !window._sampleLiveNeedsFull;
+      window._sampleLiveNeedsFull = false;
       if (typeof flushConcreteSyncQueue === 'function') await flushConcreteSyncQueue();
       if (typeof pullAndMergeConcreteSets === 'function') await pullAndMergeConcreteSets();
-      await loadSamples(true);
-      if (typeof loadDensityRecords === 'function') await loadDensityRecords();
-      if (typeof loadCoreTrack === 'function' && getActiveViewName() === 'fieldcontrol') await loadCoreTrack();
+      if (!concreteOnly) {
+        await loadSamples(true);
+        if (typeof loadDensityRecords === 'function') await loadDensityRecords();
+        if (typeof loadCoreTrack === 'function' && getActiveViewName() === 'fieldcontrol') await loadCoreTrack();
+      }
     } catch (e) {
       console.warn('refreshLabtrakSampleLive:', e);
     } finally {
@@ -17034,13 +17047,20 @@ async function refreshLabtrakSampleLive(opts) {
 function subscribeLabtrakSampleRealtime() {
   if (!db || typeof db.channel !== 'function' || _sampleLiveChannel) return;
   try {
-    const bump = () => scheduleLabtrakSampleLive('realtime');
+    const bump = () => {
+      window._sampleLiveNeedsFull = true;
+      scheduleLabtrakSampleLive('realtime');
+    };
+    const bumpConcrete = () => {
+      if (Date.now() - (window._lastConcreteWriteAt || 0) < 6000) return;
+      scheduleLabtrakSampleLive('realtime-concrete');
+    };
     _sampleLiveChannel = db.channel('labtrak-sample-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'samples' }, bump)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'field_tests' }, bump)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'core_drills' }, bump)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'concrete_sets' }, bump)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'concrete_cylinders' }, bump)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'concrete_sets' }, bumpConcrete)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'concrete_cylinders' }, bumpConcrete)
       .subscribe();
   } catch (e) {
     console.warn('labtrak sample realtime:', e);
@@ -17277,6 +17297,8 @@ async function loadSampleRegistryExtras(onPart) {
 }
 
 const REGISTRY_HIDE_KEY = 'labtrak_registry_hidden';
+let _registryHideRaw = null;
+let _registryHideMemo = null;
 
 function readRegistryHidden() {
   try {
@@ -17289,7 +17311,18 @@ function readRegistryHidden() {
 
 function registryIdHidden(source, id) {
   if (!source || id == null || id === '') return false;
-  const list = readRegistryHidden()[source] || [];
+  let raw = null;
+  try { raw = localStorage.getItem(REGISTRY_HIDE_KEY); } catch (e) { raw = null; }
+  if (raw !== _registryHideRaw) {
+    _registryHideRaw = raw;
+    try {
+      const parsed = JSON.parse(raw || '{}');
+      _registryHideMemo = parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (e) {
+      _registryHideMemo = {};
+    }
+  }
+  const list = (_registryHideMemo && _registryHideMemo[source]) || [];
   return list.includes(id) || list.includes(String(id));
 }
 
@@ -17300,6 +17333,8 @@ function hideRegistryId(source, id) {
   if (!list.includes(id) && !list.includes(String(id))) list.push(id);
   all[source] = list.slice(-500);
   try { localStorage.setItem(REGISTRY_HIDE_KEY, JSON.stringify(all)); } catch (e) {}
+  _registryHideRaw = null;
+  _registryHideMemo = null;
 }
 
 function _idInSet(set, id) {
@@ -17370,7 +17405,13 @@ function paintAllSamples() {
   const rows = registryRows(allSamples);
   updateStats(rows);
   refreshSampleTypeFilters(rows);
-  filterTable();
+  const dash = document.getElementById('dashboard-view');
+  if (dash && dash.classList.contains('active')) {
+    filterTable();
+    window._sampleTableStale = false;
+  } else {
+    window._sampleTableStale = true;
+  }
 }
 
 async function loadConcreteRegistryRows() {
@@ -17531,10 +17572,49 @@ function paintAllSamplesViews() {
     if (_bc2n && currentProjectName) _bc2n.textContent = currentProjectName;
   }
   paintAllSamples();
-  if (typeof getActiveViewName === 'function' && getActiveViewName() === 'home') renderDashboard();
   updateTopbarStatus();
   if (typeof refreshApprovalBadge === 'function') refreshApprovalBadge();
   refreshSampleDependentViews();
+}
+
+function cancelScheduledSamplePaint() {
+  _samplePaintPending = false;
+  if (_samplePaintRaf && typeof cancelAnimationFrame === 'function') {
+    try { cancelAnimationFrame(_samplePaintRaf); } catch (e) {}
+  }
+  _samplePaintRaf = 0;
+  if (_samplePaintTimer) {
+    clearTimeout(_samplePaintTimer);
+    _samplePaintTimer = 0;
+  }
+}
+
+function schedulePaintAllSamplesViews() {
+  if (_samplePaintPending) return;
+  _samplePaintPending = true;
+  const fire = () => {
+    _samplePaintRaf = 0;
+    if (_samplePaintTimer) {
+      clearTimeout(_samplePaintTimer);
+      _samplePaintTimer = 0;
+    }
+    if (!_samplePaintPending) return;
+    if (window._homeHubDragging) {
+      queuePaint();
+      return;
+    }
+    _samplePaintPending = false;
+    paintAllSamplesViews();
+  };
+  const queuePaint = () => {
+    if (typeof requestAnimationFrame === 'function') {
+      _samplePaintRaf = requestAnimationFrame(fire);
+      _samplePaintTimer = setTimeout(fire, 50);
+    } else {
+      _samplePaintTimer = setTimeout(fire, 50);
+    }
+  };
+  queuePaint();
 }
 
 async function _loadSamplesImpl() {
@@ -17564,7 +17644,7 @@ async function _loadSamplesImpl() {
     return extrasPromise;
   };
   const paintNow = () => {
-    paintAllSamplesViews();
+    schedulePaintAllSamplesViews();
     painted = true;
     startExtras();
     finishSamplesList();
@@ -17574,6 +17654,8 @@ async function _loadSamplesImpl() {
     allSamples = [];
     paintNow();
     await extrasPromise;
+    cancelScheduledSamplePaint();
+    paintAllSamplesViews();
     return;
   }
   try {
@@ -17595,7 +17677,8 @@ async function _loadSamplesImpl() {
   }
   finishSamplesList();
   await extrasPromise;
-  paintNow();
+  cancelScheduledSamplePaint();
+  paintAllSamplesViews();
 }
 
 function updateTopbarStatus() {
@@ -18831,7 +18914,7 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.57-maptrak-split"></script>
+<script src="js/modules/contrak.js?v=2026.12.58-memory-fix"></script>
 <script>
 
 
@@ -26384,6 +26467,7 @@ function approvalPatchToStamp(record, patch) {
   };
 }
 
+let _approvalFieldTestsCache = { at: 0, rows: null };
 async function writeApprovalStatus(record, patch) {
   if (!record) return null;
   const table = record._approvalTable || 'samples';
@@ -26395,7 +26479,7 @@ async function writeApprovalStatus(record, patch) {
     set.approval = approvalPatchToStamp(concreteApprovalSample(set), patch);
     set.updatedAt = new Date().toISOString();
     saveConcreteSets(sets);
-    try { await syncConcreteSetToCloud(set); } catch (e) { console.warn('concrete approval sync:', e); }
+    syncConcreteSetToCloud(set).catch(e => console.warn('concrete approval sync:', e));
     return concreteApprovalSample(set);
   }
   if (table === 'field_tests') {
@@ -26406,6 +26490,7 @@ async function writeApprovalStatus(record, patch) {
       showToast('Sign-off update failed: ' + (error.message || error), 'error');
       return null;
     }
+    _approvalFieldTestsCache.at = 0;
     fcCacheRecord('field_tests', record.id, { density_data: density });
     if (currentDensitySample && currentDensitySample.id === record.id) currentDensitySample.density_data = density;
     return compactionApprovalSample({ ...record, density_data: density, _fc_table: 'field_tests', _approvalTable: 'field_tests' });
@@ -26489,9 +26574,15 @@ async function collectMyApprovalQueue() {
   });
   if (db && approvalRouteReady((_approvalRoutes?.routes || []).find(route => route.id === 'field-compaction'))) {
     try {
-      const data = await fetchAllLabtrakRows(() => db.from('field_tests')
-        .select('id,test_no,contract,location,material_type,date_sampled,test_category,density_data,field_workflow,status,sampled_by')
-        .not('density_data', 'is', null));
+      let data;
+      if (_approvalFieldTestsCache.at && Date.now() - _approvalFieldTestsCache.at < 20000) {
+        data = _approvalFieldTestsCache.rows;
+      } else {
+        data = await fetchAllLabtrakRows(() => db.from('field_tests')
+          .select('id,test_no,contract,location,material_type,date_sampled,test_category,density_data,field_workflow,status,sampled_by')
+          .not('density_data', 'is', null));
+        _approvalFieldTestsCache = { at: Date.now(), rows: data || [] };
+      }
       (data || []).forEach(row => {
         const shaped = compactionApprovalSample({ ...row, _fc_table: 'field_tests' });
         if (shaped && reportAwaitingMyApproval(shaped) && !mine.some(item => item.id === shaped.id)) mine.push(shaped);
@@ -28975,9 +29066,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.57-maptrak-split"></script>
-<script src="js/modules/field-control.js?v=2026.12.57-maptrak-split"></script>
-<script src="js/modules/home-hub.js?v=2026.12.57-maptrak-split"></script>
+<script src="js/modules/proctor.js?v=2026.12.58-memory-fix"></script>
+<script src="js/modules/field-control.js?v=2026.12.58-memory-fix"></script>
+<script src="js/modules/home-hub.js?v=2026.12.58-memory-fix"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -31905,27 +31996,33 @@ async function writeConcreteSetToCloud(set) {
   }
   if (error) throw error;
   const cylRows = concreteCylindersToRows(set);
-  if (cylRows.length) {
+  const keep = new Set(cylRows.map(c => c.id));
+  const upsertCylinders = (async () => {
+    if (!cylRows.length) return;
     let { error: cylErr } = await db.from('concrete_cylinders').upsert(cylRows, { onConflict: 'id' });
     if (cylErr && labtrakActorColumnMissing(cylErr)) {
       ({ error: cylErr } = await db.from('concrete_cylinders').upsert(cylRows.map(labtrakStripActorCols), { onConflict: 'id' }));
     }
     if (cylErr) throw cylErr;
-  }
-  const keep = new Set(cylRows.map(c => c.id));
-  const { data: existing, error: readErr } = await db.from('concrete_cylinders').select('id').eq('set_id', set.id);
+  })();
+  const existingP = db.from('concrete_cylinders').select('id').eq('set_id', set.id);
+  const [, existingRes] = await Promise.all([upsertCylinders, existingP]);
+  const { data: existing, error: readErr } = existingRes || {};
   if (readErr) throw readErr;
   const drop = (existing || []).map(c => c.id).filter(id => id && !keep.has(id));
   if (drop.length) {
     const { error: delErr } = await db.from('concrete_cylinders').delete().in('id', drop);
     if (delErr) throw delErr;
   }
-  if (set.ticketId && window.LabTrakTickets) { try { await window.LabTrakTickets.linkSet(set.ticketId, set.id); } catch (e) { /* queued by linkSet */ } }
+  if (set.ticketId && window.LabTrakTickets) {
+    void Promise.resolve(window.LabTrakTickets.linkSet(set.ticketId, set.id)).catch(() => {});
+  }
   return { ok: true, error: null, set };
 }
 
 async function syncConcreteSetToCloud(set) {
   if (!set || !set.id) return { ok: false, error: null };
+  window._lastConcreteWriteAt = Date.now();
   queueConcreteSync({ op: 'upsert', set });
   if (!db) return { ok: false, error: null };
   try {
@@ -31941,7 +32038,8 @@ async function syncConcreteSetToCloud(set) {
     await writeConcreteSetToCloud(ready);
     markConcreteSetSynced(ready.id);
     unqueueConcreteUpsert(set.id);
-    unqueueConcreteUpsert(ready.id);
+    if (ready.id !== set.id) unqueueConcreteUpsert(ready.id);
+    window._lastConcreteWriteAt = Date.now();
     return { ok: true, error: null };
   } catch (e) {
     console.warn('syncConcreteSetToCloud:', e);
@@ -32005,6 +32103,7 @@ async function pushLeftoverConcreteSets() {
   }
 }
 
+let _concretePulledOnce = false;
 async function pullAndMergeConcreteSets() {
   if (!db) {
     setLabtrakSourceUnreachable('The lab database is not configured.');
@@ -32012,23 +32111,33 @@ async function pullAndMergeConcreteSets() {
   }
   try {
     await pushLeftoverConcreteSets();
-    const data = await fetchAllLabtrakRows(() => db.from('concrete_sets').select('*'));
-    const cyls = await fetchAllLabtrakRows(() => db.from('concrete_cylinders').select('*'));
+    const [data, cyls] = await Promise.all([
+      fetchAllLabtrakRows(() => db.from('concrete_sets').select('*')),
+      fetchAllLabtrakRows(() => db.from('concrete_cylinders').select('*')),
+    ]);
     const pendingIds = getConcretePendingUpsertIds();
     const local = readConcreteSetCache().filter(s => s && pendingIds.has(s.id));
     const { merged, toPush } = mergeConcreteSets(local, data || [], cyls || []);
     const pushing = new Set(toPush.map(s => s.id));
     merged.forEach(s => { if (!pushing.has(s.id)) s._cloudSynced = true; });
-    saveConcreteSets(merged);
+    let prevRaw = null;
+    try { prevRaw = localStorage.getItem(CONCRETE_KEY); } catch (e) { prevRaw = null; }
+    const nextRaw = JSON.stringify(merged);
+    const unchanged = nextRaw === prevRaw;
+    if (!unchanged) saveConcreteSets(merged);
     for (const set of toPush) {
       await syncConcreteSetToCloud(set);
     }
     setLabtrakSourceState('ok');
-    if (activeConcSubTab === 'log') renderConcreteLog();
-    if (activeConcSubTab === 'schedule') renderBreakSchedule();
-    if (typeof renderConcreteHub === 'function') renderConcreteHub();
-    if (document.getElementById('dashboard-view')?.classList.contains('active') && typeof renderSampleQueue === 'function') {
-      renderSampleQueue(window._queueSamples);
+    const firstPull = !_concretePulledOnce;
+    _concretePulledOnce = true;
+    if (!unchanged || firstPull) {
+      if (activeConcSubTab === 'log') renderConcreteLog();
+      if (activeConcSubTab === 'schedule') renderBreakSchedule();
+      if (typeof renderConcreteHub === 'function') renderConcreteHub();
+      if (document.getElementById('dashboard-view')?.classList.contains('active') && typeof renderSampleQueue === 'function') {
+        renderSampleQueue(window._queueSamples);
+      }
     }
   } catch (e) {
     console.warn('pullAndMergeConcreteSets:', e);
@@ -34951,11 +35060,11 @@ function openR18() {
 
 
 <script src="js/r18-methods.js?v=20261209c"></script>
-<script src="js/r18-scope.js?v=2026.12.57-maptrak-split"></script>
-<script src="js/r18-checklists.js?v=2026.12.57-maptrak-split"></script>
+<script src="js/r18-scope.js?v=2026.12.58-memory-fix"></script>
+<script src="js/r18-checklists.js?v=2026.12.58-memory-fix"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.57-maptrak-split"></script>
-<script src="js/modules/r18-checklists-ui.js?v=2026.12.57-maptrak-split"></script>
+<script src="js/modules/r18-app.js?v=2026.12.58-memory-fix"></script>
+<script src="js/modules/r18-checklists-ui.js?v=2026.12.58-memory-fix"></script>
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -35513,10 +35622,10 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.57-maptrak-split">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.57-maptrak-split">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.57-maptrak-split">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.57-maptrak-split">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.58-memory-fix">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.58-memory-fix">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.58-memory-fix">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.58-memory-fix">
 
 <script id="motion-js">
 (function () {
@@ -35701,10 +35810,10 @@ document.addEventListener('keydown', function(e) {
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.57-maptrak-split"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.57-maptrak-split"></script>
-<script src="js/supplier-portal.js?v=2026.12.57-maptrak-split"></script>
-<script src="js/people-directory.js?v=2026.12.57-maptrak-split"></script>
+<script src="js/concrete-ticket.js?v=2026.12.58-memory-fix"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.58-memory-fix"></script>
+<script src="js/supplier-portal.js?v=2026.12.58-memory-fix"></script>
+<script src="js/people-directory.js?v=2026.12.58-memory-fix"></script>
 <script>
 (function () {
   function paintLabTrakLockup() {

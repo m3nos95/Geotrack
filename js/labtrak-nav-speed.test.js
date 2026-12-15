@@ -53,7 +53,11 @@ assert.ok(cards.includes('allSamples'), 'project counts use the in-memory sample
 
 const paintStart = sampletrack.indexOf('function paintAllSamplesViews');
 const paintFn = sampletrack.slice(paintStart, sampletrack.indexOf('async function _loadSamplesImpl'));
-assert.ok(paintFn.includes("getActiveViewName() === 'home'"), 'sample pages must not rebuild Home KPIs while you are elsewhere');
+assert.ok(!paintFn.includes("getActiveViewName() === 'home'"), 'paintAllSamplesViews must not duplicate Home KPI paint');
+assert.ok(paintFn.includes('refreshSampleDependentViews()'), 'dependent views still refresh after a sample paint');
+const depStart = sampletrack.indexOf('function refreshSampleDependentViews');
+const depFn = sampletrack.slice(depStart, sampletrack.indexOf('function scheduleLabtrakSampleLive'));
+assert.ok(depFn.includes("name === 'home'"), 'Home KPIs still refresh from refreshSampleDependentViews');
 
 const navStart = sampletrack.indexOf('function navDismissStaleSignInOverlay');
 const navEnd = sampletrack.indexOf('function navPushCurrent');

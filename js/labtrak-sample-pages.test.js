@@ -20,8 +20,9 @@ assert.ok(sampletrack.includes('pushLeftoverLabtrakLocalRows'));
 assert.ok(sampletrack.includes("channel('labtrak-sample-live')"));
 assert.ok(!/select\('\*'\)\.is\('deleted_at', null\)\.order\('created_at', \{ ascending: false \}\)\.limit\(500\)/.test(sampletrack),
   'sample list must not stop at a 500/30 row cap');
-assert.ok(sampletrack.includes('await fetchAllLabtrakRows(() => db.from(\'concrete_sets\')'));
-assert.ok(sampletrack.includes('await fetchAllLabtrakRows(() => db.from(\'concrete_cylinders\')'));
+assert.ok(sampletrack.includes("fetchAllLabtrakRows(() => db.from('concrete_sets')"));
+assert.ok(sampletrack.includes("fetchAllLabtrakRows(() => db.from('concrete_cylinders')"));
+assert.ok(sampletrack.includes('Promise.all(['), 'concrete_sets and concrete_cylinders download in parallel');
 assert.ok(sampletrack.includes('loadAllFieldTestsFromCloud'));
 assert.ok(sampletrack.includes('loadAllCoreDrillsFromCloud'));
 assert.strictEqual(borelog.includes('fetchAllLabtrakRows'), false, 'do not edit BoreLog');
