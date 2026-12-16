@@ -240,7 +240,8 @@ const startState = html.slice(html.indexOf('id="fc_start_state"'), html.indexOf(
 assert.ok(!startState.includes('hs-sheet-card'), 'handwritten sheets not on start screen');
 
 // 9. Agg types
-const aggStart = html.indexOf('const DEFAULT_AGG_TYPES = {');
+// Step 10: the default agg spec table lives in config/tenant.js (LT_TENANT.specs.aggTypes).
+const aggStart = html.indexOf('const aggTypes = {');
 assert.ok(aggStart >= 0);
 let depth = 0;
 let aggEnd = -1;

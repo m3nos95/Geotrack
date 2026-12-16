@@ -1382,7 +1382,7 @@ async function printConcreteReports() {
   pw.document.open();
   pw.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8">');
   pw.document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">');
-  pw.document.write('<title>DelDOT Concrete Test Report<\/title>');
+  pw.document.write(('<title>' + LT_TENANT.agencyShort + ' Concrete Test Report<\/title>'));
   pw.document.write('<style>' + allCss + baseCss + '<\/style><\/head><body>');
   pw.document.write(renderDMF13(set));
   pw.document.write('<div class="con-page-break"><\/div>');
@@ -1458,7 +1458,7 @@ function renderDMF13(set) {
   </tr>`;
 
   return ddRptWrap('DMF-13', `
-    ${ddRptBanner('AIR AND SLUMP REPORT', `Form DMF-13 (Rev 12/2024)<br><strong>Contract:</strong> ${set.contract||'—'}<br><strong>Test No.:</strong> ${set.testNo||set.id}<br><strong>Date:</strong> ${formatDateShort(set.castDate)}`)}
+    ${ddRptBanner('AIR AND SLUMP REPORT', `${LT_TENANT.forms.airSlump.banner}<br><strong>Contract:</strong> ${set.contract||'—'}<br><strong>Test No.:</strong> ${set.testNo||set.id}<br><strong>Date:</strong> ${formatDateShort(set.castDate)}`)}
 
     <!-- Contract info + Source of Material -->
     <table style="width:100%;border-collapse:collapse;border-top:1px solid #999;">
@@ -1516,7 +1516,7 @@ function renderDMF13(set) {
 
     ${r18ComplianceBlock(set.sampledBy, { report: 'concrete', record: set })}
     ${ddRptSignatures(['Sampled By', 'Contractor', 'Subcontractor', 'Job Inspector'], [set.sampledBy||'', '', '', ''])}
-    ${ddRptFooter('DMF-13 (REV 12/2024) · Signature Acknowledges Test Results', typeof ltThisQrHtml === 'function' ? ltThisQrHtml('concrete', set.id) : '')}
+    ${ddRptFooter((LT_TENANT.forms.airSlump.footer + ' · Signature Acknowledges Test Results'), typeof ltThisQrHtml === 'function' ? ltThisQrHtml('concrete', set.id) : '')}
   `, { concrete: 'dmf13' });
 }
 
@@ -1632,7 +1632,7 @@ function renderDMP15(set) {
   const breakTypeList = set.cylinders.filter(c=>c.fracture).map((c,i) => FRACTURE_SHORT[c.fracture]).join('&nbsp;&nbsp;&nbsp;');
 
   return ddRptWrap('DMP-15', `
-    ${ddRptBanner('COMPRESSION TEST REPORT', `Form DMP-15 (Rev 10/2022)<br>ASTM C-143, C-39, C-1231, C-231, C-1064<br><strong>Test No.:</strong> ${set.testNo||set.id}`)}
+    ${ddRptBanner('COMPRESSION TEST REPORT', `${LT_TENANT.forms.compression.banner}<br>ASTM C-143, C-39, C-1231, C-231, C-1064<br><strong>Test No.:</strong> ${set.testNo||set.id}`)}
 
     <div class="dmp15-info">
       <div class="di-col">
@@ -1772,7 +1772,7 @@ function renderDMP15(set) {
       </div>
     </div>
 
-    ${ddRptFooter(`DMP-15 (REV 10/2022) · Set: ${set.id}`, typeof ltThisQrHtml === 'function' ? ltThisQrHtml('concrete', set.id) : '')}
+    ${ddRptFooter(`${LT_TENANT.forms.compression.footer} · Set: ${set.id}`, typeof ltThisQrHtml === 'function' ? ltThisQrHtml('concrete', set.id) : '')}
   `, { concrete: 'dmp15', wide: false });
 }
 // The oldest age on the set is the acceptance break, usually 28 days.
@@ -1869,7 +1869,7 @@ function toggleConcreteHubWeather() {
 function renderConcreteHub() {
   hubGreeting('chub_greet','chub_date','');
   const dateEl = document.getElementById('chub_date');
-  if (dateEl) dateEl.textContent = 'Materials & Research Laboratory';
+  if (dateEl) dateEl.textContent = LT_TENANT.labName;
   const sets  = loadConcreteSets().filter(s => !s.archived);
   const today = new Date().toISOString().split('T')[0];
   const weekEnd = new Date(Date.now() + 7*86400000).toISOString().split('T')[0];

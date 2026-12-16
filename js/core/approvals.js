@@ -43,7 +43,7 @@ async function generateReportPdfBase64() {
 
 function buildReportEmailBody(sample, proj, rptType, conform) {
   const lines = [
-    `A ${rptType} report has been completed in DelDOT LabTrak.`,
+    `A ${rptType} report has been completed in ${LT_TENANT.agencyShort} LabTrak.`,
     '',
     `Contract:        ${sample.contract || '—'}`,
     `Road / Project:  ${proj?.road || '—'}`,
@@ -63,7 +63,7 @@ function buildReportEmailBody(sample, proj, rptType, conform) {
     `Reported by:  ${sample.reported_by || '—'}`,
     '',
     '─────────────────────────────────────────',
-    'Automated notification from DelDOT LabTrak.',
+    ('Automated notification from ' + LT_TENANT.agencyShort + ' LabTrak.'),
     'Open LabTrak to view the full report and print/save as PDF to attach.',
     '(Configure Gmail in Settings → Auto-Email for automatic PDF attachment.)'
   );

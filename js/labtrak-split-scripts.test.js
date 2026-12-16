@@ -40,6 +40,7 @@ assert.ok(seen.has('js/modules/sources.js'), 'js/modules/sources.js is loaded');
 assert.ok(seen.has('js/modules/admin.js'), 'js/modules/admin.js is loaded');
 assert.ok(seen.has('js/modules/samples.js'), 'js/modules/samples.js is loaded');
 assert.ok(seen.has('js/modules/soil-lab.js'), 'js/modules/soil-lab.js is loaded');
+assert.ok(seen.has('config/tenant.js'), 'config/tenant.js is loaded');
 assert.ok(seen.has('js/core/helpers.js'), 'js/core/helpers.js is loaded');
 assert.ok(seen.has('js/core/data.js'), 'js/core/data.js is loaded');
 assert.ok(seen.has('js/core/supabase.js'), 'js/core/supabase.js is loaded');

@@ -274,7 +274,7 @@ function fcGetCurve(no, familyId) {
 function fcHilfCorrectedMaxDry(maxDry, pctGravel) {
   if (!maxDry) return 0;
   if (!pctGravel || pctGravel <= 0) return maxDry;
-  return Math.round((maxDry + (pctGravel / 100) * (130 - maxDry)) * 10) / 10;
+  return Math.round((maxDry + (pctGravel / 100) * (LT_TENANT.specs.hilfOversizePcf - maxDry)) * 10) / 10;
 }
 
 /** Stub — not wired into nuclear U until Aaron picks T 224 vs DelDOT 130. */
@@ -1011,7 +1011,7 @@ function fcChart2Results(fam, pick, point, familyId) {
   const gauge = parseFloat(document.getElementById('nuc_C') && document.getElementById('nuc_C').textContent);
   const field = parseFloat(document.getElementById('nuc_K') && document.getElementById('nuc_K').textContent);
   const reqEl = document.getElementById('dr_comp_req_0');
-  const req = reqEl && isFinite(parseFloat(reqEl.value)) && parseFloat(reqEl.value) > 0 ? parseFloat(reqEl.value) : 95;
+  const req = reqEl && isFinite(parseFloat(reqEl.value)) && parseFloat(reqEl.value) > 0 ? parseFloat(reqEl.value) : LT_TENANT.specs.compactionMinPct;
   const badge = fam && fam.adminNotice ? 'Edited curves' : (fam && fam.provisional ? (fam.name || 'Provisional') : '');
   if (!point) {
     el.innerHTML = `<div class="fc-chart2-res-top"><div><div class="fc-chart2-eye">Matched curve</div><div class="fc-chart2-curve">—<small>No one-point yet</small></div></div>${badge ? `<div class="fc-chart2-badge">${badge}</div>` : ''}</div>` +
