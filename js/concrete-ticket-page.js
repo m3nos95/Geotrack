@@ -17,6 +17,9 @@
   let reviewState = null;
   let csvState = null;
   let prefetchTimer = null;
+  let prefetchLastAt = 0;
+  let prefetchWakeBound = false;
+  const PREFETCH_EVERY_MS = 5 * 60 * 1000;
   let ticketScanner = null;
   let fieldPhotoMode = false;
   let queueFlushBusy = false;
@@ -1329,6 +1332,7 @@
   async function prefetchToday() {
     const client = database();
     if (!client || !online() || sourceUnreachable()) return;
+    prefetchLastAt = Date.now();
     try {
       const today = todayIso();
       const rows = await fetchActiveTickets();
@@ -1388,7 +1392,18 @@
     if (online()) {
       prefetchToday();
       if (prefetchTimer) clearInterval(prefetchTimer);
-      prefetchTimer = setInterval(prefetchToday, 5 * 60 * 1000);
+      // A hidden tab skips the 5-minute prefetch; showing the tab again catches up once.
+      prefetchTimer = setInterval(function () {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        prefetchToday();
+      }, PREFETCH_EVERY_MS);
+      if (!prefetchWakeBound && typeof document !== 'undefined') {
+        prefetchWakeBound = true;
+        document.addEventListener('visibilitychange', function () {
+          if (document.hidden || !prefetchTimer) return;
+          if (Date.now() - prefetchLastAt >= PREFETCH_EVERY_MS) prefetchToday();
+        });
+      }
       flushQueue();
     }
     await paintLoadList();

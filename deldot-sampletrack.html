@@ -11,7 +11,7 @@
 <title>DelDOT LabTrak — Materials &amp; Research Lab</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="js/lt-icons.js?v=2026.12.65-sources-split"></script>
+<script src="js/lt-icons.js?v=2026.12.66-diskio"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -85,7 +85,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.65-sources-split">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.66-diskio">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -10063,10 +10063,10 @@ NOTIFY pgrst, 'reload schema';
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.65-sources-split';
+const APP_BUILD = '2026.12.66-diskio';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.65-sources-split"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.66-diskio"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -10141,7 +10141,7 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.65-sources-split"></script>
+<script src="js/modules/maptrak.js?v=2026.12.66-diskio"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -16490,7 +16490,7 @@ let _samplePaintTimer = 0;
 let _fieldTestsCloudAt = 0;
 let _coreDrillsCloudAt = 0;
 const SAMPLE_LIVE_MIN_MS = 8000;
-const SAMPLE_LIVE_POLL_MS = 20000;
+const SAMPLE_LIVE_POLL_MS = 60000;
 
 function labtrakActor() {
   return String((typeof currentUser === 'object' && currentUser && (currentUser.name || currentUser.id))
@@ -16574,10 +16574,21 @@ async function fetchAllLabtrakRows(makeQuery, pageSize, orderCol, onPage) {
   const rows = [];
   const seen = new Set();
   let from = 0;
+  // Ordered by id: page with "id > last" (an index seek per page) instead of an
+  // OFFSET range that rescans every earlier row. Same order, same rows. Falls back to
+  // offset paging if the selected columns carry no id.
+  let keyset = col === 'id';
+  let last = null;
   while (from < 500000) {
     let res;
     try {
-      res = await makeQuery().order(col, { ascending: true }).range(from, from + size - 1);
+      let q = makeQuery().order(col, { ascending: true });
+      if (keyset) {
+        if (last != null) q = q.gt('id', last);
+        res = await q.limit(size);
+      } else {
+        res = await q.range(from, from + size - 1);
+      }
     } catch (err) {
       if (labtrakRangeNotAllowed(err) && size > LABTRAK_PAGE_MIN) {
         size = Math.max(LABTRAK_PAGE_MIN, Math.floor(size / 2));
@@ -16608,9 +16619,62 @@ async function fetchAllLabtrakRows(makeQuery, pageSize, orderCol, onPage) {
       rows.push(...batch);
     }
     from += batch.length;
+    if (keyset) {
+      const tail = batch[batch.length - 1];
+      if (tail && tail.id != null) last = tail.id;
+      else keyset = false;
+    }
     if (typeof onPage === 'function') await onPage(rows.slice());
   }
   return rows;
+}
+
+/* Delta pulls (js/labtrak-delta.js). The first read of a table in a session is full;
+   later refreshes read id + updated_at and then only the new or changed rows, reusing the
+   rows already held. A full read still runs every LABTRAK_FULL_PULL_MS as a safety net,
+   and whenever the filter (live vs archived) changes. */
+const LABTRAK_FULL_PULL_MS = 10 * 60 * 1000;
+const _labtrakDeltaState = {};
+
+async function labtrakDeltaOrFull(stateKey, opts) {
+  const st = _labtrakDeltaState[stateKey] || (_labtrakDeltaState[stateKey] = { byId: null, mode: '', fullAt: 0 });
+  const D = (typeof window !== 'undefined' && window.LabtrakDelta) || null;
+  const mode = opts.mode || '';
+  const heavy = opts.heavyKeys || [];
+  let rows = null;
+  const canDelta = !!(D && st.byId && st.byId.size && st.mode === mode && (Date.now() - st.fullAt) < LABTRAK_FULL_PULL_MS);
+  if (canDelta) {
+    try {
+      rows = await D.deltaPull({
+        prevById: st.byId,
+        heavyKeys: heavy,
+        fetchManifest: () => fetchAllLabtrakRows(() => opts.query('id,updated_at')),
+        fetchByIds: async (ids) => {
+          const res = await opts.query(opts.select).in('id', ids);
+          if (res.error) throw res.error;
+          return res.data || [];
+        },
+      });
+    } catch (e) {
+      console.warn('labtrak delta ' + stateKey + ':', e);
+      rows = null;
+    }
+  }
+  if (!rows) {
+    rows = await fetchAllLabtrakRows(() => opts.query(opts.select), null, null, opts.onPage);
+    st.fullAt = Date.now();
+  }
+  if (D && opts.keepFrom && heavy.length) {
+    rows = rows.map(r => (r && r.id != null) ? D.keepHeavy(r, opts.keepFrom.get(String(r.id)), heavy) : r);
+  }
+  st.byId = D ? D.toMap(rows) : null;
+  st.mode = mode;
+  return rows;
+}
+
+let _labtrakBackgroundRefresh = 0;
+function labtrakIsBackgroundRefresh() {
+  return _labtrakBackgroundRefresh > 0;
 }
 
 /* Cloud rows are the working list. Pending upserts are in-flight saves only.
@@ -16702,7 +16766,11 @@ async function loadAllFieldTestsFromCloud(force) {
   if (!force && _fieldTestsCloudAt && Date.now() - _fieldTestsCloudAt < 4000 && (window.allFieldTests || []).length && labtrakSourceIsReady()) {
     return window.allFieldTests;
   }
-  const rows = await fetchAllLabtrakRows(() => db.from('field_tests').select('*'));
+  const rows = await labtrakDeltaOrFull('field_tests', {
+    select: '*',
+    heavyKeys: ['nuclear_data', 'density_data'],
+    query: (cols) => db.from('field_tests').select(cols),
+  });
   window.allFieldTests = sortLabtrakCreatedDesc(rows);
   _fieldTestsCloudAt = Date.now();
   return window.allFieldTests;
@@ -16713,8 +16781,18 @@ async function loadAllCoreDrillsFromCloud(force) {
   if (!force && _coreDrillsCloudAt && Date.now() - _coreDrillsCloudAt < 4000 && (window.allCoreDrills || []).length && labtrakSourceIsReady()) {
     return window.allCoreDrills;
   }
-  const sel = (typeof FC_CORE_DRILL_SELECT === 'string') ? FC_CORE_DRILL_SELECT : '*';
-  const rows = await fetchAllLabtrakRows(() => db.from('core_drills').select(sel));
+  // The list does not carry photo_data (FC_CORE_DRILL_LIST_SELECT). A photo already held
+  // for the same version of a core is kept; opening a session core loads the full row.
+  const sel = (typeof FC_CORE_DRILL_LIST_SELECT === 'string') ? FC_CORE_DRILL_LIST_SELECT
+    : ((typeof FC_CORE_DRILL_SELECT === 'string') ? FC_CORE_DRILL_SELECT : '*');
+  const held = new Map();
+  (window.allCoreDrills || []).forEach(c => { if (c && c.id != null) held.set(String(c.id), c); });
+  const rows = await labtrakDeltaOrFull('core_drills', {
+    select: sel,
+    heavyKeys: ['photo_data'],
+    keepFrom: held,
+    query: (cols) => db.from('core_drills').select(cols),
+  });
   window.allCoreDrills = sortLabtrakCreatedDesc(rows);
   _coreDrillsCloudAt = Date.now();
   return window.allCoreDrills;
@@ -16875,6 +16953,7 @@ async function refreshLabtrakSampleLive(opts) {
   if (_sampleLiveInFlight) return _sampleLiveInFlight;
   _lastSampleLiveAt = now;
   _sampleLiveInFlight = (async () => {
+    _labtrakBackgroundRefresh++;
     try {
       const concreteOnly = opts.reason === 'realtime-concrete' && !window._sampleLiveNeedsFull;
       window._sampleLiveNeedsFull = false;
@@ -16888,6 +16967,7 @@ async function refreshLabtrakSampleLive(opts) {
     } catch (e) {
       console.warn('refreshLabtrakSampleLive:', e);
     } finally {
+      _labtrakBackgroundRefresh = Math.max(0, _labtrakBackgroundRefresh - 1);
       _sampleLiveInFlight = null;
     }
   })();
@@ -16899,10 +16979,12 @@ function subscribeLabtrakSampleRealtime() {
   try {
     const bump = () => {
       window._sampleLiveNeedsFull = true;
+      if (labtrakLiveDeferWhileHidden('realtime')) return;
       scheduleLabtrakSampleLive('realtime');
     };
     const bumpConcrete = () => {
       if (Date.now() - (window._lastConcreteWriteAt || 0) < 6000) return;
+      if (labtrakLiveDeferWhileHidden('realtime-concrete')) return;
       scheduleLabtrakSampleLive('realtime-concrete');
     };
     _sampleLiveChannel = db.channel('labtrak-sample-live')
@@ -16928,13 +17010,29 @@ function startLabtrakSampleLive() {
   subscribeLabtrakSampleRealtime();
 }
 
+/* A hidden tab does not refetch on realtime events; it notes that something changed and
+   the visibility handler below runs one refresh when the tab is shown again. */
+let _sampleLiveMissedWhileHidden = false;
+function labtrakLiveDeferWhileHidden(reason) {
+  const hidden = typeof document !== 'undefined' && !!document.hidden;
+  const D = (typeof window !== 'undefined' && window.LabtrakDelta) || null;
+  const allowed = D ? D.liveRefreshAllowed(reason, hidden) : !hidden;
+  if (!allowed) _sampleLiveMissedWhileHidden = true;
+  return !allowed;
+}
+
 function onLabtrakSampleLiveWake() {
   if (document.hidden) return;
+  if (_sampleLiveMissedWhileHidden) {
+    _sampleLiveMissedWhileHidden = false;
+    void refreshLabtrakSampleLive({ reason: 'wake', force: true });
+    return;
+  }
   scheduleLabtrakSampleLive('wake');
 }
 
 function onLabtrakSampleLiveTick() {
-  if (document.hidden) return;
+  if (labtrakLiveDeferWhileHidden('poll')) return;
   void refreshLabtrakSampleLive({ reason: 'poll' });
 }
 
@@ -17311,11 +17409,24 @@ async function loadCoreRegistryRows() {
   }));
 }
 
+/* The bore log part of the registry (6 table reads) is reused by background refreshes
+   (the poll, realtime, wake) for up to BORELOG_REGISTRY_MAX_AGE_MS. First load, opening
+   a view, the Refresh button and any other direct load read it fresh. Rows deleted on
+   this device since then are still dropped through the pending-delete sets. */
+const BORELOG_REGISTRY_MAX_AGE_MS = 10 * 60 * 1000;
+let _borelogRegistryCache = null;
+
 async function loadBorelogRegistryRows() {
   if (showingArchived) return [];
   const pending = (typeof getBorelogPendingDeleteSets === 'function')
     ? getBorelogPendingDeleteSets()
     : { borelog_samples: new Set(), borelog_borings: new Set(), borelog_projects: new Set() };
+  const D = (typeof window !== 'undefined' && window.LabtrakDelta) || null;
+  if (D && D.registryCacheUsable(labtrakIsBackgroundRefresh(), _borelogRegistryCache, Date.now(), BORELOG_REGISTRY_MAX_AGE_MS)) {
+    return _borelogRegistryCache.rows.filter(r => !borelogSampleIsDeleted(
+      { id: r._sourceId, boring_id: r._boringId, project_id: r._borelogProjectId }, pending, null));
+  }
+  let cloudOk = false;
   const cloudDeleted = await loadCloudDeletedBorelogIds();
   let store = null;
   try {
@@ -17363,9 +17474,12 @@ async function loadBorelogRegistryRows() {
         if (borelogSampleIsDeleted(s, pending, cloudDeleted)) return;
         add(s, cloudProjects[s.project_id], cloudBorings[s.boring_id]);
       });
+      cloudOk = true;
     } catch (e) {}
   }
-  return [...byId.values()];
+  const out = [...byId.values()];
+  if (cloudOk) _borelogRegistryCache = { rows: out, at: Date.now() };
+  return out;
 }
 
 async function loadUnlinkedFieldTestRows() {
@@ -17509,14 +17623,20 @@ async function _loadSamplesImpl() {
     return;
   }
   try {
-    const data = await fetchAllLabtrakRows(() => {
-      let q = db.from('samples').select('*').is('deleted_at', null);
-      if (!showingArchived) q = q.or('archived.is.null,archived.eq.false');
-      else q = q.eq('archived', true);
-      return q;
-    }, null, null, function onSamplePage(soFar) {
-      applyCloudSamples(soFar, { partial: true });
-      paintNow();
+    const data = await labtrakDeltaOrFull('samples', {
+      mode: showingArchived ? 'archived' : 'live',
+      select: '*',
+      heavyKeys: ['lab_data', 'nuclear_data', 'density_data'],
+      query: (cols) => {
+        let q = db.from('samples').select(cols).is('deleted_at', null);
+        if (!showingArchived) q = q.or('archived.is.null,archived.eq.false');
+        else q = q.eq('archived', true);
+        return q;
+      },
+      onPage: function onSamplePage(soFar) {
+        applyCloudSamples(soFar, { partial: true });
+        paintNow();
+      },
     });
     applyCloudSamples(data);
     paintNow();
@@ -18764,7 +18884,7 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.65-sources-split"></script>
+<script src="js/modules/contrak.js?v=2026.12.66-diskio"></script>
 <script>
 
 
@@ -28714,9 +28834,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.65-sources-split"></script>
-<script src="js/modules/field-control.js?v=2026.12.65-sources-split"></script>
-<script src="js/modules/home-hub.js?v=2026.12.65-sources-split"></script>
+<script src="js/modules/proctor.js?v=2026.12.66-diskio"></script>
+<script src="js/modules/field-control.js?v=2026.12.66-diskio"></script>
+<script src="js/modules/home-hub.js?v=2026.12.66-diskio"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -28896,7 +29016,7 @@ async function fcOpenNuke() {
 // ── Toggle lab sample form visibility ─────────────────────────
 
 </script>
-<script src="js/modules/sources.js?v=2026.12.65-sources-split"></script>
+<script src="js/modules/sources.js?v=2026.12.66-diskio"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -30087,8 +30207,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.65-sources-split"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.65-sources-split"></script>
+<script src="js/modules/concrete.js?v=2026.12.66-diskio"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.66-diskio"></script>
 <script>
 
 function getLogoSrc() {
@@ -30434,11 +30554,11 @@ function openR18() {
 
 
 <script src="js/r18-methods.js?v=20261209c"></script>
-<script src="js/r18-scope.js?v=2026.12.65-sources-split"></script>
-<script src="js/r18-checklists.js?v=2026.12.65-sources-split"></script>
+<script src="js/r18-scope.js?v=2026.12.66-diskio"></script>
+<script src="js/r18-checklists.js?v=2026.12.66-diskio"></script>
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.65-sources-split"></script>
-<script src="js/modules/r18-checklists-ui.js?v=2026.12.65-sources-split"></script>
+<script src="js/modules/r18-app.js?v=2026.12.66-diskio"></script>
+<script src="js/modules/r18-checklists-ui.js?v=2026.12.66-diskio"></script>
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -30996,10 +31116,10 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.65-sources-split">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.65-sources-split">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.65-sources-split">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.65-sources-split">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.66-diskio">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.66-diskio">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.66-diskio">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.66-diskio">
 
 <script id="motion-js">
 (function () {
@@ -31181,13 +31301,14 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
+<script src="js/labtrak-delta.js?v=2026.12.66-diskio"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.65-sources-split"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.65-sources-split"></script>
-<script src="js/supplier-portal.js?v=2026.12.65-sources-split"></script>
-<script src="js/people-directory.js?v=2026.12.65-sources-split"></script>
+<script src="js/concrete-ticket.js?v=2026.12.66-diskio"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.66-diskio"></script>
+<script src="js/supplier-portal.js?v=2026.12.66-diskio"></script>
+<script src="js/people-directory.js?v=2026.12.66-diskio"></script>
 <script>
 (function () {
   function paintLabTrakLockup() {

@@ -11,7 +11,7 @@ const sampletrack = readLabtrakSource();
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 
 assert.ok(app.includes('CONTRAK_BUILD = "2026.12.09-open"'));
-assert.ok(html.includes('psa-app.js?v=20261209-open'));
+assert.ok(html.includes('psa-app.js?v=20261215-diskio'));
 assert.ok(html.includes('psa-manager.js?v=20261209-open'));
 assert.ok(html.includes('Professional services agreements'));
 assert.ok(html.includes('Reading agreements from LabTrak'));

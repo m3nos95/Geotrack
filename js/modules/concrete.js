@@ -572,6 +572,9 @@ async function pullAndMergeConcreteSets() {
     setLabtrakSourceUnreachable('The lab database is not configured.');
     return;
   }
+  // Counts as a fresh pull for refreshConcreteSetsIfConnected, so the registry load in the
+  // same refresh cycle does not read both concrete tables a second time.
+  _lastConcretePull = Date.now();
   try {
     await pushLeftoverConcreteSets();
     const [data, cyls] = await Promise.all([

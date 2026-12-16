@@ -1456,7 +1456,12 @@
   }
   function paintContrakPickerFromCloud(client) {
     var accessP = fetchContrakAccessRows(client);
-    var myBookP = fetchContrakBookRows(client, who.me && who.me.id);
+    // The quick own-book read paints the first load fast. Once the cloud has answered,
+    // the all-books read in finishContrakCloudSync already carries this user's book, so a
+    // repeat poll does not read it twice.
+    var myBookP = (sourceHadCloud && !who.locked)
+      ? Promise.resolve([])
+      : fetchContrakBookRows(client, who.me && who.me.id);
     pullLabUsersNow(client).then(function () {
       if (!who.signedOut && !who.locked && !typingInApp()) render();
     }).catch(function () {});
@@ -6827,7 +6832,7 @@
   setInterval(function () {
     if (document.visibilityState !== "visible") return;
     pullCloud();
-  }, 20000);
+  }, 60000);
 
   who.signedOut = true;
   if (!readActor()) {

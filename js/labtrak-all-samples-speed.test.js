@@ -30,7 +30,7 @@ assert.ok(impl.includes('setLabtrakSourceUnreachable'));
 assert.ok(impl.includes('allSamples = []'));
 assert.ok(!impl.includes('offlineLoadCached'), 'unreachable DB is not a silent local list');
 
-const fetchAt = impl.indexOf('await fetchAllLabtrakRows');
+const fetchAt = impl.indexOf("await labtrakDeltaOrFull('samples'");
 const extrasAwaitAt = impl.lastIndexOf('await extrasPromise');
 const firstPaintAt = impl.indexOf('function onSamplePage');
 const paintNowAt = impl.indexOf('const paintNow = () =>');
@@ -76,13 +76,27 @@ vm.runInContext(
   ctx
 );
 
+// Behaves like PostgREST: order(col) sorts, range() is an offset window, gt()+limit() is
+// keyset paging, and every response is silently capped at db-max-rows.
+function orderedRows(allRows, col, after) {
+  const key = col || 'id';
+  let rows = allRows.slice().sort((a, b) => (a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0));
+  if (after != null) rows = rows.filter(r => r.id > after);
+  return rows;
+}
+
 function silentMaxRows(allRows, maxRows) {
   return function makeQuery() {
+    let col = null, after = null;
     const q = {
-      order: function () { return q; },
+      order: function (c) { col = c; return q; },
+      gt: function (c, v) { after = v; return q; },
+      limit: async function (n) {
+        return { data: orderedRows(allRows, col, after).slice(0, Math.min(n, maxRows)), error: null };
+      },
       range: async function (from, to) {
         const want = Math.max(0, to - from + 1);
-        return { data: allRows.slice(from, from + Math.min(want, maxRows)), error: null };
+        return { data: orderedRows(allRows, col).slice(from, from + Math.min(want, maxRows)), error: null };
       }
     };
     return q;
@@ -92,15 +106,24 @@ function silentMaxRows(allRows, maxRows) {
 function delayedSilentMaxRows(allRows, maxRows, delayMsAfterFirst) {
   let pages = 0;
   return function makeQuery() {
+    let col = null, after = null;
+    const wait = async () => {
+      pages += 1;
+      if (pages > 1 && delayMsAfterFirst) {
+        await new Promise(resolve => setTimeout(resolve, delayMsAfterFirst));
+      }
+    };
     const q = {
-      order: function () { return q; },
+      order: function (c) { col = c; return q; },
+      gt: function (c, v) { after = v; return q; },
+      limit: async function (n) {
+        await wait();
+        return { data: orderedRows(allRows, col, after).slice(0, Math.min(n, maxRows)), error: null };
+      },
       range: async function (from, to) {
-        pages += 1;
-        if (pages > 1 && delayMsAfterFirst) {
-          await new Promise(resolve => setTimeout(resolve, delayMsAfterFirst));
-        }
+        await wait();
         const want = Math.max(0, to - from + 1);
-        return { data: allRows.slice(from, from + Math.min(want, maxRows)), error: null };
+        return { data: orderedRows(allRows, col).slice(from, from + Math.min(want, maxRows)), error: null };
       }
     };
     return q;

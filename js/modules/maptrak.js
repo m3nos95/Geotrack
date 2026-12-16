@@ -913,13 +913,20 @@ function mapCoreDedupeKey(core) {
 
 function mapCollectCoreDrills(contract, fieldTestId) {
   const seen = new Set();
+  const at = new Map();
   const cores = [];
   const add = (core) => {
     if (!core?.gps_coordinates) return;
     if (!mapCoreMatchesFilter(core, contract, fieldTestId)) return;
     const key = mapCoreDedupeKey(core);
-    if (seen.has(key)) return;
+    if (seen.has(key)) {
+      // The in-memory core list has no photo; take it from the map's own read.
+      const i = at.get(key);
+      if (i != null && core.photo_data && !cores[i].photo_data) cores[i] = Object.assign({}, cores[i], { photo_data: core.photo_data });
+      return;
+    }
     seen.add(key);
+    at.set(key, cores.length);
     cores.push(core);
   };
   (window.allCoreDrills || []).forEach(add);
@@ -3293,11 +3300,18 @@ async function labMapFetchData() {
     sampleSeen.add(s.id);
     store[layer].push(s);
   };
+  const coreAt = new Map();
   const addCore = (c) => {
     if (!c?.gps_coordinates) return;
     const key = c.id || mapCoreDedupeKey(c);
-    if (coreSeen.has(key)) return;
+    if (coreSeen.has(key)) {
+      // The in-memory core list has no photo; take it from the map's own read.
+      const i = coreAt.get(key);
+      if (i != null && c.photo_data && !store.core_drill[i].photo_data) store.core_drill[i] = Object.assign({}, store.core_drill[i], { photo_data: c.photo_data });
+      return;
+    }
     coreSeen.add(key);
+    coreAt.set(key, store.core_drill.length);
     store.core_drill.push(c);
   };
   const addConcrete = (row) => {

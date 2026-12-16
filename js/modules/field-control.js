@@ -2104,6 +2104,9 @@ function fcSanitizeSampleInsertPayload(payload) {
 
 // core_drills — explicit column list (never reference status; column may be absent)
 const FC_CORE_DRILL_SELECT = 'id,test_no,contract,road,location,station,lane,core_no,gps_coordinates,thickness_in,depth_in,layer_type,remarks,photo_data,field_test_id,sampled_by,date_drilled,created_at,updated_at';
+// List and registry pulls skip the photo (the heaviest column). Opening a session's cores
+// (fcLoadSessionCores) and the map popups still read photo_data.
+const FC_CORE_DRILL_LIST_SELECT = FC_CORE_DRILL_SELECT.split(',').filter(c => c !== 'photo_data').join(',');
 const FC_CORE_DRILL_WRITE_KEYS = ['test_no','contract','road','location','station','lane','core_no','gps_coordinates','thickness_in','depth_in','layer_type','remarks','photo_data','field_test_id','sampled_by','date_drilled','created_by','updated_by','updated_at'];
 
 function fcSanitizeCoreDrillPayload(payload) {

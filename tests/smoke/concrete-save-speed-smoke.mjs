@@ -41,6 +41,8 @@ const script = `(() => new Promise(async (resolve) => {
       match() { return b; },
       order() { return b; },
       range(from, to) { st.from = from; st.to = to; rec(st.op); return b; },
+      gt(k, v) { st.gt = v; return b; },
+      limit(n) { st.from = 0; st.to = n - 1; rec(st.op); return b; },
       maybeSingle() { st.maybeSingle = true; rec(st.op); return b; },
       single() { return b.maybeSingle(); },
       then(ok, err) {
