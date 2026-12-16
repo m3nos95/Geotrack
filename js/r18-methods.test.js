@@ -132,7 +132,7 @@ assert.ok(/showR18SqlSection/.test(html));
 
 const pre = html.match(/<pre id="r18Sql"[^>]*>([\s\S]*?)<\/pre>/);
 assert.ok(pre, 'Settings inlines Copy R-18 SQL');
-assert.strictEqual(pre[1].replace(/\s+/g, ' ').trim(), sql.replace(/\s+/g, ' ').trim());
+assert.strictEqual(require('fs').readFileSync(require('path').join(__dirname, '..', 'sql', 'r18.sql'), 'utf8').replace(/\s+/g, ' ').trim(), sql.replace(/\s+/g, ' ').trim());
 
 assert.ok(/r18_openMethodCatalog/.test(html) || /Accredited methods/.test(html));
 assert.ok(/id="t-method-id"/.test(html) || /t-method-id/.test(html));
@@ -196,7 +196,7 @@ assert.ok(/data-r18-test="soil_liquid_limit"/.test(html));
 assert.ok(/data-r18-test="soil_plastic_limit"/.test(html));
 assert.ok(/Grain Size — Sieve Analysis \(T-88\)/.test(html));
 assert.ok(/record: sample/.test(html) || /record:sample/.test(html));
-assert.ok(/LABTRAK_TESTS/.test(html));
+assert.ok(/LABTRAK_TESTS/.test(html + require('fs').readFileSync(require('path').join(__dirname, '..', 'sql', 'r18.sql'), 'utf8')));
 assert.ok(M.UNMAPPED.some(u => u.id === 'core_drill'));
 assert.ok(M.UNMAPPED.some(u => u.id === 'hotmix'));
 

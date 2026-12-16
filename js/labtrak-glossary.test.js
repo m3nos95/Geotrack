@@ -251,13 +251,13 @@ assert.strictEqual(stationKept.values.location, "129+88 2' RCL");
 assert.ok(!stationKept.matches.location);
 assert.strictEqual(stationKept.values.contract, 'T201900111');
 
-const preSql = html.split('<pre id="glossarySql"')[1].split('</pre>')[0].replace(/^[^>]*>/, '');
+const preSql = require('fs').readFileSync(require('path').join(__dirname, '..', 'sql', 'glossary.sql'), 'utf8');
 assert.ok(preSql.indexOf('CREATE TABLE IF NOT EXISTS public.labtrak_glossary') >= 0);
 assert.ok(preSql.indexOf('labtrak_glossary_refresh') >= 0);
 assert.strictEqual(preSql.replace(/\s+/g, ' ').trim(), sql.replace(/\s+/g, ' ').trim());
 
 const projectSql = fs.readFileSync(path.join(root, 'supabase/migrations/20261208_labtrak_glossary_project.sql'), 'utf8');
-const preProjectSql = html.split('<pre id="glossaryProjectSql"')[1].split('</pre>')[0].replace(/^[^>]*>/, '');
+const preProjectSql = require('fs').readFileSync(require('path').join(__dirname, '..', 'sql', 'glossary-project.sql'), 'utf8');
 assert.strictEqual(preProjectSql.replace(/\s+/g, ' ').trim(), projectSql.replace(/\s+/g, ' ').trim());
 assert.ok(/labtrak_glossary_from_project/.test(projectSql));
 assert.ok(/trg_labtrak_glossary_project/.test(projectSql));

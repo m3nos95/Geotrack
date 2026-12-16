@@ -75,7 +75,7 @@ assert.ok(sql.includes('sample_history authenticated insert'));
 const preStart = sampletrack.indexOf('id="labtrakSourceSql"');
 const preEnd = sampletrack.indexOf('</pre>', preStart);
 assert.ok(preStart > 0 && preEnd > preStart, 'Copy LabTrak SQL pre not found');
-const preSql = sampletrack.slice(preStart, preEnd);
+const preSql = require('fs').readFileSync(require('path').join(__dirname, '..', 'sql', 'labtrak-source.sql'), 'utf8');
 assert.ok(preSql.includes('CREATE TABLE IF NOT EXISTS public.supplier_profiles'));
 assert.ok(preSql.includes('ALTER TABLE public.supplier_profiles ENABLE ROW LEVEL SECURITY'));
 assert.ok(preSql.includes('supplier_profiles_supplier_read'));

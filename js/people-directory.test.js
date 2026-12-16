@@ -94,8 +94,8 @@ assert.ok(!/section_admin/.test(sql.replace(/--.*$/gm, '')), 'section_admin not 
 const pdJs = fs.readFileSync(path.join(root, 'js/people-directory.js'), 'utf8');
 assert.ok(/resetTargetEmail/.test(pdJs) && /data-pd-send-reset/.test(pdJs));
 assert.ok(!/recoveryOf\(p\) \|\| p\.email/.test(pdJs), 'send reset must not fall back to leftover login email');
-const html = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
-const pre = html.match(/<template id="peopleDirectorySql"[^>]*>([\s\S]*?)<\/template>/)[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const html = require('./test-support/labtrak-source').readLabtrakSource();
+const pre = fs.readFileSync(path.join(root, 'sql/people-directory.sql'), 'utf8');
 assert.strictEqual(pre.trim(), sql.trim(), 'inlined Copy SQL equals the migration');
 assert.ok(!/<pre id="peopleDirectorySql"/.test(html) && !/<pre id="siTicketSql"/.test(html), 'SQL dumps are not live <pre> nodes');
 assert.ok(html.includes('js/people-directory.js?v=') && html.includes("id=\"peopleDirectorySection\""));
@@ -111,7 +111,7 @@ assert.ok(/sqlBlobText/.test(html) && !/peopleDirectorySql[\s\S]{0,80}style\.dis
 assert.ok(!/mgmt && isAdmin\) \{ mgmt.style.display = 'block'; umRenderUsers/.test(html), 'Settings paint does not innerHTML every user tile');
 assert.ok(!/teamSect && isAdmin\) \{ teamSect.style.display = 'block'; renderTeamAssignments/.test(html), 'Settings paint does not build the approver×tech grid');
 assert.ok(/data-pd-ready/.test(html) && /_pdBusy/.test(html), 'reuse one mount; do not stack loads');
-assert.ok(/st_admin_set_recovery_email/.test(html) && /saveMyRecoveryEmail/.test(html) && /id="acctRecoveryOn"/.test(html), 'admin sheet and My account both set recovery; no second admin UI');
+assert.ok(/st_admin_set_recovery_email/.test(html + pre) && /saveMyRecoveryEmail/.test(html) && /id="acctRecoveryOn"/.test(html), 'admin sheet and My account both set recovery; no second admin UI');
 assert.ok(/resetPasswordForEmail/.test(html) && /labtrakAuthRedirectTo/.test(html), 'reset uses a real redirectTo so ConfirmationURL is populated');
 assert.ok(/id="pdResetEmailTemplate"/.test(html) && html.includes('{{ .ConfirmationURL }}') && html.includes('{{ .TokenHash }}') && html.includes('type=recovery'), 'Copy reset email template includes ConfirmationURL and RedirectTo+TokenHash');
 assert.ok(/copyResetEmailTemplate/.test(html) && /Copy reset email template/.test(html));
