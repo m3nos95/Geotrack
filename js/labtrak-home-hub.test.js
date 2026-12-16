@@ -64,7 +64,8 @@ assert.ok(!/#app\.on-home \.home-app::after \{[\s\S]*content:\s*'›'/.test(moti
 assert.ok(motionCss.includes('grid-template-columns: repeat(4, minmax(0, 148px))'));
 assert.ok(motionCss.includes('grid-template-columns: repeat(2, minmax(0, 158px))'));
 assert.ok(motionCss.includes('grid-template-columns: repeat(6, minmax(0, 1fr))'));
-assert.ok(html.includes("sharedOfficeLoad('home_tile_order')"));
+// Step 9: sharedOfficeLoad callers moved to js/core/*, so check the expanded source.
+assert.ok(source.includes("sharedOfficeLoad('home_tile_order')"));
 assert.ok(source.includes('if (typeof restoreHomeTileOrder === \'function\') restoreHomeTileOrder();'));
 
 function makeParent(ids) {

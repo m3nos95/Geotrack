@@ -15,7 +15,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = path.join(ROOT, 'deldot-sampletrack.html');
 
-const EXPECTED_APP_BUILD = '2026.12.69-soil-split';
+const EXPECTED_APP_BUILD = '2026.12.70-core-split';
 const EXPECTED_BORELOG_BUILD = '2026.12.09-drive';
 
 // Only these folders are "split-out LabTrak source". Older standalone helpers such as
