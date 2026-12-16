@@ -20,7 +20,7 @@ assert.ok(/function r18PdfTable\(doc,/.test(app), 'shared r18PdfTable helper exi
   assert.ok(!/\bpaintRow\b/.test(body), name + ' has no local paintRow');
 });
 assert.ok(sw.includes("'psa/assets/deldot-logo.png'"), 'service worker precaches the DelDOT logo');
-assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.67-admin-split');
+assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.68-r18-shaker');
 
 function extractFn(src, sig) {
   const i = src.indexOf(sig);
@@ -536,7 +536,7 @@ function assertTableRects(doc, label) {
   allNames.forEach(n => assert.ok(order.indexOf(n) >= 0, 'complete modal checks ' + n));
   assert.ok(order.indexOf('Shaker') < order.indexOf('Sieve'), 'shaker is checked before the sieve sheet');
   const mm = {};
-  vm.runInNewContext(allNames.map(n => extractFn(app, 'function procedureUses' + n + 'Form(')).join('\n') + '\n' + allNames.map(n => 'mm.' + n + ' = procedureUses' + n + 'Form;').join('\n'), { mm: mm });
+  vm.runInNewContext([extractFn(app, 'function shakerIdKey('), 'const SHAKER_ID_RE = ' + app.match(/const SHAKER_ID_RE = ([^;]+);/)[1] + ';'].concat(allNames.map(n => extractFn(app, 'function procedureUses' + n + 'Form('))).join('\n') + '\n' + allNames.map(n => 'mm.' + n + ' = procedureUses' + n + 'Form;').join('\n'), { mm: mm });
   const proc = { name: 'Annual verification' };
   const first = (eq) => { const hit = order.find(n => mm[n] && mm[n](eq, proc)); return hit || null; };
   const cases = [
@@ -580,6 +580,36 @@ function assertTableRects(doc, label) {
     newNames.forEach(n => { if (want !== n) assert.ok(!mm[n](eq, proc), n + ' must not match ' + JSON.stringify(eq)); });
     if (newNames.indexOf(want) >= 0 && eq.name !== 'Coarse Aggregate Sieve Shaker') allNames.filter(n => n !== want).forEach(n => assert.ok(!mm[n](eq, proc), n + ' must not match ' + JSON.stringify(eq)));
   });
+
+  // Agg shaker procedures (Aaron's "Agg Shaker · Check — Aggregate Shaker Verification") open the shaker sheet.
+  const aggCases = [
+    [{ name: 'Agg Shaker' }, { name: 'Aggregate Shaker Verification', procedureType: 'check' }, 'Shaker'],
+    [{ name: 'Agg Shaker' }, { name: 'Annual verification' }, 'Shaker'],
+    [{ name: 'Aggregate Shaker' }, { name: 'Annual verification' }, 'Shaker'],
+    [{ name: 'Agg. Shakers' }, { name: 'Annual verification' }, 'Shaker'],
+    [{ name: 'Shaker' }, { name: 'Aggregate Shaker Verification' }, 'Shaker'],
+    [{ name: 'Gilson' }, { name: 'Aggregate shaker check' }, 'Shaker'],
+    [{ name: 'Gilson', refId: 'TS1_22600' }, { name: 'Annual verification' }, 'Shaker'],
+    [{ name: 'Gilson', serialNumber: 'TS1–17745' }, { name: 'Annual verification' }, 'Shaker'],
+    [{ name: 'Gilson', refId: 'ts1/20598' }, { name: 'Annual verification' }, 'Shaker'],
+    [{ name: 'Gilson' }, { name: 'Verify TS1.22600' }, 'Shaker'],
+    [{ name: 'Fine Agg Shaker' }, { name: 'Aggregate Shaker Verification' }, null],
+    [{ name: 'Soil Shakers', refId: '25579' }, { name: 'Aggregate shaker check' }, null],
+    [{ name: 'Agg Sieve Shaker' }, { name: 'Annual verification' }, 'Sieve'],
+    [{ name: 'Shaker' }, { name: 'Annual verification' }, null],
+    [{ name: 'Shaker Timer' }, { name: 'Annual verification' }, null],
+    [{ name: 'Agg Balance' }, { name: 'Annual verification' }, null],
+    [{ name: 'Gilson', refId: 'TS1_226001' }, { name: 'Annual verification' }, null],
+    [{ name: 'Oven Thermometer' }, { name: 'Annual verification' }, null],
+    [{ name: 'Agg Shaker Thermometer' }, { name: 'Annual verification' }, null],
+  ];
+  const firstP = (eq, pr) => order.find(n => mm[n] && mm[n](eq, pr)) || null;
+  aggCases.forEach(([eq, pr, want]) => assert.strictEqual(firstP(eq, pr), want, JSON.stringify(eq) + ' / ' + JSON.stringify(pr) + ' opens ' + want));
+  const idVm = {};
+  vm.runInNewContext([extractFn(app, 'function shakerIdKey('), 'const SHAKER_ID_RE = ' + app.match(/const SHAKER_ID_RE = ([^;]+);/)[1] + ';', extractFn(app, 'function shakerIdFrom('), 'idVm.f = shakerIdFrom;'].join(String.fromCharCode(10)), { idVm });
+  assert.strictEqual(idVm.f({ refId: 'TS1_17745' }), 'TS1-17745');
+  assert.strictEqual(idVm.f({ serialNumber: 'ts1 20598' }), 'TS1-20598');
+  assert.strictEqual(idVm.f({ refId: 'TS1-226001' }), '');
 
   console.log('r18-pdf-print: ok');
 })().catch(err => {

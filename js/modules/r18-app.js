@@ -2782,13 +2782,20 @@ function procedureUsesUnitWtForm(eq, proc) {
   return /unit\s*weight|density\s*bucket/.test(hay);
 }
 // Coarse aggregate shakers: the three DelDOT IDs anywhere in the equipment's name, nickname, model, serial or
-// asset/reference ID ("TS1-22600", "ts1 22600", "TS122600"), or a name with both "coarse" and "shaker" and
-// neither "fine" nor "soil" (the seeded Soil Shakers stay off this sheet).
+// asset/reference ID or the procedure name, in any spelling ("TS1-22600", "ts1 22600", "TS122600", "TS1_22600",
+// "TS1–22600"). Each run of separators or spaces becomes one dash, so the ID keeps its word boundary.
+const SHAKER_ID_RE = /(^|[^a-z0-9])ts1-?(22600|17745|20598)(?![0-9])/;
+function shakerIdKey(v) { return String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, '-'); }
+// Or a name with "coarse" and "shaker", or "agg"/"aggregate" and "shaker" ("Agg Shaker",
+// "Aggregate Shaker Verification"), and none of "fine", "soil", "thermometer" or "sieve" (the seeded Soil Shakers and
+// sieve shakers stay off this sheet; a sieve shaker only matches when it also says "coarse"). A bare "Shaker" does not match.
 function procedureUsesShakerForm(eq, proc) {
-  const ids = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, eq && eq.serialNumber, eq && eq.refId, eq && eq.assetId, eq && eq.assetTag, proc && proc.name].join(' ').toLowerCase();
-  if (/(^|[^a-z0-9])ts1[\s-]*(22600|17745|20598)(?![0-9])/.test(ids)) return true;
+  const idFields = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, eq && eq.serialNumber, eq && eq.refId, eq && eq.assetId, eq && eq.assetTag, proc && proc.name];
+  if (idFields.some(v => SHAKER_ID_RE.test(shakerIdKey(v)))) return true;
   const hay = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, proc && proc.name].join(' ').toLowerCase();
-  return /\bcoarse\b/.test(hay) && /shaker/.test(hay) && !/\bfine\b|\bsoil\b/.test(hay);
+  if (!/shakers?\b/.test(hay) || /\bfine\b|\bsoil\b|\bthermometers?\b/.test(hay)) return false;
+  if (/\bsieves?\b/.test(hay) && !/\bcoarse\b/.test(hay)) return false;
+  return /\bcoarse\b/.test(hay) || /\bagg(regates?)?\b/.test(hay);
 }
 // Ovens: "oven" as a word. An oven thermometer (equipment named thermometer) stays off this sheet.
 function procedureUsesOvenForm(eq, proc) {
@@ -13118,9 +13125,10 @@ function shakerPct(row) {
   return (passing / total * 100).toFixed(2);
 }
 function shakerIdFrom(eq) {
-  const hay = [eq && eq.serialNumber, eq && eq.refId, eq && eq.assetId, eq && eq.name, eq && eq.nickname, eq && eq.modelNumber].join(' ');
-  const m = hay.match(/ts1[\s-]*(22600|17745|20598)(?![0-9])/i);
-  return m ? 'TS1-' + m[1] : '';
+  const fields = [eq && eq.serialNumber, eq && eq.refId, eq && eq.assetId, eq && eq.name, eq && eq.nickname, eq && eq.modelNumber];
+  let m = null;
+  for (const v of fields) { m = shakerIdKey(v).match(SHAKER_ID_RE); if (m) break; }
+  return m ? 'TS1-' + m[2] : '';
 }
 function defaultShakerSheet() {
   return {
