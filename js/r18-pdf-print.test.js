@@ -20,7 +20,7 @@ assert.ok(/function r18PdfTable\(doc,/.test(app), 'shared r18PdfTable helper exi
   assert.ok(!/\bpaintRow\b/.test(body), name + ' has no local paintRow');
 });
 assert.ok(sw.includes("'psa/assets/deldot-logo.png'"), 'service worker precaches the DelDOT logo');
-assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.68-r18-shaker');
+assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.69-soil-split');
 
 function extractFn(src, sig) {
   const i = src.indexOf(sig);

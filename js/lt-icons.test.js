@@ -25,7 +25,7 @@ assert.ok(icons.css().includes('.lti-nuclear-gauge{'), 'css rules are generated 
 const files = ['deldot-sampletrack.html', 'js/modules/field-control.js', 'js/modules/proctor.js', 'js/modules/r18-app.js',
   'js/modules/r18-checklists-ui.js', 'js/r18-checklists.js', 'js/r18-methods.js',
   'js/modules/concrete.js', 'js/modules/mix-designs.js', 'js/modules/sources.js',
-  'js/modules/admin.js'];
+  'js/modules/admin.js', 'js/modules/samples.js', 'js/modules/soil-lab.js'];
 const used = new Map();
 const add = (n, f) => { if (!used.has(n)) used.set(n, new Set()); used.get(n).add(f); };
 for (const f of files) {
