@@ -33,7 +33,7 @@ const MOCK = {
 
 async function setupSupplier(M) {
   const q = (t) => { const b = {
-    select() { return b; }, order() { return b; }, limit() { return b; }, eq() { return b; }, in() { return b; }, range() { return b; },
+    select() { return b; }, order() { return b; }, limit() { return b; }, gt() { return b; }, eq() { return b; }, in() { return b; }, range() { return b; },
     is() { return b; }, gte() { return b; }, neq() { return b; }, match() { return b; }, single() { return b; }, maybeSingle() { return b; },
     upsert() { return b; }, insert() { return b; }, update() { return b; }, delete() { return b; },
     then(res, rej) { return Promise.resolve({ data: (M[t] || []).slice(), error: null, count: (M[t] || []).length }).then(res, rej); } }; return b; };

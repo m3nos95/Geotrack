@@ -40,13 +40,27 @@ vm.runInContext(
   ctx
 );
 
+// Behaves like PostgREST: order(col) sorts, range() is an offset window, gt()+limit() is
+// keyset paging, and every response is silently capped at db-max-rows.
+function orderedRows(allRows, col, after) {
+  const key = col || 'id';
+  let rows = allRows.slice().sort((a, b) => (a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0));
+  if (after != null) rows = rows.filter(r => r.id > after);
+  return rows;
+}
+
 function silentMaxRows(allRows, maxRows) {
   return function makeQuery() {
+    let col = null, after = null;
     const q = {
-      order: function () { return q; },
+      order: function (c) { col = c; return q; },
+      gt: function (c, v) { after = v; return q; },
+      limit: async function (n) {
+        return { data: orderedRows(allRows, col, after).slice(0, Math.min(n, maxRows)), error: null };
+      },
       range: async function (from, to) {
         const want = Math.max(0, to - from + 1);
-        return { data: allRows.slice(from, from + Math.min(want, maxRows)), error: null };
+        return { data: orderedRows(allRows, col).slice(from, from + Math.min(want, maxRows)), error: null };
       }
     };
     return q;
@@ -55,14 +69,19 @@ function silentMaxRows(allRows, maxRows) {
 
 function rangeErrorThenPage(allRows, maxRows) {
   return function makeQuery() {
+    let col = null, after = null;
+    const tooBig = { data: null, error: { code: 'PGRST103', message: 'Requested range not satisfiable' } };
     const q = {
-      order: function () { return q; },
+      order: function (c) { col = c; return q; },
+      gt: function (c, v) { after = v; return q; },
+      limit: async function (n) {
+        if (n > maxRows) return tooBig;
+        return { data: orderedRows(allRows, col, after).slice(0, n), error: null };
+      },
       range: async function (from, to) {
         const want = Math.max(0, to - from + 1);
-        if (want > maxRows) {
-          return { data: null, error: { code: 'PGRST103', message: 'Requested range not satisfiable' } };
-        }
-        return { data: allRows.slice(from, to + 1), error: null };
+        if (want > maxRows) return tooBig;
+        return { data: orderedRows(allRows, col).slice(from, to + 1), error: null };
       }
     };
     return q;
@@ -81,8 +100,9 @@ function rangeErrorThenPage(allRows, maxRows) {
 
   const gotSilent = await ctx.fetchAllLabtrakRows(silentMaxRows(all, 30));
   assert.strictEqual(gotSilent.length, 87 + 41 + 63 + 55 + 74, 'silent db-max-rows=30 must still return every sample type');
-  assert.strictEqual(gotSilent[0].id, 's0000');
-  assert.strictEqual(gotSilent[gotSilent.length - 1].id, 'k0073');
+  // Pages come back in id order (keyset paging on id).
+  assert.strictEqual(gotSilent[0].id, 'a0000');
+  assert.strictEqual(gotSilent[gotSilent.length - 1].id, 's0086');
 
   const gotErr = await ctx.fetchAllLabtrakRows(rangeErrorThenPage(all, 30));
   assert.strictEqual(gotErr.length, all.length, 'PGRST103 oversize range must shrink and page through all rows');
