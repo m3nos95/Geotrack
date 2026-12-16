@@ -11,9 +11,9 @@
 <title>LabTrak</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="config/tenant.js?v=2026.12.72-lazy"></script>
-<script src="js/lt-icons.js?v=2026.12.72-lazy"></script>
-<script src="js/core/lazy.js?v=2026.12.72-lazy"></script>
+<script src="config/tenant.js?v=2026.12.73-dmf-onepass"></script>
+<script src="js/lt-icons.js?v=2026.12.73-dmf-onepass"></script>
+<script src="js/core/lazy.js?v=2026.12.73-dmf-onepass"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -87,7 +87,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.72-lazy">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.73-dmf-onepass">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -5151,10 +5151,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.72-lazy';
+const APP_BUILD = '2026.12.73-dmf-onepass';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.72-lazy"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.73-dmf-onepass"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -5229,14 +5229,14 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.72-lazy"></script>
-<script src="js/core/helpers.js?v=2026.12.72-lazy"></script>
-<script src="js/core/data.js?v=2026.12.72-lazy"></script>
-<script src="js/core/supabase.js?v=2026.12.72-lazy"></script>
-<script src="js/core/sync.js?v=2026.12.72-lazy"></script>
-<script src="js/core/theme.js?v=2026.12.72-lazy"></script>
-<script src="js/core/auth.js?v=2026.12.72-lazy"></script>
-<script src="js/core/approvals.js?v=2026.12.72-lazy"></script>
+<script src="js/modules/maptrak.js?v=2026.12.73-dmf-onepass"></script>
+<script src="js/core/helpers.js?v=2026.12.73-dmf-onepass"></script>
+<script src="js/core/data.js?v=2026.12.73-dmf-onepass"></script>
+<script src="js/core/supabase.js?v=2026.12.73-dmf-onepass"></script>
+<script src="js/core/sync.js?v=2026.12.73-dmf-onepass"></script>
+<script src="js/core/theme.js?v=2026.12.73-dmf-onepass"></script>
+<script src="js/core/auth.js?v=2026.12.73-dmf-onepass"></script>
+<script src="js/core/approvals.js?v=2026.12.73-dmf-onepass"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -9654,10 +9654,10 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.72-lazy"></script>
-<script src="js/modules/admin.js?v=2026.12.72-lazy"></script>
-<script src="js/modules/samples.js?v=2026.12.72-lazy"></script>
-<script src="js/modules/soil-lab.js?v=2026.12.72-lazy"></script>
+<script src="js/modules/contrak.js?v=2026.12.73-dmf-onepass"></script>
+<script src="js/modules/admin.js?v=2026.12.73-dmf-onepass"></script>
+<script src="js/modules/samples.js?v=2026.12.73-dmf-onepass"></script>
+<script src="js/modules/soil-lab.js?v=2026.12.73-dmf-onepass"></script>
 <script>
 
 
@@ -11827,6 +11827,8 @@ async function openNuclearDensity(id, tableHint) {
   } else {
     fcRenderGaugeCarryLine({ apply: false }, null);
   }
+  // A saved DMF-68C keeps its saved curve: no automatic pick until Q or K2 is edited.
+  if (typeof fcResetOnePointAutoPick === 'function') fcResetOnePointAutoPick(!!loadedNuclear);
   document.getElementById('nuclearOverlay').classList.add('open');
 }
 
@@ -11911,6 +11913,9 @@ function calcNuclear() {
   setCalc('nuc_P', P, 2);
   setCalc('nuc_Q', Q, 1);
   setCalc('nuc_R', R, 1);
+
+  // One-pass DMF-68C: once Q and K2 are valid, pick the curve automatically (debounced).
+  if (typeof fcScheduleOnePointAutoPick === 'function') fcScheduleOnePointAutoPick();
 
   // Refresh corrected max density when curve + gravel % are known
   const sForU = gn_nuc('nuc_S');
@@ -14538,6 +14543,19 @@ function toggleDashWeather() {
         </table>
       </div>
 
+      <!-- One-Point Proctor Specimen: directly under the Density Count grid (one-pass DMF-68C) -->
+      <div class="fc-eyebrow">ONE-POINT PROCTOR SPECIMEN</div>
+      <div class="fc-nuc-rows">
+        <div class="fc-row is-input"><span class="fc-row-key">N</span><span class="fc-row-desc">Weight of Specimen and Mold</span><input class="fc-row-val fc-num" type="number" step="0.01" id="nuc_N" inputmode="decimal" oninput="calcNuclear()"></div>
+        <div class="fc-row is-input"><span class="fc-row-key">O</span><span class="fc-row-desc">Weight of Mold</span><input class="fc-row-val fc-num" type="number" step="0.01" id="nuc_O" inputmode="decimal" oninput="calcNuclear()"></div>
+        <div class="fc-row is-calc"><span class="fc-row-key">P</span><span class="fc-row-desc">Wet Weight of Specimen (N−O)</span><span class="fc-row-val fc-num" id="nuc_P">—</span></div>
+        <div class="fc-row is-calc"><span class="fc-row-key">Q</span><span class="fc-row-desc">Wet Density of Specimen (30×P)</span><span class="fc-row-val fc-num" id="nuc_Q">—</span></div>
+        <div class="fc-row is-calc is-key"><span class="fc-row-key">R</span><span class="fc-row-desc">Dry Density of Specimen [Q/(1+K₂/100)]</span><span class="fc-row-val fc-num" id="nuc_R">—</span></div>
+        <!-- K2 — specimen moisture (measured separately by tech) -->
+        <div class="fc-row is-input"><span class="fc-row-key">K₂</span><span class="fc-row-desc">Specimen Moisture % (measured from moisture tin) → R &amp; LB-68 M/D Points</span><input class="fc-row-val fc-num" type="number" step="0.1" id="nuc_K2" inputmode="decimal" oninput="calcNuclear()" placeholder="e.g. 10.3"></div>
+      </div>
+      <div id="nuc_onepoint_status" class="fc-onepoint-status" role="status" aria-live="polite" hidden></div>
+
       <!-- Calculated rows A-M -->
       <div class="fc-eyebrow">CALCULATED VALUES</div>
 
@@ -14569,18 +14587,6 @@ function toggleDashWeather() {
         
         <div class="fc-row is-calc"><span class="fc-row-key">L</span><span class="fc-row-desc">Dry Wt. Total Minus ¾" [J/(100+K)×100]</span><span class="fc-row-val fc-num" id="nuc_L">—</span></div>
         <div class="fc-row is-calc"><span class="fc-row-key">M</span><span class="fc-row-desc">% of ¾" Material [I/(L+I)×100]</span><span class="fc-row-val fc-num" id="nuc_M">—</span></div>
-      </div>
-
-      <!-- One-Point Proctor Specimen -->
-      <div class="fc-eyebrow">ONE-POINT PROCTOR SPECIMEN</div>
-      <div class="fc-nuc-rows">
-        <div class="fc-row is-input"><span class="fc-row-key">N</span><span class="fc-row-desc">Weight of Specimen and Mold</span><input class="fc-row-val fc-num" type="number" step="0.01" id="nuc_N" inputmode="decimal" oninput="calcNuclear()"></div>
-        <div class="fc-row is-input"><span class="fc-row-key">O</span><span class="fc-row-desc">Weight of Mold</span><input class="fc-row-val fc-num" type="number" step="0.01" id="nuc_O" inputmode="decimal" oninput="calcNuclear()"></div>
-        <div class="fc-row is-calc"><span class="fc-row-key">P</span><span class="fc-row-desc">Wet Weight of Specimen (N−O)</span><span class="fc-row-val fc-num" id="nuc_P">—</span></div>
-        <div class="fc-row is-calc"><span class="fc-row-key">Q</span><span class="fc-row-desc">Wet Density of Specimen (30×P)</span><span class="fc-row-val fc-num" id="nuc_Q">—</span></div>
-        <div class="fc-row is-calc is-key"><span class="fc-row-key">R</span><span class="fc-row-desc">Dry Density of Specimen [Q/(1+K₂/100)]</span><span class="fc-row-val fc-num" id="nuc_R">—</span></div>
-        <!-- K2 — specimen moisture (measured separately by tech) -->
-        <div class="fc-row is-input"><span class="fc-row-key">K₂</span><span class="fc-row-desc">Specimen Moisture % (measured from moisture tin) → R &amp; LB-68 M/D Points</span><input class="fc-row-val fc-num" type="number" step="0.1" id="nuc_K2" inputmode="decimal" oninput="calcNuclear()" placeholder="e.g. 10.3"></div>
       </div>
 
       <!-- Curve Lookups + Final Results -->
@@ -14766,9 +14772,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.72-lazy"></script>
-<script src="js/modules/field-control.js?v=2026.12.72-lazy"></script>
-<script src="js/modules/home-hub.js?v=2026.12.72-lazy"></script>
+<script src="js/modules/proctor.js?v=2026.12.73-dmf-onepass"></script>
+<script src="js/modules/field-control.js?v=2026.12.73-dmf-onepass"></script>
+<script src="js/modules/home-hub.js?v=2026.12.73-dmf-onepass"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -14948,8 +14954,8 @@ async function fcOpenNuke() {
 // ── Toggle lab sample form visibility ─────────────────────────
 
 </script>
-<script src="js/modules/sources.js?v=2026.12.72-lazy"></script>
-<script src="js/core/offline.js?v=2026.12.72-lazy"></script>
+<script src="js/modules/sources.js?v=2026.12.73-dmf-onepass"></script>
+<script src="js/core/offline.js?v=2026.12.73-dmf-onepass"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -15642,8 +15648,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.72-lazy"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.72-lazy"></script>
+<script src="js/modules/concrete.js?v=2026.12.73-dmf-onepass"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.73-dmf-onepass"></script>
 <script>
 
 
@@ -16547,10 +16553,10 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.72-lazy">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.72-lazy">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.72-lazy">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.72-lazy">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.73-dmf-onepass">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.73-dmf-onepass">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.73-dmf-onepass">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.73-dmf-onepass">
 
 <script id="motion-js">
 (function () {
@@ -16732,12 +16738,12 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
-<script src="js/labtrak-delta.js?v=2026.12.72-lazy"></script>
+<script src="js/labtrak-delta.js?v=2026.12.73-dmf-onepass"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.72-lazy"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.72-lazy"></script>
+<script src="js/concrete-ticket.js?v=2026.12.73-dmf-onepass"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.73-dmf-onepass"></script>
 <!-- lt-lazy:supplier js/supplier-portal.js -->
 <!-- lt-lazy:people js/people-directory.js -->
 <script>
