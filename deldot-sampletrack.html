@@ -11,8 +11,9 @@
 <title>LabTrak</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="config/tenant.js?v=2026.12.71-tenant-config"></script>
-<script src="js/lt-icons.js?v=2026.12.71-tenant-config"></script>
+<script src="config/tenant.js?v=2026.12.72-lazy"></script>
+<script src="js/lt-icons.js?v=2026.12.72-lazy"></script>
+<script src="js/core/lazy.js?v=2026.12.72-lazy"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -86,7 +87,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.71-tenant-config">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.72-lazy">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -5150,10 +5151,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.71-tenant-config';
+const APP_BUILD = '2026.12.72-lazy';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.71-tenant-config"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.72-lazy"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -5228,14 +5229,14 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.71-tenant-config"></script>
-<script src="js/core/helpers.js?v=2026.12.71-tenant-config"></script>
-<script src="js/core/data.js?v=2026.12.71-tenant-config"></script>
-<script src="js/core/supabase.js?v=2026.12.71-tenant-config"></script>
-<script src="js/core/sync.js?v=2026.12.71-tenant-config"></script>
-<script src="js/core/theme.js?v=2026.12.71-tenant-config"></script>
-<script src="js/core/auth.js?v=2026.12.71-tenant-config"></script>
-<script src="js/core/approvals.js?v=2026.12.71-tenant-config"></script>
+<script src="js/modules/maptrak.js?v=2026.12.72-lazy"></script>
+<script src="js/core/helpers.js?v=2026.12.72-lazy"></script>
+<script src="js/core/data.js?v=2026.12.72-lazy"></script>
+<script src="js/core/supabase.js?v=2026.12.72-lazy"></script>
+<script src="js/core/sync.js?v=2026.12.72-lazy"></script>
+<script src="js/core/theme.js?v=2026.12.72-lazy"></script>
+<script src="js/core/auth.js?v=2026.12.72-lazy"></script>
+<script src="js/core/approvals.js?v=2026.12.72-lazy"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -7652,6 +7653,8 @@ function switchView(name, opts) {
   if (currentUser?.role === 'ccrl' && name !== 'r18') name = 'r18';
   if (currentUser?.role === 'core' && name !== 'coredrill') name = 'coredrill';
   if (name === 'labmap') name = 'maptrak';
+  // Lazy screens (js/core/lazy.js): load the screen's code first, then switch.
+  if (typeof ltViewGate === 'function' && ltViewGate(name, () => switchView(name, opts))) return;
   if ((name === 'soillab' || name === 'labhub') && !roleCanUseSoilModule()) {
     const hint = currentUser?.role === 'field' ? ' Finished reports are on Field Control.' : '';
     showToast('The soil lab stays with the lab techs.' + hint, 'info');
@@ -9651,10 +9654,10 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.71-tenant-config"></script>
-<script src="js/modules/admin.js?v=2026.12.71-tenant-config"></script>
-<script src="js/modules/samples.js?v=2026.12.71-tenant-config"></script>
-<script src="js/modules/soil-lab.js?v=2026.12.71-tenant-config"></script>
+<script src="js/modules/contrak.js?v=2026.12.72-lazy"></script>
+<script src="js/modules/admin.js?v=2026.12.72-lazy"></script>
+<script src="js/modules/samples.js?v=2026.12.72-lazy"></script>
+<script src="js/modules/soil-lab.js?v=2026.12.72-lazy"></script>
 <script>
 
 
@@ -14763,9 +14766,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.71-tenant-config"></script>
-<script src="js/modules/field-control.js?v=2026.12.71-tenant-config"></script>
-<script src="js/modules/home-hub.js?v=2026.12.71-tenant-config"></script>
+<script src="js/modules/proctor.js?v=2026.12.72-lazy"></script>
+<script src="js/modules/field-control.js?v=2026.12.72-lazy"></script>
+<script src="js/modules/home-hub.js?v=2026.12.72-lazy"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -14945,8 +14948,8 @@ async function fcOpenNuke() {
 // ── Toggle lab sample form visibility ─────────────────────────
 
 </script>
-<script src="js/modules/sources.js?v=2026.12.71-tenant-config"></script>
-<script src="js/core/offline.js?v=2026.12.71-tenant-config"></script>
+<script src="js/modules/sources.js?v=2026.12.72-lazy"></script>
+<script src="js/core/offline.js?v=2026.12.72-lazy"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -15639,8 +15642,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.71-tenant-config"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.71-tenant-config"></script>
+<script src="js/modules/concrete.js?v=2026.12.72-lazy"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.72-lazy"></script>
 <script>
 
 
@@ -15982,11 +15985,11 @@ function openR18() {
 
 
 <script src="js/r18-methods.js?v=20261209c"></script>
-<script src="js/r18-scope.js?v=2026.12.71-tenant-config"></script>
-<script src="js/r18-checklists.js?v=2026.12.71-tenant-config"></script>
+<!-- lt-lazy:r18 js/r18-scope.js -->
+<!-- lt-lazy:r18 js/r18-checklists.js -->
 <script>if (typeof r18ApplyLabTrakTestTitles === 'function') r18ApplyLabTrakTestTitles();</script>
-<script src="js/modules/r18-app.js?v=2026.12.71-tenant-config"></script>
-<script src="js/modules/r18-checklists-ui.js?v=2026.12.71-tenant-config"></script>
+<!-- lt-lazy:r18 js/modules/r18-app.js -->
+<!-- lt-lazy:r18 js/modules/r18-checklists-ui.js -->
 
 <!-- ══════════════════════════════════════════════════════════════
      COMMAND PALETTE  —  HTML
@@ -16544,10 +16547,10 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.71-tenant-config">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.71-tenant-config">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.71-tenant-config">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.71-tenant-config">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.72-lazy">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.72-lazy">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.72-lazy">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.72-lazy">
 
 <script id="motion-js">
 (function () {
@@ -16729,14 +16732,14 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
-<script src="js/labtrak-delta.js?v=2026.12.71-tenant-config"></script>
+<script src="js/labtrak-delta.js?v=2026.12.72-lazy"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.71-tenant-config"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.71-tenant-config"></script>
-<script src="js/supplier-portal.js?v=2026.12.71-tenant-config"></script>
-<script src="js/people-directory.js?v=2026.12.71-tenant-config"></script>
+<script src="js/concrete-ticket.js?v=2026.12.72-lazy"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.72-lazy"></script>
+<!-- lt-lazy:supplier js/supplier-portal.js -->
+<!-- lt-lazy:people js/people-directory.js -->
 <script>
 (function () {
   function paintLabTrakLockup() {

@@ -24,4 +24,5 @@ node tests/smoke/home-hub-drag-smoke.mjs || fail=1
 node tests/smoke/sample-paint-memory-smoke.mjs || fail=1
 node tests/smoke/concrete-save-speed-smoke.mjs || fail=1
 node tests/smoke/tenant-swap-smoke.mjs || fail=1
+node tests/smoke/lazy-screens-smoke.mjs || fail=1
 exit $fail

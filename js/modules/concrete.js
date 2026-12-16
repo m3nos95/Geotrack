@@ -672,6 +672,10 @@ let concreteLogFilter = 'all';
 // ══════════════════════════════════════════════════════════════
 async function renderSupplierPortal() {
   const root = document.getElementById('supplierPortalRoot');
+  // js/supplier-portal.js is lazy (js/core/lazy.js): load it the first time the portal renders.
+  if (root && !window.LabTrakSupplierPortal && typeof ltLoadModule === 'function') {
+    try { await ltLoadModule('supplier'); } catch (e) { return; }
+  }
   if (!root || !window.LabTrakSupplierPortal) return;
   if (!db) { root.innerHTML = '<p class="mix-phone-count">Connect to the lab database to see your portal.</p>'; return; }
   await window.LabTrakSupplierPortal.mount(root, {

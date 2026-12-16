@@ -7,10 +7,15 @@ const { ROOT, EXPECTED_APP_BUILD, readLabtrakHtml } = require('./test-support/la
 
 const html2 = readLabtrakHtml();
 const sw = fs.readFileSync(path.join(ROOT, 'labtrak-sw.js'), 'utf8');
-assert.ok(html2.includes('<script src="js/r18-scope.js?v=' + EXPECTED_APP_BUILD + '"></script>'));
-assert.ok(html2.indexOf('js/r18-scope.js') < html2.indexOf('js/r18-checklists.js'));
-assert.ok(html2.includes('<script src="js/r18-checklists.js?v=' + EXPECTED_APP_BUILD + '"></script>'));
-assert.ok(html2.includes('<script src="js/modules/r18-checklists-ui.js?v=' + EXPECTED_APP_BUILD + '"></script>'));
+// R-18 is a lazy module (js/core/lazy.js): its files load in registry order the first time R-18 opens.
+const lazyJs = fs.readFileSync(path.join(ROOT, 'js/core/lazy.js'), 'utf8');
+const r18Files = (lazyJs.match(/\br18: \[([^\]]*)\]/) || [])[1] || '';
+assert.ok(r18Files.indexOf("'js/r18-scope.js'") >= 0 && r18Files.indexOf("'js/r18-scope.js'") < r18Files.indexOf("'js/r18-checklists.js'"));
+assert.ok(r18Files.indexOf("'js/r18-checklists.js'") < r18Files.indexOf("'js/modules/r18-checklists-ui.js'"));
+for (const f of ['js/r18-scope.js', 'js/r18-checklists.js', 'js/modules/r18-checklists-ui.js']) {
+  assert.ok(html2.includes('<!-- lt-lazy:r18 ' + f + ' -->'), f + ' is a lazy r18 file');
+  assert.ok(sw.includes("'" + f + '?v=' + EXPECTED_APP_BUILD + "'"), f + ' is precached');
+}
 assert.ok(html2.includes('<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=' + EXPECTED_APP_BUILD + '">'));
 assert.ok(sw.includes('css/r18-checklists.css?v=' + EXPECTED_APP_BUILD), 'service worker list has the checklist CSS');
 assert.ok(html2.indexOf('js/r18-checklists.js') < html2.indexOf('js/modules/r18-checklists-ui.js'));

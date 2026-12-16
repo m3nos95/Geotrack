@@ -1465,6 +1465,10 @@ function copySosSql() { return copyContrakSosSourceSql('sos'); }
 let _pdBusy = false;
 async function renderPeopleDirectory(force) {
   const root = document.getElementById('peopleDirectoryRoot');
+  // js/people-directory.js is lazy (js/core/lazy.js): load it the first time the admin opens it.
+  if (root && currentUser?.role === 'admin' && !window.LabTrakPeopleDirectory && typeof ltLoadModule === 'function') {
+    try { await ltLoadModule('people'); } catch (e) { return; }
+  }
   if (!root || currentUser?.role !== 'admin' || !window.LabTrakPeopleDirectory) return;
   if (_pdBusy) {
     if (!force) return;

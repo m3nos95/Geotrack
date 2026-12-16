@@ -33,6 +33,13 @@ const run = await withLabtrakPage(root, async ({ evaluate, goOffline, reload }) 
     }
     return {
       missing: ${JSON.stringify(cfg.functions)}.filter(n => !has(n)),
+      // Lazy modules (js/core/lazy.js): load them all, then their functions must be real (not stubs).
+      lazyMissing: await (async () => {
+        if (typeof ltLoadModule !== 'function') return ['ltLoadModule'];
+        try { await Promise.all(Object.keys(LT_LAZY_MODULES).map(ltLoadModule)); } catch (e) { return ['load: ' + e.message]; }
+        const real = n => { try { const f = (0, eval)(n); return typeof f === 'function' && !f.__ltLazyStub; } catch (e) { return false; } };
+        return ${JSON.stringify(cfg.lazyFunctions || [])}.filter(n => !real(n));
+      })(),
       globals: ${JSON.stringify(cfg.globals)}.filter(n => !def(n)),
       build: typeof APP_BUILD === 'string' ? APP_BUILD : null,
       borelog: typeof BORELOG_BUILD === 'string' ? BORELOG_BUILD : null,
@@ -54,6 +61,7 @@ const out = run.value;
 const allow = (cfg.allowConsoleErrors || []).map(s => new RegExp(s));
 const failures = run.errors.filter(e => !allow.some(r => r.test(e)));
 if (out.missing.length) failures.push('missing functions: ' + out.missing.join(', '));
+if (out.lazyMissing.length) failures.push('missing lazy functions: ' + out.lazyMissing.join(', '));
 if (out.globals.length) failures.push('missing globals: ' + out.globals.join(', '));
 if (run.missing404.length) failures.push('local 4xx: ' + run.missing404.join(', '));
 if (!out.build) failures.push('APP_BUILD not defined');
