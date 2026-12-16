@@ -36,6 +36,7 @@ assert.ok(seen.has('js/modules/contrak.js'), 'js/modules/contrak.js is loaded');
 assert.ok(seen.has('js/modules/maptrak.js'), 'js/modules/maptrak.js is loaded');
 assert.ok(seen.has('js/modules/concrete.js'), 'js/modules/concrete.js is loaded');
 assert.ok(seen.has('js/modules/mix-designs.js'), 'js/modules/mix-designs.js is loaded');
+assert.ok(seen.has('js/modules/sources.js'), 'js/modules/sources.js is loaded');
 
 // 3. Nothing under js/core, js/modules or config is orphaned (on disk but not loaded).
 for (const dir of ['js/core', 'js/modules', 'config']) {
