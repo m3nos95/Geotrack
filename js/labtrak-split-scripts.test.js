@@ -6,7 +6,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const {
   ROOT, EXPECTED_APP_BUILD, EXPECTED_BORELOG_BUILD,
-  readLabtrakHtml, readLabtrakSource, splitScripts,
+  readLabtrakHtml, readLabtrakSource, splitScripts, lazyMarkers,
 } = require('./test-support/labtrak-source');
 
 const html = readLabtrakHtml();
@@ -49,6 +49,16 @@ assert.ok(seen.has('js/core/theme.js'), 'js/core/theme.js is loaded');
 assert.ok(seen.has('js/core/auth.js'), 'js/core/auth.js is loaded');
 assert.ok(seen.has('js/core/approvals.js'), 'js/core/approvals.js is loaded');
 assert.ok(seen.has('js/core/offline.js'), 'js/core/offline.js is loaded');
+
+assert.ok(seen.has('js/core/lazy.js'), 'js/core/lazy.js is loaded');
+
+// Lazy modules (js/core/lazy.js) are loaded by the registry instead of a script tag.
+for (const l of lazyMarkers(html)) {
+  assert.ok(!seen.has(l.file), l.file + ' is lazy, not script-tagged');
+  assert.ok(fs.existsSync(path.join(ROOT, l.file)), l.file + ' exists');
+  execFileSync(process.execPath, ['--check', path.join(ROOT, l.file)]);
+  seen.add(l.file);
+}
 
 // 3. Nothing under js/core, js/modules or config is orphaned (on disk but not loaded).
 for (const dir of ['js/core', 'js/modules', 'config']) {

@@ -15,7 +15,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = path.join(ROOT, 'deldot-sampletrack.html');
 
-const EXPECTED_APP_BUILD = '2026.12.71-tenant-config';
+const EXPECTED_APP_BUILD = '2026.12.72-lazy';
 const EXPECTED_BORELOG_BUILD = '2026.12.09-drive';
 
 // Only these folders are "split-out LabTrak source". Older standalone helpers such as
@@ -34,8 +34,24 @@ function readLabtrakHtml() {
   return fs.readFileSync(PAGE, 'utf8');
 }
 
+// Lazy modules (js/core/lazy.js) are not script-tagged; the page keeps a marker where the tag
+// used to be: <!-- lt-lazy:<module> <file> -->.
+const LAZY_MARKER = /<!-- lt-lazy:([\w-]+) (\S+\.js) -->/g;
+
+function lazyMarkers(html) {
+  const out = [];
+  let m;
+  LAZY_MARKER.lastIndex = 0;
+  while ((m = LAZY_MARKER.exec(html))) out.push({ marker: m[0], module: m[1], file: m[2] });
+  return out;
+}
+
+// The page text as if every script were still inline in deldot-sampletrack.html. Lazy-module
+// markers expand at their original position (split-out folders inline, js/*.js back to the
+// cache-busted tag), so existing source assertions keep their meaning.
 function readLabtrakSource() {
-  const html = readLabtrakHtml();
+  const html = readLabtrakHtml().replace(LAZY_MARKER, (marker, mod, file) =>
+    '<script src="' + file + '?v=' + EXPECTED_APP_BUILD + '"></script>');
   return html.replace(SPLIT_TAG, (tag, file) => {
     const body = fs.readFileSync(path.join(ROOT, file), 'utf8');
     return '<script>\n' + body + '</script>';
@@ -56,4 +72,5 @@ module.exports = {
   readLabtrakSource,
   readLabtrakCss,
   splitScripts,
+  lazyMarkers,
 };

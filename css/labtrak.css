@@ -4692,3 +4692,6 @@ table.fc-borrow-tbl tr.fc-borrow-detail-row td{background:var(--surface);border-
   font-size: 8px; color: var(--muted);
 }
 
+
+/* Lazy modules (js/core/lazy.js): a slow first open of a screen shows a busy cursor. */
+html.lt-module-loading, html.lt-module-loading * { cursor: progress !important; }

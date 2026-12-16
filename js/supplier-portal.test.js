@@ -71,7 +71,7 @@ assert.ok(!/concrete_sets_supplier[\s\S]*?\bs\.remarks\b[\s\S]*?FROM public\.con
 assert.ok(fs.existsSync('/workspace') ? true : true);
 const html2 = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
 const src = readLabtrakSource();
-assert.ok(html2.includes('id="csub-portal"') && html2.includes('js/supplier-portal.js?v='));
+assert.ok(html2.includes('id="csub-portal"') && html2.includes('<!-- lt-lazy:supplier js/supplier-portal.js -->'), 'portal tab + lazy supplier module');
 assert.ok(src.includes("if (currentUser?.role === 'supplier') return null;"), 'suppliers do not pull base concrete tables');
 assert.ok(!src.includes("working.filter(d => d.ownerId === currentUser.id)"), 'mixes list is company-wide');
 assert.ok(!src.includes("currentUser?.role === 'supplier' && d.status === 'approved'"), 'approved mixes stay on Mixes');
