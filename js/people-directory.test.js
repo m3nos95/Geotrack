@@ -94,7 +94,7 @@ assert.ok(!/section_admin/.test(sql.replace(/--.*$/gm, '')), 'section_admin not 
 const pdJs = fs.readFileSync(path.join(root, 'js/people-directory.js'), 'utf8');
 assert.ok(/resetTargetEmail/.test(pdJs) && /data-pd-send-reset/.test(pdJs));
 assert.ok(!/recoveryOf\(p\) \|\| p\.email/.test(pdJs), 'send reset must not fall back to leftover login email');
-const html = fs.readFileSync(path.join(root, 'deldot-sampletrack.html'), 'utf8');
+const html = require('./test-support/labtrak-source').readLabtrakSource();
 const pre = html.match(/<template id="peopleDirectorySql"[^>]*>([\s\S]*?)<\/template>/)[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 assert.strictEqual(pre.trim(), sql.trim(), 'inlined Copy SQL equals the migration');
 assert.ok(!/<pre id="peopleDirectorySql"/.test(html) && !/<pre id="siTicketSql"/.test(html), 'SQL dumps are not live <pre> nodes');
