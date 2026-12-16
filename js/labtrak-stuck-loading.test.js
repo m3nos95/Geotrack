@@ -54,7 +54,8 @@ assert.ok(bg.includes('pullAndMergeBorelogCloud'));
 assert.ok(!bg.includes('loadSamples()'), 'background leftover must not re-gate the sample list');
 
 const ensureStart = sampletrack.indexOf('async function ensureSamplesLoaded');
-const ensureEnd = sampletrack.indexOf('function isSoilLabSample');
+// Step 8: isSoilLabSample moved to js/modules/soil-lab.js; in samples.js the data-maintenance block follows.
+const ensureEnd = sampletrack.indexOf('let _dmOrphanCache', ensureStart);
 assert.ok(ensureStart > 0 && ensureEnd > ensureStart, 'ensureSamplesLoaded not found');
 const ensure = sampletrack.slice(ensureStart, ensureEnd);
 assert.ok(ensure.includes('return _samplesListPromise'), 'Soil Lab queue must not wait on extras');
@@ -63,7 +64,7 @@ assert.ok(!/if \(_samplesLoadPromise\) return _samplesLoadPromise/.test(ensure),
 assert.ok(ensure.includes("setLabtrakSourceUnreachable('The lab database is not configured.')"));
 
 const implStart = sampletrack.indexOf('async function _loadSamplesImpl');
-const implEnd = sampletrack.indexOf('function updateTopbarStatus');
+const implEnd = sampletrack.indexOf('async function unarchiveSample', implStart); // step 8: next function in js/modules/samples.js
 assert.ok(implStart > 0 && implEnd > implStart, '_loadSamplesImpl not found');
 const impl = sampletrack.slice(implStart, implEnd);
 assert.ok(impl.includes('finishSamplesList()'));

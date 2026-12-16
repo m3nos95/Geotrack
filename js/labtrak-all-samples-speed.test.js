@@ -17,7 +17,8 @@ assert.ok(!sampletrack.includes('cursor/photograph-camera-or-file'));
 assert.ok(!sampletrack.includes('20261116_geotrak_lab_borings'));
 
 const loadStart = sampletrack.indexOf('async function _loadSamplesImpl');
-const loadEnd = sampletrack.indexOf('function updateTopbarStatus');
+// Step 8: _loadSamplesImpl lives in js/modules/samples.js; the next function there is unarchiveSample.
+const loadEnd = sampletrack.indexOf('async function unarchiveSample', loadStart);
 assert.ok(loadStart > 0 && loadEnd > loadStart, '_loadSamplesImpl not found');
 const impl = sampletrack.slice(loadStart, loadEnd);
 
