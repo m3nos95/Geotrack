@@ -20,7 +20,7 @@ assert.ok(/function r18PdfTable\(doc,/.test(app), 'shared r18PdfTable helper exi
   assert.ok(!/\bpaintRow\b/.test(body), name + ' has no local paintRow');
 });
 assert.ok(sw.includes("'psa/assets/deldot-logo.png'"), 'service worker precaches the DelDOT logo');
-assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.70-core-split');
+assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.71-tenant-config');
 
 function extractFn(src, sig) {
   const i = src.indexOf(sig);
@@ -94,6 +94,8 @@ function loadApp(extras) {
     },
   };
   vm.createContext(context);
+  // Step 10: agency values (logo path, names) come from config/tenant.js, loaded first like the page does.
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'config/tenant.js'), 'utf8'), context);
   vm.runInContext(app, context);
   context._docs = docs;
   return context;

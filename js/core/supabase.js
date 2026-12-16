@@ -4,8 +4,8 @@
 // ══════════════════════════════════════════════
 const SB_URL_STORAGE_KEY = 'labtrak_sb_url';
 const SB_KEY_STORAGE_KEY = 'labtrak_sb_anon_key';
-const SB_URL_DEFAULT = 'https://qlwaqdlldldyoshyglmu.supabase.co';
-const SB_KEY_DEFAULT = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFsd2FxZGxsZGxkeW9zaHlnbG11Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2MDQxOTEsImV4cCI6MjA5NDE4MDE5MX0.VRDDiDxGay5npABiVHiJ1o0-M6mHrwAVWaclWMBNU_k';
+const SB_URL_DEFAULT = LT_TENANT.supabase.url;
+const SB_KEY_DEFAULT = LT_TENANT.supabase.anonKey;
 const AUTH_MODE_KEY = 'labtrak_auth_mode'; // auto | required
 
 let _supabaseAuthSession = null;
@@ -27,14 +27,14 @@ function friendlyAuthNetworkError(err, url) {
   const low = String(raw).toLowerCase();
   if (low.includes('failed to fetch') || low.includes('networkerror') || low.includes('load failed') || low.includes('network request failed')) {
     const host = (url || readStoredSbUrl() || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
-    if (host && host.indexOf('qlwaqdlldldyoshyglmu') < 0) {
+    if (host && host.indexOf(LT_TENANT.supabase.url.split('//').pop().split('.')[0]) < 0) {
       return 'Cannot reach ' + host + '. LabTrak needs the LabTrak Supabase project — open Settings → Database, set URL to ' + SB_URL_DEFAULT + ' (and the matching anon key), Save, then try again. Or hard-refresh and clear a bad GeoTrak connection.';
     }
     return 'Cannot reach Supabase (' + (host || 'no URL') + '). Check internet/VPN, then Settings → Database → reconnect. Hard-refresh if you just changed projects.';
   }
   if (low.includes('invalid login') || low.includes('invalid credentials')) {
     const host = (url || readStoredSbUrl() || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
-    if (host && host.indexOf('qlwaqdlldldyoshyglmu') < 0) {
+    if (host && host.indexOf(LT_TENANT.supabase.url.split('//').pop().split('.')[0]) < 0) {
       return 'Wrong email/password for project ' + host + '. That is not the LabTrak project — restore LabTrak URL/key in Settings → Database.';
     }
     return 'Wrong email or password.';
@@ -436,14 +436,14 @@ function showAuthSignInPanel(message) {
   setTimeout(() => (hasEmail ? document.getElementById('authPassword') : document.getElementById('authEmail'))?.focus(), 150);
 }
 
-const LABTRAK_AUTH_REDIRECT = 'https://m3nos95.github.io/Geotrack/deldot-sampletrack.html';
+const LABTRAK_AUTH_REDIRECT = LT_TENANT.site.authRedirect;
 
 function labtrakAuthRedirectTo() {
   try {
     if (location.protocol === 'http:' || location.protocol === 'https:') {
       const host = location.hostname;
       const local = host === 'localhost' || host === '127.0.0.1';
-      const pages = host === 'm3nos95.github.io';
+      const pages = host === LT_TENANT.site.host;
       if (local || pages) return location.origin + location.pathname;
     }
   } catch (e) {}
@@ -453,7 +453,7 @@ function labtrakAuthRedirectTo() {
 function friendlyResetLinkError(e, fallback) {
   const raw = String((e && (e.message || e)) || fallback || '');
   if (/redirect/i.test(raw)) {
-    return 'Add https://m3nos95.github.io/Geotrack/** under Supabase Authentication → URL Configuration → Redirect URLs, then try again.';
+    return ('Add ' + LT_TENANT.site.redirectPattern + ' under Supabase Authentication → URL Configuration → Redirect URLs, then try again.');
   }
   return raw || 'Could not send the reset.';
 }

@@ -78,10 +78,10 @@ const names = [
 
 const prelude = [
   extractConstObj(html, 'T89_METHOD_B_FACTORS'),
-  extractConstObj(html, 'DEFAULT_AGG_TYPES'),
+  extractConstObj(html, 'aggTypes').replace('const aggTypes', 'const DEFAULT_AGG_TYPES'), // step 10: table lives in config/tenant.js
   extractConstObj(html, 'SIEVE_LABELS'),
-  extractConstObj(html, 'DEFAULT_SOIL_BORROW_SPECS'),
-  extractConstObj(html, 'DEFAULT_SOIL_SIEVE_NESTS'),
+  extractConstObj(html, 'soilBorrowSpecs').replace('const soilBorrowSpecs', 'const DEFAULT_SOIL_BORROW_SPECS'), // step 10: table lives in config/tenant.js
+  extractConstObj(html, 'soilSieveNests').replace('const soilSieveNests', 'const DEFAULT_SOIL_SIEVE_NESTS'), // step 10: table lives in config/tenant.js
   'let AGG_TYPES = JSON.parse(JSON.stringify(DEFAULT_AGG_TYPES));',
   'let SOIL_BORROW_SPECS = JSON.parse(JSON.stringify(DEFAULT_SOIL_BORROW_SPECS));',
   'let SOIL_SIEVE_NESTS = JSON.parse(JSON.stringify(DEFAULT_SOIL_SIEVE_NESTS));',

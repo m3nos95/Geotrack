@@ -52,7 +52,8 @@ assert.ok(/id="acctRecoveryOn"/.test(groups) && /id="acctRecoveryEmail"/.test(gr
 assert.ok(/id="sessionActionsSection"/.test(groups));
 assert.ok(/closeSettingsGroup\(\)/.test(groups), 'group screens go back to Settings');
 assert.ok(/labtrak-lockup/.test(groups));
-assert.ok(/alt="DelDOT"/.test(groups));
+// Step 10: the lockup alt text comes from config/tenant.js (logo.alt).
+assert.ok(/data-lt-alt="\{logo\.alt\}"/.test(groups));
 assert.ok(!/LabTrak\/R-18|SampleTrack/.test(groups.split('id="settingsGroupTitle"')[0]));
 
 assert.ok(/id="glossaryTermList"/.test(glossary));

@@ -97,7 +97,7 @@
     const label = { overdue: 'Overdue', failed: 'Re-train / re-evaluate', due_soon: 'Due in ' + row.days + 'd', current: 'Current' }[row.state];
     return `<span class="r18cl-pill ${row.state}">${esc(label)}</span>`;
   }
-  const IH_PILL = ` <span class="r18cl-pill inhouse" title="Not on DelDOT's AASHTO scope of accreditation">${esc(C.IN_HOUSE_LABEL)}</span>`;
+  const IH_PILL = ` <span class="r18cl-pill inhouse" title="Not on ${LT_TENANT.agencyShort}'s AASHTO scope of accreditation">${esc(C.IN_HOUSE_LABEL)}</span>`;
   const isInHouseSnap = (snap) => !!snap && snap.scope_kind === 'in_house';
   function evalLine(e) {
     const snap = e.templateSnapshot || {};
@@ -159,7 +159,7 @@
     const line = active ? `Active v${active.version} · ${esc(C.labelWithEdition(active))} · ${active.steps.length} steps · every ${active.intervalMonths} mo`
       : draft ? `Draft v${draft.version} · ${draft.edition ? 'ed. ' + esc(draft.edition) + ' (verify)' : 'edition not set'}` : 'No checklist yet';
     const cat = catalogFor(m.key) ? '' : ' <span class="r18cl-pill" title="Not in Accredited methods">not in catalog</span>';
-    const tag = inHouse ? ` <span class="r18cl-pill inhouse" title="Not on DelDOT's AASHTO scope of accreditation">${esc(C.IN_HOUSE_LABEL)}</span>${off ? ' <span class="r18cl-pill">off the list: no new evaluations</span>' : ''}` : '';
+    const tag = inHouse ? ` <span class="r18cl-pill inhouse" title="Not on ${LT_TENANT.agencyShort}'s AASHTO scope of accreditation">${esc(C.IN_HOUSE_LABEL)}</span>${off ? ' <span class="r18cl-pill">off the list: no new evaluations</span>' : ''}` : '';
     return `<div class="r18cl-due"><span><b>${esc(m.designation)}</b> <span class="r18cl-muted">${esc(m.title)}</span>${tag}${cat}<br><span class="r18cl-muted">${line}${m.covers && m.covers.length ? ' · covers ' + m.covers.length + ' analytes' : ''}</span></span><span class="r18cl-btns">${btns}</span></div>`;
   };
   const inhouseEntries = () => S.inhouse.map(ihEntry);
@@ -181,11 +181,11 @@
     const ih = inhouseEntries();
     const defs = missingDefaults();
     const ihBlock = `<details class="r18cl-sec inhouse" id="r18cl-inhouse" ${window.r18cl_scopeOpen.inhouse !== false ? 'open' : ''} ontoggle="r18cl_scopeOpen.inhouse=this.open"><summary>${esc(C.IN_HOUSE_LABEL)} <span class="r18cl-muted">${ih.length}</span></summary>
-      <p class="r18cl-muted">Methods the lab runs that DelDOT is not accredited for. Checklists here are always tagged in-house, on screen and on the printed record. Only admins edit this list.</p>
+      <p class="r18cl-muted">Methods the lab runs that ${LT_TENANT.agencyShort} is not accredited for. Checklists here are always tagged in-house, on screen and on the printed record. Only admins edit this list.</p>
       <div class="r18cl-list">${ih.map(m => methodRow(m, true)).join('') || '<div class="r18cl-muted">None yet.</div>'}</div>
       ${isAdmin() ? `<div class="r18cl-actions">${defs.length ? `<button type="button" class="r18cl-btn" onclick="r18cl_inhouseDefaults()">Add ${esc(defs.map(d => d.designation.replace(/^AASHTO /, '')).join(', '))}</button>` : ''}
         <input class="r18cl-in" id="r18cl-ih-des" placeholder="Designation, e.g. AASHTO T 99" style="max-width:220px"><input class="r18cl-in" id="r18cl-ih-title" placeholder="Short title" style="max-width:260px"><button type="button" class="r18cl-btn" onclick="r18cl_inhouseAdd()">Add in-house method</button></div>` : ''}</details>`;
-    return (isAdmin() ? `<div class="r18cl-actions"><button type="button" class="r18cl-btn" id="r18cl-sync-open" onclick="r18cl_syncOpen()">Sync scope into Accredited methods</button></div>${SY.open ? syncHtml() : ''}` : '') + `<p class="r18cl-govern">Checklists exist for the methods on DelDOT's AASHTO scope of accreditation (certificate generated ${esc(sc.GENERATED || '')}): ${total} checklists, plus the in-house list below. When AASHTO re-issues the scope, the list is updated in the app.</p>
+    return (isAdmin() ? `<div class="r18cl-actions"><button type="button" class="r18cl-btn" id="r18cl-sync-open" onclick="r18cl_syncOpen()">Sync scope into Accredited methods</button></div>${SY.open ? syncHtml() : ''}` : '') + `<p class="r18cl-govern">Checklists exist for the methods on ${LT_TENANT.agencyShort}'s AASHTO scope of accreditation (certificate generated ${esc(sc.GENERATED || '')}): ${total} checklists, plus the in-house list below. When AASHTO re-issues the scope, the list is updated in the app.</p>
       ${isAdmin() && missing.length ? `<div class="r18cl-actions"><button type="button" class="r18cl-btn primary" onclick="r18cl_addStarters()">Add ${missing.length} starter checklist${missing.length === 1 ? '' : 's'}</button><span class="r18cl-muted">Drafts with the edition prefilled from the public catalog where confirmed. Verify each against your lab copy, check the steps, then activate.</span></div>` : ''}
       ${extra.length ? `<div class="r18cl-note">${extra.length} checklist${extra.length === 1 ? ' is' : 's are'} for a method that is on neither the scope nor the in-house list (${esc(extra.map(t => t.designation).join(', '))}). Existing records keep working; no new evaluations can start from ${extra.length === 1 ? 'it' : 'them'}.</div>` : ''}
       ${blocks}${ihBlock}`;
@@ -195,7 +195,7 @@
   async function saveTemplate(tpl) {
     const d = getDb();
     if (!d) throw new Error('Connect to save templates.');
-    if (!C.methodAllowed(tpl.methodCode, S.inhouse)) throw new Error('Not on the DelDOT scope or the in-house list.');
+    if (!C.methodAllowed(tpl.methodCode, S.inhouse)) throw new Error(('Not on the ' + LT_TENANT.agencyShort + ' scope or the in-house list.'));
     const row = toRow(tpl, TEMPLATE_COLS);
     if (!row.id) delete row.id;
     const { data, error } = await d.from('r18_checklist_templates').upsert(row, { onConflict: 'id' }).select('*');
@@ -217,7 +217,7 @@
   window.r18cl_startTemplate = async (key) => {
     key = C.normCode(key);
     const m = Scope().byKey(key) || inhouseEntries().find(x => x.key === key && x.active);
-    if (!m) return toast('That method is on neither the DelDOT scope nor the in-house list, so it has no checklist.');
+    if (!m) return toast(('That method is on neither the ' + LT_TENANT.agencyShort + ' scope nor the in-house list, so it has no checklist.'));
     const labId = String(st().currentLabId || '');
     try { const t = await saveTemplate(C.starterTemplate(m, labId, catalogFor(m.key))); window.r18cl_editTemplate(t.id); }
     catch (e) { toast('Could not create the checklist: ' + (e.message || e)); }
@@ -245,7 +245,7 @@
     const title = (document.getElementById('r18cl-ih-title') || {}).value || '';
     const key = C.normCode(des);
     if (!des.trim() || !key) return toast('Type the method designation, e.g. AASHTO T 99.');
-    if (Scope().byKey(key)) return toast('That method is already on the DelDOT scope. It does not go on the in-house list.');
+    if (Scope().byKey(key)) return toast(('That method is already on the ' + LT_TENANT.agencyShort + ' scope. It does not go on the in-house list.'));
     try { await saveInhouse({ labId: String(st().currentLabId || ''), methodCode: key, designation: des.trim(), title: title.trim(), active: true }); toast('Added to the in-house list.'); }
     catch (e) { toast('Could not add: ' + (e.message || e)); }
     paintTab();
@@ -614,7 +614,7 @@
     const scopeAdd = p ? p.add.filter(a => !a.inHouse) : [], ihAdd = p ? p.add.filter(a => a.inHouse) : [];
     return `<div class="r18cl-sync" id="r18cl-sync">
       <div class="r18cl-head"><div><div class="r18cl-kicker">Admin only</div><h2>Sync scope into Accredited methods</h2></div><button type="button" class="r18cl-btn ghost" onclick="r18cl_syncClose()">Close</button></div>
-      <p class="r18cl-muted">Adds methods from DelDOT's AASHTO scope that are missing from Accredited methods, and links checklists and evaluations to them so signing updates the status matrix. Existing catalog rows are never deleted or renamed. Running it again adds nothing new.</p>
+      <p class="r18cl-muted">Adds methods from ${LT_TENANT.agencyShort}'s AASHTO scope that are missing from Accredited methods, and links checklists and evaluations to them so signing updates the status matrix. Existing catalog rows are never deleted or renamed. Running it again adds nothing new.</p>
       ${SY.error ? `<div class="r18cl-note">${esc(SY.error)}</div>` : ''}
       ${SY.result ? `<div class="r18cl-note" id="r18cl-sync-result">Done: added ${SY.result.added} method${SY.result.added === 1 ? '' : 's'}, linked ${SY.result.tpl} template${SY.result.tpl === 1 ? '' : 's'}, ${SY.result.ev} draft evaluation${SY.result.ev === 1 ? '' : 's'} and ${SY.result.tr} training row${SY.result.tr === 1 ? '' : 's'}.${SY.result.logged ? ' Logged.' : ' The log entry could not be written.'}</div>` : ''}
       ${p ? `<h3>Preview</h3>

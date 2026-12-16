@@ -131,7 +131,7 @@ function deldotLockupSrc() {
 function mixDeldotHeaderHtml() {
   const lockup = deldotLockupSrc();
   const mark = lockup
-    ? '<img class="mix-deldot-lockup" alt="DelDOT" src="' + mixEsc(lockup) + '">'
+    ? ('<img class="mix-deldot-lockup" alt="' + LT_TENANT.agencyShort + '" src="') + mixEsc(lockup) + '">'
     : '';
   return '<header class="mix-deldot-head">' + mark + '</header>';
 }
@@ -1262,7 +1262,7 @@ function renderApprovedMixes() {
   const query = document.getElementById('approved-mix-search')?.value || '';
   const designs = library.filter(d => mixDesignQueryMatch(d, query));
   if (!library.length) {
-    list.innerHTML = '<div class="mix-empty">No approved mixes yet. Submit one on Mixes. It shows up here after DelDOT approves it.</div>';
+    list.innerHTML = ('<div class="mix-empty">No approved mixes yet. Submit one on Mixes. It shows up here after ' + LT_TENANT.agencyShort + ' approves it.</div>');
     return;
   }
   if (!designs.length) {
@@ -1310,7 +1310,7 @@ function mixApprovalLines(design) {
 function mixApprovalHtml(design) {
   const klass = design.concreteClass ? ('Class ' + design.concreteClass) : '';
   const psi = design.requiredFc ? (Number(design.requiredFc).toLocaleString() + ' psi') : '';
-  const approvedBy = design.reviewedBy || 'DelDOT Materials & Research';
+  const approvedBy = design.reviewedBy || LT_TENANT.testingAgency;
   const approvedOn = mixReportDate(design.reviewedAt || design.updatedAt) || '—';
   const lines = mixApprovalLines(design);
   const materialTable = '<table class="dd-rpt-table"><thead><tr><th style="text-align:left;">MATERIAL</th><th>VALUE</th></tr></thead><tbody>' +
@@ -1333,7 +1333,7 @@ function mixApprovalHtml(design) {
     '<div class="dd-rpt-section"><div class="dd-rpt-section-head">MATERIALS</div>' + materialTable + '</div>' +
     '<div class="dd-rpt-section"><div class="dd-rpt-section-head">OFFICIAL APPROVAL</div>' +
       '<div class="mix-approval-stamp"><div class="mix-approval-mark">APPROVED</div>' +
-      '<div><strong>Delaware Department of Transportation</strong><br>Materials &amp; Research Laboratory<br>Approved for use on DelDOT projects</div></div>' +
+      ('<div><strong>' + LT_TENANT.agencyName + '</strong><br>' + LT_TENANT.labNameHtml + '<br>Approved for use on ' + LT_TENANT.agencyShort + ' projects</div></div>') +
       (design.reviewNote ? '<div style="font-size:9pt;margin-top:4px;"><strong>Note:</strong> ' + mixEsc(design.reviewNote) + '</div>' : '') +
     '</div>' +
     ddRptSignatures(
@@ -1400,7 +1400,7 @@ function printMixApproval() {
     showToast('Pop-up blocked. Allow pop-ups to print or save a PDF.', 'error');
     return;
   }
-  pw.document.write('<!DOCTYPE html><html><head><title>Mix Design Approval — DelDOT</title><style>' + mixApprovalPrintCss() + '</style></head><body>' + sheet.innerHTML + '</body></html>');
+  pw.document.write(('<!DOCTYPE html><html><head><title>Mix Design Approval — ' + LT_TENANT.agencyShort + '</title><style>') + mixApprovalPrintCss() + '</style></head><body>' + sheet.innerHTML + '</body></html>');
   pw.document.close();
   pw.focus();
   setTimeout(function() { try { pw.print(); } catch (e) {} }, 400);

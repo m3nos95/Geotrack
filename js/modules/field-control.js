@@ -270,7 +270,7 @@ function fcResultFromRecord(rec) {
   if (!rec) return null;
   const pct = typeof mapDensityCompactionPct === 'function' ? mapDensityCompactionPct(rec) : null;
   if (pct == null || !isFinite(pct)) return null;
-  const required = 95;
+  const required = LT_TENANT.specs.compactionMinPct;
   return { pct: pct, required: required, pass: pct >= required };
 }
 
@@ -2521,7 +2521,7 @@ function renderDensityRecords() {
         const nd = typeof r.nuclear_data === 'string' ? JSON.parse(r.nuclear_data) : r.nuclear_data;
         const pct = nd.percent_compaction ?? nd.percentCompaction ?? nd.percent ?? null;
         if (pct != null) {
-          const pass = parseFloat(pct) >= 95;
+          const pass = parseFloat(pct) >= LT_TENANT.specs.compactionMinPct;
           nukeChip = '<span style="font-family:var(--mono);font-size:9px;padding:2px 8px;border-radius:10px;' +
             'background:' + (pass ? 'rgba(46,204,120,0.12)' : 'rgba(229,77,77,0.12)') + ';' +
             'color:'       + (pass ? 'var(--green2)'         : 'var(--red2)')          + ';' +

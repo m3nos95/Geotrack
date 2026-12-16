@@ -333,7 +333,7 @@ async function inviteProjectManager() {
   try {
     const redirectTo = (location.protocol === 'http:' || location.protocol === 'https:')
       ? (location.origin + location.pathname)
-      : 'https://m3nos95.github.io/Geotrack/deldot-sampletrack.html';
+      : LT_TENANT.site.authRedirect;
     const { data, error } = await db.functions.invoke('invite-supplier', {
       body: { name, email, role: 'pm', redirectTo },
     });
@@ -405,7 +405,7 @@ async function inviteCcrlAssessor() {
   try {
     const redirectTo = (location.protocol === 'http:' || location.protocol === 'https:')
       ? (location.origin + location.pathname)
-      : 'https://m3nos95.github.io/Geotrack/deldot-sampletrack.html';
+      : LT_TENANT.site.authRedirect;
     const { data, error } = await db.functions.invoke('invite-supplier', {
       body: { name, email, role: 'ccrl', redirectTo },
     });
@@ -477,7 +477,7 @@ async function inviteConcreteSupplier() {
   try {
     const redirectTo = (location.protocol === 'http:' || location.protocol === 'https:')
       ? (location.origin + location.pathname)
-      : 'https://m3nos95.github.io/Geotrack/deldot-sampletrack.html';
+      : LT_TENANT.site.authRedirect;
     const { data, error } = await db.functions.invoke('invite-supplier', {
       body: { name, email, redirectTo },
     });

@@ -3116,8 +3116,8 @@ function caliperFormHtml(eq, proc, data, opts) {
     '<button type="button" class="btn btn-ghost" onclick="r18_editCaliperSheet()">Edit form</button>' +
     '<button type="button" class="btn btn-ghost" onclick="' + leave + '">Close</button></div></div>' +
     '<div class="r18-perform-layout">' + caliperSideHtml(eq, proc) + '<div><div class="r18-paper">' +
-    '<div class="r18-paper-org">Delaware Department of Transportation</div>' +
-    '<div class="r18-paper-sub">Materials &amp; Research Dover, Delaware</div>' +
+    '<div class="r18-paper-org">' + LT_TENANT.agencyName + '</div>' +
+    '<div class="r18-paper-sub">' + LT_TENANT.labLocationHtml + '</div>' +
     '<div class="r18-paper-title">' + escapeHtml(sheet.title) + '</div>' +
     '<div class="r18-paper-grid">' +
     paperField(labels.instrument, 'cal-instrument', data.instrument, 'text', readonly) +
@@ -3414,7 +3414,7 @@ function caliperPdfName(data) {
 }
 const R18_PDF_GAP = 0.12;
 const R18_PDF_MIN_LOG_ROWS = 8;
-const R18_PDF_LOGO_SRC = 'psa/assets/deldot-logo.png';
+const R18_PDF_LOGO_SRC = LT_TENANT.logo.pdf;
 const R18_PDF_LOGO_H = 0.7;
 let r18LogoCache = undefined;
 let r18LogoLoading = null;
@@ -3671,8 +3671,8 @@ function writeCaliperPdf(data) {
   };
   const sheet = sheetForCaliper(data);
   const labels = sheet.labels || defaultCaliperLabels();
-  center('Delaware Department of Transportation', 14, 'bold');
-  center('Materials & Research Dover, Delaware', 10, 'normal');
+  center(LT_TENANT.agencyName, 14, 'bold');
+  center(LT_TENANT.labLocation, 10, 'normal');
   pos.y += 0.02;
   center(pdfSafe(sheet.title) || 'Calibration of Micrometers and Calipers', 13, 'bold');
   pos.y += 0.06;
@@ -4081,7 +4081,7 @@ function sieveFormHtml(eq, proc, data, opts) {
     '<button type="button" class="btn btn-ghost" onclick="r18_editSieveSheet()">Edit form</button>' +
     '<button type="button" class="btn btn-ghost" onclick="' + leave + '">Close</button></div></div>' +
     '<div class="r18-perform-layout">' + caliperSideHtml(eq, proc) + '<div><div class="r18-paper">' +
-    '<div class="r18-paper-org">Delaware Department of Transportation</div>' +
+    '<div class="r18-paper-org">' + LT_TENANT.agencyName + '</div>' +
     '<div class="r18-paper-sub">' + escapeHtml(sheet.organization) + '</div>' +
     '<div class="r18-paper-title">' + escapeHtml(sheet.title) + '</div>' +
     '<div class="r18-paper-sub">' + escapeHtml(sheet.subtitle) + '</div>' +
@@ -4223,7 +4223,7 @@ function writeSievePdf(data) {
     });
     pos.y += 0.06;
   };
-  center('Delaware Department of Transportation', 13);
+  center(LT_TENANT.agencyName, 13);
   center(sheet.organization, 10);
   center(sheet.title, 12);
   center(sheet.subtitle, 10);
@@ -14331,7 +14331,7 @@ function customFormHtml() {
     (heading.note ? '<div class="text-sm ink-2" id="r18-form-heading-note">' + escapeHtml(heading.note) + '</div>' : '') +
     '</div><div class="flex gap-2 flex-wrap">' + buttons + '</div></div>' +
     '<div class="r18-perform-layout">' + caliperSideHtml(session.eq, session.proc) + '<div><div class="r18-paper">' +
-    '<div class="r18-paper-org">Delaware Department of Transportation</div>' +
+    '<div class="r18-paper-org">' + LT_TENANT.agencyName + '</div>' +
     '<div class="r18-paper-sub">' + escapeHtml((lab && lab.name) || 'Materials & Research') + '</div>' +
     '<div class="r18-paper-title">' + escapeHtml(session.preview ? heading.title : (session.title || session.templateName || 'Procedure form')) + '</div>' +
     customFormBodyHtml(session) +
@@ -14595,7 +14595,7 @@ function writeCustomPdf(session) {
     pos.y += size / 72 + 0.08;
   };
   const lab = (state.labs || []).find(l => l.id === state.currentLabId);
-  center('Delaware Department of Transportation', 14, 'bold');
+  center(LT_TENANT.agencyName, 14, 'bold');
   center((lab && lab.name) || 'Materials & Research', 10, 'normal');
   pos.y += 0.02;
   center(session.title || session.templateName || 'Procedure form', 13, 'bold');
