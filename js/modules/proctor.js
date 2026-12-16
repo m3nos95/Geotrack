@@ -582,7 +582,7 @@ function fcOnCurveSelect(context) {
   const no = document.getElementById(id)?.value;
   if (!no) return;
   if (context === 'density') fcApplyCurveToDensity(no);
-  else fcApplyCurveToNuclear(no);
+  else { fcApplyCurveToNuclear(no); fcNoteManualCurvePick(); }
 }
 
 function fcReadOnePoint(context) {
@@ -627,10 +627,10 @@ function fcMissMessage(familyId, pick) {
   return `No curve in ${name} fits this one-point.${near} Run a full proctor and add that curve to the family.`;
 }
 
-function fcShowOnePointMiss(context, familyId, pick) {
+function fcShowOnePointMiss(context, familyId, pick, silent) {
   _fcSuggestedFamilyId = familyId || fcActiveFamilyId(context || 'nuclear');
   const msg = fcMissMessage(_fcSuggestedFamilyId, pick);
-  showToast(msg, 'error');
+  if (!silent) showToast(msg, 'error');
   const note = document.getElementById(context === 'density' ? 'den_family_note' : 'nuc_family_note');
   if (note) {
     note.innerHTML = `${msg} <button type="button" class="fc-curve-mini-btn" onclick="fcStartProctorForFamily()">Run proctor</button>`;
@@ -652,17 +652,22 @@ function fcStartProctorForFamily() {
   setTimeout(() => fcSetModuleMode('proctor'), 80);
 }
 
-function fcAutoPickFromOnePoint() {
-  const context = _fcCurvePickerContext || 'nuclear';
+// opts.silent: the automatic one-pass pick (no toasts); opts.context forces the form.
+// A click passes the Event, which is ignored.
+function fcAutoPickFromOnePoint(opts) {
+  opts = opts && typeof opts === 'object' && typeof Event !== 'undefined' && !(opts instanceof Event) && !(opts.type && opts.target) ? opts : {};
+  const silent = !!opts.silent;
+  const context = opts.context || _fcCurvePickerContext || 'nuclear';
   const point = fcReadOnePoint(context);
   if (!point) {
-    showToast('Enter one-point wet density (Q) and specimen moisture (K₂) first', 'error');
+    if (!silent) showToast('Enter one-point wet density (Q) and specimen moisture (K₂) first', 'error');
     return null;
   }
   const famId = fcActiveFamilyId(context);
   const pick = fcPickCurveFromOnePoint(point.wet, point.moist, famId);
   if (!pick || pick.fit === false) {
-    fcShowOnePointMiss(context, famId, pick);
+    fcShowOnePointMiss(context, famId, pick, silent);
+    if (context === 'nuclear' && !silent) fcOnePointStatus(fcMissMessage(famId, pick), 'miss', true);
     return null;
   }
   _fcCurvePickerSelected = String(pick.curveNo);
@@ -671,8 +676,120 @@ function fcAutoPickFromOnePoint() {
   const msg = pick.blended
     ? `Between curves ${pick.between.join(' & ')} — averaged ${pick.maxDry} pcf @ ${pick.optMoist}%`
     : `Curve ${pick.curveNo} — ${pick.maxDry} pcf @ ${pick.optMoist}%`;
-  showToast(msg, 'success');
+  if (!silent) showToast(msg, 'success');
+  if (context === 'nuclear' && !silent && typeof fcNoteAutoButtonPick === 'function') fcNoteAutoButtonPick(pick, msg);
   return pick;
+}
+
+// ── DMF-68C one-pass: pick the curve automatically once Q and K2 are valid ──────
+// Runs debounced after calcNuclear(). Both Q and K2 must be valid numbers (no fallback
+// to K). A curve picked by hand (Chart "Apply Selected Curve" or the Curve dropdown) and
+// the curve of a saved DMF-68C are kept until Q or K2 changes. The Auto button re-runs
+// the pick and clears that hold.
+const FC_ONEPOINT_AUTO_DELAY_MS = 600;
+let _fcOnePointAutoTimer = null;
+let _fcOnePointSeenKey = null;   // Q|K2 the auto pick last looked at (null = nothing yet)
+let _fcOnePointHoldKey = null;   // Q|K2 at which a manual/saved curve is kept
+let _fcOnePointAutoCurve = null; // curve no. the auto pick applied (cleared on a later miss)
+let _fcOnePointStatusHold = false;
+
+function fcOnePointStrictKey() {
+  const q = parseFloat(document.getElementById('nuc_Q')?.textContent);
+  const k2 = parseFloat(document.getElementById('nuc_K2')?.value);
+  if (!(q > 0) || !(k2 > 0)) return null;
+  return q.toFixed(1) + '|' + k2.toFixed(1);
+}
+
+function fcOnePointStatus(text, kind, runProctor) {
+  const el = document.getElementById('nuc_onepoint_status');
+  if (!el) return;
+  if (!text) { el.hidden = true; el.textContent = ''; el.className = 'fc-onepoint-status'; return; }
+  el.hidden = false;
+  el.className = 'fc-onepoint-status' + (kind ? ' is-' + kind : '');
+  el.textContent = text;
+  if (runProctor) {
+    el.insertAdjacentHTML('beforeend', ' <button type="button" class="fc-curve-mini-btn" onclick="fcStartProctorForFamily()">Run proctor</button>');
+  }
+}
+
+function fcResetOnePointAutoPick(savedWithData) {
+  if (_fcOnePointAutoTimer) { clearTimeout(_fcOnePointAutoTimer); _fcOnePointAutoTimer = null; }
+  const key = fcOnePointStrictKey();
+  const curve = document.getElementById('nuc_family')?.value || '';
+  _fcOnePointSeenKey = key;
+  _fcOnePointAutoCurve = null;
+  _fcOnePointHoldKey = savedWithData && curve ? (key === null ? '' : key) : null;
+  _fcOnePointStatusHold = !!_fcOnePointHoldKey;
+  fcOnePointStatus(_fcOnePointStatusHold ? 'Saved curve ' + curve + ' kept. Change Q or K₂, or tap Auto, to pick again.' : '', 'manual');
+}
+
+function fcScheduleOnePointAutoPick() {
+  const overlay = document.getElementById('nuclearOverlay');
+  if (overlay && !overlay.classList.contains('open')) return; // not while a form is being loaded/reset
+  if (_fcOnePointAutoTimer) clearTimeout(_fcOnePointAutoTimer);
+  _fcOnePointAutoTimer = setTimeout(() => { _fcOnePointAutoTimer = null; fcRunOnePointAutoPick(); }, FC_ONEPOINT_AUTO_DELAY_MS);
+}
+
+function fcClearAutoPickedCurve() {
+  ['nuc_family', 'nuc_S', 'nuc_T', 'nuc_U'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  _fcOnePointAutoCurve = null;
+  if (typeof calcNuclear === 'function') calcNuclear();
+}
+
+function fcRunOnePointAutoPick() {
+  const key = fcOnePointStrictKey();
+  if (!key) {
+    // Q or K2 missing/invalid: forget the last point so re-entering it picks again.
+    _fcOnePointSeenKey = null;
+    if (_fcOnePointAutoCurve) fcClearAutoPickedCurve();
+    if (!_fcOnePointStatusHold) fcOnePointStatus('');
+    return;
+  }
+  if (key === _fcOnePointSeenKey) return; // Q and K2 unchanged
+  _fcOnePointSeenKey = key;
+  if (_fcOnePointHoldKey !== null) {
+    if (key === _fcOnePointHoldKey) return;
+    _fcOnePointHoldKey = null; // Q or K2 changed after the manual/saved pick
+  }
+  _fcOnePointStatusHold = false;
+  const pick = fcAutoPickFromOnePoint({ silent: true, context: 'nuclear' });
+  if (pick) {
+    _fcOnePointAutoCurve = String(pick.curveNo);
+    fcOnePointStatus('Auto: ' + fcOnePointPickText(pick), 'ok');
+    return;
+  }
+  if (_fcOnePointAutoCurve) fcClearAutoPickedCurve();
+  const famId = fcActiveFamilyId('nuclear');
+  const parts = key.split('|').map(Number);
+  fcOnePointStatus(fcMissMessage(famId, fcPickCurveFromOnePoint(parts[0], parts[1], famId)), 'miss', true);
+}
+
+function fcOnePointPickText(pick) {
+  return pick.blended
+    ? 'between curves ' + pick.between.join(' & ') + ', averaged ' + pick.maxDry + ' pcf @ ' + pick.optMoist + '%'
+    : 'curve ' + pick.curveNo + ', ' + pick.maxDry + ' pcf @ ' + pick.optMoist + '%';
+}
+
+// Auto button on the DMF-68C: a re-run that clears any manual/saved hold.
+function fcNoteAutoButtonPick(pick, msg) {
+  if (_fcOnePointAutoTimer) { clearTimeout(_fcOnePointAutoTimer); _fcOnePointAutoTimer = null; }
+  _fcOnePointSeenKey = fcOnePointStrictKey();
+  _fcOnePointHoldKey = null;
+  _fcOnePointStatusHold = false;
+  _fcOnePointAutoCurve = String(pick.curveNo);
+  fcOnePointStatus('Auto: ' + fcOnePointPickText(pick), 'ok');
+}
+
+// Manual pick (Chart apply / Curve dropdown): keep it until Q or K2 changes.
+function fcNoteManualCurvePick() {
+  if (_fcOnePointAutoTimer) { clearTimeout(_fcOnePointAutoTimer); _fcOnePointAutoTimer = null; }
+  const key = fcOnePointStrictKey();
+  _fcOnePointSeenKey = key;
+  _fcOnePointHoldKey = key === null ? '' : key;
+  _fcOnePointAutoCurve = null;
+  _fcOnePointStatusHold = false;
+  const curve = document.getElementById('nuc_family')?.value || '';
+  fcOnePointStatus(curve ? 'Curve ' + curve + ' picked by hand. It stays until Q or K₂ changes.' : '', 'manual');
 }
 
 function openFcCurvePicker(context) {
@@ -701,7 +818,7 @@ function fcApplyCurveFromPicker() {
     return;
   }
   if (_fcCurvePickerContext === 'density') fcApplyCurveToDensity(_fcCurvePickerSelected);
-  else fcApplyCurveToNuclear(_fcCurvePickerSelected);
+  else { fcApplyCurveToNuclear(_fcCurvePickerSelected); fcNoteManualCurvePick(); }
   closeFcCurvePicker();
   showToast(`Curve ${_fcCurvePickerSelected} applied`, 'success');
 }

@@ -4695,3 +4695,10 @@ table.fc-borrow-tbl tr.fc-borrow-detail-row td{background:var(--surface);border-
 
 /* Lazy modules (js/core/lazy.js): a slow first open of a screen shows a busy cursor. */
 html.lt-module-loading, html.lt-module-loading * { cursor: progress !important; }
+
+/* DMF-68C one-pass: status of the automatic one-point curve pick, under the One-Point Proctor Specimen rows. */
+#nuclearOverlay .fc-onepoint-status { font-family: var(--sans); font-size: 12px; line-height: 1.4; margin: -6px 0 14px; color: var(--muted); }
+#nuclearOverlay .fc-onepoint-status.is-ok { color: var(--green2); }
+#nuclearOverlay .fc-onepoint-status.is-miss { color: var(--red2); }
+#nuclearOverlay .fc-onepoint-status.is-manual { color: var(--muted); }
+#nuclearOverlay .fc-onepoint-status .fc-curve-mini-btn { margin-left: 6px; }
