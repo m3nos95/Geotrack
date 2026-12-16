@@ -40,6 +40,14 @@ assert.ok(seen.has('js/modules/sources.js'), 'js/modules/sources.js is loaded');
 assert.ok(seen.has('js/modules/admin.js'), 'js/modules/admin.js is loaded');
 assert.ok(seen.has('js/modules/samples.js'), 'js/modules/samples.js is loaded');
 assert.ok(seen.has('js/modules/soil-lab.js'), 'js/modules/soil-lab.js is loaded');
+assert.ok(seen.has('js/core/helpers.js'), 'js/core/helpers.js is loaded');
+assert.ok(seen.has('js/core/data.js'), 'js/core/data.js is loaded');
+assert.ok(seen.has('js/core/supabase.js'), 'js/core/supabase.js is loaded');
+assert.ok(seen.has('js/core/sync.js'), 'js/core/sync.js is loaded');
+assert.ok(seen.has('js/core/theme.js'), 'js/core/theme.js is loaded');
+assert.ok(seen.has('js/core/auth.js'), 'js/core/auth.js is loaded');
+assert.ok(seen.has('js/core/approvals.js'), 'js/core/approvals.js is loaded');
+assert.ok(seen.has('js/core/offline.js'), 'js/core/offline.js is loaded');
 
 // 3. Nothing under js/core, js/modules or config is orphaned (on disk but not loaded).
 for (const dir of ['js/core', 'js/modules', 'config']) {

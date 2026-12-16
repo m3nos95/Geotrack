@@ -15,7 +15,8 @@ assert.strictEqual(borelog.includes('finishSamplesList'), false, 'do not edit Bo
 assert.ok(!sampletrack.includes('cursor/photograph-camera-or-file'));
 
 const connectStart = sampletrack.indexOf('async function connectSupabase');
-const connectEnd = sampletrack.indexOf('function offlineLoadCached');
+// Step 9: offlineLoadCached moved to js/core/sync.js; scrollActiveViewTop now follows the connect code.
+const connectEnd = sampletrack.indexOf('function scrollActiveViewTop', connectStart);
 assert.ok(connectStart > 0 && connectEnd > connectStart, 'connectSupabase not found');
 const connect = sampletrack.slice(connectStart, connectEnd);
 const onlineTry = connect.indexOf('setSyncInProgress(true)');

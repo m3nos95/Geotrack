@@ -90,7 +90,8 @@ assert.ok(!init.includes('setTimeout(refreshSessionActionsUI, 3000)'),
   'drop leftover 3s session-UI timer');
 
 const connectStart = sampletrack.indexOf('async function connectSupabase');
-const connectEnd = sampletrack.indexOf('function offlineLoadCached');
+// Step 9: offlineLoadCached moved to js/core/sync.js; scrollActiveViewTop now follows the connect code.
+const connectEnd = sampletrack.indexOf('function scrollActiveViewTop', connectStart);
 const connect = sampletrack.slice(connectStart, connectEnd);
 const online = connect.slice(connect.indexOf('setSyncInProgress(true)'));
 const authAt = online.indexOf('await finishLabtrakHomeAuth()');

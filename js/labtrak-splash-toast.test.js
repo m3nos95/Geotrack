@@ -55,8 +55,8 @@ assert.ok(!/if \(!signInOverlayOpen\(\) && typeof showToast/.test(unreachable),
   'do not toast only because the overlay class is missing');
 
 const toastStart = sampletrack.indexOf('function showToast(msg, type = \'\')');
-// Step 8: the sample history log moved to js/modules/samples.js; syncReportChrome now follows showToast.
-const toastEnd = sampletrack.indexOf('function syncReportChrome', toastStart);
+// Step 9: showToast moved to js/core/helpers.js, where getLogoSrc follows it.
+const toastEnd = sampletrack.indexOf('function getLogoSrc', toastStart);
 assert.ok(toastStart > 0 && toastEnd > toastStart, 'showToast not found');
 const toast = sampletrack.slice(toastStart, toastEnd);
 assert.ok(toast.includes('isLabtrakPreAuthSourceMessage(msg)'), 'showToast hides splash source errors');
