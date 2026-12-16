@@ -31,7 +31,7 @@ const kickoff = src.slice(
 assert.ok(/if \(coreOnlyUser\(\)\) \{[\s\S]*?return;\s*\}[\s\S]*loadSamples\(\)/.test(kickoff),
   'core-only login does not pull samples');
 // the in-app role SQL (Settings → copy role SQL) allows the role too
-assert.ok(/'hotmix', 'precast', 'chemlab', 'supplier', 'pm', 'ccrl', 'core'/.test(html), 'in-app role SQL lists core');
+assert.ok(/'hotmix', 'precast', 'chemlab', 'supplier', 'pm', 'ccrl', 'core'/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'sql', 'supplier-role.sql'), 'utf8')), 'in-app role SQL lists core');
 
 // migration: role list, narrow grants, a deny for everything else, the test-number helper
 assert.ok(/CHECK \(role IN \([\s\S]*'ccrl', 'core'\s*\)\)/.test(sql), 'role CHECK includes core');

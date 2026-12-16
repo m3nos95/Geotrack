@@ -62,6 +62,31 @@ function sqlBlobText(id) {
   return (el.textContent || '').trim();
 }
 
+// The SQL behind the copy buttons lives in sql/*.sql. It is fetched on click
+// (labtrak-sw.js precaches every file, so it also works offline) and written into
+// the page's empty <template>/<pre>, so the copy and show-on-failure code below
+// reads it the same way it read the inlined SQL.
+const _sqlFileText = {};
+async function loadSqlFile(name) {
+  if (_sqlFileText[name]) return _sqlFileText[name];
+  try {
+    const res = await fetch('sql/' + name + '?v=' + APP_BUILD);
+    if (!res.ok) return '';
+    const text = (await res.text()).trim();
+    if (text) _sqlFileText[name] = text;
+    return text;
+  } catch (e) {
+    return '';
+  }
+}
+
+async function fillSqlBlob(id, name) {
+  const text = await loadSqlFile(name);
+  const el = document.getElementById(id);
+  if (el && text && !(el.textContent || '').trim()) el.textContent = text;
+  return text;
+}
+
 function markSupplierSqlCopy(ok, text) {
   const btn = document.getElementById('siCopySqlBtn');
   setSupplierActionMsg('siCopyMsg', text, ok ? 'ok' : 'bad');
@@ -119,7 +144,8 @@ function copySupplierEmailTemplate() {
   else failed();
 }
 
-function copySupplierRoleSql() {
+async function copySupplierRoleSql() {
+  await fillSqlBlob('siRoleSql', 'supplier-role.sql');
   const sql = sqlBlobText('siRoleSql');
   if (!sql) {
     markSupplierSqlCopy(false, 'The role SQL is missing from this page.');
@@ -140,7 +166,8 @@ function copySupplierRoleSql() {
   else failed();
 }
 
-function copyMixDesignSql() {
+async function copyMixDesignSql() {
+  await fillSqlBlob('siMixSql', 'mix-designs.sql');
   const sql = sqlBlobText('siMixSql');
   if (!sql || sql.indexOf('CREATE TABLE IF NOT EXISTS public.mix_designs') < 0) {
     markSupplierSetupCopy('siCopyMixBtn', 'Copy mix design SQL', 'siMixMsg', false, 'The mix design SQL is missing from this page.');
@@ -161,7 +188,8 @@ function copyMixDesignSql() {
   else failed();
 }
 
-function copyMixCompanySql() {
+async function copyMixCompanySql() {
+  await fillSqlBlob('siMixCompanySql', 'mix-company.sql');
   const sql = sqlBlobText('siMixCompanySql');
   if (!sql || sql.indexOf('UPDATE public.mix_designs AS m') < 0) {
     markSupplierSetupCopy('siCopyMixCompanyBtn', 'Copy mix company SQL', 'siMixCompanyMsg', false, 'The mix company SQL is missing from this page.');
@@ -182,7 +210,8 @@ function copyMixCompanySql() {
   else failed();
 }
 
-function copyTicketSql() {
+async function copyTicketSql() {
+  await fillSqlBlob('siTicketSql', 'concrete-tickets.sql');
   const sql = sqlBlobText('siTicketSql');
   if (!sql || sql.indexOf('CREATE TABLE IF NOT EXISTS public.concrete_tickets') < 0) {
     markSupplierSetupCopy('siCopyTicketBtn', 'Copy ticket SQL', 'siTicketMsg', false, 'The ticket SQL is missing from this page.');
@@ -203,7 +232,8 @@ function copyTicketSql() {
   else failed();
 }
 
-function copyEticketUpgradeSql() {
+async function copyEticketUpgradeSql() {
+  await fillSqlBlob('siEticketUpgradeSql', 'eticket-upgrade.sql');
   const sql = sqlBlobText('siEticketUpgradeSql');
   if (!sql || sql.indexOf('ticket_apply_spec_fields') < 0) {
     markSupplierSetupCopy('siCopyEticketUpgradeBtn', 'Copy e-ticket upgrade SQL', 'siEticketUpgradeMsg', false, 'The e-ticket upgrade SQL is missing from this page.');
@@ -224,7 +254,8 @@ function copyEticketUpgradeSql() {
   else failed();
 }
 
-function copyEticketReviewSql() {
+async function copyEticketReviewSql() {
+  await fillSqlBlob('siEticketReviewSql', 'eticket-review.sql');
   const sql = sqlBlobText('siEticketReviewSql');
   if (!sql || sql.indexOf('ticket_packages_staff_select') < 0) {
     markSupplierSetupCopy('siCopyEticketReviewBtn', 'Copy e-ticket review SQL', 'siEticketReviewMsg', false, 'The e-ticket review SQL is missing from this page.');
@@ -246,7 +277,8 @@ function copyEticketReviewSql() {
 }
 
 
-function copySupplierProfileSql() {
+async function copySupplierProfileSql() {
+  await fillSqlBlob('siProfileSql', 'supplier-profiles.sql');
   const sql = sqlBlobText('siProfileSql');
   if (!sql || sql.indexOf('CREATE TABLE IF NOT EXISTS public.supplier_profiles') < 0) {
     markSupplierSetupCopy('siCopyProfileBtn', 'Copy company profile SQL', 'siProfileMsg', false, 'The company profile SQL is missing from this page.');
@@ -743,8 +775,9 @@ function showBorelogSqlSection() {
   sect.style.display = (currentUser && currentUser.role === 'admin') ? 'block' : 'none';
 }
 
-function copyBorelogSql() {
+async function copyBorelogSql() {
   const pre = document.getElementById('borelogSql');
+  await fillSqlBlob('borelogSql', 'borelog.sql');
   const sql = (pre && pre.textContent || '').trim();
   const done = () => { if (typeof showToast === 'function') showToast('BoreLog SQL copied. Paste it into the Supabase SQL editor and click Run. Once is enough.', 'success'); };
   const failed = () => { if (pre) pre.style.display = 'block'; done(); };
@@ -775,8 +808,9 @@ function showR18SqlSection() {
   sect.style.display = (currentUser && currentUser.role === 'admin') ? 'block' : 'none';
 }
 
-function copyR18Sql() {
+async function copyR18Sql() {
   const pre = document.getElementById('r18Sql');
+  await fillSqlBlob('r18Sql', 'r18.sql');
   const sql = (pre && pre.textContent || '').trim();
   if (!sql || sql.indexOf('CREATE TABLE IF NOT EXISTS public.r18_test_methods') < 0) {
     if (typeof showToast === 'function') showToast('The R-18 SQL is missing from this page.', 'error');
@@ -794,6 +828,7 @@ window.showR18SqlSection = showR18SqlSection;
 
 async function copyLabtrakSourceSql() {
   const pre = document.getElementById('labtrakSourceSql');
+  await fillSqlBlob('labtrakSourceSql', 'labtrak-source.sql');
   const sql = (pre && pre.textContent || '').trim();
   if (
     !sql
@@ -976,6 +1011,8 @@ async function fetchGlossarySqlPart(path, marker, fallback) {
 async function copyGlossarySql() {
   const pre = document.getElementById('glossarySql');
   const preProject = document.getElementById('glossaryProjectSql');
+  await fillSqlBlob('glossarySql', 'glossary.sql');
+  await fillSqlBlob('glossaryProjectSql', 'glossary-project.sql');
   const tableSql = await fetchGlossarySqlPart(
     'supabase/migrations/20261204_labtrak_glossary.sql',
     'CREATE TABLE IF NOT EXISTS public.labtrak_glossary',
@@ -1456,7 +1493,8 @@ async function renderPeopleDirectory(force) {
   }
 }
 
-function copyPeopleDirectorySql() {
+async function copyPeopleDirectorySql() {
+  await fillSqlBlob('peopleDirectorySql', 'people-directory.sql');
   const sql = sqlBlobText('peopleDirectorySql');
   const msg = document.getElementById('pdSqlMsg');
   const say = (t) => { if (msg) msg.textContent = t; };

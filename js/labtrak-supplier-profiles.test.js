@@ -58,7 +58,7 @@ assert.ok(/st_current_role\(\) IS NOT NULL\s+AND public\.st_current_role\(\) != 
 
 const preStart = html.indexOf('id="labtrakSourceSql"');
 const preEnd = html.indexOf('</pre>', preStart);
-const preSql = html.slice(preStart, preEnd);
+const preSql = require('fs').readFileSync(require('path').join(__dirname, '..', 'sql', 'labtrak-source.sql'), 'utf8');
 assert.ok(preSql.includes('supplier_profiles_mix_reader'));
 assert.ok(preSql.includes("st_current_role() != 'supplier'"));
 
