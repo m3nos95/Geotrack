@@ -19,6 +19,7 @@ node tests/smoke/eticket-digital-form-smoke.mjs || fail=1
 node tests/smoke/eticket-dropdowns-smoke.mjs || fail=1
 node tests/smoke/eticket-missing-tickets-smoke.mjs || fail=1
 node tests/smoke/eticket-digital-loads-smoke.mjs || fail=1
+node tests/smoke/eticket-module-smoke.mjs || fail=1
 node tests/smoke/people-directory-smoke.mjs || fail=1
 node tests/smoke/home-hub-drag-smoke.mjs || fail=1
 node tests/smoke/sample-paint-memory-smoke.mjs || fail=1

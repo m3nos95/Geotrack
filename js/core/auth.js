@@ -3,11 +3,11 @@
 // ══════════════════════════════════════════════════════════════
 
 const ROLE_DEFS = {
-  admin:         { label: 'Administrator',    color: '#e09848', tabs: ['home','projects','dashboard','fieldhub','coredrill','labhub','conchub','hotmix','precast','chemlab','appsources','r18'] },
+  admin:         { label: 'Administrator',    color: '#e09848', tabs: ['home','projects','dashboard','fieldhub','coredrill','labhub','conchub','etickets','hotmix','precast','chemlab','appsources','r18'] },
   section_admin: { label: 'Section Admin',    color: '#fb923c', tabs: [] }, // tabs come from restricted_hubs
-  field:         { label: 'Field Technician', color: '#60a5fa', tabs: ['projects','fieldhub','coredrill','labarrival','scan','r18'] },
-  lab:           { label: 'Lab Technician',   color: '#34d399', tabs: ['projects','dashboard','labhub','labarrival','soillab','r18'] },
-  concrete:      { label: 'Concrete Tech',    color: '#a78bfa', tabs: ['projects','conchub','concrete','r18'] },
+  field:         { label: 'Field Technician', color: '#60a5fa', tabs: ['projects','fieldhub','coredrill','labarrival','scan','etickets','r18'] },
+  lab:           { label: 'Lab Technician',   color: '#34d399', tabs: ['projects','dashboard','labhub','labarrival','soillab','etickets','r18'] },
+  concrete:      { label: 'Concrete Tech',    color: '#a78bfa', tabs: ['projects','conchub','concrete','etickets','r18'] },
   supplier:      { label: 'Concrete Supplier', color: '#d4a017', tabs: ['concrete'] },
   pm:            { label: 'Project Manager',  color: '#4a90e2', tabs: ['projects'] },
   ccrl:          { label: 'CCRL Assessor',    color: '#0f6e6a', tabs: ['r18'] },
@@ -352,6 +352,13 @@ function applyRoleUI(role) {
   else if (currentUser && currentUser.restricted_hubs && currentUser.restricted_hubs.length > 0) {
     // Always include home + projects for navigation
     effectiveTabs = ['home', 'projects', ...currentUser.restricted_hubs];
+    // E-Ticketing used to be the Concrete "Loads" tab: anyone restricted to Concrete keeps it.
+    // Supplier / PM / CCRL / core never get it (their roles are handled above / in switchView).
+    if (['admin', 'section_admin', 'field', 'lab', 'concrete'].includes(role)
+        && (effectiveTabs.includes('conchub') || effectiveTabs.includes('concrete'))
+        && !effectiveTabs.includes('etickets')) {
+      effectiveTabs.push('etickets');
+    }
   }
   effectiveTabs = effectiveTabs.filter(t => t !== 'labmap');
   if ((ROLE_HOME[role] || 'home') === 'home' && !effectiveTabs.includes('maptrak')) {
@@ -362,7 +369,7 @@ function applyRoleUI(role) {
   const railMap = {
     home: 'ri-home', maptrak: 'ri-maptrak', projects: 'ri-projects', dashboard: 'ri-dashboard',
     fieldcontrol: 'ri-fieldcontrol', coredrill: 'ri-coredrill', scan: 'ri-scan', labarrival: 'ri-labarrival',
-    soillab: 'ri-soillab', concrete: 'ri-concrete', appsources: 'ri-appsources',
+    soillab: 'ri-soillab', concrete: 'ri-concrete', etickets: 'ri-etickets', appsources: 'ri-appsources',
     fieldhub: 'ri-fieldhub', labhub: 'ri-labhub', conchub: 'ri-conchub',
     hotmix: 'ri-hotmix', precast: 'ri-precast', chemlab: 'ri-chemlab', r18: 'ri-r18',
   };
@@ -375,6 +382,7 @@ function applyRoleUI(role) {
   const homeTileTabs = {
     'home-app-soil': ['labhub', 'soillab'],
     'home-app-concrete': ['conchub', 'concrete'],
+    'home-app-etickets': ['etickets'],
     'home-app-field': ['fieldhub', 'fieldcontrol'],
     'home-app-core': ['coredrill'],
     'home-app-projects': ['projects'],
@@ -387,7 +395,7 @@ function applyRoleUI(role) {
   };
   const restricted = currentUser && currentUser.restricted_hubs && currentUser.restricted_hubs.length > 0;
   const openHome = role === 'admin' || (role === 'section_admin' && !restricted);
-  const adminHomeViews = ['labhub', 'conchub', 'fieldhub', 'projects', 'appsources', 'scan'];
+  const adminHomeViews = ['labhub', 'conchub', 'etickets', 'fieldhub', 'projects', 'appsources', 'scan'];
   Object.entries(homeTileTabs).forEach(([id, tabs]) => {
     const el = document.getElementById(id);
     if (!el) return;

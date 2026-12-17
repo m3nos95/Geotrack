@@ -1344,15 +1344,26 @@
     } catch (e) {}
   }
 
-  async function renderLoads() {
+  // One in-flight render at a time: opening a ticket waits for it so a late re-render
+  // (switchView('etickets') also renders) cannot wipe the ticket detail.
+  let loadsRenderPromise = null;
+  function renderLoads() {
+    const p = renderLoadsNow();
+    loadsRenderPromise = p;
+    const clear = function () { if (loadsRenderPromise === p) loadsRenderPromise = null; };
+    p.then(clear, clear);
+    return p;
+  }
+
+  async function renderLoadsNow() {
     const root = document.getElementById('ltLoadsRoot');
     if (!root) return;
     ensureModals();
     await fetchRules();
     const office = isOfficeLoads();
     root.innerHTML =
-      '<div class="mix-phone-head"><div><div class="mix-phone-title">Loads</div>' +
-      '<div class="mix-phone-count">Scan the e-ticket QR. Paper only if you can\'t.</div></div></div>' +
+      '<div class="mix-phone-head"><div><div class="mix-phone-title">E-Ticketing</div>' +
+      '<div class="mix-phone-count">Scan the e-ticket QR. Paper only if you can\'t.</div><div class="mix-phone-count etk-scope">Concrete, asphalt and aggregate loads (SP 763520).</div></div></div>' +
       '<div id="ltQueueBanner" class="lt-flag lt-flag-warn" hidden></div>' +
       '<div class="lt-stack">' +
         '<input type="search" id="ltLoadSearch" class="mix-phone-search" placeholder="Ticket no. or truck no.">' +
@@ -1482,6 +1493,14 @@
     }
   }
 
+  // Staff loads live in the E-Ticketing module (etickets-view), not a Concrete tab.
+  function showLoadsView() {
+    if (typeof switchView !== 'function') return;
+    const active = typeof getActiveViewName === 'function' ? getActiveViewName()
+      : (typeof currentView === 'string' ? currentView : '');
+    if (active !== 'etickets') switchView('etickets');
+  }
+
   async function openFromScan(token) {
     if (!isStaff()) {
       toast('Sign in as field or lab staff to open a load ticket.', 'error');
@@ -1493,8 +1512,7 @@
         const { data, error } = await client.from('concrete_tickets').select('*').eq('qr_token', token).maybeSingle();
         if (error) throw error;
         if (!data) { toast('That ticket is not on file.', 'error'); return; }
-        if (typeof switchView === 'function') switchView('concrete');
-        if (typeof switchConcreteTab === 'function') switchConcreteTab('loads');
+        showLoadsView();
         await openTicket(data);
         return;
       } catch (e) {
@@ -1503,8 +1521,7 @@
     }
     const cached = loadPrefetch().find(function (t) { return t.qr_token === token; });
     if (cached) {
-      if (typeof switchView === 'function') switchView('concrete');
-      if (typeof switchConcreteTab === 'function') switchConcreteTab('loads');
+      showLoadsView();
       await openTicket(cached);
       toast('Opened from the device copy. Not yet the live record.', 'info');
       return;
@@ -1526,9 +1543,8 @@
     }
     if (!row) { toast('Ticket not found.', 'error'); return; }
     currentTicket = row;
-    if (typeof switchConcreteTab === 'function' && (document.getElementById('csub-loads') || {}).style && document.getElementById('ctab-loads')) {
-      if (typeof activeConcSubTab !== 'undefined' && activeConcSubTab !== 'loads') switchConcreteTab('loads');
-    }
+    showLoadsView();
+    if (loadsRenderPromise) { try { await loadsRenderPromise; } catch (e) {} }
     const detail = document.getElementById('ltLoadDetail');
     if (!detail) {
       await renderLoads();
@@ -1802,6 +1818,8 @@
       const el = document.getElementById(id);
       if (el) el.value = value == null ? '' : String(value);
     };
+    // E-Ticketing is its own module now: hop to Concrete, then Intake.
+    if (typeof switchView === 'function') switchView('concrete');
     if (typeof switchConcreteTab === 'function') switchConcreteTab('intake');
     setVal('ci_supplier', t.supplier_name);
     setVal('ci_mix_design', t.mix_name_raw || (t.mix_snapshot && t.mix_snapshot.name) || '');

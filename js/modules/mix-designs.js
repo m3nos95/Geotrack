@@ -680,7 +680,7 @@ function mixDesignOwnerId(existing) {
 
 function applyMixDesignChrome() {
   const supplier = currentUser?.role === 'supplier';
-  ['intake', 'log', 'schedule', 'break', 'report', 'loads'].forEach(tab => {
+  ['intake', 'log', 'schedule', 'break', 'report'].forEach(tab => {
     const btn = document.getElementById('ctab-' + tab);
     if (btn) btn.style.display = supplier ? 'none' : '';
   });
