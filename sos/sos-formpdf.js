@@ -3,11 +3,11 @@
    already reads. Node: pass extracted text (pypdf) into parseFormText. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(require('./sos-data.js'), require('./sos-engine.js'));
+    module.exports = factory(require('./sos-data.js'), require('./sos-engine.js'), require('./sos-lists.js'));
   } else {
-    root.SosFormPdf = factory(root.SOSData, root.SOSEngine);
+    root.SosFormPdf = factory(root.SOSData, root.SOSEngine, root.SOSLists);
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (DATA, ENGINE) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (DATA, ENGINE, LISTS) {
   'use strict';
 
   const STATES = 'DE|MD|PA|NJ|VA|NC|NY|OH|IN|GA|AL|UT|AZ|IL|MI|WI|CA|SC|WV|CT';
@@ -18,6 +18,8 @@
   const STREET_RE = /(?:P\.?\s*O\.?\s*Box\s+\d+|\d{1,5}\s+[A-Za-z0-9][A-Za-z0-9.'#-]*(?:\s+[A-Za-z0-9.'#-]*){0,4}\s+(?:Rd|Road|Ave|Avenue|St\.?|Street|Blvd|Boulevard|Ln|Lane|Dr\.?|Drive|Ct|Court|Pkwy|Pike|Way|Circle|Pl|Place))\b/gi;
   const PHONE_RE = /(?:\+?1[-.\s]*)?\(?\d{3}\)?[-.\s]*\d{3}[-.\s]*\d{4}/g;
   const BAD_CITY = /^(stone|asphalt|concrete|soil|type|class|superpave|paint|erosion|rebar|expansion|grading|traffic|temporary|drainage|pipe|specs?|material|supplier|manufacturer|item|source)$/i;
+  // Words that end company names, never start a city.
+  const COMPANY_WORD = /^(materials?|standard|asphalt|paving|concrete|supply|industries|industry|precast|aggregate|aggregates|construction|products?|company|corp|corporation|contractors?|contracting|emulsion|emulsions|sons|bros|enterprises|services|group|quarries|quarry|stone|sand|gravel|builders|masonry|excavat\w*|trucking|transport|paving|russell|myers|lynch|marietta|flint|foundry|highway|pipe|steel|sales|rentals|associates|partners|llc|inc|co)$/i;
   const BAD_CITY_TOKEN = /^(dr|rd|ct|ave|st|ln|blvd|hwy|court|street|road|drive|lane|avenue|quarry|run|systems|material|dot|nag|box|inc|llc|co|course|crusher|gyration|inlet|epoxy|resin|joint|capped|sealer|acrylic|silicone|curbing|blanket|mulch|tack|coat|drums|flagger|signs?|truck|tma|highway|safe|stop|plastic|warning|county|white|yellow|graded|aggregate|base|structural|select|earthwork)$/i;
   const HEADER_STOPS = [
     /Agreement\s*\/?\s*Permit\s*\/?\s*Contract\s*\/?\s*Application\s*#?/,
@@ -276,15 +278,17 @@
   function findSpecs(text) {
     const src = String(text || '');
     const hits = [];
-    const seen = new Set();
     const re = /(?<!\d)(\d{6})(?!\d)/g;
     let m;
     while ((m = re.exec(src))) {
       const digits = m[1];
       const before = src.slice(Math.max(0, m.index - 8), m.index);
       if (!isLikelySpec(digits, before)) continue;
-      if (seen.has(digits)) continue;
-      seen.add(digits);
+      // Keep every row that repeats an item number (e.g. #301001 GABC and a second
+      // #301001 crushed concrete row). Only drop the same number printed twice on
+      // one line (a repeated header / label), which is not a new row.
+      const lineStart = src.lastIndexOf('\n', m.index - 1) + 1;
+      if (hits.some((h) => h.spec === digits && h.index >= lineStart)) continue;
       hits.push({ spec: digits, index: m.index, end: m.index + 6 });
     }
     return hits;
@@ -328,7 +332,14 @@
         CITY_RE.lastIndex = m.index + 1;
         continue;
       }
-      const loc = (city + ' ' + m[2].toUpperCase()).replace(/\s+/g, ' ').trim();
+      // "Vulcan Materials Salisbury, MD": the two-word capture can swallow the
+      // last word of the company name. Drop a leading company word.
+      let cityWords = city.split(/\s+/);
+      if (cityWords.length === 2 && COMPANY_WORD.test(cityWords[0].replace(/[.,]$/, ''))) {
+        cityWords = cityWords.slice(1);
+      }
+      const cityClean = cityWords.join(' ');
+      const loc = (cityClean + ' ' + m[2].toUpperCase()).replace(/\s+/g, ' ').trim();
       if (loc.length > 36) {
         CITY_RE.lastIndex = m.index + 1;
         continue;
@@ -462,6 +473,12 @@
         productBits.push(pm[1] + color);
       }
       if (productBits.length) material = productBits.join('; ');
+      // Numbered tack rows: keep the grade printed on the form (CRS-1, EM-50-TT…)
+      // instead of the catalog heading "HMA ITEMS", so PDF and Excel agree.
+      if (family === 'tack' && !productBits.length) {
+        const gradeText = tackGradeFromText(blob);
+        if (gradeText && gradeText !== 'Tack Coat') material = gradeText;
+      }
       items.push({
         spec: hit.spec,
         desc,
@@ -526,6 +543,8 @@
 
   function tackGradeFromText(text) {
     const t = String(text || '');
+    const grade = LISTS && LISTS.extractGrade ? LISTS.extractGrade(t) : '';
+    if (grade) return grade + ' Tack Coat';
     const m = t.match(/\b(CRS-?1H?|EM-?50(?:-?TT)?|CNTT)\b/i);
     if (!m) return 'Tack Coat';
     let g = m[1];

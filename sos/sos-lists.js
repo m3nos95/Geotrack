@@ -117,12 +117,17 @@
     return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   }
 
+  // Only real tack grades count: CRS / CSS / CQS grades (CRS-1, CRS-1H, CRS-2,
+  // CRS-2L, CRS-2P, CSS-1H, CQS-1h, CQS-1HP ...), EM-50(-TT), CNTT, and polymer
+  // -modified SS / RS / MS / QS grades. Words like "Bituminous", "HMA", "Tack"
+  // or "Hot" are never a grade.
+  const TACK_GRADE_RE = /\b(?:(?:CRS|CSS|CQS)[\s-]*\d[A-Z]{0,2}|(?:SS|RS|MS|QS)[\s-]*\d[A-Z]{0,2}P|EM[\s-]*50(?:[\s-]*TT)?|CNTT)\b/i;
+
   function extractGrade(product) {
     const s = String(product || '');
-    const m = s.match(/\b([A-Z]{1,4}-?\d{0,3}[A-Z]{0,3}(?:-?[A-Z]{1,3})?)\b/i);
-    if (m && /tack|crs|css|cqs|em-?50|cntt/i.test(s + ' ' + m[1])) return m[1];
-    const tack = s.match(/\b(CRS-?\d[A-Z]*|CSS-?\d[A-Z]*|CQS-?\d[A-Z]*P?|EM-?50-?TT|CNTT)\b/i);
-    return tack ? tack[1] : '';
+    const m = s.match(TACK_GRADE_RE);
+    if (!m) return '';
+    return m[0].replace(/\s+/g, '-').toUpperCase();
   }
 
   function parseLastModified(text) {
@@ -304,7 +309,14 @@
     if (/\bgabc\b|graded aggregate|crusher run|crushed stone/.test(t)) return 'gabc';
     if (/cbf light|channel bed fill.*ligh?te?/.test(t)) return 'cbf-light';
     if (/channel bed|\bcbf\b/.test(t)) return 'cbf';
-    if (/209b|type b.*sand|\bsand\b/.test(t) && /209|borrow|sand/.test(t)) return '209b';
+    // Borrow types: "Borrow, Type B" / "Type C Borrow" / 209B / 209C name one chart column.
+    const borrowWord = /borrow|backfill|\b209\s*-?\s*[a-f]\b/.test(t);
+    if (borrowWord) {
+      const letter = (t.match(/\b209\s*-?\s*([abcf])\b/) || t.match(/\btype\s*-?\s*([abcf])\b/)
+        || t.match(/\b([abcf])\s+borrow\b/) || [])[1];
+      if (letter) return 'borrow-' + letter;
+    }
+    if (/209b|type b.*sand|\bsand\b/.test(t) && /209|borrow|sand/.test(t)) return 'borrow-b';
     if (/209c|#?\s*10|screening/.test(t)) return '209c';
     if (/no\.?\s*57|#?57\b/.test(t)) return '57';
     if (/no\.?\s*8|#?8\b/.test(t)) return '8';
@@ -320,7 +332,9 @@
     if (!a || !b) return true;
     const ka = materialKind(a);
     const kb = materialKind(b);
-    const exclusive = new Set(['crushed-concrete', 'gabc', 'millings']);
+    const exclusive = new Set(['crushed-concrete', 'gabc', 'millings', 'borrow-a', 'borrow-b', 'borrow-c', 'borrow-f']);
+    // A borrow row whose type is not stated cannot borrow another type's approval.
+    if ((/^borrow-/.test(ka) && !kb && /borrow|backfill/.test(b)) || (/^borrow-/.test(kb) && !ka && /borrow|backfill/.test(a))) return false;
     // Exclusive chart columns never inherit another column's date, even when one side is unclassified.
     if ((exclusive.has(ka) || exclusive.has(kb)) && ka !== kb) return false;
     if (ka && kb && ka === kb) return true;
@@ -429,6 +443,11 @@
     if (!testDate && !expireDate) return null;
     if (expireDate && expireDate < todayISO()) {
       return { status: 'expired', testDate: testDate || '', expireDate, notes: 'expired ' + expireDate };
+    }
+    // Sampled but no expire date: LabTrak's chart treats this as "needs date",
+    // not approved. Keep it pending so the letter asks for testing / review.
+    if (!expireDate) {
+      return { status: 'pending', testDate: testDate || '', expireDate: '', notes: 'needs expire date' };
     }
     return { status: 'approved', testDate: testDate || expireDate, expireDate, notes: '' };
   }
@@ -608,7 +627,8 @@
     const kind = materialKind(material);
     const matHits = material ? hits.filter(e => materialMatch(e.material, material)) : hits;
     if (matHits.length) hits = matHits;
-    else if (material && ['crushed-concrete', 'gabc', 'millings'].includes(kind)) {
+    else if (material && (['crushed-concrete', 'gabc', 'millings'].includes(kind) || /^borrow-/.test(kind)
+        || (!kind && /borrow|backfill/i.test(material) && hits.some(e => /^borrow-/.test(materialKind(e.material)))))) {
       return { found: false, reason: 'material-mismatch', matches: hits };
     }
     const rank = { approved: 3, pending: 1, expired: 0, rejected: -1 };
