@@ -694,6 +694,12 @@ function switchConcreteTab(tab, opts) {
   opts = opts || {};
   if (typeof applyMixDesignChrome === 'function') applyMixDesignChrome();
   if (currentUser?.role === 'supplier' && tab !== 'approved' && tab !== 'company' && tab !== 'tickets' && tab !== 'mixes') tab = 'portal';
+  // Loads moved out of Concrete into the E-Ticketing module (etickets-view). Old callers,
+  // shortcuts, Guided Mode steps and ?ticket= deep links that still ask for 'loads' land there.
+  if (tab === 'loads') {
+    if (typeof switchView === 'function') switchView('etickets', opts);
+    return;
+  }
   if (!opts.skipHistory && tab !== activeConcSubTab) navPushCurrent();
   activeConcSubTab = tab;
   closeMixApproval();
@@ -703,7 +709,7 @@ function switchConcreteTab(tab, opts) {
   closeConcreteSet();
   closeBreakSheet();
   closeReportSheet();
-  ['intake','loads','tickets','log','schedule','break','report','mixes','approved','company','portal'].forEach(t => {
+  ['intake','tickets','log','schedule','break','report','mixes','approved','company','portal'].forEach(t => {
     const btn = document.getElementById('ctab-' + t);
     const sub = document.getElementById('csub-' + t);
     if (btn) btn.classList.toggle('active', t === tab);
@@ -720,7 +726,6 @@ function switchConcreteTab(tab, opts) {
   if (tab === 'approved') renderApprovedMixes();
   if (tab === 'company')  renderSupplierCompanyTab();
   if (tab === 'portal')   renderSupplierPortal();
-  if (tab === 'loads' && window.LabTrakTickets) window.LabTrakTickets.renderLoads();
   if (tab === 'tickets' && window.LabTrakTickets) window.LabTrakTickets.renderSupplierTickets();
   if (currentUser?.role === 'supplier') {
     const titleEl = document.getElementById('phoneModuleTitle');
@@ -736,7 +741,6 @@ function switchConcreteTab(tab, opts) {
     else if (tab === 'schedule') concreteGuideAdvanceTo('schedule');
     else if (tab === 'break') concreteGuideAdvanceTo('break');
     else if (tab === 'report') concreteGuideAdvanceTo('report');
-    else if (tab === 'loads') concreteGuideAdvanceTo('loads');
   }
 }
 

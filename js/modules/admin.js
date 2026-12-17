@@ -1660,7 +1660,7 @@ function umRoleDropdownChanged() {
 const ALL_HUBS_LIST = [
   {id:'home',label:'Dashboard'},{id:'fieldhub',label:'Field Control'},{id:'fieldcontrol',label:'Field Control'},
   {id:'labhub',label:'Lab Hub'},{id:'soillab',label:'Soil Lab'},{id:'conchub',label:'Concrete'},
-  {id:'concrete',label:'Concrete'},{id:'hotmix',label:'Hot Mix'},{id:'precast',label:'Pre-Cast'},
+  {id:'concrete',label:'Concrete'},{id:'etickets',label:'E-Ticketing'},{id:'hotmix',label:'Hot Mix'},{id:'precast',label:'Pre-Cast'},
   {id:'chemlab',label:'Chem Lab'},{id:'r18',label:'R-18'},{id:'scan',label:'Scan QR'},
   {id:'coredrill',label:'Core Drill'},
 ];

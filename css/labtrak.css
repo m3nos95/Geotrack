@@ -1824,22 +1824,31 @@ svg.lab-tile-img { width: 52px; height: 52px; border-radius: 0; }
   .mix-sheet .form-grid.three { grid-template-columns: 1fr; }
 }
 .concrete-phone { max-width: 480px; margin: 0 auto; padding-bottom: 140px; }
+/* E-Ticketing module (etickets-view): same phone column as the old Concrete Loads tab, same width. */
+#etickets-view .etk-phone { padding-top: 4px; }
+#etickets-view .etk-scope { margin-top: 2px; opacity: 0.85; }
 #concrete-view .concrete-phone > .card,
+#etickets-view .concrete-phone > .card,
 #concrete-view .concrete-form {
   background: transparent; border: none; box-shadow: none; padding: 0;
 }
 #concrete-view .concrete-phone .form-grid,
+#etickets-view .concrete-phone .form-grid,
 #concrete-view .concrete-phone .form-grid.three,
+#etickets-view .concrete-phone .form-grid.three,
 #breakSheet .form-grid,
 #breakSheet .form-grid.three {
   grid-template-columns: 1fr 1fr;
 }
-#concrete-view .concrete-phone .form-group.span2 { grid-column: 1 / -1; }
+#concrete-view .concrete-phone .form-group.span2,
+#etickets-view .concrete-phone .form-group.span2 { grid-column: 1 / -1; }
 .concrete-pair, .concrete-ages { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
 #csub-intake .mix-mat-grid { grid-template-columns: 1fr 72px; }
 #concrete-view .concrete-phone .btn-row,
+#etickets-view .concrete-phone .btn-row,
 #breakSheet .btn-row { flex-direction: column; }
 #concrete-view .concrete-phone .btn-row .btn,
+#etickets-view .concrete-phone .btn-row .btn,
 #breakSheet .btn-row .btn { width: 100%; justify-content: center; min-height: 48px; border-radius: 12px; }
 .concrete-disclose {
   display: flex; justify-content: space-between; align-items: center; gap: 12px;
@@ -1880,7 +1889,9 @@ svg.lab-tile-img { width: 52px; height: 52px; border-radius: 0; }
 #crpt-output { overflow-x: auto; }
 @media (max-width: 420px) {
   #concrete-view .concrete-phone .form-grid,
+#etickets-view .concrete-phone .form-grid,
   #concrete-view .concrete-phone .form-grid.three,
+#etickets-view .concrete-phone .form-grid.three,
   #breakSheet .form-grid,
   #breakSheet .form-grid.three { grid-template-columns: 1fr; }
 }
@@ -3045,6 +3056,7 @@ body.concrete-guide-on #concreteGuideDock.visible { animation: guideDockIn 0.25s
   50% { outline-color: rgba(196,124,42,0.25); }
 }
 body.concrete-guide-on #concrete-view,
+body.concrete-guide-on #etickets-view,
 body.concrete-guide-on #conchub-view { padding-bottom: 150px; }
 #fieldGuideDock {
   display: none; position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 9200;
@@ -3063,6 +3075,7 @@ body.field-guide-on #fieldhub-view { padding-bottom: 150px; }
   .cg-dock-title { font-size: 15px; }
   .cg-dock-body { font-size: 13px; }
   body.concrete-guide-on #concrete-view,
+  body.concrete-guide-on #etickets-view,
   body.concrete-guide-on #conchub-view { padding-bottom: 180px; }
   body.field-guide-on #fieldcontrol-view,
   body.field-guide-on #coredrill-view,

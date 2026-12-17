@@ -13,16 +13,21 @@ const logic = fs.readFileSync(path.join(__dirname, 'concrete-ticket.js'), 'utf8'
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261209_concrete_tickets.sql'), 'utf8');
 const edge = fs.readFileSync(path.join(root, 'supabase/functions/labtrak-ai/index.ts'), 'utf8');
 
-assert.ok(html.includes('id="ctab-loads"'));
-assert.ok(html.includes('id="csub-loads"'));
+// E-Ticketing is its own module (etickets-view); Concrete no longer has a Loads tab.
+assert.ok(!html.includes('id="ctab-loads"'), 'Concrete tab bar has no Loads tab');
+assert.ok(!html.includes('id="csub-loads"'), 'loads workspace moved out of concrete-view');
+assert.ok(html.includes('id="etickets-view"'));
+assert.ok(html.includes('id="etk-loads"'));
+assert.ok(html.includes('id="ltLoadsRoot"'));
 assert.ok(html.includes('id="ctab-tickets"'));
 assert.ok(html.includes('id="csub-tickets"'));
-assert.ok(html.includes("['intake','loads','tickets','log','schedule','break','report','mixes','approved','company','portal']"));
+assert.ok(html.includes("['intake','tickets','log','schedule','break','report','mixes','approved','company','portal']"));
+assert.ok(html.includes("if (tab === 'loads') {\n    if (typeof switchView === 'function') switchView('etickets', opts);"), "switchConcreteTab('loads') routes to E-Ticketing");
 assert.ok(html.includes("tab !== 'tickets'"));
 assert.ok(html.includes("window.LabTrakTickets.renderLoads()"));
 assert.ok(html.includes("window.LabTrakTickets.renderSupplierTickets()"));
 
-assert.ok(html.includes("['intake', 'log', 'schedule', 'break', 'report', 'loads']"));
+assert.ok(html.includes("['intake', 'log', 'schedule', 'break', 'report']"));
 assert.ok(html.includes("ticketsTab.style.display = supplier ? '' : 'none'"));
 assert.ok(html.includes("id=\"ctab-approved\""));
 assert.ok(html.includes("id=\"ctab-company\""));
@@ -235,7 +240,14 @@ assert.ok(toRowFn.includes('if (ownerId) row.owner_id = ownerId'));
 
 assert.ok(html.includes("id: 'loads'"));
 assert.ok(html.includes('data-guide="loads-scan"'));
-assert.ok(html.includes("else if (tab === 'loads') concreteGuideAdvanceTo('loads')"));
+assert.ok(html.includes("    id: 'loads',\n    view: 'etickets',"), 'Guided Mode loads step opens E-Ticketing');
+assert.ok(html.includes("isConcreteGuidedMode() && typeof concreteGuideAdvanceTo === 'function') concreteGuideAdvanceTo('loads')"));
+// Scans / ?ticket= open the E-Ticketing view; cast cylinders hops back to Concrete Intake.
+assert.ok(page.includes('function showLoadsView()'));
+assert.ok(!page.includes("switchConcreteTab('loads')"), 'ticket page no longer opens a Concrete Loads tab');
+assert.ok(/if \(active !== 'etickets'\) switchView\('etickets'\)/.test(page));
+assert.ok(page.includes("if (typeof switchView === 'function') switchView('concrete');\n    if (typeof switchConcreteTab === 'function') switchConcreteTab('intake');"),
+  'cast cylinders from a load opens Concrete Intake');
 assert.ok(html.includes('batch_targets: design.batchTargets'));
 assert.ok(html.includes('batchTargets: row.batch_targets'));
 
