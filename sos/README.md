@@ -20,7 +20,7 @@ Open: [deldot-sos.html](../deldot-sos.html) (GitHub Pages: `/Geotrack/deldot-sos
 |---|---|
 | Borrow / GABC / stone / channel bed fill | Must be tested until a test date is on the letter. South → Ray Glanden; North → Damian Blakely; Canal → Rich Taylor. Results → Aaron Wieczorek |
 | Superpave / HMA mixes | Approved — only approved mix designs; one source at a time if an alt is listed. `#401505` High Performance Bituminous → not approved (pending JMF). **SOURCE is the Manufacturer column** (the plant, e.g. Allan Myers Georgetown), not the Supplier / paving contractor (e.g. Delmarva Paving). When Manufacturer is only an address, SOURCE keeps the supplier name plus that city (River Asphalt 1 / 2). |
-| Tack coat | Manufacturer is the SOURCE. On the local tack APL → approved (on APL). Russell Standard **Seaford** or **Chambersburg** → not approved. Seaboard Asphalt / Specialty Emulsions listed. Missing manufacturer → submit grade + producer |
+| Tack coat | Manufacturer is the SOURCE. On the local tack APL → approved (on APL). Russell Standard **Seaford** → not approved. Chambersburg is on the current tack APL (follow the APL / snapshot, including grade). Seaboard Asphalt / Specialty Emulsions listed. Missing manufacturer → submit grade + producer |
 | Crack / joint seal | Manufacturer SOURCE; Maxwell / Crafco products → APL |
 | RCP / precast inlets | Shipped from state-inspected stock; reports on file |
 | PCC curb / sidewalk / pedestrian connection | Only approved mix designs; group like HMA |

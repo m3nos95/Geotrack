@@ -363,13 +363,13 @@ const rebuiltAzalea = Engine.buildCcList(
 assert.strictEqual(rebuiltAzalea[0].name, 'Les Mannering', 'header contact stays on cc even if that name was retired');
 assert.ok(rebuiltAzalea.some(c => c.name === 'Aaron Wieczorek'));
 
-// Russell Standard Chambersburg tack is not on APL
+// Russell Standard Chambersburg tack is on the current APL (8/21/2025)
 const chambersburgGrid = gridFromObjects(FREY_HEADER, [[
   ['', 401501.0, 'Tack Coat', '', 'CRS-1H', 'Tri County', '', 'Russell Standard', ''],
   ['', '', '', '', '', '', '', 'Chambersburg, PA 17201', ''],
 ]]);
 const chambersburgTack = Engine.processGrid(chambersburgGrid).items.find(i => i.family === 'tack');
-assert.strictEqual(chambersburgTack.action, 'not-approved');
+assert.strictEqual(chambersburgTack.action, 'apl');
 
 // Seaboard Asphalt is on the tack APL
 const seaboardGrid = gridFromObjects(FREY_HEADER, [[
@@ -532,7 +532,7 @@ const skipGrid = gridFromObjects(FREY_HEADER, [[
 ]]);
 const skipped = Engine.processGrid(skipGrid);
 assert.ok(!skipped.items.some(i => (i.specs || []).some(s => /#201000|#202000|#211000/.test(s))));
-assert.ok(skipped.warnings.some(w => /Omitted N\/A earthwork/i.test(w)));
+assert.ok(skipped.warnings.some(w => /Omitted earthwork listed N\/A/i.test(w)));
 assert.ok(skipped.items.some(i => i.family === 'aggregate'));
 
 // High Performance Bituminous is pending JMF, not grouped with Superpave

@@ -202,6 +202,25 @@
     return m ? m[1].trim() : '';
   }
 
+  // A label only matches a whole word: "Contract" must not match "Contractor:".
+  // After the label, allow punctuation / "#" / "No." style suffixes only.
+  function labelContinues(needle, rest) {
+    if (!rest) return true;
+    if (/^[a-z]/i.test(rest)) return false;
+    if (needle === 'contract' || needle === 'application') {
+      // "Contract No: X", "Contract #: X", "Application # X", or "Contract: X".
+      return /^[\s.\-]*(?:(?:no\.?|number)\b|#)?[\s:]*(.*)$/i.test(rest);
+    }
+    return true;
+  }
+
+  // "Contract #: T2025..." / "Application # 6427..." — value follows "#" instead of ":".
+  function parseHashLabeled(text, needle) {
+    const re = new RegExp('^\\s*' + needle + '\\s*(?:no\\.?|number)?\\s*#\\s*:?\\s*([^:\\s].*)$', 'i');
+    const m = cellStr(text).match(re);
+    return m ? m[1].trim() : '';
+  }
+
   function findLabeled(rows, label) {
     const needle = label.toLowerCase();
     for (const row of rows) {
@@ -209,10 +228,11 @@
         const v = cellStr(row[c]);
         if (!v) continue;
         const lower = v.toLowerCase();
-        if (lower === needle || lower.startsWith(needle)) {
+        if (lower === needle || (lower.startsWith(needle) && labelContinues(needle, lower.slice(needle.length)))) {
           // "Contractor Email" is not the Contractor name field.
           if (needle === 'contractor' && /e-?mail/i.test(lower)) continue;
-          const after = parseLabeled(v, label.replace(/:$/, ''));
+          const after = parseLabeled(v, label.replace(/:$/, ''))
+            || ((needle === 'contract' || needle === 'application') ? parseHashLabeled(v, needle) : '');
           if (after) return after;
           for (let k = c + 1; k < row.length; k++) {
             const n = cellStr(row[k]);
@@ -904,9 +924,20 @@
 
   const OMIT_SPECS = new Set(['#201000', '#202000', '#211000']);
 
+  // Clearing / excavation / removal rows are left off the letter only when the
+  // contractor listed them N/A, left them blank, or gave no source.
+  function earthworkRowIsNa(item) {
+    const names = [item.srcName, item.supplierName, item.mfgName, item.altName].map(cellStr).filter(Boolean);
+    const blob = [item.desc, item.material, ...(item.subItems || []), ...names,
+      item.srcLoc, item.supplierLoc, item.mfgLoc].map(cellStr).join(' ').toLowerCase();
+    if (/\bn\s*\/?\s*a\b|\bnone\b|\bnot applicable\b|\btbd\b/.test(blob)) return true;
+    const real = names.filter(n => !isWeakSourceName(n));
+    return !real.length;
+  }
+
   function shouldOmitItem(item) {
     const specs = item.specs || [];
-    if (specs.some(s => OMIT_SPECS.has(s))) return true;
+    if (specs.some(s => OMIT_SPECS.has(s)) && earthworkRowIsNa(item)) return true;
     if (specs.length && specs.every(s => isStripingProductCode(s))) return true;
     if (itemLooksLikeStripingProduct(item) && !specs.some(s => !isStripingProductCode(s))) return true;
     const blob = `${item.desc || ''} ${item.material || ''} ${(item.subItems || []).join(' ')}`.toLowerCase();
@@ -1046,7 +1077,8 @@
 
   function cleanCompany(name) {
     return cellStr(name)
-      .replace(/,?\s*(LLC|L\.L\.C\.|Inc\.?|Incorporated|Co\.?|Company|Corp\.?|Corporation)\.?\s*$/i, '')
+      .replace(/,?\s+(LLC|L\.L\.C\.|Inc\.?|Incorporated|Co\.?|Company|Corp\.?|Corporation)\s*$/i, '')
+      .replace(/,?\s*(LLC|L\.L\.C\.|Inc\.|Co\.|Corp\.)\s*$/i, '')
       .replace(/,\s*$/, '')
       .replace(/\s+/g, ' ')
       .trim();
@@ -1450,6 +1482,29 @@
     if (!item.chartLocationMismatch) note(altHit, item.altName, item.altLoc);
   }
 
+  function descTokens(text) {
+    const t = String(text || '').toUpperCase().replace(/[”″]/g, '"');
+    const types = [...t.matchAll(/\bTYPE\s*([0-9]+(?:\s*-\s*[0-9A-Z]+)?|[A-Z])\b/g)].map(m => m[1].replace(/\s+/g, ''));
+    const sizes = [...t.matchAll(/(\d+(?:\.\d+)?)\s*(?:"|IN\b|INCH)/g)].map(m => m[1]);
+    const classes = [...t.matchAll(/\bCLASS\s*([A-F])\b/g)].map(m => m[1]);
+    return { types: [...new Set(types)], sizes: [...new Set(sizes)], classes: [...new Set(classes)] };
+  }
+
+  function descriptionTokenConflicts(formText, catDesc) {
+    const f = descTokens(formText);
+    const c = descTokens(catDesc);
+    const out = [];
+    const cmp = (a, b, label) => {
+      if (!a.length || !b.length) return;
+      const diff = a.filter(x => !b.includes(x));
+      if (diff.length) out.push(label + ' ' + diff.join(', ') + ' vs ' + b.join(', '));
+    };
+    cmp(f.types, c.types, 'type');
+    cmp(f.sizes, c.sizes, 'size');
+    cmp(f.classes, c.classes, 'class');
+    return out;
+  }
+
   function collectItemReviewFlags(item, lists, project) {
     const flags = [];
     const formSpecs = (item.formSpecs && item.formSpecs.length) ? item.formSpecs : (item.specs || []);
@@ -1473,16 +1528,42 @@
         + '. Letter still lists the row; confirm the item number.'
       );
     });
+    // Form description names a different type / size than the catalog item
+    // (e.g. form "TYPE 1-6" under #701016, catalog "TYPE 1-4"). The letter prints
+    // the catalog wording, so flag the mismatch for review.
+    formSpecs.forEach((spec) => {
+      if (!/^#\d{6}$/.test(spec)) return;
+      const catDesc = lookupCatalogDesc(spec, lists);
+      const formText = cellStr((item.formSpecDescs && item.formSpecDescs[spec]) || formDesc);
+      if (!catDesc || !formText) return;
+      const conflicts = descriptionTokenConflicts(formText, catDesc);
+      if (!conflicts.length) return;
+      flags.push(
+        spec + ' description on the form says "' + formText + '" but the catalog item is "' + catDesc
+        + '" (' + conflicts.join('; ') + '). Letter prints the catalog wording; confirm the item number.'
+      );
+    });
     const manufactured = ['tack', 'crack-seal', 'curing', 'expansion', 'apl-product', 'ttc', 'signs', 'castings', 'striping', 'hardware', 'seed'];
     if (manufactured.includes(item.family) && isWeakSourceName(item.srcName)) {
       const spec = (item.letterSpecs || item.specs || [])[0] || 'this item';
       flags.push('No manufacturer listed for ' + spec + ' (' + (item.desc || item.family) + ').');
+    }
+    if (item.family === 'tack' && Lists.extractGrade) {
+      const tackProducts = [item.material, ...(item.subItems || []), item.altProduct].filter(Boolean).join(' ');
+      if (!Lists.extractGrade(tackProducts)) {
+        flags.push('No tack coat grade (CRS-1, CSS-1H, …) listed for ' + ((item.letterSpecs || item.specs || [])[0] || 'tack coat')
+          + ' — APL checked by producer and location only; confirm the grade.');
+      }
     }
     if (locLooksInvalid(item.srcLoc)) {
       flags.push('SOURCE city/state looks invalid: "' + item.srcLoc + '"');
     }
     if (locLooksInvalid(item.altLoc)) {
       flags.push('Alternate SOURCE city/state looks invalid: "' + item.altLoc + '"');
+    }
+    if (item.chartNeedsDate) {
+      flags.push('Aggregate chart row for ' + ([item.srcName, item.srcLoc].filter(Boolean).join(' — ') || 'this source')
+        + ' has no expire date (needs date) — not treated as approved; confirm before issuing.');
     }
     if (item.chartLocationMismatch) {
       const miss = item.chartLocationMismatch;
@@ -1704,9 +1785,9 @@
         action = 'not-approved';
         if (hit.gradeMismatch) {
           const grade = hit.grade || Lists.extractGrade(product);
-          actionNotes = `Not Approved. (${grade || 'This grade'} not listed on tack coat APL for this source location)`;
+          actionNotes = `Not approved. (${grade || 'This grade'} not listed on tack coat APL for this source location)`;
         } else {
-          actionNotes = `Not Approved. (${item.srcName} ${item.srcLoc || ''} not listed on tack coat APL)`.replace(/\s+/g, ' ').trim();
+          actionNotes = `Not approved. (${item.srcName} ${item.srcLoc || ''} not listed on tack coat APL)`.replace(/\s+/g, ' ').trim();
         }
         rule = 'tack-not-on-apl';
         warnings.push(actionNotes);
@@ -1720,7 +1801,7 @@
         rule = 'tack-missing-mfg';
       } else if (liveTack) {
         action = 'not-approved';
-        actionNotes = `Not Approved. (${item.srcName} ${item.srcLoc || ''} not listed on tack coat APL)`.replace(/\s+/g, ' ').trim();
+        actionNotes = `Not approved. (${item.srcName} ${item.srcLoc || ''} not listed on tack coat APL)`.replace(/\s+/g, ' ').trim();
         rule = 'tack-not-on-apl';
         warnings.push(actionNotes);
       } else {
@@ -1746,6 +1827,7 @@
         const primary = Lists.lookupAggregate(chart, item.srcName, item.srcLoc, lookupMat);
         const altHit = item.altName ? Lists.lookupAggregate(chart, item.altName, item.altLoc, lookupMat) : null;
         noteChartLocationMismatch(item, primary, altHit);
+        item.chartNeedsDate = [primary, altHit].some(h => h && h.found && h.status === 'pending');
         const part = (hit, label) => {
           const who = label ? label + ' ' : '';
           if (!hit || !hit.found) {
@@ -1756,7 +1838,7 @@
           }
           if (hit.status === 'expired') {
             const when = hit.expireDate || hit.testDate || '';
-            return { action: 'test', notes: who + 'Previous sample expired' + (when ? ' ' + when : '') + '. Must be tested and approved prior to use.', date: '', highlight: true };
+            return { action: 'test', notes: who + 'Previous sample expired' + (when ? ' ' + prettyTestedDate(when) : '') + '. Must be tested and approved prior to use.', date: '', highlight: true };
           }
           if (hit.status === 'approved') {
             return { action: 'approved', notes: who + ACTION_TEXT.approved, date: hit.testDate || '', highlight: false };
@@ -2143,7 +2225,7 @@
     const omitted = prepared.filter(shouldOmitItem);
     if (omitted.length) {
       const specs = [...new Set(omitted.flatMap(it => it.specs || []))];
-      warnings.push('Omitted N/A earthwork from letter: ' + specs.join(', '));
+      warnings.push('Omitted earthwork listed N/A or without a source: ' + specs.join(', '));
     }
     if (project.contract && /^T/i.test(cleanContractNo(project.contract))) {
       if (!project.awardedHit) {
@@ -2381,7 +2463,7 @@
     }
     if (item.testDate) {
       line += ` (tested ${prettyTestedDate(item.testDate)})`;
-    } else if (item.family === 'aggregate' && (item.primaryNeedsTest || item.action === 'test')) {
+    } else if ((item.family === 'aggregate' || item.family === 'borrow') && (item.primaryNeedsTest || item.action === 'test')) {
       line += ' (requires testing)';
     }
     if (item.altName) {

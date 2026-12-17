@@ -1895,7 +1895,9 @@
   const TACK_COAT_APL = [
     { name: /asphalt emulsion industries/i, locations: null, label: 'Asphalt Emulsion Industries' },
     { name: /asphalt paving systems|\baps\b/i, locations: null, label: 'Asphalt Paving Systems' },
-    { name: /russell standard/i, locations: [/baltimore/i, /wilmington/i], reject: [/seaford/i, /chambersburg/i], label: 'Russell Standard' },
+    // Chambersburg is on the current tack APL (8/21/2025: CSS-1H, CRS-2, CRS-2L, CNTT),
+    // same as the snapshot lookup. Only Seaford stays rejected.
+    { name: /russell standard/i, locations: [/baltimore/i, /wilmington/i, /chambersburg/i, /reading/i], reject: [/seaford/i], label: 'Russell Standard' },
     { name: /seaboard asphalt/i, locations: null, label: 'Seaboard Asphalt Products' },
     { name: /specialty emulsions/i, locations: null, label: 'Specialty Emulsions' },
     { name: /diamond materials/i, locations: [/wilmington/i], label: 'Diamond Materials' },
@@ -1936,9 +1938,9 @@
     expansionAashto: 'Approved provided Preformed Expansion Joint Material meets AASHTO M153, Type I, II, or IV.',
     hdpeM294: 'Approved provided pipe meets all requirements of AASHTO M294. Verify compliance through the AASHTO Product Evaluation & Audit Solutions.',
     hdpeM252: 'Approved provided pipe meets all requirements of AASHTO M252. Verify compliance through the AASHTO Product Evaluation & Audit Solutions.',
-    nchrpSunset: 'Not Approved. Resubmit MASH Compliant temp sign stand listed on APL. (NCHRP 350 Devices were "sunset" on 1.1.2025)',
+    nchrpSunset: 'Not approved. Resubmit MASH Compliant temp sign stand listed on APL. (NCHRP 350 Devices were "sunset" on 1.1.2025)',
     apl: 'Approved for use. (on APL)',
-    aplOn: 'Approved for use. (ON APL)',
+    aplOn: 'Approved for use. (on APL)',
     ttcInspect: 'Temporary Traffic control Devices will be inspected on-site by DelDOT or authorized representative.',
     oneSource: 'Only one source at a time may be used in a given area.',
     submitTack: 'Submit tack coat type (grade) and manufacturer.',

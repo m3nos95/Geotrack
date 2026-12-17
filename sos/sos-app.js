@@ -1548,7 +1548,14 @@
     newItem.specs.forEach(n => autoSaveSpec(n, newItem.desc, newItem.srcName, newItem.srcLoc, newItem.srcAddr, newItem.srcPhone));
     if (editingItemId != null) {
       const idx = items.findIndex(i => i.id === editingItemId);
-      if (idx >= 0) items[idx] = newItem;
+      // Keep metadata the modal does not edit (primaryNeedsTest, altTestDate,
+      // specDescs, formSpecs, hiddenSpecs, reviewFlags, groupedFrom, …) so the
+      // letter keeps "(requires testing)", alt tested dates, and review flags.
+      if (idx >= 0) {
+        const merged = Object.assign({}, items[idx], newItem, { id: items[idx].id });
+        if (newItem.action !== 'test') merged.primaryNeedsTest = false;
+        items[idx] = merged;
+      }
       editingItemId = null;
     } else items.push(newItem);
     persistAll();
