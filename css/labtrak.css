@@ -4715,3 +4715,48 @@ html.lt-module-loading, html.lt-module-loading * { cursor: progress !important; 
 #nuclearOverlay .fc-onepoint-status.is-miss { color: var(--red2); }
 #nuclearOverlay .fc-onepoint-status.is-manual { color: var(--muted); }
 #nuclearOverlay .fc-onepoint-status .fc-curve-mini-btn { margin-left: 6px; }
+
+/* Report paper: LB-44 sieve labels and small notes must be dark ink, not the app's muted blue-grey
+   (.s-lbl is also a stat-card label class that sets color: var(--muted)). */
+.dd-rpt .sieve-row .s-lbl, .lb44 .sieve-row .s-lbl, .dd-rpt .s-lbl {
+  color: #111;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 8pt;
+}
+.dd-rpt .ib-note, .lb44 .ib-note { color: #333; }
+
+/* ── Report sheets keep black ink on white paper ─────────────────────
+   The Concrete Report sheet (DMF-13 Air & Slump + DMP-15 Compression) and the
+   Mix Design Approval sheet live inside #concrete-view.lt-theme, so the night
+   table rules above (light --lt-text / --lt-muted on td/th, navy td borders,
+   faint even-row wash) repainted the white report paper and made the values
+   unreadable. Put the paper styling back without touching inline colours
+   (label greys, pass/fail greens and reds) or the dark banner. */
+#concrete-view .dd-rpt table td,
+#concrete-view .dd-rpt table th,
+#mixApprovalSheet .dd-rpt table td,
+#mixApprovalSheet .dd-rpt table th {
+  border-color: #ddd;
+}
+#concrete-view .dd-rpt table th,
+#mixApprovalSheet .dd-rpt table th {
+  background: #d0d8e4 !important;
+  color: #111 !important;
+  font-family: inherit !important;
+  font-size: inherit !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+#concrete-view .dd-rpt table td:not([style*="color"]),
+#mixApprovalSheet .dd-rpt table td:not([style*="color"]) {
+  color: #111 !important;
+}
+#concrete-view .dd-rpt table td.td-pass,
+#concrete-view .dd-rpt table td.dd-rpt-pass { color: #166534 !important; }
+#concrete-view .dd-rpt table td.td-fail,
+#concrete-view .dd-rpt table td.dd-rpt-fail { color: #991b1b !important; }
+#concrete-view .dd-rpt table tbody tr:nth-child(even) td:not([style*="background"]),
+#mixApprovalSheet .dd-rpt table tbody tr:nth-child(even) td:not([style*="background"]) {
+  background-color: transparent;
+}

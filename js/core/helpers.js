@@ -456,6 +456,10 @@ function showToast(msg, type = '') {
   setTimeout(() => t.classList.remove('show'), 3500);
 }
 function getLogoSrc() {
-  const img = document.querySelector('.nav-logo img');
-  return img ? img.src : '';
+  // Report banners use the tenant DelDOT lockup directly. The nav logo <img> only gets its src
+  // later (copied from the R-18 side logo), so reading it could leave a report without a logo.
+  const lockup = (typeof LT_TENANT !== 'undefined' && LT_TENANT.logo && LT_TENANT.logo.lockup) || '';
+  if (lockup) return lockup;
+  const img = document.querySelector('.r18-side-logo') || document.querySelector('.nav-logo img');
+  return img ? (img.getAttribute('src') || '') : '';
 }
