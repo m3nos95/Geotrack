@@ -13139,7 +13139,7 @@ function defaultShakerSheet() {
     documentTitle: 'Equipment Calibration Record',
     labels: {
       date: 'Date',
-      inspector: 'Calibrated by',
+      inspector: 'Calibrated By',
       previous: 'Previous Calibration Date',
       nextDue: 'Next Due',
       approvedBy: 'Approved By',
@@ -13153,25 +13153,26 @@ function defaultShakerSheet() {
       frequency: 'Frequency',
       action: 'Action Recommended',
       actionOther: 'Other',
-      shakerSerial: 'Mechanical Shaker Serial Number',
+      calEquipment: 'Calibration Equipment',
+      shakerSerial: 'Serial Number',
       minutes: 'Minutes Shaken',
       notes: 'Notes',
     },
     texts: {
       equipmentChecked: 'Coarse & Fine Screen Shakers',
-      purpose: 'This method provides instructions for checking the thoroughness of sieving of mechanical shakers.',
-      equipment: 'Set of 8\u201d sieves 1 \u00bd\u201d to No. 200\nBalance, readable to 0.1 g., 20,000 g. capacity',
+      purpose: 'This method provides instructions for checking the thoroughness of sieving of mechanical shaker.',
+      equipment: 'Set of 8\u201d sieves 1 \u00bd\u201d to No. 200\nBalance, readable to 0.1 g, 20,000 g capacity',
       tolerance: 'The tolerance of thoroughness of sieving can be found in the test methods listed above.',
       frequency: '12 Months',
       notesPrompt: '',
     },
     columns: {
       rows: {
-        sieveSerial: 'Sieve Serial No.',
+        sieveSerial: 'Cover/Serial No.',
         sieveSize: 'Sieve Size',
-        passing: '(B) Weight Passing, Hand Shaking',
+        passing: '(B) Weight Passing Hand Shaking',
         total: '(A) Total Wt.',
-        pct: 'AASHTO 0.5% Max (B/A) 100',
+        pct: 'AASHTO 0.5% Max (B/A)x100',
       },
     },
     sections: [
@@ -13211,6 +13212,7 @@ R18_LS.shk = {
     { key: 'frequency', type: 'static', text: 'frequency', where: 'beforeLog' },
     { key: 'action', type: 'select', options: ['Repair', 'Replace', 'None', 'Other'], where: 'beforeLog' },
     { key: 'actionOther', type: 'text', where: 'beforeLog' },
+    { key: 'calEquipment', type: 'text', where: 'beforeLog' },
     { key: 'shakerSerial', type: 'text', where: 'beforeLog' },
     { key: 'minutes', type: 'text', where: 'beforeLog' },
   ],
@@ -13248,7 +13250,11 @@ R18_LS.shk = {
     pdfCols: [1.3, 1.2, 1.8, 1.4, 1.7],
     pdfHeaderH: 0.4,
   }],
-  prefill: (eq, proc) => ({ shakerSerial: shakerIdFrom(eq) || eq.serialNumber || eq.refId || '', previous: isoDay(proc && proc.lastCompletedAt) || '' }),
+  prefill: (eq, proc) => ({
+    calEquipment: 'Mechanical Shaker',
+    shakerSerial: shakerIdFrom(eq) || eq.serialNumber || eq.refId || '',
+    previous: isoDay(proc && proc.lastCompletedAt) || '',
+  }),
   rowError: (log, row, n) => {
     if (!String(row.sieveSize || '').trim()) return 'Enter the sieve size on log line ' + n + '.';
     if (isNaN(r18LsNum(row.passing))) return 'Enter (B), the weight passing by hand shaking, on log line ' + n + '.';
