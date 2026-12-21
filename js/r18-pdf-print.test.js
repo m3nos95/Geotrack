@@ -20,7 +20,7 @@ assert.ok(/function r18PdfTable\(doc,/.test(app), 'shared r18PdfTable helper exi
   assert.ok(!/\bpaintRow\b/.test(body), name + ' has no local paintRow');
 });
 assert.ok(sw.includes("'psa/assets/deldot-logo.png'"), 'service worker precaches the DelDOT logo');
-assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.76-report-fixes');
+assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.77-r18-shaker');
 
 function extractFn(src, sig) {
   const i = src.indexOf(sig);
@@ -459,7 +459,7 @@ function assertTableRects(doc, label) {
   const lsSample = {
     shaker: {
       date: '2026-12-15', nextDue: '2027-12-15', previous: '2025-12-15', inspector: 'A. Tech', approvedBy: '', approvedDate: '', signature: '',
-      minutes: '12', action: 'None', shakerSerial: 'TS1-22600', notes: '',
+      minutes: '12', action: 'None', calEquipment: 'Mechanical Shaker', shakerSerial: 'TS1-22600', notes: '',
       rowsOrder: ['r1', 'r2'],
       rows: { r1: { sieveSerial: 'S-12', sieveSize: '3/8 in', passing: '4.2', total: '5000' }, r2: { sieveSerial: 'S-13', sieveSize: 'No. 4', passing: '30', total: '5000' } },
     },
@@ -478,7 +478,7 @@ function assertTableRects(doc, label) {
   };
   const lsExpect = {
     shaker: { fn: 'r18_writeShakerPdf', dates: ['12/15/2026', '12/15/2027', '12/15/2025'], iso: ['2026-12-15', '2027-12-15', '2025-12-15'],
-      texts: ['Mechanical Shaker (Thoroughness) Verification Procedure', 'AASHTO T 27', 'Equipment Calibration Record', 'Sieve Serial No.', 'Sieve Size', '(B) Weight Passing, Hand Shaking', '(A) Total Wt.', 'AASHTO 0.5% Max (B/A) 100', '0.08', '0.60', 'TS1-22600', 'Minutes Shaken', '12 Months', 'not more than 0.5% by weight', 'Set of 8" sieves 1 1/2" to No. 200', 'Balance, readable to 0.1 g., 20,000 g. capacity'] },
+      texts: ['Mechanical Shaker (Thoroughness) Verification Procedure', 'AASHTO T 27', 'Equipment Calibration Record', 'Cover/Serial No.', 'Sieve Size', '(B) Weight Passing Hand Shaking', '(A) Total Wt.', 'AASHTO 0.5% Max (B/A)x100', '0.08', '0.60', 'Calibration Equipment', 'Mechanical Shaker', 'Serial Number', 'TS1-22600', 'Minutes Shaken', '12 Months', 'Calibrated By', 'not more than 0.5% by weight', 'Set of 8" sieves 1 1/2" to No. 200', 'Balance, readable to 0.1 g, 20,000 g capacity'] },
     oven: { fn: 'r18_writeOvenPdf', dates: ['12/15/2026', '12/15/2027', '12/15/2025'], iso: ['2026-12-15', '2027-12-15', '2025-12-15'],
       texts: ['Oven Temperature Verification Form', 'Annual Verification of Oven Temperature', 'Oven #', 'Thermometer Reading (deg C)', 'Oven Setting (deg C)', 'Test Time (min)', 'Pass/Fail', '+/-3 deg C of the specified setting', 'TH-4350', 'Use a sand bath to ensure consistent temperature measurement.'] },
     cone: { fn: 'r18_writeConePdf', dates: ['12/15/2026', '12/15/2028', '12/15/2024'], iso: ['2026-12-15', '2028-12-15', '2024-12-15'],
