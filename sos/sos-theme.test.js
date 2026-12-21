@@ -7,7 +7,7 @@ const {
   ROOT, EXPECTED_APP_BUILD, EXPECTED_BORELOG_BUILD, readLabtrakSource,
 } = require('../js/test-support/labtrak-source');
 
-const SOS_THEME_BUILD = '2026.12.78-r18-shaker-link';
+const SOS_THEME_BUILD = '2026.12.79-r18-agg-shaker';
 const css = fs.readFileSync(path.join(ROOT, 'sos', 'sos.css'), 'utf8');
 const html = fs.readFileSync(path.join(ROOT, 'deldot-sos.html'), 'utf8');
 const exportJs = fs.readFileSync(path.join(ROOT, 'sos', 'letter-export.js'), 'utf8');
@@ -26,7 +26,7 @@ const letterDocRule = letterDocMatch[0];
 // 1. cache-bust the SoS stylesheet; leave letter-export / ConTrak / LabTrak / BoreLog stamps
 assert.ok(html.includes('sos/sos.css?v=' + SOS_THEME_BUILD), 'deldot-sos.html cache-busts sos.css');
 assert.ok(sampletrack.includes('sos/sos.css?v=' + SOS_THEME_BUILD), 'PM letter iframe uses the themed sos.css');
-assert.ok(/letter-export\.js\?v=2026.12.78-r18-shaker-link/.test(html), 'print/PDF script stamp unchanged');
+assert.ok(/letter-export\.js\?v=2026.12.79-r18-agg-shaker/.test(html), 'print/PDF script stamp unchanged');
 assert.ok(contrakApp.includes('CONTRAK_BUILD = "2026.12.09-open"'), 'CONTRAK_BUILD unchanged');
 assert.ok(sampletrack.includes(`APP_BUILD = '${EXPECTED_APP_BUILD}'`), 'LabTrak APP_BUILD unchanged');
 assert.ok(sampletrack.includes(`BORELOG_BUILD = '${EXPECTED_BORELOG_BUILD}'`), 'LabTrak BORELOG_BUILD unchanged');

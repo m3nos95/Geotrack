@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// DMF-68C one-pass (build 2026.12.78-r18-shaker-link):
+// DMF-68C one-pass (build 2026.12.79-r18-agg-shaker):
 //  - the One-Point Proctor Specimen rows (N, O, P, Q, R, K2) sit directly under the Density Count grid;
 //  - once Q and K2 are valid the curve is picked automatically (debounced, no click) and % compaction fills;
 //  - it re-runs when Q or K2 changes;
