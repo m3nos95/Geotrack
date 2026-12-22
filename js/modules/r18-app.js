@@ -2468,7 +2468,7 @@ window.r18_openProcedureModal = (procedureId, equipmentId) => {
             <option value="">No custom form</option>
             ${(state.formTemplates || []).filter(t => { if (t.active === false) return false; return !isDedicatedSheetDef(definitionObject(t)); }).map(t => `<option value="${t.id}" ${proc?.formTemplateId === t.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}
           </select>
-          <div class="text-xs ink-2 mt-1">Build sheets under Inventory → Procedure Forms, then choose one here. ${proc?.formTemplateId ? '' : (procedureUsesShakerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in mechanical shaker sheet.' : (procedureUsesOvenForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in oven temperature sheet.' : (procedureUsesConeTamperForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in cone and tamper sheet.' : (procedureUsesTampingRodForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in tamping rod sheet.' : (procedureUsesLaSpheresForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA steel spheres sheet.' : (procedureUsesLaForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA abrasion sheet.' : (procedureUsesUnitWtForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in unit weight measure sheet.' : (procedureUsesPycnometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in pycnometer sheet.' : (procedureUsesGlassForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in glass plate sheet.' : (procedureUsesHydrometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in hydrometer sheet.' : (procedureUsesGroovingForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in grooving tool sheet.' : (procedureUsesSieveForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in sieve inspection sheet.' : (procedureUsesCaliperForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in caliper sheet.' : 'Until you choose one, the tech gets the short completion screen.')))))))))))))}</div>
+          <div class="text-xs ink-2 mt-1">Build sheets under Inventory → Procedure Forms, then choose one here. ${proc?.formTemplateId ? '' : (procedureUsesShakerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in mechanical shaker sheet.' : (procedureUsesAggShakerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in aggregate shaker sheet.' : (procedureUsesOvenForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in oven temperature sheet.' : (procedureUsesConeTamperForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in cone and tamper sheet.' : (procedureUsesTampingRodForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in tamping rod sheet.' : (procedureUsesLaSpheresForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA steel spheres sheet.' : (procedureUsesLaForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA abrasion sheet.' : (procedureUsesUnitWtForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in unit weight measure sheet.' : (procedureUsesPycnometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in pycnometer sheet.' : (procedureUsesGlassForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in glass plate sheet.' : (procedureUsesHydrometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in hydrometer sheet.' : (procedureUsesGroovingForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in grooving tool sheet.' : (procedureUsesSieveForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in sieve inspection sheet.' : (procedureUsesCaliperForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in caliper sheet.' : 'Until you choose one, the tech gets the short completion screen.'))))))))))))))}</div>
         </div>
         ${isEdit ? `<div><label class="label">Status</label><select class="select" id="proc-active"><option value="true" ${proc.active !== false ? 'selected' : ''}>Active</option><option value="false" ${proc.active === false ? 'selected' : ''}>Inactive</option></select></div>` : ''}
       </div>
@@ -2546,6 +2546,7 @@ const LA_FORM_ID = 'la_abrasion_verification';
 const LASP_FORM_ID = 'la_spheres_verification';
 const TAMP_FORM_ID = 'tamping_rod_verification';
 const SHAKER_FORM_ID = 'mech_shaker_thoroughness';
+const AGG_SHAKER_FORM_ID = 'agg_shaker_verification';
 const OVEN_FORM_ID = 'oven_temperature_verification';
 const CONE_FORM_ID = 'cone_tamper_verification';
 let caliperSheetReturn = null;
@@ -2792,6 +2793,20 @@ function procedureUsesShakerForm(eq, proc) {
   const hay = [gear, proc && proc.name].join(' ').toLowerCase();
   return /mech(anical)?\s*shakers?/.test(hay);
 }
+// Aggregate / Gilson / coarse agg shakers, plus the three DelDOT TS1 IDs. Mechanical shakers
+// keep the thoroughness sheet. Sieve shakers, soil shakers, and thermometers stay off.
+function procedureUsesAggShakerForm(eq, proc) {
+  const gear = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber].join(' ').toLowerCase();
+  if (/thermometer/.test(gear)) return false;
+  const hay = [gear, proc && proc.name].join(' ').toLowerCase();
+  if (/mech(anical)?\s*shakers?/.test(hay)) return false;
+  if (/\bsieves?\b/.test(hay) || /\bsoil\b/.test(hay)) return false;
+  const idFields = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber, eq && eq.serialNumber, eq && eq.refId, eq && eq.assetId, eq && eq.assetTag, proc && proc.name];
+  if (idFields.some(v => SHAKER_ID_RE.test(shakerIdKey(v)))) return true;
+  if (/\bgilson\b/.test(hay)) return true;
+  if (!/shakers?\b/.test(hay)) return false;
+  return /\bcoarse\b/.test(hay) || /\bagg(regates?)?\b/.test(hay);
+}
 // Ovens: "oven" as a word. An oven thermometer (equipment named thermometer) stays off this sheet.
 function procedureUsesOvenForm(eq, proc) {
   const gear = [eq && eq.name, eq && eq.nickname, eq && eq.modelNumber].join(' ').toLowerCase();
@@ -2818,7 +2833,7 @@ function procedureUsesLaForm(eq, proc) {
   return /la\s*abrasion|los\s*angeles/.test(hay);
 }
 function isDedicatedSheetDef(def) {
-  return !!(def && (def.formKey === CALIPER_FORM_ID || def.formKey === SIEVE_FORM_ID || def.formKey === GROOVE_FORM_ID || def.formKey === HYDRO_FORM_ID || def.formKey === GLASS_FORM_ID || def.formKey === PYC_FORM_ID || def.formKey === UNITWT_FORM_ID || def.formKey === LA_FORM_ID || def.formKey === LASP_FORM_ID || def.formKey === TAMP_FORM_ID || def.formKey === SHAKER_FORM_ID || def.formKey === OVEN_FORM_ID || def.formKey === CONE_FORM_ID));
+  return !!(def && (def.formKey === CALIPER_FORM_ID || def.formKey === SIEVE_FORM_ID || def.formKey === GROOVE_FORM_ID || def.formKey === HYDRO_FORM_ID || def.formKey === GLASS_FORM_ID || def.formKey === PYC_FORM_ID || def.formKey === UNITWT_FORM_ID || def.formKey === LA_FORM_ID || def.formKey === LASP_FORM_ID || def.formKey === TAMP_FORM_ID || def.formKey === SHAKER_FORM_ID || def.formKey === AGG_SHAKER_FORM_ID || def.formKey === OVEN_FORM_ID || def.formKey === CONE_FORM_ID));
 }
 function procedureDraft(procedureId) {
   const rows = (state.procedureRecords || []).filter(r => {
@@ -3179,7 +3194,7 @@ function performProceduresHtml(eq, procs) {
     const due = fmtDateNum(p.nextDueAt) || 'N/A';
     const template = procedureTemplate(p);
     const draft = procedureDraft(p.id) || sieveDraft(p.id) || grooveDraft(p.id) || hydroDraft(p.id) || glassDraft(p.id) || pycDraft(p.id) || unitwtDraft(p.id) || laDraft(p.id) || laspDraft(p.id) || (template && customDraft(p.id, template.id));
-    const formNote = template ? template.name : (procedureUsesShakerForm(eq, p) ? 'Mechanical shaker' : (procedureUsesOvenForm(eq, p) ? 'Oven temperature' : (procedureUsesConeTamperForm(eq, p) ? 'Cone & tamper' : (procedureUsesTampingRodForm(eq, p) ? 'Tamping rod' : (procedureUsesLaSpheresForm(eq, p) ? 'LA steel spheres' : (procedureUsesLaForm(eq, p) ? 'LA abrasion' : (procedureUsesUnitWtForm(eq, p) ? 'Unit weight measure' : (procedureUsesPycnometerForm(eq, p) ? 'Pycnometer' : (procedureUsesGlassForm(eq, p) ? 'Glass plate' : (procedureUsesHydrometerForm(eq, p) ? 'Hydrometer' : (procedureUsesGroovingForm(eq, p) ? 'Grooving tool' : (procedureUsesSieveForm(eq, p) ? 'Sieve inspection' : (procedureUsesCaliperForm(eq, p) ? 'Caliper sheet' : '')))))))))))));
+    const formNote = template ? template.name : (procedureUsesShakerForm(eq, p) ? 'Mechanical shaker' : (procedureUsesAggShakerForm(eq, p) ? 'Aggregate shaker' : (procedureUsesOvenForm(eq, p) ? 'Oven temperature' : (procedureUsesConeTamperForm(eq, p) ? 'Cone & tamper' : (procedureUsesTampingRodForm(eq, p) ? 'Tamping rod' : (procedureUsesLaSpheresForm(eq, p) ? 'LA steel spheres' : (procedureUsesLaForm(eq, p) ? 'LA abrasion' : (procedureUsesUnitWtForm(eq, p) ? 'Unit weight measure' : (procedureUsesPycnometerForm(eq, p) ? 'Pycnometer' : (procedureUsesGlassForm(eq, p) ? 'Glass plate' : (procedureUsesHydrometerForm(eq, p) ? 'Hydrometer' : (procedureUsesGroovingForm(eq, p) ? 'Grooving tool' : (procedureUsesSieveForm(eq, p) ? 'Sieve inspection' : (procedureUsesCaliperForm(eq, p) ? 'Caliper sheet' : ''))))))))))))));
     return '<button type="button" class="r18-perform-row" onclick="r18_openCompleteProcedureModal(\'' + p.id + '\',\'list\')">' +
       '<span class="r18-perform-row-main"><span class="r18-perform-name">' + escapeHtml(p.name) + '</span>' +
       '<span class="r18-perform-due">Due Date: ' + escapeHtml(due) + (formNote ? ' · ' + escapeHtml(formNote) : '') + '</span>' +
@@ -13111,7 +13126,7 @@ window.r18_lsSaveSheet = async (key) => {
 
 
 /* ---------- MECHANICAL SHAKER (THOROUGHNESS) VERIFICATION (AASHTO T 27) ---------- */
-// Mechanical shakers. Coarse aggregate / Gilson / agg shakers use a different check.
+// Mechanical shakers. Coarse aggregate / Gilson / agg shakers use the aggregate shaker sheet.
 const SHAKER_LIMIT_PCT = 0.5;
 function shakerPct(row) {
   const passing = r18LsNum(row && row.passing);
@@ -13271,6 +13286,58 @@ function writeShakerPdf(data) {
 }
 function shakerFormLibraryCard() { return r18LsLibraryCard(R18_LS.shk); }
 window.r18_editShakerSheet = () => window.r18_lsEditSheet('shk');
+
+
+/* ---------- AGGREGATE SHAKER VERIFICATION (AASHTO T 27) ---------- */
+// Agg Shaker / Gilson / coarse aggregate shaker. Same DelDOT paper as the thoroughness
+// sheet; a separate form so mechanical shakers keep mech_shaker_thoroughness.
+function defaultAggShakerSheet() {
+  const sheet = defaultShakerSheet();
+  sheet.formKey = AGG_SHAKER_FORM_ID;
+  sheet.texts.purpose = 'This method provides instructions for checking the thoroughness of sieving of mechanical shakers.';
+  sheet.texts.equipment = 'Set of 8\u201d sieves 1 1/2\u201d to No. 200\nBalance, readable to 0.1 g., 20,000 g. capacity';
+  sheet.labels.shakerSerial = 'Mechanical Shaker Serial Number';
+  sheet.columns.rows.sieveSerial = 'Sieve Serial No.';
+  sheet.columns.rows.passing = '(B) Weight Passing, Hand Shaking';
+  sheet.columns.rows.pct = 'AASHTO 0.5% Max (B/A) 100';
+  return sheet;
+}
+R18_LS.agg = {
+  key: 'agg',
+  formId: AGG_SHAKER_FORM_ID,
+  name: 'Aggregate shaker verification',
+  short: 'Aggregate shaker',
+  recordTitle: 'Aggregate Shaker Verification',
+  revision: 'agg-shaker-t27',
+  fileBase: 'Aggregate-Shaker-Verification',
+  opensFor: 'An aggregate shaker (Gilson / coarse agg)',
+  editorWhen: 'an aggregate shaker is verified',
+  defaults: defaultAggShakerSheet,
+  flatProcedure: true,
+  header: R18_LS.shk.header,
+  extras: R18_LS.shk.extras,
+  required: R18_LS.shk.required,
+  textsBefore: R18_LS.shk.textsBefore,
+  textsAfter: R18_LS.shk.textsAfter,
+  textsFooter: R18_LS.shk.textsFooter,
+  textCaptions: R18_LS.shk.textCaptions,
+  logs: R18_LS.shk.logs,
+  prefill: R18_LS.shk.prefill,
+  rowError: R18_LS.shk.rowError,
+  emptyMessage: R18_LS.shk.emptyMessage,
+  result: (data) => r18LsFilledRows(R18_LS.agg.logs[0], data).some(item => Number(shakerPct(item.row)) > SHAKER_LIMIT_PCT) ? 'fail' : 'pass',
+};
+function normalizeAggShakerSheet(raw) { return r18LsNormalize(R18_LS.agg, raw); }
+function aggShakerDataFrom(raw, eq, proc, sheet) { return r18LsDataFrom(R18_LS.agg, raw, eq, proc, sheet); }
+function aggShakerFormHtml(eq, proc, data, opts) { return r18LsFormHtml(R18_LS.agg, eq, proc, data, opts); }
+function openAggShakerForm(proc, eq, back, record, options) { return r18LsOpenForm(R18_LS.agg, proc, eq, back, record, options); }
+function aggShakerCompleteError(data) { return r18LsCompleteError(R18_LS.agg, data); }
+function aggShakerResult(data) { return R18_LS.agg.result(data); }
+function writeAggShakerPdf(data) {
+  return r18LsWritePdf(R18_LS.agg, data);
+}
+function aggShakerFormLibraryCard() { return r18LsLibraryCard(R18_LS.agg); }
+window.r18_editAggShakerSheet = () => window.r18_lsEditSheet('agg');
 
 
 /* ---------- OVEN TEMPERATURE VERIFICATION ---------- */
@@ -13722,6 +13789,7 @@ function procedureFormLabel(proc) {
   if (template) return template.name;
   const eq = equipmentById(proc && proc.equipmentId);
   if (procedureUsesShakerForm(eq, proc)) return 'Mechanical shaker';
+  if (procedureUsesAggShakerForm(eq, proc)) return 'Aggregate shaker';
   if (procedureUsesOvenForm(eq, proc)) return 'Oven temperature';
   if (procedureUsesConeTamperForm(eq, proc)) return 'Cone & tamper';
   if (procedureUsesTampingRodForm(eq, proc)) return 'Tamping rod';
@@ -13906,7 +13974,7 @@ function renderProcedureFormsHtml() {
         : '<div class="text-xs ink-2 mt-2">Add a procedure on a piece of equipment, then come back and attach this form.</div>') +
       '</div>';
   }).join('');
-  return caliperFormLibraryCard() + sieveFormLibraryCard() + grooveFormLibraryCard() + hydroFormLibraryCard() + glassFormLibraryCard() + pycFormLibraryCard() + unitwtFormLibraryCard() + laFormLibraryCard() + laspFormLibraryCard() + tampFormLibraryCard() + shakerFormLibraryCard() + ovenFormLibraryCard() + coneFormLibraryCard() + '<div class="card mt-4"><div class="px-4 py-3 border-b border-line-2 flex justify-between items-center gap-3 flex-wrap">' +
+  return caliperFormLibraryCard() + sieveFormLibraryCard() + grooveFormLibraryCard() + hydroFormLibraryCard() + glassFormLibraryCard() + pycFormLibraryCard() + unitwtFormLibraryCard() + laFormLibraryCard() + laspFormLibraryCard() + tampFormLibraryCard() + shakerFormLibraryCard() + aggShakerFormLibraryCard() + ovenFormLibraryCard() + coneFormLibraryCard() + '<div class="card mt-4"><div class="px-4 py-3 border-b border-line-2 flex justify-between items-center gap-3 flex-wrap">' +
     '<div><div class="text-sm font-semibold ink">Procedure forms (' + forms.length + ')</div>' +
     '<div class="text-xs ink-2">Build a sheet once, attach it to any procedure, and Perform Procedure opens it for the tech.</div></div>' +
     '<button type="button" class="btn btn-primary text-xs" onclick="r18_openFormBuilder()">+ New form</button></div>' +
@@ -14050,6 +14118,7 @@ window.r18_openFormBuilder = (id) => {
   if (existingDef && existingDef.formKey === LASP_FORM_ID) return window.r18_editLaSpheresSheet();
   if (existingDef && existingDef.formKey === TAMP_FORM_ID) return window.r18_editTampSheet();
   if (existingDef && existingDef.formKey === SHAKER_FORM_ID) return window.r18_editShakerSheet();
+  if (existingDef && existingDef.formKey === AGG_SHAKER_FORM_ID) return window.r18_editAggShakerSheet();
   if (existingDef && existingDef.formKey === OVEN_FORM_ID) return window.r18_editOvenSheet();
   if (existingDef && existingDef.formKey === CONE_FORM_ID) return window.r18_editConeSheet();
   const def = existing ? templateDefinition(existing) : { title: '', footer: '', fields: defaultCustomFields() };
@@ -15099,9 +15168,10 @@ window.r18_openCompleteProcedureModal = (procedureId, back) => {
   const linkedLaSpheres = !!(linkedDef && linkedDef.formKey === LASP_FORM_ID);
   const linkedTamp = !!(linkedDef && linkedDef.formKey === TAMP_FORM_ID);
   const linkedShaker = !!(linkedDef && linkedDef.formKey === SHAKER_FORM_ID);
+  const linkedAggShaker = !!(linkedDef && linkedDef.formKey === AGG_SHAKER_FORM_ID);
   const linkedOven = !!(linkedDef && linkedDef.formKey === OVEN_FORM_ID);
   const linkedCone = !!(linkedDef && linkedDef.formKey === CONE_FORM_ID);
-  if (proc.formTemplateId && !template && !linkedCaliper && !linkedSieve && !linkedGroove && !linkedHydro && !linkedGlass && !linkedPyc && !linkedUnitWt && !linkedLa && !linkedLaSpheres && !linkedTamp && !linkedShaker && !linkedOven && !linkedCone) {
+  if (proc.formTemplateId && !template && !linkedCaliper && !linkedSieve && !linkedGroove && !linkedHydro && !linkedGlass && !linkedPyc && !linkedUnitWt && !linkedLa && !linkedLaSpheres && !linkedTamp && !linkedShaker && !linkedAggShaker && !linkedOven && !linkedCone) {
     toast('The form on this procedure is no longer available. Attach another under Inventory → Procedure Forms.');
   } else if (template) {
     openCustomForm(proc, eq || {}, back || 'equipment', customDraft(proc.id, template.id), {});
@@ -15109,6 +15179,10 @@ window.r18_openCompleteProcedureModal = (procedureId, back) => {
   }
   if (procedureUsesShakerForm(eq, proc) || linkedShaker) {
     openShakerForm(proc, eq || {}, back || 'equipment');
+    return;
+  }
+  if (procedureUsesAggShakerForm(eq, proc) || linkedAggShaker) {
+    openAggShakerForm(proc, eq || {}, back || 'equipment');
     return;
   }
   if (procedureUsesOvenForm(eq, proc) || linkedOven) {
@@ -17311,6 +17385,7 @@ window.r18_writeLaPdf = writeLaPdf;
 window.r18_writeLaSpheresPdf = writeLaSpheresPdf;
 window.r18_writeTampPdf = writeTampPdf;
 window.r18_writeShakerPdf = writeShakerPdf;
+window.r18_writeAggShakerPdf = writeAggShakerPdf;
 window.r18_writeOvenPdf = writeOvenPdf;
 window.r18_writeConePdf = writeConePdf;
 // Test hook: the complete checks and pass/fail result of the shared log sheets (shk, oven, cone).

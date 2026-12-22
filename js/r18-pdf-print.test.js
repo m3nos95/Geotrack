@@ -20,7 +20,7 @@ assert.ok(/function r18PdfTable\(doc,/.test(app), 'shared r18PdfTable helper exi
   assert.ok(!/\bpaintRow\b/.test(body), name + ' has no local paintRow');
 });
 assert.ok(sw.includes("'psa/assets/deldot-logo.png'"), 'service worker precaches the DelDOT logo');
-assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.78-r18-shaker-link');
+assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.79-r18-agg-shaker');
 
 function extractFn(src, sig) {
   const i = src.indexOf(sig);
@@ -194,6 +194,7 @@ function writeAll(ctx) {
   ctx.r18_writeLaSpheresPdf(Object.assign({}, sample, laspSample()));
   ctx.r18_writeTampPdf(Object.assign({}, sample, tampSample()));
   ctx.r18_writeShakerPdf(Object.assign({}, sample));
+  ctx.r18_writeAggShakerPdf(Object.assign({}, sample));
   ctx.r18_writeOvenPdf(Object.assign({}, sample));
   ctx.r18_writeConePdf(Object.assign({}, sample));
   ctx.r18_writeCustomPdf(customSession);
@@ -213,8 +214,8 @@ function assertTableRects(doc, label) {
   const ctx = loadApp();
   ctx.r18PdfSetLogoCache('data:image/png;base64,AAA', { w: 0.7, h: 0.7 });
   writeAll(ctx);
-  assert.strictEqual(ctx._docs.length, 14, 'fourteen PDFs');
-  const names = ['caliper', 'sieve', 'groove', 'hydro', 'glass', 'pyc', 'unitwt', 'la', 'laspheres', 'tamp', 'shaker', 'oven', 'cone', 'custom'];
+  assert.strictEqual(ctx._docs.length, 15, 'fifteen PDFs');
+  const names = ['caliper', 'sieve', 'groove', 'hydro', 'glass', 'pyc', 'unitwt', 'la', 'laspheres', 'tamp', 'shaker', 'agg', 'oven', 'cone', 'custom'];
   ctx._docs.forEach((doc, i) => {
     assertTableRects(doc, names[i]);
     const page1 = doc._rec.images.filter(im => im.page === 1);
@@ -463,6 +464,12 @@ function assertTableRects(doc, label) {
       rowsOrder: ['r1', 'r2'],
       rows: { r1: { sieveSerial: 'S-12', sieveSize: '3/8 in', passing: '4.2', total: '5000' }, r2: { sieveSerial: 'S-13', sieveSize: 'No. 4', passing: '30', total: '5000' } },
     },
+    agg: {
+      date: '2026-12-15', nextDue: '2027-12-15', previous: '2025-12-15', inspector: 'A. Tech', approvedBy: '', approvedDate: '', signature: '',
+      minutes: '10', action: 'None', calEquipment: 'Mechanical Shaker', shakerSerial: 'TS1-22600', notes: '',
+      rowsOrder: ['r1', 'r2'],
+      rows: { r1: { sieveSerial: 'AMRL', sieveSize: '1/2"', passing: '8.5', total: '2638.5' }, r2: { sieveSerial: 'AMRL', sieveSize: '#4', passing: '2.5', total: '603.9' } },
+    },
     oven: {
       date: '2026-12-15', nextDue: '2027-12-15', lastDone: '2025-12-15', inspector: 'A. Tech', approvedBy: '', approvedDate: '', signature: '',
       thermometerNo: 'TH-4350', notes: '',
@@ -479,6 +486,8 @@ function assertTableRects(doc, label) {
   const lsExpect = {
     shaker: { fn: 'r18_writeShakerPdf', dates: ['12/15/2026', '12/15/2027', '12/15/2025'], iso: ['2026-12-15', '2027-12-15', '2025-12-15'],
       texts: ['Mechanical Shaker (Thoroughness) Verification Procedure', 'AASHTO T 27', 'Equipment Calibration Record', 'Cover/Serial No.', 'Sieve Size', '(B) Weight Passing Hand Shaking', '(A) Total Wt.', 'AASHTO 0.5% Max (B/A)x100', '0.08', '0.60', 'Calibration Equipment', 'Mechanical Shaker', 'Serial Number', 'TS1-22600', 'Minutes Shaken', '12 Months', 'Calibrated By', 'not more than 0.5% by weight', 'Set of 8" sieves 1 1/2" to No. 200', 'Balance, readable to 0.1 g, 20,000 g capacity'] },
+    agg: { fn: 'r18_writeAggShakerPdf', dates: ['12/15/2026', '12/15/2027', '12/15/2025'], iso: ['2026-12-15', '2027-12-15', '2025-12-15'],
+      texts: ['Mechanical Shaker (Thoroughness) Verification Procedure', 'AASHTO T 27', 'Equipment Calibration Record', 'Sieve Serial No.', 'Sieve Size', '(B) Weight Passing, Hand Shaking', '(A) Total Wt.', 'AASHTO 0.5% Max (B/A) 100', '0.32', '0.41', 'Calibration Equipment', 'Mechanical Shaker', 'Mechanical Shaker Serial Number', 'TS1-22600', 'Minutes Shaken', '12 Months', 'Calibrated By', 'Remove a screen from the shaker if it is a Gilson.', 'Coarse & Fine Screen Shakers', 'mechanical shakers.'] },
     oven: { fn: 'r18_writeOvenPdf', dates: ['12/15/2026', '12/15/2027', '12/15/2025'], iso: ['2026-12-15', '2027-12-15', '2025-12-15'],
       texts: ['Oven Temperature Verification Form', 'Annual Verification of Oven Temperature', 'Oven #', 'Thermometer Reading (deg C)', 'Oven Setting (deg C)', 'Test Time (min)', 'Pass/Fail', '+/-3 deg C of the specified setting', 'TH-4350', 'Use a sand bath to ensure consistent temperature measurement.'] },
     cone: { fn: 'r18_writeConePdf', dates: ['12/15/2026', '12/15/2028', '12/15/2024'], iso: ['2026-12-15', '2028-12-15', '2024-12-15'],
@@ -505,17 +514,22 @@ function assertTableRects(doc, label) {
   });
   const lsFn = extractFn(app, 'function r18LsWritePdf(cfg, data)');
   ['r18PdfBegin(', 'r18PdfTable(', 'R18_PDF_MIN_LOG_ROWS', 'r18PdfPadRows(', 'r18PdfResetStroke(', 'r18PdfSignatureBlock(', 'r18PdfDate('].forEach(v => assert.ok(lsFn.includes(v), 'r18LsWritePdf uses ' + v));
-  [['writeShakerPdf', 'shk'], ['writeOvenPdf', 'oven'], ['writeConePdf', 'cone']].forEach(([fn, key]) => {
+  [['writeShakerPdf', 'shk'], ['writeAggShakerPdf', 'agg'], ['writeOvenPdf', 'oven'], ['writeConePdf', 'cone']].forEach(([fn, key]) => {
     assert.ok(extractFn(app, 'function ' + fn + '(data)').includes("r18LsWritePdf(R18_LS." + key + ', data)'), fn + ' uses the shared writer');
   });
-  ["const SHAKER_FORM_ID = 'mech_shaker_thoroughness';", "const OVEN_FORM_ID = 'oven_temperature_verification';", "const CONE_FORM_ID = 'cone_tamper_verification';"].forEach(v => assert.ok(app.includes(v), v));
+  ["const SHAKER_FORM_ID = 'mech_shaker_thoroughness';", "const AGG_SHAKER_FORM_ID = 'agg_shaker_verification';", "const OVEN_FORM_ID = 'oven_temperature_verification';", "const CONE_FORM_ID = 'cone_tamper_verification';"].forEach(v => assert.ok(app.includes(v), v));
   const shakerFn = extractFn(app, 'function procedureUsesShakerForm(');
   assert.ok(/mech\(anical\)\?\\s\*shakers\?/.test(shakerFn), 'shaker matcher is mechanical shakers');
   assert.ok(!/SHAKER_ID_RE/.test(shakerFn), 'shaker matcher does not use agg TS1 IDs');
   assert.ok(!/\\bagg/.test(shakerFn), 'shaker matcher does not key off agg');
+  const aggFn = extractFn(app, 'function procedureUsesAggShakerForm(');
+  assert.ok(/SHAKER_ID_RE/.test(aggFn), 'agg matcher uses the DelDOT TS1 IDs');
+  assert.ok(/\\bgilson\\b/.test(aggFn), 'agg matcher keys off Gilson');
+  assert.ok(/\\bagg\(regates\?\)\?\\b/.test(aggFn), 'agg matcher keys off agg/aggregate');
   assert.ok(app.includes("opensFor: 'A mechanical shaker'"), 'library card names mechanical shakers');
-  assert.ok(/SHAKER_FORM_ID \|\| def\.formKey === OVEN_FORM_ID \|\| def\.formKey === CONE_FORM_ID\)\);/.test(extractFn(app, 'function isDedicatedSheetDef(')), 'new sheets are dedicated');
-  [['SHAKER', 'Shaker'], ['OVEN', 'Oven'], ['CONE', 'Cone']].forEach(([id, n]) => assert.ok(app.includes('existingDef.formKey === ' + id + '_FORM_ID) return window.r18_edit' + n + 'Sheet();'), 'form builder routes to r18_edit' + n + 'Sheet'));
+  assert.ok(app.includes("opensFor: 'An aggregate shaker (Gilson / coarse agg)'"), 'library card names aggregate shakers');
+  assert.ok(/SHAKER_FORM_ID \|\| def\.formKey === AGG_SHAKER_FORM_ID \|\| def\.formKey === OVEN_FORM_ID \|\| def\.formKey === CONE_FORM_ID\)\);/.test(extractFn(app, 'function isDedicatedSheetDef(')), 'new sheets are dedicated');
+  [['SHAKER', 'Shaker'], ['AGG_SHAKER', 'AggShaker'], ['OVEN', 'Oven'], ['CONE', 'Cone']].forEach(([id, n]) => assert.ok(app.includes('existingDef.formKey === ' + id + '_FORM_ID) return window.r18_edit' + n + 'Sheet();'), 'form builder routes to r18_edit' + n + 'Sheet'));
 
   // Complete checks and results.
   const chk = loadApp();
@@ -525,6 +539,10 @@ function assertTableRects(doc, label) {
   assert.ok(chk.r18_lsCheck('shk', Object.assign({}, lsSample.shaker, { minutes: '' })).error, 'shaker needs minutes shaken');
   assert.ok(chk.r18_lsCheck('shk', Object.assign({}, lsSample.shaker, { rows: { r1: { sieveSize: '3/8 in', passing: '4' } }, rowsOrder: ['r1'] })).error, 'shaker row needs (A)');
   assert.ok(chk.r18_lsCheck('shk', Object.assign({}, lsSample.shaker, { rows: {}, rowsOrder: [] })).error, 'shaker needs a sieve');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(chk.r18_lsCheck('agg', lsSample.agg))), { error: '', result: 'pass' });
+  assert.ok(chk.r18_lsCheck('agg', Object.assign({}, lsSample.agg, { minutes: '' })).error, 'agg shaker needs minutes shaken');
+  assert.ok(chk.r18_lsCheck('agg', Object.assign({}, lsSample.agg, { rows: {}, rowsOrder: [] })).error, 'agg shaker needs a sieve');
+  assert.strictEqual(chk.r18_lsCheck('agg', Object.assign({}, lsSample.agg, { rows: { r1: { sieveSerial: 'AMRL', sieveSize: '1/2"', passing: '20', total: '1000' } }, rowsOrder: ['r1'] })).result, 'fail', '2.00% > 0.5% fails');
   assert.strictEqual(chk.r18_lsCheck('oven', lsSample.oven).error, '');
   assert.strictEqual(chk.r18_lsCheck('oven', lsSample.oven).result, 'fail');
   assert.ok(/3/.test(chk.r18_lsCheck('oven', Object.assign({}, lsSample.oven, { rows: { r1: { ovenNo: '750F', reading: '116', setting: '110', pf: 'P' } }, rowsOrder: ['r1'] })).error), 'oven P outside +/-3 C is refused');
@@ -539,9 +557,10 @@ function assertTableRects(doc, label) {
   const modal = app.slice(app.indexOf('window.r18_openCompleteProcedureModal = '), app.indexOf('window.r18_openCompleteProcedureModal = ') + 6000);
   const order = [];
   modal.replace(/procedureUses(\w+)Form\(eq, proc\)/g, (m, name) => { if (order.indexOf(name) < 0) order.push(name); return m; });
-  const allNames = ['Shaker', 'Oven', 'ConeTamper', 'TampingRod', 'LaSpheres', 'La', 'UnitWt', 'Pycnometer', 'Glass', 'Hydrometer', 'Grooving', 'Sieve', 'Caliper'];
+  const allNames = ['Shaker', 'AggShaker', 'Oven', 'ConeTamper', 'TampingRod', 'LaSpheres', 'La', 'UnitWt', 'Pycnometer', 'Glass', 'Hydrometer', 'Grooving', 'Sieve', 'Caliper'];
   allNames.forEach(n => assert.ok(order.indexOf(n) >= 0, 'complete modal checks ' + n));
-  assert.ok(order.indexOf('Shaker') < order.indexOf('Sieve'), 'shaker is checked before the sieve sheet');
+  assert.ok(order.indexOf('Shaker') < order.indexOf('AggShaker'), 'mechanical shaker is checked before the aggregate shaker sheet');
+  assert.ok(order.indexOf('AggShaker') < order.indexOf('Sieve'), 'aggregate shaker is checked before the sieve sheet');
   const mm = {};
   vm.runInNewContext([extractFn(app, 'function shakerIdKey('), 'const SHAKER_ID_RE = ' + app.match(/const SHAKER_ID_RE = ([^;]+);/)[1] + ';'].concat(allNames.map(n => extractFn(app, 'function procedureUses' + n + 'Form('))).join('\n') + '\n' + allNames.map(n => 'mm.' + n + ' = procedureUses' + n + 'Form;').join('\n'), { mm: mm });
   const proc = { name: 'Annual verification' };
@@ -551,15 +570,15 @@ function assertTableRects(doc, label) {
     [{ name: 'Mech Shaker' }, 'Shaker'],
     [{ name: 'Mechanical Shakers', nickname: 'Lab' }, 'Shaker'],
     [{ name: 'Gilson Mechanical Shaker' }, 'Shaker'],
-    [{ name: 'Coarse Aggregate Shaker', refId: 'TS1-22600' }, null],
-    [{ name: 'Gilson', serialNumber: 'ts1 17745' }, null],
-    [{ name: 'Screen Shaker', nickname: 'TS120598' }, null],
-    [{ name: 'Shaker', modelNumber: 'TS1-20598' }, null],
-    [{ name: 'Shaker', assetId: 'TS1 - 17745' }, null],
-    [{ name: 'Coarse Agg Shaker' }, null],
+    [{ name: 'Coarse Aggregate Shaker', refId: 'TS1-22600' }, 'AggShaker'],
+    [{ name: 'Gilson', serialNumber: 'ts1 17745' }, 'AggShaker'],
+    [{ name: 'Screen Shaker', nickname: 'TS120598' }, 'AggShaker'],
+    [{ name: 'Shaker', modelNumber: 'TS1-20598' }, 'AggShaker'],
+    [{ name: 'Shaker', assetId: 'TS1 - 17745' }, 'AggShaker'],
+    [{ name: 'Coarse Agg Shaker' }, 'AggShaker'],
     [{ name: 'Coarse Aggregate Sieve Shaker' }, 'Sieve'],
-    [{ name: 'Fine Aggregate Shaker' }, null],
-    [{ name: 'Fine/Coarse Shaker' }, null],
+    [{ name: 'Fine Aggregate Shaker' }, 'AggShaker'],
+    [{ name: 'Fine/Coarse Shaker' }, 'AggShaker'],
     [{ name: 'Soil Shakers', modelNumber: 'Soil Shakers', refId: '25579' }, null],
     [{ name: 'Sieve Shaker' }, 'Sieve'],
     [{ name: 'Shaker', refId: 'TS1-226001' }, null],
@@ -586,36 +605,36 @@ function assertTableRects(doc, label) {
   ];
   cases.forEach(([eq, want]) => assert.strictEqual(first(eq), want, JSON.stringify(eq) + ' opens ' + want));
   // Strict isolation: the new matchers fire on nothing that belongs to another sheet, and no existing matcher fires on the new sheets' equipment.
-  const newNames = ['Shaker', 'Oven', 'ConeTamper'];
+  const newNames = ['Shaker', 'AggShaker', 'Oven', 'ConeTamper'];
   cases.forEach(([eq, want]) => {
     newNames.forEach(n => { if (want !== n) assert.ok(!mm[n](eq, proc), n + ' must not match ' + JSON.stringify(eq)); });
     if (newNames.indexOf(want) >= 0) allNames.filter(n => n !== want).forEach(n => assert.ok(!mm[n](eq, proc), n + ' must not match ' + JSON.stringify(eq)));
   });
 
-  // Agg / Gilson / coarse aggregate shakers do not open the thoroughness sheet. Mechanical shakers do.
+  // Agg / Gilson / coarse aggregate shakers open the aggregate sheet. Mechanical shakers keep thoroughness.
   const aggCases = [
-    [{ name: 'Agg Shaker' }, { name: 'Aggregate Shaker Verification', procedureType: 'check' }, null],
-    [{ name: 'Agg Shaker' }, { name: 'Annual verification' }, null],
-    [{ name: 'Aggregate Shaker' }, { name: 'Annual verification' }, null],
-    [{ name: 'Agg. Shakers' }, { name: 'Annual verification' }, null],
-    [{ name: 'Shaker' }, { name: 'Aggregate Shaker Verification' }, null],
-    [{ name: 'Gilson' }, { name: 'Aggregate shaker check' }, null],
-    [{ name: 'Gilson', refId: 'TS1_22600' }, { name: 'Annual verification' }, null],
-    [{ name: 'Gilson', serialNumber: 'TS1–17745' }, { name: 'Annual verification' }, null],
-    [{ name: 'Gilson', refId: 'ts1/20598' }, { name: 'Annual verification' }, null],
-    [{ name: 'Gilson' }, { name: 'Verify TS1.22600' }, null],
-    [{ name: 'Coarse Aggregate Shaker', refId: 'TS1-22600' }, { name: 'Annual verification' }, null],
+    [{ name: 'Agg Shaker' }, { name: 'Aggregate Shaker Verification', procedureType: 'check' }, 'AggShaker'],
+    [{ name: 'Agg Shaker' }, { name: 'Annual verification' }, 'AggShaker'],
+    [{ name: 'Aggregate Shaker' }, { name: 'Annual verification' }, 'AggShaker'],
+    [{ name: 'Agg. Shakers' }, { name: 'Annual verification' }, 'AggShaker'],
+    [{ name: 'Shaker' }, { name: 'Aggregate Shaker Verification' }, 'AggShaker'],
+    [{ name: 'Gilson' }, { name: 'Aggregate shaker check' }, 'AggShaker'],
+    [{ name: 'Gilson', refId: 'TS1_22600' }, { name: 'Annual verification' }, 'AggShaker'],
+    [{ name: 'Gilson', serialNumber: 'TS1–17745' }, { name: 'Annual verification' }, 'AggShaker'],
+    [{ name: 'Gilson', refId: 'ts1/20598' }, { name: 'Annual verification' }, 'AggShaker'],
+    [{ name: 'Gilson' }, { name: 'Verify TS1.22600' }, 'AggShaker'],
+    [{ name: 'Coarse Aggregate Shaker', refId: 'TS1-22600' }, { name: 'Annual verification' }, 'AggShaker'],
     [{ name: 'Mechanical Shaker' }, { name: 'Annual verification' }, 'Shaker'],
     [{ name: 'Mech Shaker' }, { name: 'Thoroughness check' }, 'Shaker'],
     [{ name: 'Shaker' }, { name: 'Mechanical Shaker Verification' }, 'Shaker'],
     [{ name: 'Gilson' }, { name: 'Mechanical shaker check' }, 'Shaker'],
-    [{ name: 'Fine Agg Shaker' }, { name: 'Aggregate Shaker Verification' }, null],
+    [{ name: 'Fine Agg Shaker' }, { name: 'Aggregate Shaker Verification' }, 'AggShaker'],
     [{ name: 'Soil Shakers', refId: '25579' }, { name: 'Aggregate shaker check' }, null],
     [{ name: 'Agg Sieve Shaker' }, { name: 'Annual verification' }, 'Sieve'],
     [{ name: 'Shaker' }, { name: 'Annual verification' }, null],
     [{ name: 'Shaker Timer' }, { name: 'Annual verification' }, null],
     [{ name: 'Agg Balance' }, { name: 'Annual verification' }, null],
-    [{ name: 'Gilson', refId: 'TS1_226001' }, { name: 'Annual verification' }, null],
+    [{ name: 'Gilson', refId: 'TS1_226001' }, { name: 'Annual verification' }, 'AggShaker'],
     [{ name: 'Oven Thermometer' }, { name: 'Annual verification' }, null],
     [{ name: 'Agg Shaker Thermometer' }, { name: 'Annual verification' }, null],
     [{ name: 'Mechanical Shaker Thermometer' }, { name: 'Annual verification' }, null],
