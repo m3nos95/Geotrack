@@ -13543,7 +13543,10 @@ function defaultAggShakerSheet() {
   const sheet = defaultShakerSheet();
   sheet.formKey = AGG_SHAKER_FORM_ID;
   sheet.texts.purpose = 'This method provides instructions for checking the thoroughness of sieving of mechanical shakers.';
-  sheet.texts.equipment = 'Set of 8\u201d sieves 1 1/2\u201d to No. 200\nBalance, readable to 0.1 g., 20,000 g. capacity';
+  // The aggregate shaker is a Gilson: it holds Gilson screens, not 8\u201d sieves. The 8\u201d sieve in
+  // step 3 stays; it is the hand sieve used to check the material taken off a Gilson screen.
+  sheet.texts.equipment = 'Set of Gilson screens\nBalance, readable to 0.1 g., 20,000 g. capacity';
+  sheet.sections[0].steps[1] = 'Remove a Gilson screen from the shaker.';
   sheet.labels.shakerSerial = 'Mechanical Shaker Serial Number';
   sheet.columns.rows.sieveSerial = 'Sieve Serial No.';
   sheet.columns.rows.passing = '(B) Weight Passing, Hand Shaking';

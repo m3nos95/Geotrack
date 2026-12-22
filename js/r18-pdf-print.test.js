@@ -20,7 +20,7 @@ assert.ok(/function r18PdfTable\(doc,/.test(app), 'shared r18PdfTable helper exi
   assert.ok(!/\bpaintRow\b/.test(body), name + ' has no local paintRow');
 });
 assert.ok(sw.includes("'psa/assets/deldot-logo.png'"), 'service worker precaches the DelDOT logo');
-assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.81-qr-sticker-select');
+assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.82-r18-agg-gilson');
 
 function extractFn(src, sig) {
   const i = src.indexOf(sig);
@@ -487,7 +487,7 @@ function assertTableRects(doc, label) {
     shaker: { fn: 'r18_writeShakerPdf', dates: ['12/15/2026', '12/15/2027', '12/15/2025'], iso: ['2026-12-15', '2027-12-15', '2025-12-15'],
       texts: ['Mechanical Shaker (Thoroughness) Verification Procedure', 'AASHTO T 27', 'Equipment Calibration Record', 'Cover/Serial No.', 'Sieve Size', '(B) Weight Passing Hand Shaking', '(A) Total Wt.', 'AASHTO 0.5% Max (B/A)x100', '0.08', '0.60', 'Calibration Equipment', 'Mechanical Shaker', 'Serial Number', 'TS1-22600', 'Minutes Shaken', '12 Months', 'Calibrated By', 'not more than 0.5% by weight', 'Set of 8" sieves 1 1/2" to No. 200', 'Balance, readable to 0.1 g, 20,000 g capacity'] },
     agg: { fn: 'r18_writeAggShakerPdf', dates: ['12/15/2026', '12/15/2027', '12/15/2025'], iso: ['2026-12-15', '2027-12-15', '2025-12-15'],
-      texts: ['Mechanical Shaker (Thoroughness) Verification Procedure', 'AASHTO T 27', 'Equipment Calibration Record', 'Sieve Serial No.', 'Sieve Size', '(B) Weight Passing, Hand Shaking', '(A) Total Wt.', 'AASHTO 0.5% Max (B/A) 100', '0.32', '0.41', 'Calibration Equipment', 'Mechanical Shaker', 'Mechanical Shaker Serial Number', 'TS1-22600', 'Minutes Shaken', '12 Months', 'Calibrated By', 'Remove a screen from the shaker if it is a Gilson.', 'Coarse & Fine Screen Shakers', 'mechanical shakers.'] },
+      texts: ['Mechanical Shaker (Thoroughness) Verification Procedure', 'AASHTO T 27', 'Equipment Calibration Record', 'Sieve Serial No.', 'Sieve Size', '(B) Weight Passing, Hand Shaking', '(A) Total Wt.', 'AASHTO 0.5% Max (B/A) 100', '0.32', '0.41', 'Calibration Equipment', 'Mechanical Shaker', 'Mechanical Shaker Serial Number', 'TS1-22600', 'Minutes Shaken', '12 Months', 'Calibrated By', 'Remove a Gilson screen from the shaker.', 'Set of Gilson screens', 'Coarse & Fine Screen Shakers', 'mechanical shakers.'] },
     oven: { fn: 'r18_writeOvenPdf', dates: ['12/15/2026', '12/15/2027', '12/15/2025'], iso: ['2026-12-15', '2027-12-15', '2025-12-15'],
       texts: ['Oven Temperature Verification Form', 'Annual Verification of Oven Temperature', 'Oven #', 'Thermometer Reading (deg C)', 'Oven Setting (deg C)', 'Test Time (min)', 'Pass/Fail', '+/-3 deg C of the specified setting', 'TH-4350', 'Use a sand bath to ensure consistent temperature measurement.'] },
     cone: { fn: 'r18_writeConePdf', dates: ['12/15/2026', '12/15/2028', '12/15/2024'], iso: ['2026-12-15', '2028-12-15', '2024-12-15'],
@@ -508,6 +508,17 @@ function assertTableRects(doc, label) {
     lsExpect[name].dates.forEach(d => assert.ok(text.indexOf(d) >= 0, name + ' prints date ' + d));
     lsExpect[name].iso.forEach(d => assert.ok(text.indexOf(d) < 0, name + ' does not print ISO ' + d));
     lsExpect[name].texts.forEach(v => assert.ok(text.indexOf(v) >= 0, name + ' prints ' + v));
+    if (name === 'agg') {
+      // The aggregate (Gilson) shaker holds Gilson screens, not 8" sieves.
+      ['Set of Gilson screens', 'Remove a Gilson screen from the shaker.', 'into a 8" diameter sieve'].forEach(v => assert.ok(text.indexOf(v) >= 0, 'agg shaker prints ' + v));
+      assert.ok(text.indexOf('Set of 8" sieves') < 0, 'agg shaker does not list a set of 8" sieves');
+      assert.ok(text.indexOf('if it is a Gilson') < 0, 'agg shaker step 2 names the Gilson screen');
+    }
+    if (name === 'shaker') {
+      // The mechanical shaker thoroughness sheet keeps its DelDOT 8" sieve wording.
+      ['Set of 8" sieves', 'Remove a screen from the shaker if it is a Gilson.'].forEach(v => assert.ok(text.indexOf(v) >= 0, 'mechanical shaker keeps ' + v));
+      assert.ok(text.indexOf('Gilson screens') < 0, 'mechanical shaker sheet is not changed to Gilson screens');
+    }
     const stroke = doc._rec.rects.filter(r => r.style === 'S');
     assert.ok(stroke.length >= 8, name + ' pads the log to at least 8 stroke rows, got ' + stroke.length);
     doc._rec.rects.forEach((r, i) => assert.ok(r.style === 'S' || r.style === 'FD', name + ' rect ' + i + ' style was ' + r.style));
