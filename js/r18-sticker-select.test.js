@@ -15,7 +15,7 @@ const css = readLabtrakCss();
 const psa = fs.readFileSync(path.join(ROOT, 'psa/psa-app.js'), 'utf8');
 const bore = fs.readFileSync(path.join(ROOT, 'js/modules/borelog-store.js'), 'utf8');
 
-assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.81-qr-sticker-select');
+assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.82-r18-agg-gilson');
 assert.ok(htmlPage.includes("APP_BUILD = '" + EXPECTED_APP_BUILD + "'"));
 assert.ok(sw.includes("APP_BUILD = '" + EXPECTED_APP_BUILD + "'"));
 assert.strictEqual(EXPECTED_BORELOG_BUILD, '2026.12.09-drive');
