@@ -1885,7 +1885,7 @@ function renderInventory(lab, root) {
     <div class="r18-inv-tools">
       <button class="btn btn-ghost text-xs" type="button" onclick="r18_bulkInventory()" title="Select the rows on this page">${r18MiniIcon('check')} Bulk Select</button>
       <button class="btn btn-ghost text-xs" type="button" disabled title="Coming soon">${r18MiniIcon('sliders')} Customize</button>
-      <button class="btn btn-ghost text-xs" type="button" onclick="r18_printVisibleStickers()">${r18MiniIcon('qr')} Print QR Stickers</button>
+      <button class="btn btn-ghost text-xs" type="button" onclick="r18_printVisibleStickers()" title="Choose which equipment stickers to print">${r18MiniIcon('qr')} Print QR Stickers</button>
       <button class="btn btn-ghost text-xs" type="button" onclick="r18_openEquipmentImport()">${r18MiniIcon('upload')} Import</button>
       <button class="btn btn-ghost text-xs" type="button" disabled title="Coming soon">${r18MiniIcon('download')} Export</button>
       <button class="btn btn-primary text-xs" type="button" onclick="r18_openEquipmentModal(null, '${newCategory}')">+ New Equipment</button>
@@ -2125,6 +2125,8 @@ function stickerLabel(eq, src) {
     + '<div class="r18-sticker-name">' + escapeHtml(eq.name || 'Equipment') + '</div>'
     + '<div class="r18-sticker-ref">' + escapeHtml(eq.refId || '') + '</div></div>';
 }
+window.r18_stickerLabel = stickerLabel;
+window.r18_stickerDocument = stickerDocument;
 
 async function stickerSheetHtml(list) {
   const parts = [];
@@ -2135,6 +2137,94 @@ async function stickerSheetHtml(list) {
   return stickerDocument(parts.join(''));
 }
 window.r18_stickerSheetHtml = stickerSheetHtml;
+
+function stickerPrintDefaultSelected(list, inventorySelected) {
+  const rows = (list || []).filter(e => e && e.id);
+  const picked = rows.filter(e => inventorySelected && inventorySelected[e.id]);
+  const source = picked.length ? picked : rows;
+  const ids = {};
+  source.forEach(e => { ids[e.id] = true; });
+  return ids;
+}
+function stickerPrintChosen(list, selected) {
+  return (list || []).filter(e => e && e.id && selected && selected[e.id]);
+}
+function stickerPrintCountLabel(n) {
+  if (n === 1) return 'Print 1 sticker';
+  return 'Print ' + n + ' stickers';
+}
+function stickerPrintPickerHtml(list, selected) {
+  const rows = list || [];
+  const chosen = stickerPrintChosen(rows, selected);
+  const n = chosen.length;
+  const total = rows.length;
+  const allOn = total > 0 && n === total;
+  const printLabel = stickerPrintCountLabel(n);
+  const items = rows.map(e => {
+    const on = !!(selected && selected[e.id]);
+    return '<label class="r18-sticker-pick-row">'
+      + '<input type="checkbox" data-eq-id="' + escapeHtml(e.id) + '" aria-label="Print sticker for ' + escapeHtml(e.name || 'Equipment') + '"'
+      + (on ? ' checked' : '') + ' onchange="r18_toggleStickerPrint(\'' + String(e.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + '\', this.checked)">'
+      + '<span><span class="r18-sticker-pick-name">' + escapeHtml(e.name || 'Equipment') + '</span>'
+      + '<span class="r18-sticker-pick-ref">' + escapeHtml(e.refId || e.serialNumber || '') + '</span></span></label>';
+  }).join('');
+  return '<div class="p-5" id="r18-sticker-pick">'
+    + '<h2 class="text-xl serif font-semibold ink">Print QR stickers</h2>'
+    + '<p class="text-sm ink-2 mt-1">Choose which equipment to print. Only checked rows go to the printer — not the whole list.</p>'
+    + '<div class="r18-sticker-pick-toolbar">'
+    + '<label class="r18-sticker-pick-all"><input type="checkbox" id="r18-sticker-pick-all" aria-label="Select all equipment"'
+    + (allOn ? ' checked' : '') + ' onchange="r18_stickerPrintSelectAll(this.checked)"> Select all</label>'
+    + '<button type="button" class="btn btn-ghost text-xs" onclick="r18_stickerPrintSelectAll(false)">Select none</button>'
+    + '<span class="r18-sticker-pick-count" id="r18-sticker-pick-count">' + n + ' of ' + total + ' selected</span>'
+    + '</div>'
+    + '<div class="r18-sticker-pick-list" id="r18-sticker-pick-list">'
+    + (items || '<div class="r18-sticker-pick-empty">No equipment in this list.</div>')
+    + '</div>'
+    + '<div class="flex justify-end gap-2 mt-4">'
+    + '<button class="btn btn-ghost" type="button" onclick="r18_closeModal()">Cancel</button>'
+    + '<button class="btn btn-primary" type="button" id="r18-sticker-pick-print"' + (n === 0 ? ' disabled' : '')
+    + ' onclick="r18_confirmStickerPrint()">' + printLabel + '</button>'
+    + '</div></div>';
+}
+window.r18_stickerPrintDefaultSelected = stickerPrintDefaultSelected;
+window.r18_stickerPrintChosen = stickerPrintChosen;
+window.r18_stickerPrintPickerHtml = stickerPrintPickerHtml;
+
+function refreshStickerPrintPickerChrome() {
+  const n = stickerPrintChosen(state.stickerPrintList, state.stickerPrintSelected).length;
+  const total = (state.stickerPrintList || []).length;
+  const count = document.getElementById('r18-sticker-pick-count');
+  if (count) count.textContent = n + ' of ' + total + ' selected';
+  const btn = document.getElementById('r18-sticker-pick-print');
+  if (btn) {
+    btn.disabled = n === 0;
+    btn.textContent = stickerPrintCountLabel(n);
+  }
+  const master = document.getElementById('r18-sticker-pick-all');
+  if (master) master.checked = n > 0 && n === total;
+}
+
+window.r18_openStickerPrintPicker = () => {
+  showModal(stickerPrintPickerHtml(state.stickerPrintList || [], state.stickerPrintSelected || {}), { wide: true });
+};
+window.r18_toggleStickerPrint = (id, on) => {
+  if (!state.stickerPrintSelected) state.stickerPrintSelected = {};
+  if (on) state.stickerPrintSelected[id] = true;
+  else delete state.stickerPrintSelected[id];
+  refreshStickerPrintPickerChrome();
+};
+window.r18_stickerPrintSelectAll = (on) => {
+  const ids = {};
+  if (on) (state.stickerPrintList || []).forEach(e => { if (e && e.id) ids[e.id] = true; });
+  state.stickerPrintSelected = ids;
+  window.r18_openStickerPrintPicker();
+};
+window.r18_confirmStickerPrint = async () => {
+  const list = stickerPrintChosen(state.stickerPrintList, state.stickerPrintSelected);
+  if (!list.length) { toast('Select at least one sticker to print.'); return; }
+  const ok = openStickerWindow(await stickerSheetHtml(list));
+  if (ok) closeModal();
+};
 
 function openStickerWindow(html) {
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
@@ -2159,12 +2249,6 @@ function openStickerWindow(html) {
   return true;
 }
 
-function visibleInventoryEquipment() {
-  const selected = state.inventorySelected || {};
-  const filtered = inventoryFiltered();
-  const picked = filtered.filter(e => selected[e.id]);
-  return picked.length ? picked : filtered;
-}
 window.r18_bulkInventory = () => {
   const page = inventoryPageRows();
   if (!state.inventorySelected) state.inventorySelected = {};
@@ -2197,10 +2281,12 @@ window.r18_printEquipmentSticker = async (id) => {
   openStickerWindow(await stickerSheetHtml([eq]));
 };
 
-window.r18_printVisibleStickers = async () => {
-  const list = visibleInventoryEquipment();
+window.r18_printVisibleStickers = () => {
+  const list = inventoryFiltered();
   if (!list.length) { toast('No equipment in this list.'); return; }
-  openStickerWindow(await stickerSheetHtml(list));
+  state.stickerPrintList = list;
+  state.stickerPrintSelected = stickerPrintDefaultSelected(list, state.inventorySelected);
+  window.r18_openStickerPrintPicker();
 };
 
 function rememberEquipmentRows(eq, procs, records) {
