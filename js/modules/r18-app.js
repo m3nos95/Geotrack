@@ -2438,6 +2438,9 @@ window.r18_openProcedureModal = (procedureId, equipmentId) => {
   const eq = equipmentById(proc?.equipmentId || equipmentId);
   if (!eq) return;
   const isEdit = !!proc;
+  const explicitForm = procedureBuiltinFormKey(proc);
+  const customForm = !explicitForm && proc && procedureTemplate(proc) ? proc.formTemplateId : '';
+  const selectedForm = explicitForm || customForm || '';
   showModal(`
     <div class="p-5">
       <h2 class="text-xl serif font-semibold mb-1 ink">${isEdit ? 'Edit' : 'Add'} Procedure</h2>
@@ -2461,14 +2464,11 @@ window.r18_openProcedureModal = (procedureId, equipmentId) => {
           </div>
         </div>
         <div><label class="label">Next Due Date</label><input type="date" class="input" id="proc-next-due" value="${fmtDateInput(proc?.nextDueAt)}" /></div>
-        <div><label class="label">Instructions / Form Notes</label><textarea class="textarea" id="proc-instructions" rows="3">${escapeHtml(proc?.instructions || '')}</textarea></div>
+        <div><label class="label">Instructions / Form Notes</label><textarea class="textarea" id="proc-instructions" rows="3">${escapeHtml(stripBuiltinFormMarker(proc?.instructions || ''))}</textarea></div>
         <div>
           <label class="label">Procedure form</label>
-          <select class="select" id="proc-form">
-            <option value="">No custom form</option>
-            ${(state.formTemplates || []).filter(t => { if (t.active === false) return false; return !isDedicatedSheetDef(definitionObject(t)); }).map(t => `<option value="${t.id}" ${proc?.formTemplateId === t.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}
-          </select>
-          <div class="text-xs ink-2 mt-1">Build sheets under Inventory → Procedure Forms, then choose one here. ${proc?.formTemplateId ? '' : (procedureUsesShakerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in mechanical shaker sheet.' : (procedureUsesAggShakerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in aggregate shaker sheet.' : (procedureUsesOvenForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in oven temperature sheet.' : (procedureUsesConeTamperForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in cone and tamper sheet.' : (procedureUsesTampingRodForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in tamping rod sheet.' : (procedureUsesLaSpheresForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA steel spheres sheet.' : (procedureUsesLaForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in LA abrasion sheet.' : (procedureUsesUnitWtForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in unit weight measure sheet.' : (procedureUsesPycnometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in pycnometer sheet.' : (procedureUsesGlassForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in glass plate sheet.' : (procedureUsesHydrometerForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in hydrometer sheet.' : (procedureUsesGroovingForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in grooving tool sheet.' : (procedureUsesSieveForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in sieve inspection sheet.' : (procedureUsesCaliperForm(eq, proc || { name: eq.name }) ? 'Until you choose one, this equipment uses the built-in caliper sheet.' : 'Until you choose one, the tech gets the short completion screen.'))))))))))))))}</div>
+          ${builtinFormPickerHtml(selectedForm, { id: 'proc-form', includeCustom: true })}
+          <div class="text-xs ink-2 mt-1">Pick a built-in R-18 sheet, or a custom form from Inventory → Procedure Forms. ${escapeHtml(builtinFormHint(eq, proc || { name: eq.name }, selectedForm))}</div>
         </div>
         ${isEdit ? `<div><label class="label">Status</label><select class="select" id="proc-active"><option value="true" ${proc.active !== false ? 'selected' : ''}>Active</option><option value="false" ${proc.active === false ? 'selected' : ''}>Inactive</option></select></div>` : ''}
       </div>
@@ -2505,8 +2505,16 @@ window.r18_saveProcedure = async (id, equipmentId) => {
     createdAt: existing?.createdAt,
   };
   const formEl = document.getElementById('proc-form');
-  const formTemplateId = formEl && formEl.value ? formEl.value : null;
-  if (formEl && (formTemplateId || (existing && existing.formTemplateId))) proc.formTemplateId = formTemplateId;
+  const picked = formEl ? String(formEl.value || '') : '';
+  if (r18BuiltinFormById(picked)) {
+    applyBuiltinFormToProcedure(proc, picked);
+  } else if (picked) {
+    proc.instructions = writeBuiltinFormMarker(proc.instructions, '');
+    proc.formTemplateId = picked;
+  } else if (formEl) {
+    applyBuiltinFormToProcedure(proc, '');
+    proc.formTemplateId = null;
+  }
   try {
     await repo.put('procedures', proc);
   } catch (e) {
@@ -2834,6 +2842,160 @@ function procedureUsesLaForm(eq, proc) {
 }
 function isDedicatedSheetDef(def) {
   return !!(def && (def.formKey === CALIPER_FORM_ID || def.formKey === SIEVE_FORM_ID || def.formKey === GROOVE_FORM_ID || def.formKey === HYDRO_FORM_ID || def.formKey === GLASS_FORM_ID || def.formKey === PYC_FORM_ID || def.formKey === UNITWT_FORM_ID || def.formKey === LA_FORM_ID || def.formKey === LASP_FORM_ID || def.formKey === TAMP_FORM_ID || def.formKey === SHAKER_FORM_ID || def.formKey === AGG_SHAKER_FORM_ID || def.formKey === OVEN_FORM_ID || def.formKey === CONE_FORM_ID));
+}
+/* Built-in R-18 sheets a tech can pick when adding equipment. Name matching stays the
+   fallback when they leave this on "Match by name". An explicit pick always wins. */
+const R18_BUILTIN_FORM_MARK = /^\[r18form:([a-z0-9_]+)\](?:\r?\n)?/;
+const R18_BUILTIN_FORMS = [
+  { id: UNITWT_FORM_ID, kind: 'UnitWt', label: 'Unit weight measure calibration', short: 'Unit weight measure', procedureName: 'Unit weight calibration', procedureType: 'calibration' },
+  { id: LA_FORM_ID, kind: 'La', label: 'LA abrasion machine verification', short: 'LA abrasion', procedureName: 'LA abrasion verification', procedureType: 'check' },
+  { id: LASP_FORM_ID, kind: 'LaSpheres', label: 'LA abrasion steel spheres', short: 'LA steel spheres', procedureName: 'LA steel spheres verification', procedureType: 'check' },
+  { id: SHAKER_FORM_ID, kind: 'Shaker', label: 'Mechanical shaker thoroughness', short: 'Mechanical shaker', procedureName: 'Mechanical shaker verification', procedureType: 'check' },
+  { id: AGG_SHAKER_FORM_ID, kind: 'AggShaker', label: 'Aggregate shaker verification', short: 'Aggregate shaker', procedureName: 'Aggregate Shaker Verification', procedureType: 'check' },
+  { id: CALIPER_FORM_ID, kind: 'Caliper', label: 'Caliper / micrometer calibration', short: 'Caliper sheet', procedureName: 'Caliper calibration', procedureType: 'calibration' },
+  { id: SIEVE_FORM_ID, kind: 'Sieve', label: 'Sieve inspection', short: 'Sieve inspection', procedureName: 'Sieve inspection', procedureType: 'check' },
+  { id: GROOVE_FORM_ID, kind: 'Grooving', label: 'Grooving tool', short: 'Grooving tool', procedureName: 'Grooving tool verification', procedureType: 'check' },
+  { id: HYDRO_FORM_ID, kind: 'Hydrometer', label: 'Hydrometer inspection', short: 'Hydrometer', procedureName: 'Hydrometer inspection', procedureType: 'check' },
+  { id: GLASS_FORM_ID, kind: 'Glass', label: 'Glass plate inspection', short: 'Glass plate', procedureName: 'Glass plate inspection', procedureType: 'check' },
+  { id: PYC_FORM_ID, kind: 'Pycnometer', label: 'Pycnometer calibration', short: 'Pycnometer', procedureName: 'Pycnometer calibration', procedureType: 'calibration' },
+  { id: TAMP_FORM_ID, kind: 'TampingRod', label: 'Tamping rod verification', short: 'Tamping rod', procedureName: 'Tamping rod verification', procedureType: 'check' },
+  { id: OVEN_FORM_ID, kind: 'Oven', label: 'Oven temperature verification', short: 'Oven temperature', procedureName: 'Oven temperature verification', procedureType: 'check' },
+  { id: CONE_FORM_ID, kind: 'ConeTamper', label: 'Cone and tamper verification', short: 'Cone & tamper', procedureName: 'Conical mold and tamper verification', procedureType: 'check' },
+];
+function r18BuiltinFormById(id) {
+  return R18_BUILTIN_FORMS.find(f => f.id === id) || null;
+}
+function r18BuiltinFormByKind(kind) {
+  return R18_BUILTIN_FORMS.find(f => f.kind === kind) || null;
+}
+function stripBuiltinFormMarker(text) {
+  return String(text == null ? '' : text).replace(R18_BUILTIN_FORM_MARK, '');
+}
+function writeBuiltinFormMarker(text, formKey) {
+  const body = stripBuiltinFormMarker(text);
+  return r18BuiltinFormById(formKey) ? '[r18form:' + formKey + ']\n' + body : body;
+}
+function readBuiltinFormMarker(text) {
+  const m = String(text == null ? '' : text).match(R18_BUILTIN_FORM_MARK);
+  return m && r18BuiltinFormById(m[1]) ? m[1] : '';
+}
+function dedicatedTemplateFor(formKey) {
+  if (!r18BuiltinFormById(formKey)) return null;
+  return (state.formTemplates || []).find(t => {
+    const def = definitionObject(t);
+    return def && def.formKey === formKey;
+  }) || null;
+}
+function procedureBuiltinFormKey(proc) {
+  if (!proc) return '';
+  const marked = readBuiltinFormMarker(proc.instructions);
+  if (marked) return marked;
+  if (proc.formTemplateId && r18BuiltinFormById(proc.formTemplateId)) return proc.formTemplateId;
+  const linked = proc.formTemplateId ? (state.formTemplates || []).find(t => t.id === proc.formTemplateId) : null;
+  const def = linked ? definitionObject(linked) : null;
+  return (def && r18BuiltinFormById(def.formKey)) ? def.formKey : '';
+}
+function applyBuiltinFormToProcedure(proc, formKey) {
+  const next = proc || {};
+  const form = r18BuiltinFormById(formKey);
+  next.instructions = writeBuiltinFormMarker(next.instructions, form ? form.id : '');
+  if (form) {
+    const saved = dedicatedTemplateFor(form.id);
+    next.formTemplateId = saved ? saved.id : null;
+  } else {
+    const linked = next.formTemplateId ? (state.formTemplates || []).find(t => t.id === next.formTemplateId) : null;
+    const def = linked ? definitionObject(linked) : null;
+    if (!next.formTemplateId || r18BuiltinFormById(next.formTemplateId) || (def && r18BuiltinFormById(def.formKey))) {
+      next.formTemplateId = null;
+    }
+  }
+  return next;
+}
+function firstProcedureForEquipment(equipmentId) {
+  return (state.procedures || []).find(p => p && p.equipmentId === equipmentId && p.active !== false) || null;
+}
+function builtinFormPickerHtml(selectedKey, opts) {
+  opts = opts || {};
+  const selected = selectedKey || '';
+  const id = opts.id || 'eq-form';
+  const custom = opts.includeCustom
+    ? (state.formTemplates || []).filter(t => t && t.active !== false && !isDedicatedSheetDef(definitionObject(t)))
+    : [];
+  let html = '<select class="select" id="' + id + '">';
+  html += '<option value="">Match by name (default)</option>';
+  html += '<optgroup label="Built-in R-18 sheets">';
+  R18_BUILTIN_FORMS.forEach(f => {
+    html += '<option value="' + f.id + '"' + (selected === f.id ? ' selected' : '') + '>' + escapeHtml(f.label) + '</option>';
+  });
+  html += '</optgroup>';
+  if (opts.includeCustom) {
+    html += '<optgroup label="Custom forms">';
+    if (!custom.length) html += '<option value="" disabled>No custom forms yet</option>';
+    custom.forEach(t => {
+      html += '<option value="' + escapeHtml(t.id) + '"' + (selected === t.id ? ' selected' : '') + '>' + escapeHtml(t.name) + '</option>';
+    });
+    html += '</optgroup>';
+  }
+  html += '</select>';
+  return html;
+}
+function builtinFormHint(eq, proc, selectedKey) {
+  const picked = r18BuiltinFormById(selectedKey);
+  if (picked) return 'This equipment uses the built-in ' + picked.short + ' sheet.';
+  const kind = procedureSheetKind(eq, proc || { name: eq && eq.name });
+  const auto = r18BuiltinFormByKind(kind);
+  if (auto) return 'Until you choose one, this equipment uses the built-in ' + auto.short + ' sheet by name.';
+  return 'Until you choose one, the tech gets the short completion screen unless the name matches a built-in sheet.';
+}
+function procedureSheetKind(eq, proc) {
+  const explicit = procedureBuiltinFormKey(proc);
+  if (explicit) {
+    const form = r18BuiltinFormById(explicit);
+    return form ? form.kind : '';
+  }
+  if (procedureUsesShakerForm(eq, proc)) return 'Shaker';
+  if (procedureUsesAggShakerForm(eq, proc)) return 'AggShaker';
+  if (procedureUsesOvenForm(eq, proc)) return 'Oven';
+  if (procedureUsesConeTamperForm(eq, proc)) return 'ConeTamper';
+  if (procedureUsesTampingRodForm(eq, proc)) return 'TampingRod';
+  if (procedureUsesLaSpheresForm(eq, proc)) return 'LaSpheres';
+  if (procedureUsesLaForm(eq, proc)) return 'La';
+  if (procedureUsesUnitWtForm(eq, proc)) return 'UnitWt';
+  if (procedureUsesPycnometerForm(eq, proc)) return 'Pycnometer';
+  if (procedureUsesGlassForm(eq, proc)) return 'Glass';
+  if (procedureUsesHydrometerForm(eq, proc)) return 'Hydrometer';
+  if (procedureUsesGroovingForm(eq, proc)) return 'Grooving';
+  if (procedureUsesSieveForm(eq, proc)) return 'Sieve';
+  if (procedureUsesCaliperForm(eq, proc)) return 'Caliper';
+  return '';
+}
+async function syncEquipmentBuiltinForm(eq, formKey) {
+  const form = r18BuiltinFormById(formKey);
+  const existing = firstProcedureForEquipment(eq.id);
+  if (!form) {
+    if (!existing) return;
+    const next = applyBuiltinFormToProcedure(Object.assign({}, existing), '');
+    await repo.put('procedures', next);
+    return;
+  }
+  if (existing) {
+    const next = applyBuiltinFormToProcedure(Object.assign({}, existing), form.id);
+    await repo.put('procedures', next);
+    return;
+  }
+  const proc = applyBuiltinFormToProcedure({
+    id: uuid(),
+    labId: eq.labId,
+    equipmentId: eq.id,
+    procedureType: form.procedureType,
+    name: form.procedureName,
+    frequencyValue: 12,
+    frequencyUnit: 'months',
+    nextDueAt: eq.nextCalibration || addFrequency(now(), 12, 'months'),
+    instructions: '',
+    active: true,
+  }, form.id);
+  await repo.put('procedures', proc);
 }
 function procedureDraft(procedureId) {
   const rows = (state.procedureRecords || []).filter(r => {
@@ -3192,9 +3354,9 @@ function openCaliperForm(proc, eq, back, record, options) {
 function performProceduresHtml(eq, procs) {
   const rows = (procs || []).map(p => {
     const due = fmtDateNum(p.nextDueAt) || 'N/A';
-    const template = procedureTemplate(p);
+    const template = procedureBuiltinFormKey(p) ? null : procedureTemplate(p);
     const draft = procedureDraft(p.id) || sieveDraft(p.id) || grooveDraft(p.id) || hydroDraft(p.id) || glassDraft(p.id) || pycDraft(p.id) || unitwtDraft(p.id) || laDraft(p.id) || laspDraft(p.id) || (template && customDraft(p.id, template.id));
-    const formNote = template ? template.name : (procedureUsesShakerForm(eq, p) ? 'Mechanical shaker' : (procedureUsesAggShakerForm(eq, p) ? 'Aggregate shaker' : (procedureUsesOvenForm(eq, p) ? 'Oven temperature' : (procedureUsesConeTamperForm(eq, p) ? 'Cone & tamper' : (procedureUsesTampingRodForm(eq, p) ? 'Tamping rod' : (procedureUsesLaSpheresForm(eq, p) ? 'LA steel spheres' : (procedureUsesLaForm(eq, p) ? 'LA abrasion' : (procedureUsesUnitWtForm(eq, p) ? 'Unit weight measure' : (procedureUsesPycnometerForm(eq, p) ? 'Pycnometer' : (procedureUsesGlassForm(eq, p) ? 'Glass plate' : (procedureUsesHydrometerForm(eq, p) ? 'Hydrometer' : (procedureUsesGroovingForm(eq, p) ? 'Grooving tool' : (procedureUsesSieveForm(eq, p) ? 'Sieve inspection' : (procedureUsesCaliperForm(eq, p) ? 'Caliper sheet' : ''))))))))))))));
+    const formNote = procedureFormLabel(p);
     return '<button type="button" class="r18-perform-row" onclick="r18_openCompleteProcedureModal(\'' + p.id + '\',\'list\')">' +
       '<span class="r18-perform-row-main"><span class="r18-perform-name">' + escapeHtml(p.name) + '</span>' +
       '<span class="r18-perform-due">Due Date: ' + escapeHtml(due) + (formNote ? ' · ' + escapeHtml(formNote) : '') + '</span>' +
@@ -13785,24 +13947,16 @@ function procedureTemplate(proc) {
   return found;
 }
 function procedureFormLabel(proc) {
+  const explicit = procedureBuiltinFormKey(proc);
+  if (explicit) {
+    const form = r18BuiltinFormById(explicit);
+    return form ? form.short : '';
+  }
   const template = procedureTemplate(proc);
   if (template) return template.name;
   const eq = equipmentById(proc && proc.equipmentId);
-  if (procedureUsesShakerForm(eq, proc)) return 'Mechanical shaker';
-  if (procedureUsesAggShakerForm(eq, proc)) return 'Aggregate shaker';
-  if (procedureUsesOvenForm(eq, proc)) return 'Oven temperature';
-  if (procedureUsesConeTamperForm(eq, proc)) return 'Cone & tamper';
-  if (procedureUsesTampingRodForm(eq, proc)) return 'Tamping rod';
-  if (procedureUsesLaSpheresForm(eq, proc)) return 'LA steel spheres';
-  if (procedureUsesLaForm(eq, proc)) return 'LA abrasion';
-  if (procedureUsesUnitWtForm(eq, proc)) return 'Unit weight measure';
-  if (procedureUsesPycnometerForm(eq, proc)) return 'Pycnometer';
-  if (procedureUsesGlassForm(eq, proc)) return 'Glass plate';
-  if (procedureUsesHydrometerForm(eq, proc)) return 'Hydrometer';
-  if (procedureUsesGroovingForm(eq, proc)) return 'Grooving tool';
-  if (procedureUsesSieveForm(eq, proc)) return 'Sieve inspection';
-  if (procedureUsesCaliperForm(eq, proc)) return 'Caliper sheet';
-  return '';
+  const form = r18BuiltinFormByKind(procedureSheetKind(eq, proc));
+  return form ? form.short : '';
 }
 function procedureChoiceLabel(proc) {
   const eq = equipmentById(proc.equipmentId);
@@ -15154,82 +15308,68 @@ window.r18_openCompleteProcedureModal = (procedureId, back) => {
   const proc = state.procedures.find(p => p.id === procedureId);
   if (!proc) return;
   const eq = equipmentById(proc.equipmentId);
-  const template = procedureTemplate(proc);
-  const linked = proc.formTemplateId ? (state.formTemplates || []).find(t => t.id === proc.formTemplateId) : null;
-  const linkedDef = linked ? definitionObject(linked) : null;
-  const linkedCaliper = !!(linkedDef && linkedDef.formKey === CALIPER_FORM_ID);
-  const linkedSieve = !!(linkedDef && linkedDef.formKey === SIEVE_FORM_ID);
-  const linkedGroove = !!(linkedDef && linkedDef.formKey === GROOVE_FORM_ID);
-  const linkedHydro = !!(linkedDef && linkedDef.formKey === HYDRO_FORM_ID);
-  const linkedGlass = !!(linkedDef && linkedDef.formKey === GLASS_FORM_ID);
-  const linkedPyc = !!(linkedDef && linkedDef.formKey === PYC_FORM_ID);
-  const linkedUnitWt = !!(linkedDef && linkedDef.formKey === UNITWT_FORM_ID);
-  const linkedLa = !!(linkedDef && linkedDef.formKey === LA_FORM_ID);
-  const linkedLaSpheres = !!(linkedDef && linkedDef.formKey === LASP_FORM_ID);
-  const linkedTamp = !!(linkedDef && linkedDef.formKey === TAMP_FORM_ID);
-  const linkedShaker = !!(linkedDef && linkedDef.formKey === SHAKER_FORM_ID);
-  const linkedAggShaker = !!(linkedDef && linkedDef.formKey === AGG_SHAKER_FORM_ID);
-  const linkedOven = !!(linkedDef && linkedDef.formKey === OVEN_FORM_ID);
-  const linkedCone = !!(linkedDef && linkedDef.formKey === CONE_FORM_ID);
-  if (proc.formTemplateId && !template && !linkedCaliper && !linkedSieve && !linkedGroove && !linkedHydro && !linkedGlass && !linkedPyc && !linkedUnitWt && !linkedLa && !linkedLaSpheres && !linkedTamp && !linkedShaker && !linkedAggShaker && !linkedOven && !linkedCone) {
+  const explicit = procedureBuiltinFormKey(proc);
+  const template = explicit ? null : procedureTemplate(proc);
+  const sheetKind = procedureSheetKind(eq, proc);
+  if (proc.formTemplateId && !template && !explicit) {
     toast('The form on this procedure is no longer available. Attach another under Inventory → Procedure Forms.');
   } else if (template) {
     openCustomForm(proc, eq || {}, back || 'equipment', customDraft(proc.id, template.id), {});
     return;
   }
-  if (procedureUsesShakerForm(eq, proc) || linkedShaker) {
+  if (sheetKind === 'Shaker') {
     openShakerForm(proc, eq || {}, back || 'equipment');
     return;
   }
-  if (procedureUsesAggShakerForm(eq, proc) || linkedAggShaker) {
+  if (sheetKind === 'AggShaker') {
     openAggShakerForm(proc, eq || {}, back || 'equipment');
     return;
   }
-  if (procedureUsesOvenForm(eq, proc) || linkedOven) {
+  if (sheetKind === 'Oven') {
     openOvenForm(proc, eq || {}, back || 'equipment');
     return;
   }
-  if (procedureUsesConeTamperForm(eq, proc) || linkedCone) {
+  if (sheetKind === 'ConeTamper') {
     openConeForm(proc, eq || {}, back || 'equipment');
     return;
   }
-  if (procedureUsesTampingRodForm(eq, proc) || linkedTamp) {
+  if (sheetKind === 'TampingRod') {
     openTampForm(proc, eq || {}, back || 'equipment');
     return;
   }
-  if (procedureUsesLaSpheresForm(eq, proc) || linkedLaSpheres) {
+  if (sheetKind === 'LaSpheres') {
     openLaSpheresForm(proc, eq || {}, back || 'equipment');
     return;
   }
-  if (procedureUsesLaForm(eq, proc) || linkedLa) {
+  if (sheetKind === 'La') {
     openLaForm(proc, eq || {}, back || 'equipment');
     return;
   }
-  if (procedureUsesUnitWtForm(eq, proc) || linkedUnitWt) {
+  if (sheetKind === 'UnitWt') {
     openUnitWtForm(proc, eq || {}, back || 'equipment');
     return;
   }
-  if (procedureUsesPycnometerForm(eq, proc) || linkedPyc) {
+  if (sheetKind === 'Pycnometer') {
     openPycForm(proc, eq || {}, back || 'equipment');
     return;
   }
-  if (procedureUsesGlassForm(eq, proc) || linkedGlass) {
+  if (sheetKind === 'Glass') {
     openGlassForm(proc, eq || {}, back || 'equipment');
     return;
   }
-  if (procedureUsesHydrometerForm(eq, proc) || linkedHydro) {
+  if (sheetKind === 'Hydrometer') {
     openHydroForm(proc, eq || {}, back || 'equipment');
     return;
   }
-  if (procedureUsesGroovingForm(eq, proc) || linkedGroove) {
+  if (sheetKind === 'Grooving') {
     openGrooveForm(proc, eq || {}, back || 'equipment');
     return;
   }
-  if (procedureUsesSieveForm(eq, proc) || linkedSieve) {
+  if (sheetKind === 'Sieve') {
     openSieveForm(proc, eq || {}, back || 'equipment');
     return;
   }
-  if (procedureUsesCaliperForm(eq, proc) || linkedCaliper) {
+  if (sheetKind === 'Caliper') {
     openCaliperForm(proc, eq || {}, back || 'equipment');
     return;
   }
@@ -15244,7 +15384,7 @@ window.r18_openCompleteProcedureModal = (procedureId, back) => {
       <h2 class="text-xl serif font-semibold mb-1 ink">Complete Procedure</h2>
       <div class="text-sm ink-2 mb-4">${escapeHtml(eq?.name || '')} · ${escapeHtml(PROCEDURE_TYPE_LABEL[proc.procedureType])} — ${escapeHtml(proc.name)}</div>
       <div class="text-sm ink-2 mb-4">This procedure does not have a form yet. Build one under Inventory → Procedure Forms, or record the result here.</div>
-      ${proc.instructions ? `<div class="text-sm bg-paper-2 p-3 rounded mb-4 ink-2">${escapeHtml(proc.instructions)}</div>` : ''}
+      ${stripBuiltinFormMarker(proc.instructions) ? `<div class="text-sm bg-paper-2 p-3 rounded mb-4 ink-2">${escapeHtml(stripBuiltinFormMarker(proc.instructions))}</div>` : ''}
       <div class="grid gap-3">
         <div class="grid grid-cols-2 gap-3">
           <div><label class="label">Completed Date</label><input type="date" class="input" id="comp-date" value="${fmtDateInput(now())}" /></div>
@@ -15468,6 +15608,8 @@ window.r18_openEquipmentModal = (id, defaultCategory = 'measurement_standard') =
   const eq = id ? state.equipment.find(e => e.id === id) : null;
   const isEdit = !!eq;
   const cat = eq?.category || defaultCategory;
+  const firstProc = eq ? firstProcedureForEquipment(eq.id) : null;
+  const selectedForm = firstProc ? procedureBuiltinFormKey(firstProc) : '';
   showModal(`
     <div class="p-5">
       <h2 class="text-xl serif font-semibold mb-1 ink">${isEdit ? 'Edit' : 'Add'} ${cat === 'measurement_standard' ? 'Measurement Standard' : 'Equipment'}</h2>
@@ -15510,6 +15652,11 @@ window.r18_openEquipmentModal = (id, defaultCategory = 'measurement_standard') =
           </div>
         </div>
         <div><label class="label">Notes</label><textarea class="textarea" id="eq-notes" rows="2">${escapeHtml(eq?.notes || '')}</textarea></div>
+        <div>
+          <label class="label">R-18 procedure form</label>
+          ${builtinFormPickerHtml(selectedForm, { id: 'eq-form' })}
+          <div class="text-xs ink-2 mt-1">${escapeHtml(builtinFormHint(eq || { name: '' }, firstProc || { name: eq?.name || '' }, selectedForm))} An explicit pick is saved on the first procedure and wins over the name.</div>
+        </div>
       </div>
       <div class="flex justify-between gap-2 mt-5">
         <div>${isEdit ? `<button class="btn btn-danger" onclick="r18_deleteEquipment('${eq.id}')">Delete</button>` : ''}</div>
@@ -15554,7 +15701,29 @@ window.r18_saveEquipment = async (id) => {
     createdAt: existing?.createdAt,
   };
   if (!eq.name) return toast('Name required');
+  const formEl = document.getElementById('eq-form');
+  const formKey = formEl ? String(formEl.value || '') : '';
   await repo.put('equipment', eq);
+  try {
+    if (formKey || isEdit) await syncEquipmentBuiltinForm(eq, formKey);
+  } catch (e) {
+    console.error(e);
+    const msg = String((e && (e.message || e.details)) || '');
+    if (/form_template/i.test(msg)) {
+      toast(isEdit ? 'Equipment updated, but the form needs a one-time database update. Open Inventory → Procedure Forms.' : 'Equipment added, but the form needs a one-time database update. Open Inventory → Procedure Forms.');
+      window._pendingPhoto = undefined;
+      closeModal();
+      await refreshAll();
+      renderView();
+      return;
+    }
+    toast(isEdit ? 'Equipment updated, but the procedure form could not be saved.' : 'Equipment added, but the procedure form could not be saved.');
+    window._pendingPhoto = undefined;
+    closeModal();
+    await refreshAll();
+    renderView();
+    return;
+  }
   window._pendingPhoto = undefined;
   closeModal();
   await refreshAll();
@@ -17390,6 +17559,12 @@ window.r18_writeOvenPdf = writeOvenPdf;
 window.r18_writeConePdf = writeConePdf;
 // Test hook: the complete checks and pass/fail result of the shared log sheets (shk, oven, cone).
 window.r18_lsCheck = (key, data) => ({ error: r18LsCompleteError(R18_LS[key], data), result: R18_LS[key].result(data) });
+window.r18_builtinForms = () => R18_BUILTIN_FORMS.slice();
+window.r18_procedureSheetKind = procedureSheetKind;
+window.r18_procedureBuiltinFormKey = procedureBuiltinFormKey;
+window.r18_applyBuiltinForm = applyBuiltinFormToProcedure;
+window.r18_builtinFormPickerHtml = builtinFormPickerHtml;
+window.r18_stripBuiltinFormMarker = stripBuiltinFormMarker;
 window.r18_writeCustomPdf = writeCustomPdf;
 window.r18PdfLoadLogo = r18PdfLoadLogo;
 window.r18PdfResetLogoCache = r18PdfResetLogoCache;

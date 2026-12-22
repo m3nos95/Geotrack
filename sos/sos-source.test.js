@@ -12,7 +12,7 @@ const sampletrack = readLabtrakSource();
 const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261207_contrak_sos_source.sql'), 'utf8');
 const borelog = fs.readFileSync(path.join(root, 'deldot-borelog-v6-uscs.html'), 'utf8');
 
-assert.ok(html.includes("sos-app.js?v=2026.12.79-r18-agg-shaker"));
+assert.ok(html.includes("sos-app.js?v=2026.12.80-r18-form-picker"));
 assert.ok(html.includes('id="sos-source-banner"'));
 assert.ok(sampletrack.includes('Copy SoS SQL'));
 assert.ok(sampletrack.includes('supabase/migrations/20261207_contrak_sos_source.sql'));
