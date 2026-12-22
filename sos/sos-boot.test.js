@@ -7,7 +7,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'deldot-sos.html'), 'utf
 assert.ok(!/pdf\.min\.js/.test(html), 'pdf.js must not load on page open');
 assert.ok(!/xlsx\.full\.min\.js/.test(html), 'SheetJS must not load on page open');
 assert.ok(!/cdn\.jsdelivr\.net/.test(html), 'no jsDelivr scripts on page open');
-assert.ok(/sos-app\.js\?v=2026.12.79-r18-agg-shaker/.test(html), 'cache-bust sos-app.js');
+assert.ok(/sos-app\.js\?v=2026.12.80-r18-form-picker/.test(html), 'cache-bust sos-app.js');
 assert.ok(/id="labtrak-project-modal"/.test(html), 'missing LabTrak project prompt lives on Source of Supply');
 assert.ok(/Contract No\. \*/.test(html), 'prompt uses the LabTrak contract field');
 assert.ok(/Contract Name \/ Road/.test(html), 'prompt uses the LabTrak road field');
@@ -17,9 +17,9 @@ assert.ok(/id="sos-proj-manager"/.test(html), 'prompt uses the LabTrak project m
 assert.ok(/Email Distribution/.test(html), 'prompt uses the LabTrak email distribution field');
 assert.ok(/Track Approved Sources/.test(html), 'prompt uses the LabTrak track-sources field');
 assert.ok(/SAVE PROJECT/.test(html), 'prompt saves through the LabTrak project action');
-assert.ok(/sos-formpdf\.js\?v=2026.12.79-r18-agg-shaker/.test(html), 'cache-bust sos-formpdf.js');
-assert.ok(/letter-export\.js\?v=2026.12.79-r18-agg-shaker/.test(html), 'cache-bust letter-export.js');
-assert.ok(/sos\.css\?v=2026.12.79-r18-agg-shaker/.test(html), 'cache-bust sos.css');
+assert.ok(/sos-formpdf\.js\?v=2026.12.80-r18-form-picker/.test(html), 'cache-bust sos-formpdf.js');
+assert.ok(/letter-export\.js\?v=2026.12.80-r18-form-picker/.test(html), 'cache-bust letter-export.js');
+assert.ok(/sos\.css\?v=2026.12.80-r18-form-picker/.test(html), 'cache-bust sos.css');
 assert.ok(/id="letter-save-status"/.test(html), 'Save training pack status is next to the letter, not only on Import');
 assert.ok(/id="file-input"[^>]*multiple/.test(html.replace(/\s+/g, ' ')), 'Import file picker accepts several SOS forms');
 assert.ok(/several files at once/.test(html), 'drop box tells Aaron he can drop more than one file');

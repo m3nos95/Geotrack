@@ -20,7 +20,7 @@ assert.ok(/function r18PdfTable\(doc,/.test(app), 'shared r18PdfTable helper exi
   assert.ok(!/\bpaintRow\b/.test(body), name + ' has no local paintRow');
 });
 assert.ok(sw.includes("'psa/assets/deldot-logo.png'"), 'service worker precaches the DelDOT logo');
-assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.79-r18-agg-shaker');
+assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.80-r18-form-picker');
 
 function extractFn(src, sig) {
   const i = src.indexOf(sig);
@@ -553,10 +553,10 @@ function assertTableRects(doc, label) {
   assert.strictEqual(chk.r18_lsCheck('cone', Object.assign({}, lsSample.cone, { molds: { r1: { moldNo: 'M-1', pf: 'F' } } })).result, 'fail');
   assert.ok(chk.r18_lsCheck('cone', Object.assign({}, lsSample.cone, { molds: {}, moldsOrder: [], tampers: {}, tampersOrder: [] })).error, 'cone needs a mold or tamper line');
 
-  // Matcher isolation: the first matcher in r18_openCompleteProcedureModal's order decides the sheet.
-  const modal = app.slice(app.indexOf('window.r18_openCompleteProcedureModal = '), app.indexOf('window.r18_openCompleteProcedureModal = ') + 6000);
+  // Matcher isolation: the first matcher in procedureSheetKind's order decides the sheet when no form is picked.
+  const kindFn = extractFn(app, 'function procedureSheetKind(');
   const order = [];
-  modal.replace(/procedureUses(\w+)Form\(eq, proc\)/g, (m, name) => { if (order.indexOf(name) < 0) order.push(name); return m; });
+  kindFn.replace(/procedureUses(\w+)Form\(eq, proc\)/g, (m, name) => { if (order.indexOf(name) < 0) order.push(name); return m; });
   const allNames = ['Shaker', 'AggShaker', 'Oven', 'ConeTamper', 'TampingRod', 'LaSpheres', 'La', 'UnitWt', 'Pycnometer', 'Glass', 'Hydrometer', 'Grooving', 'Sieve', 'Caliper'];
   allNames.forEach(n => assert.ok(order.indexOf(n) >= 0, 'complete modal checks ' + n));
   assert.ok(order.indexOf('Shaker') < order.indexOf('AggShaker'), 'mechanical shaker is checked before the aggregate shaker sheet');
