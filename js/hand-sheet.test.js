@@ -149,7 +149,7 @@ assert.strictEqual((html.match(/hsPrintSheet\('aggregate'\)/g) || []).length, 2)
 assert.strictEqual((html.match(/hsPhotograph\('soil'\)/g) || []).length, 2);
 assert.strictEqual((html.match(/hsPhotograph\('aggregate'\)/g) || []).length, 2);
 assert.ok(!/hsPrintSheet\('field'\)/.test(html));
-assert.strictEqual((html.match(/hsPrintSheet\('concrete'\)/g) || []).length, 2);
+assert.strictEqual((html.match(/hsPrintSheet\('concrete'\)/g) || []).length, 1);
 assert.ok(/hsPhotograph\('concrete'\)/.test(html));
 assert.ok(/id="hsReview"/.test(html));
 assert.ok(/hsConfirmRead\(\)/.test(html));

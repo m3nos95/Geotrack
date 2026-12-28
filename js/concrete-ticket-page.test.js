@@ -21,13 +21,14 @@ assert.ok(html.includes('id="etk-loads"'));
 assert.ok(html.includes('id="ltLoadsRoot"'));
 assert.ok(html.includes('id="ctab-tickets"'));
 assert.ok(html.includes('id="csub-tickets"'));
-assert.ok(html.includes("['intake','tickets','log','schedule','break','report','mixes','approved','company','portal']"));
+assert.ok(html.includes("['intake','tickets','log','break','report','mixes','approved','company','portal']"));
+assert.ok(html.includes("if (tab === 'schedule') tab = 'break';"), 'switchConcreteTab routes schedule -> break');
 assert.ok(html.includes("if (tab === 'loads') {\n    if (typeof switchView === 'function') switchView('etickets', opts);"), "switchConcreteTab('loads') routes to E-Ticketing");
 assert.ok(html.includes("tab !== 'tickets'"));
 assert.ok(html.includes("window.LabTrakTickets.renderLoads()"));
 assert.ok(html.includes("window.LabTrakTickets.renderSupplierTickets()"));
 
-assert.ok(html.includes("['intake', 'log', 'schedule', 'break', 'report']"));
+assert.ok(html.includes("['intake', 'log', 'break', 'report']"));
 assert.ok(html.includes("ticketsTab.style.display = supplier ? '' : 'none'"));
 assert.ok(html.includes("id=\"ctab-approved\""));
 assert.ok(html.includes("id=\"ctab-company\""));

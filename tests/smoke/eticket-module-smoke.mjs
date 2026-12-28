@@ -98,7 +98,7 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
   await evaluate("switchView('concrete'); switchConcreteTab('intake'); true");
   const tabs = JSON.parse(await evaluate(`JSON.stringify(Array.from(document.querySelectorAll('#concrete-view .lab-mode-tab')).filter(b=>b.style.display!=='none').map(b=>b.textContent.trim()))`));
   check(!tabs.includes('Loads'), 'Concrete tab bar has no Loads tab: ' + tabs.join(','));
-  ['Intake', 'Mixes', 'Log', 'Schedule', 'Break', 'Report'].forEach(t => check(tabs.includes(t), 'Concrete keeps ' + t + ': ' + tabs.join(',')));
+  ['Intake', 'Mixes', 'Log', 'Breaks', 'Report'].forEach(t => check(tabs.includes(t), 'Concrete keeps ' + t + ': ' + tabs.join(',')));
   check(!(await evaluate("!!document.querySelector('#concrete-view #ltLoadsRoot')")), 'loads root is no longer inside concrete-view');
   await shoot('after-concrete-desktop.png', 1366, 900, false);
 

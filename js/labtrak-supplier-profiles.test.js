@@ -18,8 +18,8 @@ assert.ok(/id="supplierProfileSheet"/.test(html), 'staff profile sheet exists');
 assert.ok(/function renderSupplierCompanyTab/.test(html));
 assert.ok(/function paintSupplierProfileDirectory/.test(html));
 assert.ok(/function openSupplierProfileRow/.test(html));
-assert.ok(/companyTab.style.display = \(supplier \|\| mixDesignCanReview\(\)\) \? '' : 'none'/.test(html),
-  'Company tab is shown to mix reviewers, not only suppliers');
+assert.ok(/mixCompaniesBtn\.style\.display = \(!supplier && mixDesignCanReview\(\)\) \? '' : 'none'/.test(html),
+  'Companies button inside Mixes is shown to mix reviewers');
 assert.ok(/if \(tab === 'company'\)\s+renderSupplierCompanyTab\(\)/.test(html));
 assert.ok(/if \(typeof applyMixDesignChrome === 'function'\) applyMixDesignChrome\(\)/.test(html),
   'Company tab is shown as soon as concrete opens');
@@ -98,7 +98,8 @@ vm.runInContext(
   chromeCtx.document = stub.doc;
   chromeCtx.currentUser = { role: role };
   chromeCtx.applyMixDesignChrome();
-  assert.strictEqual(stub.tabs['ctab-company'].style.display, '', role + ' sees Company tab');
+  assert.strictEqual(stub.tabs['ctab-company'].style.display, 'none', role + ' does not clutter main tab bar with Company');
+  assert.strictEqual(stub.tabs['btnMixCompanies'].style.display, '', role + ' sees Companies button in Mixes');
 });
 
 const supplierStub = tabStub();
@@ -106,11 +107,13 @@ chromeCtx.document = supplierStub.doc;
 chromeCtx.currentUser = { role: 'supplier' };
 chromeCtx.applyMixDesignChrome();
 assert.strictEqual(supplierStub.tabs['ctab-company'].style.display, '', 'supplier still sees Company tab');
+assert.strictEqual(supplierStub.tabs['btnMixCompanies'].style.display, 'none', 'supplier does not need staff Companies button');
 
 const labStub = tabStub();
 chromeCtx.document = labStub.doc;
 chromeCtx.currentUser = { role: 'lab' };
 chromeCtx.applyMixDesignChrome();
 assert.strictEqual(labStub.tabs['ctab-company'].style.display, 'none', 'soil lab does not get Company tab');
+assert.strictEqual(labStub.tabs['btnMixCompanies'].style.display, 'none', 'soil lab does not get Companies button');
 
 console.log('labtrak-supplier-profiles.test.js: staff can open supplier profiles, suppliers still own writes');
