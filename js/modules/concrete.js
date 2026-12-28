@@ -700,6 +700,8 @@ function switchConcreteTab(tab, opts) {
     if (typeof switchView === 'function') switchView('etickets', opts);
     return;
   }
+  // Schedule and Break are merged into one Breaks tab; keep 'schedule' routing backwards-compatible.
+  if (tab === 'schedule') tab = 'break';
   if (!opts.skipHistory && tab !== activeConcSubTab) navPushCurrent();
   activeConcSubTab = tab;
   closeMixApproval();
@@ -709,7 +711,7 @@ function switchConcreteTab(tab, opts) {
   closeConcreteSet();
   closeBreakSheet();
   closeReportSheet();
-  ['intake','tickets','log','schedule','break','report','mixes','approved','company','portal'].forEach(t => {
+  ['intake','tickets','log','break','report','mixes','approved','company','portal'].forEach(t => {
     const btn = document.getElementById('ctab-' + t);
     const sub = document.getElementById('csub-' + t);
     if (btn) btn.classList.toggle('active', t === tab);
@@ -719,7 +721,6 @@ function switchConcreteTab(tab, opts) {
   scrollActiveViewTop();
   if (tab === 'intake')   initConcreteIntakeForm();
   if (tab === 'log')      renderConcreteLog();
-  if (tab === 'schedule') renderBreakSchedule();
   if (tab === 'break')    populateBreakSetSelect();
   if (tab === 'report')   populateReportSetSelect();
   if (tab === 'mixes')    renderMixDesignLibrary();
@@ -738,7 +739,6 @@ function switchConcreteTab(tab, opts) {
   if (typeof isConcreteGuidedMode === 'function' && isConcreteGuidedMode() && typeof concreteGuideAdvanceTo === 'function') {
     if (tab === 'intake') concreteGuideAdvanceTo('job-info');
     else if (tab === 'log') concreteGuideAdvanceTo('log');
-    else if (tab === 'schedule') concreteGuideAdvanceTo('schedule');
     else if (tab === 'break') concreteGuideAdvanceTo('break');
     else if (tab === 'report') concreteGuideAdvanceTo('report');
   }
@@ -775,6 +775,16 @@ function initConcreteIntakeForm() {
   if (typeof syncLabtrakOfflineSampleNumberFields === 'function') syncLabtrakOfflineSampleNumberFields();
 }
 
+function toggleConcreteCustomMix(forceShow) {
+  const input = document.getElementById('ci_mix_design');
+  const btn = document.getElementById('ci_mix_custom_toggle');
+  if (!input) return;
+  const show = typeof forceShow === 'boolean' ? forceShow : input.style.display === 'none';
+  input.style.display = show ? '' : 'none';
+  if (btn) btn.textContent = show ? '− Hide custom mix' : '+ Or type a custom mix';
+  if (show && typeof forceShow !== 'boolean') input.focus();
+}
+
 function clearConcreteIntakeForm() {
   const ids = ['ci_contract','ci_fa_project','ci_contractor','ci_supplier','ci_mix_design','ci_mix_pick','ci_class',
    'ci_pour_location','ci_gps','ci_truck_no','ci_ticket_no','ci_sampled_by','ci_tech_no',
@@ -792,6 +802,7 @@ function clearConcreteIntakeForm() {
   document.getElementById('ci_age_56').value = '0';
   document.getElementById('custom-age-rows').innerHTML = '';
   document.getElementById('ci_set_id').value = '';  // reset so next open gets fresh auto-id
+  toggleConcreteCustomMix(false);
   initConcreteIntakeForm();
 }
 
@@ -953,6 +964,11 @@ async function submitConcreteIntake() {
 // ══════════════════════════════════════════════════════════════
 // CYLINDER LOG
 // ══════════════════════════════════════════════════════════════
+let concreteBreakFilter = 'all';
+let _activeConcreteSetId = null;
+let _activeConcreteBreakGroup = null;
+let _activeConcreteReportId = null;
+
 function setConcreteLogFilter(status) {
   concreteLogFilter = status || 'all';
   document.querySelectorAll('#clog-chips button').forEach(btn => {
@@ -961,14 +977,68 @@ function setConcreteLogFilter(status) {
   renderConcreteLog();
 }
 
+function setConcreteBreakFilter(filter) {
+  concreteBreakFilter = filter || 'all';
+  document.querySelectorAll('#cbreak-chips button').forEach(btn => {
+    btn.classList.toggle('on', btn.dataset.filter === concreteBreakFilter);
+  });
+  renderBreakQueue();
+}
+
 function concJs(value) {
   return String(value == null ? '' : value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+function concreteShortCylId(set, cyl) {
+  const full = String(concreteCylLabel(set, cyl) || cyl?.cylId || '').trim();
+  const prefix = String(concreteSetLabel(set) || set?.id || '').trim() + '-';
+  if (prefix.length > 1 && full.startsWith(prefix)) return full.slice(prefix.length);
+  const rawPrefix = String(set?.id || '').trim() + '-';
+  if (rawPrefix.length > 1 && full.startsWith(rawPrefix)) return full.slice(rawPrefix.length);
+  return full || 'cyl';
 }
 
 function concreteDueLabel(status) {
   if (status.cls === 'overdue') return 'Overdue';
   if (status.cls === 'due-today') return 'Due today';
   return status.label;
+}
+
+function groupPendingBreaks(sets) {
+  const map = new Map();
+  (sets || []).forEach(s => {
+    (s.cylinders || []).forEach(c => {
+      if (c.status !== 'pending' || !c.dueDate) return;
+      const key = s.id + '::' + String(c.breakAge);
+      if (!map.has(key)) {
+        map.set(key, { key, set: s, breakAge: c.breakAge, dueDate: c.dueDate, st: cylDueStatus(c.dueDate), cyls: [] });
+      }
+      const g = map.get(key);
+      g.cyls.push(c);
+      if (String(c.dueDate) < String(g.dueDate)) {
+        g.dueDate = c.dueDate;
+        g.st = cylDueStatus(c.dueDate);
+      }
+    });
+  });
+  return [...map.values()].sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
+}
+
+function concreteBreakGroupRow(group) {
+  const st = group.st || cylDueStatus(group.dueDate);
+  const count = group.cyls.length;
+  const cylCodes = group.cyls.map(c => concreteShortCylId(group.set, c)).join(', ');
+  const firstCyl = group.cyls[0];
+  const selCls = _activeConcreteBreakGroup === group.key ? ' selected' : '';
+  return '<button type="button" class="mix-row' + selCls + '" data-break-group="' + mixEsc(group.key) + '" onclick="openBreakFor(\'' + concJs(group.set.id) + '\',\'' + concJs(firstCyl.cylId) + '\')">' +
+    '<div class="mix-row-main">' +
+      '<div class="mix-row-name">' + mixEsc(concreteSetLabel(group.set)) + ' · ' + mixEsc(group.breakAge) + '-day <span class="mix-row-badge">' + count + (count === 1 ? ' cylinder' : ' cylinders') + '</span></div>' +
+      '<div class="mix-row-sub">' + mixEsc(group.set.pourLocation || group.set.contract || 'No location') + '</div>' +
+      '<div class="mix-row-products">Due ' + mixEsc(formatDate(group.dueDate)) + (cylCodes ? (' · Cyl ' + mixEsc(cylCodes)) : '') + '</div>' +
+    '</div>' +
+    '<span class="mix-pill ' + mixEsc(st.cls) + '">' + mixEsc(concreteDueLabel(st)) + '</span>' +
+    '<span class="mix-chevron" aria-hidden="true">›</span>' +
+  '</button>';
 }
 
 function concreteBreakRow(item) {
@@ -984,7 +1054,33 @@ function concreteBreakRow(item) {
   '</button>';
 }
 
+function renderBreakCylPills(set, activeCyl) {
+  const wrap = document.getElementById('cb-cyl-pills');
+  if (!wrap) return;
+  if (!set || !activeCyl) { wrap.style.display = 'none'; wrap.innerHTML = ''; return; }
+  const sameAge = (set.cylinders || []).filter(c => String(c.breakAge) === String(activeCyl.breakAge));
+  if (sameAge.length <= 1) { wrap.style.display = 'none'; wrap.innerHTML = ''; return; }
+  wrap.style.display = 'flex';
+  wrap.innerHTML = '<span class="cb-cyl-pills-lbl">' + mixEsc(activeCyl.breakAge) + '-day cylinders:</span>' +
+    sameAge.map(c => {
+      const code = concreteShortCylId(set, c);
+      if (c.status === 'broken') {
+        return '<span class="cb-cyl-pill done">Cyl ' + mixEsc(code) + ' ✓ ' + (c.strength ? (c.strength.toLocaleString() + ' psi') : 'Broken') + '</span>';
+      }
+      const on = c.cylId === activeCyl.cylId ? ' on' : '';
+      return '<button type="button" class="cb-cyl-pill' + on + '" onclick="selectBreakCylPill(\'' + concJs(set.id) + '\',\'' + concJs(c.cylId) + '\')">Cyl ' + mixEsc(code) + '</button>';
+    }).join('');
+}
+
+function selectBreakCylPill(setId, cylId) {
+  const cylSel = document.getElementById('cb_cyl_select');
+  if (cylSel) cylSel.value = cylId;
+  populateBreakCylInfo();
+}
+
 function closeConcreteSet() {
+  _activeConcreteSetId = null;
+  document.querySelectorAll('#clog-body .mix-row.selected').forEach(el => el.classList.remove('selected'));
   const sheet = document.getElementById('concreteSetSheet');
   if (!sheet) return;
   sheet.classList.remove('open');
@@ -992,29 +1088,44 @@ function closeConcreteSet() {
 }
 
 function closeBreakSheet() {
+  _activeConcreteBreakGroup = null;
+  document.querySelectorAll('#break-queue .mix-row.selected').forEach(el => el.classList.remove('selected'));
   document.getElementById('breakSheet')?.classList.remove('open');
 }
 
 function closeReportSheet() {
+  _activeConcreteReportId = null;
+  document.querySelectorAll('#crpt-list .mix-row.selected').forEach(el => el.classList.remove('selected'));
   document.getElementById('reportSheet')?.classList.remove('open');
 }
 
 function openBreakFor(setId, cylId) {
-  switchConcreteTab('break');
+  if (activeConcSubTab !== 'break') switchConcreteTab('break');
   const sel = document.getElementById('cb_set_select');
   if (sel) sel.value = setId;
   populateBreakCylSelect();
-  if (cylId) {
+  const set = loadConcreteSets().find(s => s.id === setId);
+  let targetCyl = cylId ? (set?.cylinders || []).find(c => c.cylId === cylId) : null;
+  if (!targetCyl && set) targetCyl = (set.cylinders || []).find(c => c.status === 'pending') || null;
+  if (targetCyl) {
     const cyl = document.getElementById('cb_cyl_select');
-    if (cyl) cyl.value = cylId;
+    if (cyl) cyl.value = targetCyl.cylId;
+    _activeConcreteBreakGroup = setId + '::' + String(targetCyl.breakAge);
     populateBreakCylInfo();
   }
+  document.querySelectorAll('#break-queue .mix-row').forEach(el => {
+    el.classList.toggle('selected', el.dataset.breakGroup === _activeConcreteBreakGroup);
+  });
   const sheet = document.getElementById('breakSheet');
   if (sheet) { sheet.classList.add('open'); sheet.scrollTop = 0; }
 }
 
 function openConcreteReport(id) {
-  switchConcreteTab('report');
+  if (activeConcSubTab !== 'report') switchConcreteTab('report');
+  _activeConcreteReportId = id;
+  document.querySelectorAll('#crpt-list .mix-row').forEach(el => {
+    el.classList.toggle('selected', el.dataset.setId === id);
+  });
   const sel = document.getElementById('crpt-set-select');
   if (sel) sel.value = id;
   renderBothConcreteReports(id);
@@ -1026,6 +1137,10 @@ function openConcreteSet(id) {
   const set = loadConcreteSets().find(s => s.id === id);
   const sheet = document.getElementById('concreteSetSheet');
   if (!set || !sheet) return;
+  _activeConcreteSetId = id;
+  document.querySelectorAll('#clog-body .mix-row').forEach(el => {
+    el.classList.toggle('selected', el.dataset.setId === id);
+  });
   const fresh = [
     set.fresh && set.fresh.slump != null ? (set.fresh.slump + '" slump') : '',
     set.fresh && set.fresh.air != null ? (set.fresh.air + '% air') : '',
@@ -1042,12 +1157,13 @@ function openConcreteSet(id) {
     ['Fresh', fresh]
   ].filter(([, value]) => value != null && String(value).trim() !== '');
   const cyls = (set.cylinders || []).map(c => {
+    const shortId = concreteShortCylId(set, c);
     if (c.status === 'broken') {
-        return '<div class="mix-detail-row"><span>' + mixEsc(c.breakAge + '-day · ' + concreteCylLabel(set, c)) + '</span><strong>' +
+      return '<div class="mix-detail-row"><span>' + mixEsc(c.breakAge + '-day · Cyl ' + shortId) + '</span><strong>' +
         mixEsc(c.strength ? (c.strength.toLocaleString() + ' psi') : 'Broken') + '</strong></div>';
     }
     return '<button type="button" class="mix-row" onclick="openBreakFor(\'' + concJs(set.id) + '\',\'' + concJs(c.cylId) + '\')">' +
-      '<div class="mix-row-main"><div class="mix-row-name">' + mixEsc(c.breakAge + '-day') + '</div>' +
+      '<div class="mix-row-main"><div class="mix-row-name">' + mixEsc(c.breakAge + '-day · Cyl ' + shortId) + '</div>' +
       '<div class="mix-row-sub">Due ' + mixEsc(formatDate(c.dueDate)) + '</div></div>' +
       '<span class="mix-pill ' + mixEsc(cylDueStatus(c.dueDate).cls) + '">' + mixEsc(concreteDueLabel(cylDueStatus(c.dueDate))) + '</span>' +
       '<span class="mix-chevron" aria-hidden="true">›</span></button>';
@@ -1059,7 +1175,7 @@ function openConcreteSet(id) {
     '<div style="margin-top:16px;">' + cyls + '</div>' +
     '<div class="mix-detail-actions">' +
       '<button class="btn btn-primary" type="button" onclick="openConcreteReport(\'' + concJs(set.id) + '\')">Open report</button>' +
-      '<button class="btn btn-ghost" type="button" onclick="deleteConcreteSet(\'' + concJs(set.id) + '\')">Remove set</button>' +
+      '<button class="btn btn-danger-ghost" type="button" onclick="deleteConcreteSet(\'' + concJs(set.id) + '\')">Remove set</button>' +
     '</div></div>';
   sheet.classList.add('open');
   sheet.scrollTop = 0;
@@ -1107,7 +1223,8 @@ function renderConcreteLog() {
     const products = [pending ? (pending + ' waiting') : '', broken ? (broken + ' broken') : '', overdue ? (overdue + ' overdue') : ''].filter(Boolean).join(' · ');
     const pill = overdue ? 'overdue' : (pending ? 'upcoming' : 'approved');
     const pillText = overdue ? 'Overdue' : (pending ? 'Active' : 'Complete');
-    return '<button type="button" class="mix-row" onclick="openConcreteSet(\'' + concJs(s.id) + '\')">' +
+    const selCls = _activeConcreteSetId === s.id ? ' selected' : '';
+    return '<button type="button" class="mix-row' + selCls + '" data-set-id="' + mixEsc(s.id) + '" onclick="openConcreteSet(\'' + concJs(s.id) + '\')">' +
       '<div class="mix-row-main">' +
         '<div class="mix-row-name">' + mixEsc(concreteSetLabel(s)) + '</div>' +
         '<div class="mix-row-sub">' + mixEsc(s.pourLocation || s.contract || 'No location') + '</div>' +
@@ -1132,41 +1249,42 @@ function deleteConcreteSet(id) {
 }
 
 function renderBreakSchedule() {
+  renderBreakQueue();
+}
+
+function renderBreakQueue() {
   const sets = loadConcreteSets();
   const pending = [];
   sets.forEach(s => { (s.cylinders || []).forEach(c => { if (c.status === 'pending') pending.push({ ...c, set: s }); }); });
-  pending.sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
 
   const overdue = pending.filter(c => cylDueStatus(c.dueDate).cls === 'overdue').length;
   const dueToday = pending.filter(c => cylDueStatus(c.dueDate).cls === 'due-today').length;
   const upcoming = pending.filter(c => cylDueStatus(c.dueDate).cls === 'upcoming').length;
 
+  const filter = concreteBreakFilter || 'all';
   const sumEl = document.getElementById('csched-summary');
   if (sumEl) sumEl.innerHTML =
-    '<div class="concrete-stat overdue"><b>' + overdue + '</b><span>Overdue</span></div>' +
-    '<div class="concrete-stat today"><b>' + dueToday + '</b><span>Today</span></div>' +
-    '<div class="concrete-stat soon"><b>' + upcoming + '</b><span>Upcoming</span></div>';
+    '<button type="button" class="concrete-stat overdue' + (filter === 'overdue' ? ' active' : '') + '" onclick="setConcreteBreakFilter(\'' + (filter === 'overdue' ? 'all' : 'overdue') + '\')"><b>' + overdue + '</b><span>Overdue</span></button>' +
+    '<button type="button" class="concrete-stat today' + (filter === 'due-today' ? ' active' : '') + '" onclick="setConcreteBreakFilter(\'' + (filter === 'due-today' ? 'all' : 'due-today') + '\')"><b>' + dueToday + '</b><span>Today</span></button>' +
+    '<button type="button" class="concrete-stat soon' + (filter === 'upcoming' ? ' active' : '') + '" onclick="setConcreteBreakFilter(\'' + (filter === 'upcoming' ? 'all' : 'upcoming') + '\')"><b>' + upcoming + '</b><span>Upcoming</span></button>';
 
-  const body = document.getElementById('csched-body');
-  if (!body) return;
-  if (!pending.length) {
-    body.innerHTML = '<div class="mix-empty">No breaks waiting.</div>';
-    return;
-  }
-  body.innerHTML = pending.map(concreteBreakRow).join('');
-}
+  document.querySelectorAll('#cbreak-chips button').forEach(btn => {
+    btn.classList.toggle('on', btn.dataset.filter === filter);
+  });
 
-function renderBreakQueue() {
   const body = document.getElementById('break-queue');
   if (!body) return;
-  const pending = [];
-  loadConcreteSets().forEach(s => { (s.cylinders || []).forEach(c => { if (c.status === 'pending') pending.push({ ...c, set: s }); }); });
-  pending.sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
-  if (!pending.length) {
+  const groups = groupPendingBreaks(sets);
+  if (!groups.length) {
     body.innerHTML = '<div class="mix-empty">No cylinders waiting. New pours show up here after intake.</div>';
     return;
   }
-  body.innerHTML = pending.map(concreteBreakRow).join('');
+  const filtered = filter === 'all' ? groups : groups.filter(g => (g.st && g.st.cls) === filter);
+  if (!filtered.length) {
+    body.innerHTML = '<div class="mix-empty">No breaks in this filter.</div>';
+    return;
+  }
+  body.innerHTML = filtered.map(concreteBreakGroupRow).join('');
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -1220,6 +1338,7 @@ function populateBreakCylInfo() {
   document.getElementById('cb_info_fc').textContent   = set.requiredFc ? set.requiredFc.toLocaleString() + ' psi' : '—';
   document.getElementById('cb_info_diam').textContent = set.cylDiam + '"';
   document.getElementById('cb_actual_diam').value = set.cylDiam;
+  renderBreakCylPills(set, cyl);
   calcBreakStrength();
 }
 
@@ -1343,7 +1462,8 @@ function renderConcreteReportList() {
   }
   list.innerHTML = sets.map(s => {
     const meta = [s.pourLocation || s.contract || 'No location', s.castDate ? ('Cast ' + formatDate(s.castDate)) : ''].filter(Boolean).join(' · ');
-    return '<button type="button" class="mix-row" onclick="openConcreteReport(\'' + concJs(s.id) + '\')">' +
+    const selCls = _activeConcreteReportId === s.id ? ' selected' : '';
+    return '<button type="button" class="mix-row' + selCls + '" data-set-id="' + mixEsc(s.id) + '" onclick="openConcreteReport(\'' + concJs(s.id) + '\')">' +
       '<div class="mix-row-main">' +
         '<div class="mix-row-name">' + mixEsc(concreteSetLabel(s)) + '</div>' +
         '<div class="mix-row-sub">' + mixEsc(meta) + '</div>' +
@@ -1905,34 +2025,38 @@ function renderConcreteHub() {
   if (overdue > 0) document.getElementById('ckpi_overdue_card')?.classList.add('hub-kpi-alert');
   if (dueToday > 0) document.getElementById('ckpi_today_card')?.classList.add('hub-kpi-alert');
 
-  // Upcoming breaks (next 14 days + overdue)
+  // Upcoming breaks (grouped by set + age, overdue + next 7 days)
+  const hubEsc = value => String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const breaksEl = document.getElementById('chub_breaks');
   if (breaksEl) {
-    const relevant = allPend
-      .filter(c => (c.st && c.st.cls === 'overdue') || (c.dueDate >= today && c.dueDate <= weekEnd))
-      .sort((a,b) => a.dueDate < b.dueDate ? -1 : 1)
+    const relevantGroups = groupPendingBreaks(sets)
+      .filter(g => (g.st && g.st.cls === 'overdue') || (g.dueDate >= today && g.dueDate <= weekEnd))
       .slice(0, 8);
-    if (!relevant.length) {
+    if (!relevantGroups.length) {
       breaksEl.innerHTML = '<div class="hub-empty">No upcoming breaks.</div>';
     } else {
-      breaksEl.innerHTML = relevant.map(c => {
-        const due = new Date(String(c.dueDate).slice(0, 10) + 'T12:00:00');
+      breaksEl.innerHTML = relevantGroups.map(g => {
+        const due = new Date(String(g.dueDate).slice(0, 10) + 'T12:00:00');
         const now = new Date(); now.setHours(12, 0, 0, 0);
         const daysDiff = Math.round((due - now) / 86400000);
-        const cls = (c.st && c.st.cls) || '';
-        const label = cls === 'overdue' ? `${Math.abs(daysDiff)}d overdue` : cls === 'due-today' ? 'Today' : `in ${daysDiff}d`;
-        return `<div class="hub-break-row ${cls}" onclick="switchView('concrete');switchConcreteTab('schedule')">
+        const cls = (g.st && g.st.cls) || 'upcoming';
+        const label = cls === 'overdue' ? `${Math.abs(daysDiff)}d overdue` : cls === 'due-today' ? 'Due today' : `In ${daysDiff}d`;
+        const title = g.cyls.length === 1
+          ? `${concreteSetLabel(g.set)} · ${concreteShortCylId(g.set, g.cyls[0])} · ${g.breakAge}-day`
+          : `${concreteSetLabel(g.set)} · ${g.breakAge}-day · ${g.cyls.length} cyl`;
+        const loc = g.set.pourLocation || g.set.location || g.set.contract || '—';
+        return `<div class="hub-break-row ${cls}" onclick="switchView('concrete');openBreakFor('${concJs(g.set.id)}','${concJs(g.cyls[0].cylId)}')">
           <div>
-            <div class="hub-br-id">${c.setId} · ${c.cylId||'cyl'}</div>
-            <div class="hub-br-loc">${c.location} · ${c.breakAge}-day</div>
+            <div class="hub-br-id">${hubEsc(title)}</div>
+            <div class="hub-br-loc">${hubEsc(loc)}</div>
           </div>
-          <div class="hub-br-due ${cls}">${label}</div>
+          <span class="mix-pill ${hubEsc(cls)}">${hubEsc(label)}</span>
         </div>`;
       }).join('');
     }
   }
 
-  // Recent sets
+  // Recent sets (standardized MM/DD/YYYY dates)
   const setsEl = document.getElementById('chub_sets');
   if (setsEl) {
     const recent = [...sets].sort((a,b) => (b.castDate||'') > (a.castDate||'') ? 1 : -1).slice(0, 6);
@@ -1940,48 +2064,36 @@ function renderConcreteHub() {
       setsEl.innerHTML = '<div class="hub-empty">No sets yet.</div>';
     } else {
       setsEl.innerHTML = recent.map(s => `
-        <div class="hub-sample-row" onclick="switchView('concrete');switchConcreteTab('log')">
+        <div class="hub-sample-row" onclick="switchView('concrete');switchConcreteTab('log');openConcreteSet('${concJs(s.id)}')">
           <div>
-            <div class="hub-sr-id">${s.id}</div>
-            <div class="hub-sr-info">${s.contract||'—'} · ${s.pourLocation||s.location||'—'}</div>
+            <div class="hub-sr-id">${hubEsc(concreteSetLabel(s))}</div>
+            <div class="hub-sr-info">${hubEsc(s.contract||'—')} · ${hubEsc(s.pourLocation||s.location||'—')}</div>
           </div>
           <div class="hub-sr-right">
-            <div class="hub-sr-date">${s.castDate||'—'}</div>
+            <div class="hub-sr-date">${hubEsc(s.castDate ? formatDate(s.castDate) : '—')}</div>
           </div>
         </div>`).join('');
     }
   }
 
-  const mixBtn = document.getElementById('btnConcreteMixes');
+  // Compact Mix designs summary bar
   const mixEl = document.getElementById('chub_mixes');
-  if (mixBtn || mixEl) {
-    const hubEsc = value => String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const rank = { pending: 0, rejected: 1, approved: 2 };
-    const statusLabel = { pending: 'Pending', approved: 'Approved', rejected: 'Sent back' };
+  if (mixEl) {
     let designs = [];
     if (typeof mixDesigns === 'function') {
       designs = mixDesigns().filter(d => typeof mixDesignVisible !== 'function' || mixDesignVisible(d));
-      designs.sort((a, b) => (rank[a.status] - rank[b.status]) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
     }
-    const pending = designs.filter(d => d.status === 'pending').length;
-    if (mixBtn) mixBtn.textContent = pending ? `Mix designs (${pending})` : 'Mix designs';
-    if (mixEl) {
-      if (!designs.length) {
-        mixEl.innerHTML = '<div class="hub-empty">No mix designs yet.</div>';
-      } else {
-        mixEl.innerHTML = designs.slice(0, 5).map(d => {
-          const meta = [d.supplier, d.concreteClass ? ('Class ' + d.concreteClass) : '', d.requiredFc ? (Number(d.requiredFc).toLocaleString() + ' psi') : ''].filter(Boolean).join(' · ');
-          return `<div class="hub-sample-row" onclick="switchView('concrete');switchConcreteTab('mixes')">
-            <div>
-              <div class="hub-sr-id">${hubEsc(d.name)}</div>
-              <div class="hub-sr-info">${hubEsc(meta)}</div>
-            </div>
-            <div class="hub-sr-right">
-              <div class="hub-sr-date">${hubEsc(statusLabel[d.status] || 'Pending')}</div>
-            </div>
-          </div>`;
-        }).join('');
-      }
+    if (!designs.length) {
+      mixEl.innerHTML = '<span class="hub-empty" style="padding:0;">No mix designs yet.</span>';
+    } else {
+      const pending = designs.filter(d => d.status === 'pending').length;
+      const approved = designs.filter(d => d.status === 'approved').length;
+      const rejected = designs.filter(d => d.status === 'rejected').length;
+      const pills = [];
+      if (pending) pills.push(`<span class="mix-pill">${pending} pending</span>`);
+      if (approved) pills.push(`<span class="mix-pill approved">${approved} approved</span>`);
+      if (rejected) pills.push(`<span class="mix-pill rejected">${rejected} sent back</span>`);
+      mixEl.innerHTML = pills.join('');
     }
   }
 }

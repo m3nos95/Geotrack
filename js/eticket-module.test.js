@@ -31,9 +31,10 @@ const etkMarkup = html.slice(etkStart, concStart);
 assert.ok(etkMarkup.includes('id="ltLoadsRoot"') && etkMarkup.includes('data-guide="loads-scan"'));
 assert.strictEqual((html.match(/id="ltLoadsRoot"/g) || []).length, 1, 'one loads root');
 assert.ok(!html.includes('id="ctab-loads"') && !html.includes('id="csub-loads"'));
-['intake', 'mixes', 'log', 'schedule', 'break', 'report', 'tickets', 'approved', 'company', 'portal'].forEach(t => {
+['intake', 'mixes', 'log', 'break', 'report', 'tickets', 'approved', 'company', 'portal'].forEach(t => {
   assert.ok(html.includes('id="ctab-' + t + '"'), 'Concrete keeps ' + t);
 });
+assert.ok(!html.includes('id="ctab-schedule"'), 'Schedule merged into Breaks tab');
 assert.ok(html.includes('id="csub-mixes"'), 'Mix Designs stay in Concrete');
 
 // ── Routing: switchView + legacy switchConcreteTab('loads') ──

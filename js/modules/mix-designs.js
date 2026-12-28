@@ -680,7 +680,7 @@ function mixDesignOwnerId(existing) {
 
 function applyMixDesignChrome() {
   const supplier = currentUser?.role === 'supplier';
-  ['intake', 'log', 'schedule', 'break', 'report'].forEach(tab => {
+  ['intake', 'log', 'break', 'report'].forEach(tab => {
     const btn = document.getElementById('ctab-' + tab);
     if (btn) btn.style.display = supplier ? 'none' : '';
   });
@@ -691,7 +691,11 @@ function applyMixDesignChrome() {
   const ticketsTab = document.getElementById('ctab-tickets');
   if (ticketsTab) ticketsTab.style.display = supplier ? '' : 'none';
   const companyTab = document.getElementById('ctab-company');
-  if (companyTab) companyTab.style.display = (supplier || mixDesignCanReview()) ? '' : 'none';
+  if (companyTab) companyTab.style.display = supplier ? '' : 'none';
+  const mixCompaniesBtn = document.getElementById('btnMixCompanies');
+  if (mixCompaniesBtn) mixCompaniesBtn.style.display = (!supplier && mixDesignCanReview()) ? '' : 'none';
+  const companyBackBtn = document.getElementById('btnCompanyBackToMixes');
+  if (companyBackBtn) companyBackBtn.style.display = (!supplier && mixDesignCanReview()) ? '' : 'none';
   const guide = document.getElementById('btnConcreteGuidedTabs');
   if (guide) guide.style.display = supplier ? 'none' : '';
   const approveNow = document.getElementById('md_approve_now');
@@ -859,11 +863,11 @@ async function openMixRow(id) {
   ].filter(([, value]) => value != null && String(value).trim() !== '');
   const actions = [];
   if (design.status === 'approved') actions.push('<button class="btn btn-primary" type="button" onclick="openMixApproval(\'' + safeId + '\')">View approval</button>');
-  if (mixDesignCanReview() && design.status !== 'approved') actions.push('<button class="btn btn-success" type="button" onclick="reviewMixDesign(\'' + safeId + '\',\'approved\')">Approve</button>');
+  if (mixDesignCanReview() && design.status !== 'approved') actions.push('<button class="btn btn-primary" type="button" onclick="reviewMixDesign(\'' + safeId + '\',\'approved\')">Approve</button>');
   if (mixDesignCanReview() && design.status !== 'rejected') actions.push('<button class="btn btn-ghost" type="button" onclick="reviewMixDesign(\'' + safeId + '\',\'rejected\')">Send back</button>');
   if (mixDesignCanEdit(design)) {
     actions.push('<button class="btn btn-ghost" type="button" onclick="editMixDesign(\'' + safeId + '\')">Edit</button>');
-    actions.push('<button class="btn btn-ghost" type="button" onclick="deleteMixDesign(\'' + safeId + '\')">Remove</button>');
+    actions.push('<button class="btn btn-danger-ghost" type="button" onclick="deleteMixDesign(\'' + safeId + '\')">Remove</button>');
   }
   const note = mixDesignCanReview()
     ? '<div class="form-group" style="margin-top:14px;"><label>Note if you send this back</label><input id="md_note_' + safeId + '" value="' + mixEsc(design.reviewNote || '') + '"></div>'

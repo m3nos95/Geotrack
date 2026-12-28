@@ -11,9 +11,9 @@
 <title>LabTrak</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="config/tenant.js?v=2026.12.82-r18-agg-gilson"></script>
-<script src="js/lt-icons.js?v=2026.12.82-r18-agg-gilson"></script>
-<script src="js/core/lazy.js?v=2026.12.82-r18-agg-gilson"></script>
+<script src="config/tenant.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/lt-icons.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/core/lazy.js?v=2026.12.83-concrete-cleanup"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -87,7 +87,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.82-r18-agg-gilson">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.83-concrete-cleanup">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -3444,8 +3444,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         <button class="lab-mode-tab"        id="ctab-approved" onclick="switchConcreteTab('approved')" style="display:none;">Approved</button>
         <button class="lab-mode-tab"        id="ctab-company" onclick="switchConcreteTab('company')" style="display:none;">Company</button>
         <button class="lab-mode-tab"        id="ctab-log"      onclick="switchConcreteTab('log')">Log</button>
-        <button class="lab-mode-tab"        id="ctab-schedule" onclick="switchConcreteTab('schedule')">Schedule</button>
-        <button class="lab-mode-tab"        id="ctab-break"    onclick="switchConcreteTab('break')">Break</button>
+        <button class="lab-mode-tab"        id="ctab-break"    onclick="switchConcreteTab('break')">Breaks</button>
         <button class="lab-mode-tab"        id="ctab-report"   onclick="switchConcreteTab('report')">Report</button>
       </div>
       <button type="button" class="concrete-guide-toggle" id="btnConcreteGuidedTabs" onclick="toggleConcreteGuidedMode()"
@@ -3469,7 +3468,12 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         <div id="ci_offline_drafts_list"></div>
       </div>
       <div class="card concrete-form">
-        <div class="form-grid three" style="margin-bottom:12px;" data-guide="intake-job">
+        <div class="concrete-section-card" data-guide="intake-job">
+          <div class="concrete-section-hdr">
+            <span class="concrete-section-title">Job info</span>
+            <span class="concrete-section-sub">Contract, location, supplier &amp; cast time</span>
+          </div>
+          <div class="form-grid three">
           <div class="form-group">
             <label>Set ID <span id="ci_set_id_hint" style="color:var(--muted);font-size:9px;">(auto-assigned if blank)</span></label>
             <input type="text" id="ci_set_id" placeholder="e.g. CON-26-001" style="color:var(--accent2);font-weight:600;" autocomplete="off">
@@ -3480,10 +3484,11 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
           <div class="form-group"><label>Contractor</label><input type="text" id="ci_contractor" placeholder="Allan Myers"></div>
           <div class="form-group"><label>Concrete Supplier</label><input type="text" id="ci_supplier" placeholder="Eastern Concrete"></div>
           <div class="form-group"><label>Mix Design / Class</label>
-            <select id="ci_mix_pick" onchange="applyApprovedMixDesign(this.value)" style="margin-bottom:6px;">
+            <select id="ci_mix_pick" onchange="applyApprovedMixDesign(this.value)">
               <option value="">Approved design…</option>
             </select>
-            <input type="text" id="ci_mix_design" placeholder="Or type a mix">
+            <button type="button" class="concrete-inline-toggle" id="ci_mix_custom_toggle" onclick="toggleConcreteCustomMix()">+ Or type a custom mix</button>
+            <input type="text" id="ci_mix_design" placeholder="Type a custom mix" style="display:none;margin-top:6px;">
           </div>
           <div class="form-group span2"><label>Pour Location / Structure</label><input type="text" id="ci_pour_location" placeholder="Bridge Deck Span 3, Sta. 42+50 to 44+00"></div>
           <div class="form-group" data-guide="intake-gps">
@@ -3499,11 +3504,16 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
           <div class="form-group"><label>Ticket No.</label><input type="text" id="ci_ticket_no" placeholder="28471"></div>
           <div class="form-group"><label>Sampled By</label><input type="text" id="ci_sampled_by" placeholder="Wieczorek"></div>
           <div class="form-group"><label>Technician No.</label><input type="text" id="ci_tech_no" placeholder="DE-1042"></div>
+          </div>
         </div>
 
         <!-- Fresh Properties -->
-        <div class="manual-section-title" style="margin-top:6px;">Fresh concrete</div>
-        <div class="concrete-pair" data-guide="intake-fresh">
+        <div class="concrete-section-card">
+          <div class="concrete-section-hdr">
+            <span class="concrete-section-title">Fresh concrete</span>
+            <span class="concrete-section-sub">Field gauge measurements (leave blank if not run)</span>
+          </div>
+          <div class="concrete-pair" data-guide="intake-fresh">
           <div class="form-group" data-r18-test="concrete_slump">
             <label data-r18-test-label>Slump (in) (T-119)</label>
             <input type="number" id="ci_slump" step="0.25" min="0" max="12" placeholder="4.5">
@@ -3524,11 +3534,15 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
             <label>Ambient temp (°F)</label>
             <input type="number" id="ci_amb_temp" step="1" min="-20" max="120" placeholder="68">
           </div>
+          </div>
         </div>
 
         <!-- Cylinder Setup -->
-        <div data-guide="intake-cylinders" data-r18-test="concrete_cylinders">
-        <div class="manual-section-title" data-r18-test-title>Making Cylinders (T-23)</div>
+        <div class="concrete-section-card" data-guide="intake-cylinders" data-r18-test="concrete_cylinders">
+        <div class="concrete-section-hdr">
+          <span class="concrete-section-title" data-r18-test-title>Cylinders (T-23)</span>
+          <span class="concrete-section-sub">Diameter, required f'c &amp; break schedule</span>
+        </div>
         <div class="form-grid" style="margin-bottom:14px;">
           <div class="form-group">
             <label>Cylinder Diameter</label>
@@ -3564,15 +3578,21 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         </div>
         <!-- Custom break age rows -->
         <div id="custom-age-rows" style="margin-bottom:8px;"></div>
-        <div style="margin-bottom:14px;">
-          <button type="button" class="concrete-text-btn" onclick="addCustomAgeRow()">+ Add a break age</button>
+        <div>
+          <button type="button" class="concrete-text-btn" onclick="addCustomAgeRow()" style="padding-bottom:0;">+ Add a break age</button>
         </div>
         </div><!-- /data-guide intake-cylinders -->
 
-        <div class="form-group" style="margin-bottom:14px;">
-          <label>Remarks</label>
-          <textarea id="ci_remarks" placeholder="Any additional notes about placement, weather, admixtures, etc."></textarea>
-        </div>
+        <!-- Extras -->
+        <div class="concrete-section-card">
+          <div class="concrete-section-hdr">
+            <span class="concrete-section-title">Extras</span>
+            <span class="concrete-section-sub">Remarks, DMP-15 / DMF-13 fields &amp; handwritten sheet</span>
+          </div>
+          <div class="form-group" style="margin-bottom:14px;">
+            <label>Remarks</label>
+            <textarea id="ci_remarks" placeholder="Any additional notes about placement, weather, admixtures, etc."></textarea>
+          </div>
 
         <!-- DMP-15 Test Info & Materials (collapsible) -->
         <div style="margin-bottom:14px;">
@@ -3642,19 +3662,25 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
           </div>
         </div>
 
-        <div class="card hs-sheet-card" style="margin:14px 0;">
-          <div class="card-title">Handwritten sheet</div>
-          <p class="hs-sheet-copy">Print the concrete sheet. Fill one value in each box, then photograph it. Nothing becomes a set until you confirm the read.</p>
-          <div class="btn-row">
-            <button type="button" class="btn btn-primary" onclick="hsPrintSheet('concrete')">Print sheet</button>
-            <button type="button" class="btn btn-primary" onclick="hsPhotograph('concrete')">Photograph sheet</button>
+        <details class="concrete-collapse hs-sheet-card">
+          <summary class="concrete-disclose" style="margin-bottom:0;">
+            <span>Handwritten sheet</span>
+            <span class="toggle-arrow" aria-hidden="true">›</span>
+          </summary>
+          <div class="hs-sheet-body" style="padding:12px 14px 14px;">
+            <p class="hs-sheet-copy">Print the concrete sheet. Fill one value in each box, then photograph it. Nothing becomes a set until you confirm the read.</p>
+            <div class="btn-row concrete-inline-btns">
+              <button type="button" class="btn btn-primary" onclick="hsPrintSheet('concrete')">Print sheet</button>
+              <button type="button" class="btn btn-ghost" onclick="hsPhotograph('concrete')">Photograph sheet</button>
+            </div>
+            <div class="hs-sheet-status" data-hs-status="concrete"></div>
           </div>
-          <div class="hs-sheet-status" data-hs-status="concrete"></div>
-        </div>
+        </details>
+        </div><!-- /Extras -->
 
-        <div class="btn-row" data-guide="intake-create">
-          <button class="btn btn-success" id="ci_submit_btn" onclick="submitConcreteIntake()">Create set &amp; log cylinders</button>
-          <button class="btn btn-ghost" onclick="clearConcreteIntakeForm()">CLEAR</button>
+        <div class="btn-row concrete-submit-bar" data-guide="intake-create">
+          <button class="btn btn-primary" id="ci_submit_btn" onclick="submitConcreteIntake()">Create set &amp; log cylinders</button>
+          <button class="btn btn-ghost" onclick="clearConcreteIntakeForm()">Clear</button>
         </div>
       </div>
     </div>
@@ -3666,23 +3692,34 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 
     <!-- ── MIX DESIGNS ── -->
     <div id="csub-mixes" class="mix-phone" style="display:none;">
-      <div class="mix-phone-head">
-        <div>
-          <div class="mix-phone-title">Mix designs</div>
-          <div class="mix-phone-count" id="md-search-count"></div>
+      <div class="concrete-split">
+        <div class="concrete-split-list">
+          <div class="mix-phone-head">
+            <div>
+              <div class="mix-phone-title">Mix designs</div>
+              <div class="mix-phone-count" id="md-search-count"></div>
+            </div>
+            <div class="mix-head-actions">
+              <button type="button" class="btn btn-ghost concrete-sublink-btn" id="btnMixCompanies" onclick="switchConcreteTab('company')" style="display:none;">Companies</button>
+              <button type="button" class="mix-phone-add" onclick="openMixDesignForm()" aria-label="New mix design">+</button>
+            </div>
+          </div>
+          <input type="search" id="md-search" class="mix-phone-search" placeholder="Search supplier, product, class, plant…" oninput="renderMixDesignLibrary()">
+          <div class="mix-phone-chips" id="md-status-chips">
+            <button type="button" class="on" data-status="all" onclick="setMixLibraryStatus('all')">All</button>
+            <button type="button" data-status="pending" onclick="setMixLibraryStatus('pending')">Pending</button>
+            <button type="button" data-status="approved" onclick="setMixLibraryStatus('approved')">Approved</button>
+            <button type="button" data-status="rejected" onclick="setMixLibraryStatus('rejected')">Sent back</button>
+          </div>
+          <div id="mixDesignDbNote" class="si-action-msg bad" style="display:none;margin-bottom:12px;">Mix designs are only on this browser until the shared table exists. In Settings, choose Copy mix design SQL, paste it into the Supabase SQL editor, and click Run.</div>
+          <div id="mixDesignList"></div>
         </div>
-        <button type="button" class="mix-phone-add" onclick="openMixDesignForm()" aria-label="New mix design">+</button>
-      </div>
-      <input type="search" id="md-search" class="mix-phone-search" placeholder="Search supplier, product, class, plant…" oninput="renderMixDesignLibrary()">
-      <div class="mix-phone-chips" id="md-status-chips">
-        <button type="button" class="on" data-status="all" onclick="setMixLibraryStatus('all')">All</button>
-        <button type="button" data-status="pending" onclick="setMixLibraryStatus('pending')">Pending</button>
-        <button type="button" data-status="approved" onclick="setMixLibraryStatus('approved')">Approved</button>
-        <button type="button" data-status="rejected" onclick="setMixLibraryStatus('rejected')">Sent back</button>
-      </div>
-      <div id="mixDesignDbNote" class="si-action-msg bad" style="display:none;margin-bottom:12px;">Mix designs are only on this browser until the shared table exists. In Settings, choose Copy mix design SQL, paste it into the Supabase SQL editor, and click Run.</div>
-      <div id="mixDesignList"></div>
-      <div id="mixDesignFormCard" class="mix-sheet">
+        <div class="concrete-split-detail">
+          <div class="concrete-detail-empty">
+            <div class="concrete-detail-empty-title">Choose a mix design</div>
+            <p>Select a mix design from the list to inspect materials, review status, or print its approval sheet.</p>
+          </div>
+          <div id="mixDesignFormCard" class="mix-sheet">
         <div class="mix-sheet-inner">
           <button type="button" class="mix-sheet-back" onclick="closeMixDesignForm()">‹ Mix designs</button>
           <div class="mix-phone-title" id="mixDesignFormTitle" style="margin-bottom:8px;">New mix design</div>
@@ -3731,13 +3768,15 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
             <div class="form-group"><label>Fibers (Lbs/CY)</label><input type="text" id="md_fibers"></div>
           </div>
           <div class="btn-row">
-            <button class="btn btn-success" type="button" onclick="saveMixDesign(false)">Submit for approval</button>
-            <button class="btn btn-primary" type="button" id="md_approve_now" onclick="saveMixDesign(true)" style="display:none;">Save as approved</button>
+            <button class="btn btn-primary" type="button" onclick="saveMixDesign(false)">Submit for approval</button>
+            <button class="btn btn-ghost" type="button" id="md_approve_now" onclick="saveMixDesign(true)" style="display:none;">Save as approved</button>
             <button class="btn btn-ghost" type="button" onclick="clearMixDesignForm()">Clear</button>
           </div>
         </div>
       </div>
-      <div id="mixDetailSheet" class="mix-sheet"></div>
+          <div id="mixDetailSheet" class="mix-sheet"></div>
+        </div>
+      </div>
     </div>
 
     <!-- ── APPROVED MIXES (supplier) ── -->
@@ -3759,6 +3798,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
     <div id="csub-company" class="mix-phone" style="display:none;">
       <div class="mix-phone-head">
         <div>
+          <button type="button" class="concrete-back-link" id="btnCompanyBackToMixes" onclick="switchConcreteTab('mixes')" style="display:none;">‹ Back to Mix designs</button>
           <div class="mix-phone-title">Company</div>
           <div class="mix-phone-count" id="supplierCompanyLead">One profile for this plant. The logo prints on approved mix sheets.</div>
         </div>
@@ -3783,62 +3823,86 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         </div>
         <div id="supplierProfileMsg" class="si-action-msg" role="status" aria-live="polite"></div>
         <div class="btn-row" style="margin-top:14px;">
-          <button class="btn btn-success" type="submit" id="sp_save">Save company profile</button>
+          <button class="btn btn-primary" type="submit" id="sp_save">Save company profile</button>
         </div>
       </form>
       </div>
       <div id="supplierProfileDirectory" style="display:none;">
-        <p class="mix-phone-count" style="margin:0 2px 14px;">Whatever the plant saved: company name, address, phone, email, primary contact, logo, years in service, and note.</p>
-        <input type="search" id="supplier-profile-search" class="mix-phone-search" placeholder="Search company, contact, phone…" oninput="paintSupplierProfileDirectory()">
-        <div id="supplierProfileList" style="margin-top:12px;"></div>
-        <div id="supplierProfileSheet" class="mix-sheet"></div>
+        <div class="concrete-split">
+          <div class="concrete-split-list">
+            <p class="mix-phone-count" style="margin:0 2px 14px;">Whatever the plant saved: company name, address, phone, email, primary contact, logo, years in service, and note.</p>
+            <input type="search" id="supplier-profile-search" class="mix-phone-search" placeholder="Search company, contact, phone…" oninput="paintSupplierProfileDirectory()">
+            <div id="supplierProfileList" style="margin-top:12px;"></div>
+          </div>
+          <div class="concrete-split-detail">
+            <div class="concrete-detail-empty">
+              <div class="concrete-detail-empty-title">Choose a supplier</div>
+              <p>Select a plant from the directory to view its contact details and logo.</p>
+            </div>
+            <div id="supplierProfileSheet" class="mix-sheet"></div>
+          </div>
+        </div>
       </div>
     </div>
 
     <!-- ── CYLINDER LOG ── -->
     <div id="csub-log" class="concrete-phone" style="display:none;" data-guide="cylinder-log">
-      <div class="mix-phone-head">
-        <div>
-          <div class="mix-phone-title">Cylinder log</div>
-          <div class="mix-phone-count" id="clog-stats"></div>
+      <div class="concrete-split">
+        <div class="concrete-split-list">
+          <div class="mix-phone-head">
+            <div>
+              <div class="mix-phone-title">Cylinder log</div>
+              <div class="mix-phone-count" id="clog-stats"></div>
+            </div>
+            <button type="button" class="mix-phone-add" onclick="switchConcreteTab('intake')" aria-label="New set">+</button>
+          </div>
+          <input type="search" id="clog-search" class="mix-phone-search" placeholder="Search set, contract, location…" oninput="renderConcreteLog()">
+          <div class="mix-phone-chips" id="clog-chips">
+            <button type="button" class="on" data-status="all" onclick="setConcreteLogFilter('all')">All</button>
+            <button type="button" data-status="active" onclick="setConcreteLogFilter('active')">Active</button>
+            <button type="button" data-status="complete" onclick="setConcreteLogFilter('complete')">Complete</button>
+          </div>
+          <div id="clog-body"></div>
         </div>
-        <button type="button" class="mix-phone-add" onclick="switchConcreteTab('intake')" aria-label="New set">+</button>
+        <div class="concrete-split-detail">
+          <div class="concrete-detail-empty">
+            <div class="concrete-detail-empty-title">Choose a set</div>
+            <p>Select a cylinder set from the log to inspect pour details, break results, or open its report.</p>
+          </div>
+          <div id="concreteSetSheet" class="mix-sheet"></div>
+        </div>
       </div>
-      <input type="search" id="clog-search" class="mix-phone-search" placeholder="Search set, contract, location…" oninput="renderConcreteLog()">
-      <div class="mix-phone-chips" id="clog-chips">
-        <button type="button" class="on" data-status="all" onclick="setConcreteLogFilter('all')">All</button>
-        <button type="button" data-status="active" onclick="setConcreteLogFilter('active')">Active</button>
-        <button type="button" data-status="complete" onclick="setConcreteLogFilter('complete')">Complete</button>
-      </div>
-      <div id="clog-body"></div>
-      <div id="concreteSetSheet" class="mix-sheet"></div>
     </div>
 
-    <!-- ── BREAK SCHEDULE ── -->
-    <div id="csub-schedule" class="concrete-phone" style="display:none;" data-guide="break-schedule">
-      <div class="mix-phone-head">
-        <div>
-          <div class="mix-phone-title">Schedule</div>
-          <div class="mix-phone-count">Tap a cylinder to break it.</div>
-        </div>
-      </div>
-      <div class="concrete-stats" id="csched-summary"></div>
-      <div id="csched-body"></div>
-    </div>
-
-    <!-- ── BREAK ENTRY ── -->
+    <!-- ── BREAKS (merged Schedule + Break entry) ── -->
     <div id="csub-break" class="concrete-phone" style="display:none;" data-guide="break-entry">
-      <div class="mix-phone-head">
-        <div>
-          <div class="mix-phone-title">Breaks</div>
-          <div class="mix-phone-count">Tap a cylinder, then enter the load.</div>
+      <div class="concrete-split">
+        <div class="concrete-split-list">
+          <div class="mix-phone-head">
+            <div>
+              <div class="mix-phone-title">Breaks</div>
+              <div class="mix-phone-count">Select a set and age, then enter the load.</div>
+            </div>
+          </div>
+          <div class="concrete-stats" id="csched-summary"></div>
+          <div class="mix-phone-chips" id="cbreak-chips">
+            <button type="button" class="on" data-filter="all" onclick="setConcreteBreakFilter('all')">All</button>
+            <button type="button" data-filter="overdue" onclick="setConcreteBreakFilter('overdue')">Overdue</button>
+            <button type="button" data-filter="due-today" onclick="setConcreteBreakFilter('due-today')">Today</button>
+            <button type="button" data-filter="upcoming" onclick="setConcreteBreakFilter('upcoming')">Upcoming</button>
+          </div>
+          <div id="break-queue"></div>
         </div>
-      </div>
-      <div id="break-queue"></div>
-      <div id="breakSheet" class="mix-sheet">
+        <div class="concrete-split-detail">
+          <div class="concrete-detail-empty">
+            <div class="concrete-detail-empty-title">Choose a break group</div>
+            <p>Select a pending set and break age from the queue to record load and fracture pattern.</p>
+          </div>
+          <div id="breakSheet" class="mix-sheet">
         <div class="mix-sheet-inner">
           <button type="button" class="mix-sheet-back" onclick="closeBreakSheet()">‹ Breaks</button>
           <div class="mix-phone-title" style="margin-bottom:12px;">Record break</div>
+          <div id="cb-cyl-pills" class="cb-cyl-pills" style="display:none;"></div>
         <div class="form-grid" style="margin-bottom:12px;">
           <div class="form-group">
             <label>Select Set</label>
@@ -4032,28 +4096,38 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
           <div id="cb-result-sub" style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:4px;"></div>
         </div>
 
-        <div class="btn-row" style="margin-top:14px;">
-          <button class="btn btn-success" onclick="submitBreakEntry()">Record break</button>
+        <div class="btn-row concrete-submit-bar" style="margin-top:14px;">
+          <button class="btn btn-primary" onclick="submitBreakEntry()">Record break</button>
           <button class="btn btn-ghost" onclick="clearBreakForm()">Clear</button>
         </div>
+        </div>
+          </div>
         </div>
       </div>
     </div>
 
     <!-- ── REPORT ── -->
     <div id="csub-report" class="concrete-phone" style="display:none;" data-guide="concrete-report">
-      <div class="mix-phone-head">
-        <div>
-          <div class="mix-phone-title">Reports</div>
-          <div class="mix-phone-count">Tap a set for the DMP-15 and DMF-13.</div>
+      <div class="concrete-split">
+        <div class="concrete-split-list">
+          <div class="mix-phone-head">
+            <div>
+              <div class="mix-phone-title">Reports</div>
+              <div class="mix-phone-count">Select a set for the DMP-15 and DMF-13.</div>
+            </div>
+          </div>
+          <input type="search" id="crpt-search" class="mix-phone-search" placeholder="Search set, contract, location…" oninput="renderConcreteReportList()">
+          <div id="crpt-list" style="margin-top:12px;"></div>
+          <select id="crpt-set-select" onchange="renderBothConcreteReports(this.value)" style="display:none;" aria-hidden="true">
+            <option value="">— Select a Set to Report —</option>
+          </select>
         </div>
-      </div>
-      <input type="search" id="crpt-search" class="mix-phone-search" placeholder="Search set, contract, location…" oninput="renderConcreteReportList()">
-      <div id="crpt-list" style="margin-top:12px;"></div>
-      <select id="crpt-set-select" onchange="renderBothConcreteReports(this.value)" style="display:none;" aria-hidden="true">
-        <option value="">— Select a Set to Report —</option>
-      </select>
-      <div id="reportSheet" class="mix-sheet">
+        <div class="concrete-split-detail">
+          <div class="concrete-detail-empty">
+            <div class="concrete-detail-empty-title">Choose a set</div>
+            <p>Select a set from the list to preview and print its DMP-15 and DMF-13 reports.</p>
+          </div>
+          <div id="reportSheet" class="mix-sheet">
         <div class="mix-sheet-inner">
           <button type="button" class="mix-sheet-back" onclick="closeReportSheet()">‹ Reports</button>
           <div class="report-toolbar" style="flex-wrap:wrap;gap:8px;">
@@ -4068,6 +4142,8 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
             </div>
           </div>
           <div id="crpt-output"></div>
+        </div>
+      </div>
         </div>
       </div>
     </div>
@@ -4781,44 +4857,22 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         </div>
       </div>
 
-      <div class="hub-actions" data-guide="conchub-actions">
+      <div class="hub-actions conchub-actions" data-guide="conchub-actions">
         <button class="hub-action-btn primary" data-guide="new-pour" onclick="switchView('concrete');switchConcreteTab('intake')">New pour</button>
-        <button class="hub-action-btn" id="btnConcreteMixes" onclick="switchView('concrete');switchConcreteTab('mixes')">Mix designs</button>
-        <button class="hub-action-btn" onclick="switchView('concrete');switchConcreteTab('schedule')">Break schedule</button>
-        <button class="hub-action-btn" onclick="switchView('concrete');switchConcreteTab('break')">Break entry</button>
-        <button type="button" class="concrete-guide-toggle" id="btnConcreteGuidedHub" onclick="toggleConcreteGuidedMode()"
-                title="Turn Guided Mode on or off">
-          <span class="guide-dot" aria-hidden="true"></span>
-          <span class="guide-toggle-label">Guided mode</span>
-        </button>
-        <button type="button" class="hub-action-btn" id="btnConcreteWeather" onclick="toggleConcreteHubWeather()">Weather</button>
+        <button type="button" class="hub-action-btn conchub-wx-btn" id="btnConcreteWeather" onclick="toggleConcreteHubWeather()">Weather</button>
       </div>
 
-      <div class="hub-panel hs-sheet-card">
-        <div class="hub-panel-hdr"><span class="hub-panel-title">Handwritten sheet</span></div>
-        <div class="hs-sheet-body">
-          <p class="hs-sheet-copy">Print the concrete sheet. Fill one value in each box, then photograph it. Nothing becomes a set until you confirm the read.</p>
-          <div class="btn-row">
-            <button type="button" class="btn btn-primary" onclick="hsPrintSheet('concrete')">Print sheet</button>
-            <button type="button" class="btn btn-primary" onclick="hsPhotograph('concrete')">Photograph sheet</button>
-          </div>
-          <div class="hs-sheet-status" data-hs-status="concrete"></div>
-        </div>
-      </div>
-
-      <div class="hub-panel" id="chub_mix_panel">
-        <div class="hub-panel-hdr">
-          <span class="hub-panel-title">Mix designs</span>
-          <button class="hub-panel-link" onclick="switchView('concrete');switchConcreteTab('mixes')">Open</button>
-        </div>
-        <div id="chub_mixes"><div class="hub-empty">No mix designs yet.</div></div>
+      <div class="hub-panel conchub-mix-bar" id="chub_mix_panel" onclick="switchView('concrete');switchConcreteTab('mixes')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();switchView('concrete');switchConcreteTab('mixes');}">
+        <span class="hub-panel-title">Mix designs</span>
+        <div class="conchub-mix-summary" id="chub_mixes"><span class="hub-empty" style="padding:0;">No mix designs yet.</span></div>
+        <span class="hub-panel-link">Open ›</span>
       </div>
 
       <div class="hub-two-col">
         <div class="hub-panel">
           <div class="hub-panel-hdr">
             <span class="hub-panel-title">Upcoming Breaks</span>
-            <button class="hub-panel-link" onclick="switchView('concrete');switchConcreteTab('schedule')">Schedule</button>
+            <button class="hub-panel-link" onclick="switchView('concrete');switchConcreteTab('break')">Breaks</button>
           </div>
           <div id="chub_breaks"><div class="hub-empty">Loading…</div></div>
         </div>
@@ -5173,10 +5227,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.82-r18-agg-gilson';
+const APP_BUILD = '2026.12.83-concrete-cleanup';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.82-r18-agg-gilson"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.83-concrete-cleanup"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -5251,14 +5305,14 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.82-r18-agg-gilson"></script>
-<script src="js/core/helpers.js?v=2026.12.82-r18-agg-gilson"></script>
-<script src="js/core/data.js?v=2026.12.82-r18-agg-gilson"></script>
-<script src="js/core/supabase.js?v=2026.12.82-r18-agg-gilson"></script>
-<script src="js/core/sync.js?v=2026.12.82-r18-agg-gilson"></script>
-<script src="js/core/theme.js?v=2026.12.82-r18-agg-gilson"></script>
-<script src="js/core/auth.js?v=2026.12.82-r18-agg-gilson"></script>
-<script src="js/core/approvals.js?v=2026.12.82-r18-agg-gilson"></script>
+<script src="js/modules/maptrak.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/core/helpers.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/core/data.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/core/supabase.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/core/sync.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/core/theme.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/core/auth.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/core/approvals.js?v=2026.12.83-concrete-cleanup"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -5572,7 +5626,7 @@ function showPmLetterPanel(data) {
     : '<pre style="white-space:pre-wrap;font-family:Georgia,serif;padding:24px;">' + pmHtml(data.letter_text || 'This letter has no saved text.') + '</pre>';
   if (frame) {
     frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Source letter</title>' +
-      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.82-r18-agg-gilson"></head><body style="background:#fff;margin:0;">' +
+      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.83-concrete-cleanup"></head><body style="background:#fff;margin:0;">' +
       body + '</body></html>';
   }
   overlay.classList.add('open');
@@ -6659,10 +6713,10 @@ const CONCRETE_GUIDE_STEPS = [
   {
     id: 'schedule',
     view: 'concrete',
-    tab: 'schedule',
-    guide: 'break-schedule',
-    title: 'Check the Break Schedule',
-    body: 'This list shows what is overdue, due today, and coming up. Check it each morning so you do not miss a break age.'
+    tab: 'break',
+    guide: 'break-entry',
+    title: 'Check the Breaks Queue',
+    body: 'Filter by Overdue, Today, or Upcoming so you do not miss a break age. Click any set and age group to open the break sheet.'
   },
   {
     id: 'break',
@@ -9682,10 +9736,10 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.82-r18-agg-gilson"></script>
-<script src="js/modules/admin.js?v=2026.12.82-r18-agg-gilson"></script>
-<script src="js/modules/samples.js?v=2026.12.82-r18-agg-gilson"></script>
-<script src="js/modules/soil-lab.js?v=2026.12.82-r18-agg-gilson"></script>
+<script src="js/modules/contrak.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/modules/admin.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/modules/samples.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/modules/soil-lab.js?v=2026.12.83-concrete-cleanup"></script>
 <script>
 
 
@@ -14801,9 +14855,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.82-r18-agg-gilson"></script>
-<script src="js/modules/field-control.js?v=2026.12.82-r18-agg-gilson"></script>
-<script src="js/modules/home-hub.js?v=2026.12.82-r18-agg-gilson"></script>
+<script src="js/modules/proctor.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/modules/field-control.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/modules/home-hub.js?v=2026.12.83-concrete-cleanup"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -14983,8 +15037,8 @@ async function fcOpenNuke() {
 // ── Toggle lab sample form visibility ─────────────────────────
 
 </script>
-<script src="js/modules/sources.js?v=2026.12.82-r18-agg-gilson"></script>
-<script src="js/core/offline.js?v=2026.12.82-r18-agg-gilson"></script>
+<script src="js/modules/sources.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/core/offline.js?v=2026.12.83-concrete-cleanup"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -15677,8 +15731,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.82-r18-agg-gilson"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.82-r18-agg-gilson"></script>
+<script src="js/modules/concrete.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.83-concrete-cleanup"></script>
 <script>
 
 
@@ -16582,10 +16636,10 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.82-r18-agg-gilson">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.82-r18-agg-gilson">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.82-r18-agg-gilson">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.82-r18-agg-gilson">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.83-concrete-cleanup">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.83-concrete-cleanup">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.83-concrete-cleanup">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.83-concrete-cleanup">
 
 <script id="motion-js">
 (function () {
@@ -16767,12 +16821,12 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
-<script src="js/labtrak-delta.js?v=2026.12.82-r18-agg-gilson"></script>
+<script src="js/labtrak-delta.js?v=2026.12.83-concrete-cleanup"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.82-r18-agg-gilson"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.82-r18-agg-gilson"></script>
+<script src="js/concrete-ticket.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.83-concrete-cleanup"></script>
 <!-- lt-lazy:supplier js/supplier-portal.js -->
 <!-- lt-lazy:people js/people-directory.js -->
 <script>
