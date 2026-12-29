@@ -152,6 +152,9 @@
   }
 
   function getCurrentUser() {
+    try {
+      if (typeof currentUser !== 'undefined' && currentUser && typeof currentUser === 'object') return currentUser;
+    } catch {}
     if (typeof window !== 'undefined' && window.currentUser && typeof window.currentUser === 'object') {
       return window.currentUser;
     }
