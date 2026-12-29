@@ -349,7 +349,7 @@
       });
     });
     const concBtn = document.getElementById('btnConcreteGuidedTabs');
-    if (concBtn && !flowAllowed('concrete')) concBtn.hidden = true;
+    if (concBtn) concBtn.hidden = !flowAllowed('concrete');
   }
 
   function updateSoilGuidedModeUI() {

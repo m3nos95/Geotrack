@@ -180,3 +180,65 @@ const cmdRule = ltCss.slice(ltCss.indexOf('#cmdOverlay {'), ltCss.indexOf('#cmdO
 assert.ok(!/backdrop-filter\s*:\s*blur/i.test(cmdRule), 'command palette #cmdOverlay must not blur');
 
 console.log('guided-engine.test.js: PR 2 Concrete + Soil/Agg assertions passed');
+
+// ── PR 3: E-Ticketing, Mix Designs & Companies, Supplier, PM, CCRL ──
+const { ETICKETS_FLOW, MIX_DESIGNS_FLOW } = require('./modules/guided-flows-etickets');
+const { SUPPLIER_PORTAL_FLOW, PM_PORTAL_FLOW, CCRL_ASSESSOR_FLOW } = require('./modules/guided-flows-portals');
+
+assert.equal(ETICKETS_FLOW.steps.length, 10, 'E-Ticketing has 10 steps for office/admin roles');
+assert.equal(Guide.filterStepsForUser(ETICKETS_FLOW, { role: 'admin' }).length, 10);
+assert.equal(Guide.filterStepsForUser(ETICKETS_FLOW, { role: 'concrete' }).length, 10);
+assert.equal(Guide.filterStepsForUser(ETICKETS_FLOW, { role: 'field' }).length, 7, 'field gets 7 E-Ticketing steps (no office More menu)');
+assert.equal(Guide.filterStepsForUser(ETICKETS_FLOW, { role: 'lab' }).length, 7, 'lab gets 7 E-Ticketing steps');
+for (const role of ['supplier', 'pm', 'ccrl', 'core']) {
+  assert.equal(Guide.filterStepsForUser(ETICKETS_FLOW, { role }).length, 0, role + ' does not get E-Ticketing guide');
+}
+const etkText = ETICKETS_FLOW.steps.map(s => [s.title, s.body].join(' ')).join('\n');
+for (const t of ['Scan ticket QR', 'SP 763520', 'paper fallback', 'Missing tickets', 'Find missing', 'Cast cylinders from this load']) {
+  assert.ok(etkText.includes(t), 'E-Ticketing guide mentions ' + t);
+}
+
+assert.equal(MIX_DESIGNS_FLOW.steps.length, 8, 'Mix Designs has 8 steps');
+for (const role of ['concrete', 'admin', 'section_admin']) {
+  assert.equal(Guide.filterStepsForUser(MIX_DESIGNS_FLOW, { role }).length, 8, role + ' gets all Mix Designs steps');
+}
+for (const role of ['field', 'lab', 'supplier', 'pm', 'ccrl', 'core']) {
+  assert.equal(Guide.filterStepsForUser(MIX_DESIGNS_FLOW, { role }).length, 0, role + ' does not get staff Mix Designs guide');
+}
+const mdText = MIX_DESIGNS_FLOW.steps.map(s => [s.title, s.body].join(' ')).join('\n');
+for (const t of ['Approve', 'Send back', 'View approval', 'Companies', '100%']) {
+  assert.ok(mdText.includes(t), 'Mix Designs guide mentions ' + t);
+}
+
+assert.equal(SUPPLIER_PORTAL_FLOW.steps.length, 9, 'Supplier Portal has 9 steps');
+assert.equal(Guide.filterStepsForUser(SUPPLIER_PORTAL_FLOW, { role: 'supplier' }).length, 9);
+for (const role of ['admin', 'section_admin', 'concrete', 'field', 'lab', 'pm', 'ccrl']) {
+  assert.equal(Guide.filterStepsForUser(SUPPLIER_PORTAL_FLOW, { role }).length, 0, role + ' does not get Supplier Portal guide');
+}
+const spText = SUPPLIER_PORTAL_FLOW.steps.map(s => [s.title, s.body].join(' ')).join('\n');
+for (const t of ['Company profile', 'Submit for approval', 'Issue e-ticket', 'QR / print', 'Re-check mix', 'Break results']) {
+  assert.ok(spText.includes(t), 'Supplier Portal guide mentions ' + t);
+}
+
+assert.equal(PM_PORTAL_FLOW.steps.length, 5, 'PM Portal has 5 steps');
+assert.equal(Guide.filterStepsForUser(PM_PORTAL_FLOW, { role: 'pm' }).length, 5);
+for (const role of ['admin', 'section_admin', 'concrete', 'field', 'lab', 'supplier', 'ccrl']) {
+  assert.equal(Guide.filterStepsForUser(PM_PORTAL_FLOW, { role }).length, 0, role + ' does not get PM Portal guide');
+}
+const pmText = PM_PORTAL_FLOW.steps.map(s => [s.title, s.body].join(' ')).join('\n');
+assert.ok(!pmText.includes('+ New project'), 'PM read-only guide must not instruct + New project');
+for (const t of ['Source letters', 'Samples', 'Field tests', 'Concrete', 'View letter', 'View report']) {
+  assert.ok(pmText.includes(t), 'PM Portal guide mentions ' + t);
+}
+
+assert.equal(CCRL_ASSESSOR_FLOW.steps.length, 7, 'CCRL Assessor has 7 steps');
+assert.equal(Guide.filterStepsForUser(CCRL_ASSESSOR_FLOW, { role: 'ccrl' }).length, 7);
+for (const role of ['admin', 'section_admin', 'concrete', 'field', 'lab', 'supplier', 'pm']) {
+  assert.equal(Guide.filterStepsForUser(CCRL_ASSESSOR_FLOW, { role }).length, 0, role + ' does not get CCRL guide');
+}
+const ccrlText = CCRL_ASSESSOR_FLOW.steps.map(s => [s.title, s.body].join(' ')).join('\n');
+for (const t of ['read-only', 'Dashboard', 'Inventory', 'Procedure History', 'Training & Evals', 'Quality Manual', 'Reports']) {
+  assert.ok(ccrlText.includes(t), 'CCRL guide mentions ' + t);
+}
+
+console.log('guided-engine.test.js: PR 3 E-Ticketing + Mix Designs + Portals assertions passed');

@@ -19,9 +19,9 @@
 <title>LabTrak</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="config/tenant.js?v=2026.12.88-guided2"></script>
-<script src="js/lt-icons.js?v=2026.12.88-guided2"></script>
-<script src="js/core/lazy.js?v=2026.12.88-guided2"></script>
+<script src="config/tenant.js?v=2026.12.89-guided3"></script>
+<script src="js/lt-icons.js?v=2026.12.89-guided3"></script>
+<script src="js/core/lazy.js?v=2026.12.89-guided3"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -95,7 +95,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.88-guided2">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.89-guided3">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -967,6 +967,46 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         <button type="button" class="comfort-switch" id="labArrivalGuidedModeSwitch" onclick="toggleSoilGuidedFlow('lab-arrival')"
                 role="switch" aria-label="Lab Arrival &amp; Scan Guided Mode" aria-checked="false"></button>
       </div>
+      <div class="comfort-mode-control" id="eticketsGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">E-Ticketing Guided Mode</div>
+          <div class="comfort-mode-desc">Optional step-by-step guide for scanning loads, validating mix flags, recording field data, and checking Missing Tickets.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="eticketsGuidedModeSwitch" onclick="togglePr3GuidedFlow('etickets')"
+                role="switch" aria-label="E-Ticketing Guided Mode" aria-checked="false"></button>
+      </div>
+      <div class="comfort-mode-control" id="mixDesignsGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">Mix Designs &amp; Companies Guided Mode</div>
+          <div class="comfort-mode-desc">Optional step-by-step guide for submitting, reviewing, approving, or sending back concrete mix designs and checking plant profiles.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="mixDesignsGuidedModeSwitch" onclick="togglePr3GuidedFlow('mix-designs')"
+                role="switch" aria-label="Mix Designs &amp; Companies Guided Mode" aria-checked="false"></button>
+      </div>
+      <div class="comfort-mode-control" id="supplierGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">Supplier Portal Guided Mode</div>
+          <div class="comfort-mode-desc">Optional step-by-step guide for plant profile, submitting mixes, issuing e-tickets, and viewing released break reports.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="supplierGuidedModeSwitch" onclick="togglePr3GuidedFlow('supplier-portal')"
+                role="switch" aria-label="Supplier Portal Guided Mode" aria-checked="false"></button>
+      </div>
+      <div class="comfort-mode-control" id="pmGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">PM Portal Guided Mode</div>
+          <div class="comfort-mode-desc">Optional step-by-step guide for reviewing assigned projects, source letters, lab reports, field tests, and concrete sets.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="pmGuidedModeSwitch" onclick="togglePr3GuidedFlow('pm-portal')"
+                role="switch" aria-label="PM Portal Guided Mode" aria-checked="false"></button>
+      </div>
+      <div class="comfort-mode-control" id="ccrlGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">CCRL Assessor Guided Mode</div>
+          <div class="comfort-mode-desc">Optional read-only step-by-step guide for reviewing R-18 equipment, procedures, training, quality manual, and reports.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="ccrlGuidedModeSwitch" onclick="togglePr3GuidedFlow('ccrl-assessor')"
+                role="switch" aria-label="CCRL Assessor Guided Mode" aria-checked="false"></button>
+      </div>
       </div>
     </div>
     </div>
@@ -1783,7 +1823,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
           <h2 id="projViewTitle" style="font-family:var(--display);font-size:22px;color:var(--text);letter-spacing:1px;">Projects</h2>
           <p id="projViewSub" style="color:var(--muted);font-size:12px;font-family:var(--mono);margin-top:3px;">Select a project to view its samples, or add a new one below.</p>
         </div>
-        <button class="btn btn-primary" id="btnNewProject" onclick="openNewProject()" style="font-size:13px;padding:10px 18px;">+ New project</button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="concrete-guide-toggle" id="btnPmGuided" onclick="togglePr3GuidedFlow('pm-portal')" title="Turn Guided Mode on or off" aria-pressed="false" hidden><span class="guide-dot" aria-hidden="true"></span><span class="guide-toggle-label">Guided Mode</span></button>
+          <button class="btn btn-primary" id="btnNewProject" onclick="openNewProject()" style="font-size:13px;padding:10px 18px;">+ New project</button>
+        </div>
       </div>
 
       <div class="projects-grid" id="projectsGrid" data-tour="projects-grid">
@@ -3081,6 +3124,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         </div>
       </div>
       <div class="r18-banner-actions">
+        <button type="button" class="concrete-guide-toggle" id="btnCcrlGuided" onclick="togglePr3GuidedFlow('ccrl-assessor')" title="Turn Guided Mode on or off" aria-pressed="false" hidden><span class="guide-dot" aria-hidden="true"></span><span class="guide-toggle-label">Guided Mode</span></button>
         <button type="button" class="r18-banner-btn r18-banner-help" onclick="startContextHelp()"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M9.5 9a2.5 2.5 0 1 1 3.2 2.4c-.7.3-1.2.8-1.2 1.6V14"/><path d="M12 17h.01"/></svg> Help</button>
         <div class="r18-note-wrap">
           <button type="button" class="r18-banner-btn" onclick="r18_toggleNotes()" aria-label="Notifications">
@@ -3500,6 +3544,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 <div class="view lt-theme" id="etickets-view">
   <div class="page-wide">
     <div id="etk-loads" class="concrete-phone etk-phone" data-guide="loads-scan">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px;"><button type="button" class="concrete-guide-toggle" id="btnEticketsGuided" onclick="togglePr3GuidedFlow('etickets')" title="Turn Guided Mode on or off" aria-pressed="false"><span class="guide-dot" aria-hidden="true"></span><span class="guide-toggle-label">Guided Mode</span></button></div>
       <div id="ltLoadsRoot"></div>
     </div>
   </div>
@@ -3524,6 +3569,11 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
       </div>
       <button type="button" class="concrete-guide-toggle" id="btnConcreteGuidedTabs" onclick="toggleConcreteGuidedMode()"
               title="Turn Guided Mode on or off">
+        <span class="guide-dot" aria-hidden="true"></span>
+        <span class="guide-toggle-label">Guided Mode</span>
+      </button>
+      <button type="button" class="concrete-guide-toggle" id="btnSupplierGuided" onclick="togglePr3GuidedFlow('supplier-portal')"
+              title="Turn Guided Mode on or off" aria-pressed="false" hidden>
         <span class="guide-dot" aria-hidden="true"></span>
         <span class="guide-toggle-label">Guided Mode</span>
       </button>
@@ -3775,6 +3825,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
               <div class="mix-phone-count" id="md-search-count"></div>
             </div>
             <div class="mix-head-actions">
+              <button type="button" class="concrete-guide-toggle" id="btnMixDesignsGuided" onclick="togglePr3GuidedFlow('mix-designs')" title="Turn Guided Mode on or off" aria-pressed="false"><span class="guide-dot" aria-hidden="true"></span><span class="guide-toggle-label">Guided Mode</span></button>
               <button type="button" class="btn btn-ghost concrete-sublink-btn" id="btnMixCompanies" onclick="switchConcreteTab('company')" style="display:none;">Companies</button>
               <button type="button" class="mix-phone-add" onclick="openMixDesignForm()" aria-label="New mix design">+</button>
             </div>
@@ -5337,10 +5388,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.88-guided2';
+const APP_BUILD = '2026.12.89-guided3';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.88-guided2"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.89-guided3"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -5358,6 +5409,7 @@ window.addEventListener('DOMContentLoaded', () => {
   initConcreteGuidedMode();
   initFieldGuidedMode();
   initSoilGuidedMode();
+  initPr3GuidedMode();
   initGuideVoice();
   initKonamiCode();
   if (checkAppBuildUpdate()) return;
@@ -5416,18 +5468,20 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.88-guided2"></script>
-<script src="js/core/helpers.js?v=2026.12.88-guided2"></script>
-<script src="js/core/data.js?v=2026.12.88-guided2"></script>
-<script src="js/core/supabase.js?v=2026.12.88-guided2"></script>
-<script src="js/core/sync.js?v=2026.12.88-guided2"></script>
-<script src="js/core/theme.js?v=2026.12.88-guided2"></script>
-<script src="js/core/auth.js?v=2026.12.88-guided2"></script>
-<script src="js/core/approvals.js?v=2026.12.88-guided2"></script>
-<script src="js/core/guided-engine.js?v=2026.12.88-guided2"></script>
-<script src="js/modules/guided-flows-fc.js?v=2026.12.88-guided2"></script>
-<script src="js/modules/guided-flows-concrete.js?v=2026.12.88-guided2"></script>
-<script src="js/modules/guided-flows-soil.js?v=2026.12.88-guided2"></script>
+<script src="js/modules/maptrak.js?v=2026.12.89-guided3"></script>
+<script src="js/core/helpers.js?v=2026.12.89-guided3"></script>
+<script src="js/core/data.js?v=2026.12.89-guided3"></script>
+<script src="js/core/supabase.js?v=2026.12.89-guided3"></script>
+<script src="js/core/sync.js?v=2026.12.89-guided3"></script>
+<script src="js/core/theme.js?v=2026.12.89-guided3"></script>
+<script src="js/core/auth.js?v=2026.12.89-guided3"></script>
+<script src="js/core/approvals.js?v=2026.12.89-guided3"></script>
+<script src="js/core/guided-engine.js?v=2026.12.89-guided3"></script>
+<script src="js/modules/guided-flows-fc.js?v=2026.12.89-guided3"></script>
+<script src="js/modules/guided-flows-concrete.js?v=2026.12.89-guided3"></script>
+<script src="js/modules/guided-flows-soil.js?v=2026.12.89-guided3"></script>
+<script src="js/modules/guided-flows-etickets.js?v=2026.12.89-guided3"></script>
+<script src="js/modules/guided-flows-portals.js?v=2026.12.89-guided3"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -5741,7 +5795,7 @@ function showPmLetterPanel(data) {
     : '<pre style="white-space:pre-wrap;font-family:Georgia,serif;padding:24px;">' + pmHtml(data.letter_text || 'This letter has no saved text.') + '</pre>';
   if (frame) {
     frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Source letter</title>' +
-      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.88-guided2"></head><body style="background:#fff;margin:0;">' +
+      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.89-guided3"></head><body style="background:#fff;margin:0;">' +
       body + '</body></html>';
   }
   overlay.classList.add('open');
@@ -9204,10 +9258,10 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.88-guided2"></script>
-<script src="js/modules/admin.js?v=2026.12.88-guided2"></script>
-<script src="js/modules/samples.js?v=2026.12.88-guided2"></script>
-<script src="js/modules/soil-lab.js?v=2026.12.88-guided2"></script>
+<script src="js/modules/contrak.js?v=2026.12.89-guided3"></script>
+<script src="js/modules/admin.js?v=2026.12.89-guided3"></script>
+<script src="js/modules/samples.js?v=2026.12.89-guided3"></script>
+<script src="js/modules/soil-lab.js?v=2026.12.89-guided3"></script>
 <script>
 
 
@@ -14315,9 +14369,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.88-guided2"></script>
-<script src="js/modules/field-control.js?v=2026.12.88-guided2"></script>
-<script src="js/modules/home-hub.js?v=2026.12.88-guided2"></script>
+<script src="js/modules/proctor.js?v=2026.12.89-guided3"></script>
+<script src="js/modules/field-control.js?v=2026.12.89-guided3"></script>
+<script src="js/modules/home-hub.js?v=2026.12.89-guided3"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -14497,8 +14551,8 @@ async function fcOpenNuke() {
 // ── Toggle lab sample form visibility ─────────────────────────
 
 </script>
-<script src="js/modules/sources.js?v=2026.12.88-guided2"></script>
-<script src="js/core/offline.js?v=2026.12.88-guided2"></script>
+<script src="js/modules/sources.js?v=2026.12.89-guided3"></script>
+<script src="js/core/offline.js?v=2026.12.89-guided3"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -15191,8 +15245,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.88-guided2"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.88-guided2"></script>
+<script src="js/modules/concrete.js?v=2026.12.89-guided3"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.89-guided3"></script>
 <script>
 
 
@@ -16059,11 +16113,11 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.88-guided2">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.88-guided2">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.88-guided2">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.88-guided2">
-<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.88-guided2">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.89-guided3">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.89-guided3">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.89-guided3">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.89-guided3">
+<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.89-guided3">
 
 <script id="motion-js">
 (function () {
@@ -16245,12 +16299,12 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
-<script src="js/labtrak-delta.js?v=2026.12.88-guided2"></script>
+<script src="js/labtrak-delta.js?v=2026.12.89-guided3"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.88-guided2"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.88-guided2"></script>
+<script src="js/concrete-ticket.js?v=2026.12.89-guided3"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.89-guided3"></script>
 <!-- lt-lazy:supplier js/supplier-portal.js -->
 <!-- lt-lazy:people js/people-directory.js -->
 <script>
