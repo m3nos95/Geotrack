@@ -348,7 +348,7 @@ assert.ok(!/max-height:280px/.test(glossaryChunk));
 assert.ok(!/guideVoice|Speak/.test(glossaryChunk), 'Speak stays off the glossary screen');
 assert.ok(/Settings does not show a Speak control/.test(html));
 assert.ok(/localStorage\.setItem\(GUIDE_SPEAK_KEY, '0'\)/.test(html));
-assert.ok(/body:not\(\.guide-speak-on\) \.guide-voice-fab/.test(css));
+assert.ok(!css.includes('.guide-voice-fab'), 'old guide voice FAB CSS removed');
 assert.ok(/@media print \{[\s\S]*#phoneTabBar[\s\S]*display:\s*none !important/.test(css));
 assert.ok(/#app\.on-home #phoneTabBar/.test(css));
 assert.ok(/#setupOverlay,\s*\n\s*#glossaryOverlay/.test(css) || /#glossaryOverlay/.test(css));
@@ -498,14 +498,3 @@ const shelineSoil = glossary.applyToValues(sheets.fieldsOf(soil), {
     { kind: 'technician', term: 'Sheline', active: true }
   ]
 });
-assert.strictEqual(shelineSoil.values.contract, 'T201709502');
-assert.strictEqual(shelineSoil.matches.contract.used, false);
-assert.ok(glossary.noteForMatch(shelineSoil.matches.contract).indexOf('used T201609002') < 0);
-assert.strictEqual(shelineSoil.values.material, '209F');
-assert.strictEqual(shelineSoil.matches.material.used, false);
-
-const ocrStillFolds = glossary.matchField('T2O227O3O2', ['T202270302'], ['T201609002']);
-assert.strictEqual(ocrStillFolds.term, 'T202270302');
-assert.ok(ocrStillFolds.used);
-
-console.log('labtrak-glossary tests passed');

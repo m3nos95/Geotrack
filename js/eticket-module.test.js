@@ -84,6 +84,6 @@ assert.ok(source.includes("if (currentUser?.role === 'supplier' && name !== 'con
 assert.strictEqual((ltTheme.match(/#concrete-view, #etickets-view, /g) || []).length,
   (ltTheme.match(/#concrete-view, /g) || []).length, 'every lt-theme view list includes etickets-view');
 assert.ok(css.includes('#etickets-view .concrete-phone .btn-row'));
-assert.ok(css.includes('body.concrete-guide-on #etickets-view'));
+assert.ok(!css.includes('body.concrete-guide-on #etickets-view'), 'old concrete-guide-on dock CSS removed');
 
 console.log('eticket-module.test.js: tile, rail, etickets-view, legacy loads redirect, scans, cast cylinders, roles, theme');

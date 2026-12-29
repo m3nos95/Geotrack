@@ -76,7 +76,7 @@ assert.ok(!/guideVoice|Speak/.test(groups), 'Speak stays off group screens');
 assert.ok(!/guideVoice|Speak/.test(glossary), 'Speak stays off glossary screen');
 assert.ok(/Settings does not show a Speak control/.test(html));
 assert.ok(/localStorage\.setItem\(GUIDE_SPEAK_KEY, '0'\)/.test(html));
-assert.ok(/body:not\(\.guide-speak-on\) \.guide-voice-fab/.test(css));
+assert.ok(!css.includes('.guide-voice-fab'), 'old guide voice FAB CSS removed');
 
 assert.ok(/@media print \{[\s\S]*#phoneTabBar[\s\S]*display:\s*none !important/.test(css));
 assert.ok(/#app\.on-home #phoneTabBar/.test(css));

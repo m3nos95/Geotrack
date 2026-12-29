@@ -19,9 +19,9 @@
 <title>LabTrak</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="config/tenant.js?v=2026.12.89-guided3"></script>
-<script src="js/lt-icons.js?v=2026.12.89-guided3"></script>
-<script src="js/core/lazy.js?v=2026.12.89-guided3"></script>
+<script src="config/tenant.js?v=2026.12.90-guided4"></script>
+<script src="js/lt-icons.js?v=2026.12.90-guided4"></script>
+<script src="js/core/lazy.js?v=2026.12.90-guided4"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -95,7 +95,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.89-guided3">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.90-guided4">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -925,7 +925,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         Press <strong>?</strong> on any screen for in-depth help on that page — every button and input.
         Or run the full app tour below to jump across all modules.
       </p>
-      <button type="button" class="tour-help-launch" onclick="startLabTrakTour()">Full app tour (all modules)</button>
+      <button type="button" class="tour-help-launch" onclick="startLabTrakTour()">Getting Started tour (for your role)</button>
       <button type="button" class="tour-help-launch" style="margin-top:8px;background:transparent;border-color:var(--border);color:var(--muted);" onclick="startContextHelp()">Help for this screen (?)</button>
       <div class="comfort-mode-control" id="concreteGuidedModeControl" style="margin-top:12px;">
         <div class="comfort-mode-copy">
@@ -1006,6 +1006,78 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         </div>
         <button type="button" class="comfort-switch" id="ccrlGuidedModeSwitch" onclick="togglePr3GuidedFlow('ccrl-assessor')"
                 role="switch" aria-label="CCRL Assessor Guided Mode" aria-checked="false"></button>
+      </div>
+      <div class="comfort-mode-control" id="coreDrillGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">Core Drill Guided Mode</div>
+          <div class="comfort-mode-desc">Optional step-by-step guide for starting a core session, logging pavement cores, GPS, photos, and Core Track history.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="coreDrillGuidedModeSwitch" onclick="togglePr4GuidedFlow('core-drill')"
+                role="switch" aria-label="Core Drill Guided Mode" aria-checked="false"></button>
+      </div>
+      <div class="comfort-mode-control" id="r18StaffGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">R-18 Quality System Guided Mode</div>
+          <div class="comfort-mode-desc">Optional step-by-step guide for lab equipment, calibration procedures, competency checklists, corrective actions, and Manage Lab.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="r18StaffGuidedModeSwitch" onclick="togglePr4GuidedFlow('r18-staff')"
+                role="switch" aria-label="R-18 Quality System Guided Mode" aria-checked="false"></button>
+      </div>
+      <div class="comfort-mode-control" id="maptrakGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">MapTrak &amp; GeoTrak Guided Mode</div>
+          <div class="comfort-mode-desc">Optional step-by-step guide for contract pin filters, map layers, KML export, and GeoTrak site screening.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="maptrakGuidedModeSwitch" onclick="togglePr4GuidedFlow('maptrak-geotrak')"
+                role="switch" aria-label="MapTrak &amp; GeoTrak Guided Mode" aria-checked="false"></button>
+      </div>
+      <div class="comfort-mode-control" id="contrakGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">ConTrak Guided Mode</div>
+          <div class="comfort-mode-desc">Optional step-by-step guide for agreements, tasks, Quick Proposals, NTP checks, invoices, and Supabase backups.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="contrakGuidedModeSwitch" onclick="togglePr4GuidedFlow('contrak')"
+                role="switch" aria-label="ConTrak Guided Mode" aria-checked="false"></button>
+      </div>
+      <div class="comfort-mode-control" id="borelogGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">BoreLog Guided Mode</div>
+          <div class="comfort-mode-desc">Optional step-by-step guide for launching BoreLog, .GEO import, boring intervals, classifications, printing, and archiving.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="borelogGuidedModeSwitch" onclick="togglePr4GuidedFlow('borelog')"
+                role="switch" aria-label="BoreLog Guided Mode" aria-checked="false"></button>
+      </div>
+      <div class="comfort-mode-control" id="sourcesGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">Approved Sources &amp; SOS Guided Mode</div>
+          <div class="comfort-mode-desc">Optional step-by-step guide for searching approved sources, editing chart cells, and filing Source of Supply letters.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="sourcesGuidedModeSwitch" onclick="togglePr4GuidedFlow('sources-sos')"
+                role="switch" aria-label="Approved Sources &amp; SOS Guided Mode" aria-checked="false"></button>
+      </div>
+      <div class="comfort-mode-control" id="handwrittenGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">Handwritten Sheets Guided Mode</div>
+          <div class="comfort-mode-desc">Optional step-by-step guide for printing soil/aggregate or concrete sheets, photographing, checking reads, and confirming.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="handwrittenGuidedModeSwitch" onclick="togglePr4GuidedFlow('handwritten-sheets')"
+                role="switch" aria-label="Handwritten Sheets Guided Mode" aria-checked="false"></button>
+      </div>
+      <div class="comfort-mode-control" id="sectionAdminGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">Section Admin Guided Mode</div>
+          <div class="comfort-mode-desc">Optional step-by-step guide for assigned hubs, report approvals, mix reviews, e-ticket corrections, and R-18 evaluations.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="sectionAdminGuidedModeSwitch" onclick="togglePr4GuidedFlow('section-admin')"
+                role="switch" aria-label="Section Admin Guided Mode" aria-checked="false"></button>
+      </div>
+      <div class="comfort-mode-control" id="adminSettingsGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">Admin &amp; Settings Guided Mode</div>
+          <div class="comfort-mode-desc">Optional step-by-step guide for People directory, roles, Ticket rules, Access limits, Lab settings, and Report glossary.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="adminSettingsGuidedModeSwitch" onclick="togglePr4GuidedFlow('admin-settings')"
+                role="switch" aria-label="Admin &amp; Settings Guided Mode" aria-checked="false"></button>
       </div>
       </div>
     </div>
@@ -1991,6 +2063,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         <button class="btn btn-primary" style="padding:6px 14px;font-size:11px;" onclick="openSourceOfSupply()">OPEN SOURCE OF SUPPLY APP</button>
         <button class="btn btn-success" style="padding:6px 14px;font-size:11px;" onclick="srcOpenAddStockpile()">+ Add Source</button>
         <button class="btn" style="padding:6px 14px;font-size:11px;background:rgba(99,102,241,0.15);border-color:rgba(99,102,241,0.4);color:#818cf8;" onclick="srcManageMaterials()"><i class="lti lti-settings" aria-hidden="true"></i> Materials</button>
+        <button type="button" class="concrete-guide-toggle" id="btnSourcesGuided" onclick="togglePr4GuidedFlow('sources-sos')" title="Turn Guided Mode on or off" aria-pressed="false"><span class="guide-dot" aria-hidden="true"></span><span class="guide-toggle-label">Guided Mode</span></button>
       </div>
     </div>
 
@@ -2937,6 +3010,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
           </div>
           <div style="flex:1"></div>
           <div id="fc_core_session_label" style="display:none;font-family:var(--sans);font-size:15px;font-weight:650;color:#c084fc;"></div>
+          <button type="button" class="concrete-guide-toggle" id="btnCoreDrillGuided" onclick="togglePr4GuidedFlow('core-drill')" title="Turn Guided Mode on or off" aria-pressed="false"><span class="guide-dot" aria-hidden="true"></span><span class="guide-toggle-label">Guided Mode</span></button>
           <button type="button" id="fc_core_end_btn" class="btn btn-ghost" style="display:none;" onclick="clearFC_Session()">End session</button>
         </div>
         <p style="font-family:var(--sans);font-size:13px;color:var(--muted);margin:-4px 0 14px;line-height:1.45;">
@@ -3125,6 +3199,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
       </div>
       <div class="r18-banner-actions">
         <button type="button" class="concrete-guide-toggle" id="btnCcrlGuided" onclick="togglePr3GuidedFlow('ccrl-assessor')" title="Turn Guided Mode on or off" aria-pressed="false" hidden><span class="guide-dot" aria-hidden="true"></span><span class="guide-toggle-label">Guided Mode</span></button>
+        <button type="button" class="concrete-guide-toggle" id="btnR18StaffGuided" onclick="togglePr4GuidedFlow('r18-staff')" title="Turn Guided Mode on or off" aria-pressed="false" hidden><span class="guide-dot" aria-hidden="true"></span><span class="guide-toggle-label">Guided Mode</span></button>
         <button type="button" class="r18-banner-btn r18-banner-help" onclick="startContextHelp()"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M9.5 9a2.5 2.5 0 1 1 3.2 2.4c-.7.3-1.2.8-1.2 1.6V14"/><path d="M12 17h.01"/></svg> Help</button>
         <div class="r18-note-wrap">
           <button type="button" class="r18-banner-btn" onclick="r18_toggleNotes()" aria-label="Notifications">
@@ -5119,6 +5194,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
               </select>
             </label>
             <button type="button" class="btn btn-ghost btn-sm" onclick="maptrakExportKML()"><i class="lti lti-download" aria-hidden="true"></i> Export KML</button>
+            <button type="button" class="concrete-guide-toggle" id="btnMaptrakGuided" onclick="togglePr4GuidedFlow('maptrak-geotrak')" title="Turn Guided Mode on or off" aria-pressed="false"><span class="guide-dot" aria-hidden="true"></span><span class="guide-toggle-label">Guided Mode</span></button>
           </div>
           <div id="maptrakNoCoordsWarn" class="map-no-coords" style="display:none;">
             <i class="lti lti-alert" aria-hidden="true"></i> Some field locations and borings are missing coordinates — only records with coordinates are shown.
@@ -5388,10 +5464,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.89-guided3';
+const APP_BUILD = '2026.12.90-guided4';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.89-guided3"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.90-guided4"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -5410,6 +5486,7 @@ window.addEventListener('DOMContentLoaded', () => {
   initFieldGuidedMode();
   initSoilGuidedMode();
   initPr3GuidedMode();
+initPr4GuidedMode();
   initGuideVoice();
   initKonamiCode();
   if (checkAppBuildUpdate()) return;
@@ -5468,20 +5545,22 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.89-guided3"></script>
-<script src="js/core/helpers.js?v=2026.12.89-guided3"></script>
-<script src="js/core/data.js?v=2026.12.89-guided3"></script>
-<script src="js/core/supabase.js?v=2026.12.89-guided3"></script>
-<script src="js/core/sync.js?v=2026.12.89-guided3"></script>
-<script src="js/core/theme.js?v=2026.12.89-guided3"></script>
-<script src="js/core/auth.js?v=2026.12.89-guided3"></script>
-<script src="js/core/approvals.js?v=2026.12.89-guided3"></script>
-<script src="js/core/guided-engine.js?v=2026.12.89-guided3"></script>
-<script src="js/modules/guided-flows-fc.js?v=2026.12.89-guided3"></script>
-<script src="js/modules/guided-flows-concrete.js?v=2026.12.89-guided3"></script>
-<script src="js/modules/guided-flows-soil.js?v=2026.12.89-guided3"></script>
-<script src="js/modules/guided-flows-etickets.js?v=2026.12.89-guided3"></script>
-<script src="js/modules/guided-flows-portals.js?v=2026.12.89-guided3"></script>
+<script src="js/modules/maptrak.js?v=2026.12.90-guided4"></script>
+<script src="js/core/helpers.js?v=2026.12.90-guided4"></script>
+<script src="js/core/data.js?v=2026.12.90-guided4"></script>
+<script src="js/core/supabase.js?v=2026.12.90-guided4"></script>
+<script src="js/core/sync.js?v=2026.12.90-guided4"></script>
+<script src="js/core/theme.js?v=2026.12.90-guided4"></script>
+<script src="js/core/auth.js?v=2026.12.90-guided4"></script>
+<script src="js/core/approvals.js?v=2026.12.90-guided4"></script>
+<script src="js/core/guided-engine.js?v=2026.12.90-guided4"></script>
+<script src="js/modules/guided-flows-fc.js?v=2026.12.90-guided4"></script>
+<script src="js/modules/guided-flows-concrete.js?v=2026.12.90-guided4"></script>
+<script src="js/modules/guided-flows-soil.js?v=2026.12.90-guided4"></script>
+<script src="js/modules/guided-flows-etickets.js?v=2026.12.90-guided4"></script>
+<script src="js/modules/guided-flows-portals.js?v=2026.12.90-guided4"></script>
+<script src="js/modules/guided-flows-ops.js?v=2026.12.90-guided4"></script>
+<script src="js/modules/guided-flows-admin.js?v=2026.12.90-guided4"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -5795,7 +5874,7 @@ function showPmLetterPanel(data) {
     : '<pre style="white-space:pre-wrap;font-family:Georgia,serif;padding:24px;">' + pmHtml(data.letter_text || 'This letter has no saved text.') + '</pre>';
   if (frame) {
     frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Source letter</title>' +
-      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.89-guided3"></head><body style="background:#fff;margin:0;">' +
+      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.90-guided4"></head><body style="background:#fff;margin:0;">' +
       body + '</body></html>';
   }
   overlay.classList.add('open');
@@ -7379,7 +7458,7 @@ let _tourMode = 'full';
 let _tourSteps = null;
 
 function getTourSteps() {
-  return _tourSteps || LABTRAK_TOUR_STEPS;
+  return _tourSteps || [];
 }
 
 function getActiveViewName() {
@@ -7896,193 +7975,7 @@ const TOUR_VIEW_DELAY = {
   labmap: 520
 };
 
-const LABTRAK_TOUR_STEPS = [
-  {
-    center: true,
-    title: 'Welcome to LabTrak',
-    body: ('This tour walks through the ' + LT_TENANT.testingAgency + ' program — top bar, navigation, every major module, maps, BoreLog, and settings. Press Next to continue, or Escape to exit anytime.')
-  },
-  {
-    tour: 'topbar',
-    title: 'Top bar',
-    body: 'Status, weather, sync health, search, and your session stay visible on every screen.',
-    placement: 'bottom',
-    pad: 4
-  },
-  {
-    tour: 'sync',
-    title: 'Cloud sync',
-    body: 'Shows whether LabTrak is connected to Supabase and if uploads are pending. Click for details when something fails to sync.',
-    placement: 'bottom'
-  },
-  {
-    tour: 'search',
-    title: 'Universal search',
-    body: 'Jump to any project, sample, contract, or concrete set. Shortcut: Ctrl+K (⌘K on Mac).',
-    placement: 'bottom'
-  },
-  {
-    tour: 'help',
-    title: 'Screen help (? )',
-    body: 'Tap ? on any screen for in-depth help on that page — every field and button. Settings → Help runs the full app tour across modules.',
-    placement: 'bottom'
-  },
-  {
-    tour: 'settings',
-    title: 'Settings',
-    body: 'Themes, comfort mode, your account, sign-out, and admin tools (users, email, data maintenance) when you have permission.',
-    placement: 'bottom'
-  },
-  {
-    tour: 'nav-rail',
-    title: 'Left navigation rail',
-    body: 'Quick jumps between modules. Which icons appear depends on your role — lab tech, field tech, concrete, or admin.',
-    placement: 'right',
-    pad: 6
-  },
-  {
-    view: 'home',
-    tour: 'dash-modules',
-    title: 'Dashboard — module launcher',
-    body: 'The home screen opens Soil & Agg, Concrete, Field Control, Projects, Sources, Scan, Map, R-18, All Samples, Lab Arrival, and the calendar.',
-    placement: 'top',
-    pad: 8
-  },
-  {
-    view: 'projects',
-    tour: 'projects-header',
-    title: 'Projects',
-    body: 'Manage contracts, routes, contractors, and FA numbers. Filter all work by the active project.',
-    placement: 'bottom',
-    pad: 6
-  },
-  {
-    view: 'projects',
-    tour: 'projects-grid',
-    title: 'Project list & map',
-    body: 'Each project card opens details and a map showing field samples, pavement cores, concrete sets, and BoreLog boring pins (when GPS is entered).',
-    placement: 'top',
-    pad: 8
-  },
-  {
-    view: 'dashboard',
-    tour: 'sample-registry',
-    title: 'All Samples registry',
-    body: 'Search and review every lab sample across projects — filter by project, open rows for lab entry or approval, and track pending vs. complete work.',
-    placement: 'top',
-    pad: 8
-  },
-  {
-    view: 'fieldcontrol',
-    tour: 'field-start',
-    title: 'Field Control',
-    body: 'Start a field event, log nuclear density readings, capture pavement cores with GPS and photos, and resume open sessions.',
-    placement: 'top',
-    pad: 8
-  },
-  {
-    view: 'scan',
-    tour: 'scan-box',
-    title: 'QR scanner',
-    body: ('Point the camera at a ' + LT_TENANT.agencyShort + ' sample QR code. Works best on mobile devices with a rear camera.'),
-    placement: 'top',
-    pad: 8
-  },
-  {
-    view: 'labhub',
-    tour: 'labhub-header',
-    title: 'Soil Lab hub',
-    body: 'Your soil lab home — pending queue, calendar, and quick actions for the materials lab team.',
-    placement: 'bottom',
-    pad: 6
-  },
-  {
-    view: 'labhub',
-    tour: 'borelog',
-    title: 'BoreLog — lab entry only',
-    body: 'Opens DelDOT BoreLog in a new tab. Lab staff enter data from received boring logs or .GEO import — not consultant field intake.',
-    placement: 'top',
-    pad: 6
-  },
-  {
-    view: 'labhub',
-    tour: 'labhub-queue',
-    title: 'Lab pending queue',
-    body: 'Oldest pending samples appear here first. Open the full lab module to enter Atterberg, sieve, moisture, and approval data.',
-    placement: 'top',
-    pad: 6
-  },
-  {
-    view: 'soillab',
-    tour: 'soillab-queue',
-    title: 'Soil & Aggregate lab module',
-    body: 'Enter and approve soil and aggregate test data. This queue ties to field-submitted samples — separate from BoreLog boring logs.',
-    placement: 'top',
-    pad: 8
-  },
-  {
-    view: 'conchub',
-    tour: 'conchub-header',
-    title: 'Concrete hub',
-    body: 'Active cylinder sets, breaks due today, pending approvals, and the concrete team calendar.',
-    placement: 'bottom',
-    pad: 6
-  },
-  {
-    view: 'conchub',
-    tour: 'conchub-kpis',
-    title: 'Concrete KPIs',
-    body: 'Track active sets, breaks due today, weekly break load, and overdue cylinders at a glance.',
-    placement: 'bottom',
-    pad: 6
-  },
-  {
-    view: 'concrete',
-    tour: 'concrete-tabs',
-    title: 'Concrete module',
-    body: 'Cast intake, cylinder setup, break scheduling, DMP-15 / DMF-13 reports, and fresh concrete properties.',
-    placement: 'bottom',
-    pad: 6
-  },
-  {
-    view: 'fieldhub',
-    tour: 'fieldhub-header',
-    title: 'Field Control hub',
-    body: 'Field technician home — open sessions, LB-68 borrow summary, calendar, and weather for outdoor testing.',
-    placement: 'bottom',
-    pad: 6
-  },
-  {
-    view: 'appsources',
-    tour: 'sources-header',
-    title: 'Aggregate sources',
-    body: 'Browse and maintain approved aggregate suppliers linked to projects and lab samples.',
-    placement: 'bottom',
-    pad: 6
-  },
-  {
-    view: 'r18',
-    tour: 'r18-nav',
-    title: 'R-18 compliance',
-    body: 'Navigate R-18 sections, complete procedure forms, and export or print when inspections require documented compliance.',
-    placement: 'bottom',
-    pad: 4
-  },
-  {
-    view: 'maptrak',
-    tour: 'maptrak-box',
-    title: 'MapTrak',
-    body: 'The BoreLog map for the whole lab. Field locations open their field report. Borings open that bore log.',
-    placement: 'bottom',
-    pad: 8
-  },
-  {
-    center: true,
-    title: 'You are ready',
-    body: 'Replay this tour anytime from the ? button in the top bar or Settings → Help. Sign in with your role to see the modules relevant to your team.'
-  }
-];
-
+// Old 25-step un-filtered LABTRAK_TOUR_STEPS replaced by LabTrakGuide 'getting-started' (js/modules/guided-flows-admin.js).
 function tourActiveViewEl() {
   return document.querySelector('.view.active');
 }
@@ -8395,24 +8288,11 @@ function startContextHelp() {
 }
 
 function startLabTrakTour() {
-  if (_tourActive) return;
+  if (_tourActive) endLabTrakTour();
   if (typeof closePalette === 'function') closePalette();
-  const setup = document.getElementById('setupOverlay');
-  if (setup) setup.style.display = 'none';
-  _tourMode = 'full';
-  _tourSteps = LABTRAK_TOUR_STEPS;
-  _tourReturnView = currentView || 'home';
-  _tourActive = true;
-  _tourIndex = 0;
-  _tourRenderToken = 0;
-  const overlay = document.getElementById('tourOverlay');
-  if (overlay) {
-    overlay.classList.add('active');
-    overlay.setAttribute('aria-hidden', 'false');
-  }
-  document.body.classList.add('tour-active');
-  if (typeof switchView === 'function') switchView('home');
-  setTimeout(() => tourRenderStep(0), 160);
+  if (typeof startGettingStartedTour === 'function') return startGettingStartedTour();
+  if (window.LabTrakGuide) return window.LabTrakGuide.start('getting-started', { restart: true });
+  return false;
 }
 
 function endLabTrakTour() {
@@ -9258,10 +9138,10 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.89-guided3"></script>
-<script src="js/modules/admin.js?v=2026.12.89-guided3"></script>
-<script src="js/modules/samples.js?v=2026.12.89-guided3"></script>
-<script src="js/modules/soil-lab.js?v=2026.12.89-guided3"></script>
+<script src="js/modules/contrak.js?v=2026.12.90-guided4"></script>
+<script src="js/modules/admin.js?v=2026.12.90-guided4"></script>
+<script src="js/modules/samples.js?v=2026.12.90-guided4"></script>
+<script src="js/modules/soil-lab.js?v=2026.12.90-guided4"></script>
 <script>
 
 
@@ -14369,9 +14249,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.89-guided3"></script>
-<script src="js/modules/field-control.js?v=2026.12.89-guided3"></script>
-<script src="js/modules/home-hub.js?v=2026.12.89-guided3"></script>
+<script src="js/modules/proctor.js?v=2026.12.90-guided4"></script>
+<script src="js/modules/field-control.js?v=2026.12.90-guided4"></script>
+<script src="js/modules/home-hub.js?v=2026.12.90-guided4"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -14551,8 +14431,8 @@ async function fcOpenNuke() {
 // ── Toggle lab sample form visibility ─────────────────────────
 
 </script>
-<script src="js/modules/sources.js?v=2026.12.89-guided3"></script>
-<script src="js/core/offline.js?v=2026.12.89-guided3"></script>
+<script src="js/modules/sources.js?v=2026.12.90-guided4"></script>
+<script src="js/core/offline.js?v=2026.12.90-guided4"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -15245,8 +15125,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.89-guided3"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.89-guided3"></script>
+<script src="js/modules/concrete.js?v=2026.12.90-guided4"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.90-guided4"></script>
 <script>
 
 
@@ -15600,7 +15480,7 @@ function openR18() {
 <!-- ══════════════════════════════════════════════════════════════
      GUIDED TOUR — spotlight walkthrough (always available)
      ══════════════════════════════════════════════════════════════ -->
-<button type="button" id="guideVoiceFab" class="guide-voice-fab" onclick="guideVoiceToggle()" aria-label="Speak value into field"><i class="lti lti-mic" aria-hidden="true"></i> Speak</button>
+<button type="button" id="guideVoiceFab" class="guide-voice-fab" hidden style="display:none;" onclick="guideVoiceToggle()" aria-label="Speak value into field"><i class="lti lti-mic" aria-hidden="true"></i> Speak</button>
 
 
 </div>
@@ -16113,11 +15993,11 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.89-guided3">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.89-guided3">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.89-guided3">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.89-guided3">
-<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.89-guided3">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.90-guided4">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.90-guided4">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.90-guided4">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.90-guided4">
+<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.90-guided4">
 
 <script id="motion-js">
 (function () {
@@ -16299,12 +16179,12 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
-<script src="js/labtrak-delta.js?v=2026.12.89-guided3"></script>
+<script src="js/labtrak-delta.js?v=2026.12.90-guided4"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.89-guided3"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.89-guided3"></script>
+<script src="js/concrete-ticket.js?v=2026.12.90-guided4"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.90-guided4"></script>
 <!-- lt-lazy:supplier js/supplier-portal.js -->
 <!-- lt-lazy:people js/people-directory.js -->
 <script>
