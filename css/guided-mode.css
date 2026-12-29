@@ -1,0 +1,335 @@
+/* ══════════════════════════════════════════════════════════════
+   LABTRAK SHARED GUIDED MODE ENGINE — Crisp spotlight, zero blur
+   ══════════════════════════════════════════════════════════════ */
+
+#ltGuideRoot {
+  position: fixed;
+  inset: 0;
+  z-index: 100100;
+  pointer-events: none;
+  display: none;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+#ltGuideRoot.active {
+  display: block;
+}
+
+/* Light dim used only when no spotlight cutout is active (text-card fallback) */
+#ltGuideDim {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 10, 20, 0.28);
+  pointer-events: none;
+  display: none;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+#ltGuideDim.active {
+  display: block;
+}
+
+/* Transparent cutout ring with light 28% dim outside — target stays sharp & interactive */
+#ltGuideSpotlight {
+  position: fixed;
+  border-radius: 10px;
+  background: transparent;
+  border: none;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.88),
+    0 0 0 3px #f0a84e,
+    0 0 0 9999px rgba(5, 10, 20, 0.28);
+  pointer-events: none;
+  display: none;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+#ltGuideSpotlight.active {
+  display: block;
+}
+
+/* Floating tooltip card (desktop) & compact sheet (mobile) */
+#ltGuideCard {
+  position: fixed;
+  pointer-events: auto;
+  width: min(380px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface, #131b2b);
+  color: var(--text, #eef2f7);
+  border: 1px solid rgba(240, 168, 78, 0.55);
+  border-radius: 14px;
+  padding: 14px 16px 12px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  font-family: var(--sans, system-ui, -apple-system, sans-serif);
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-sizing: border-box;
+  z-index: 100102;
+}
+
+#ltGuideCard.lt-guide-centered {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+/* Mobile compact sheet: sizes to content, max ~32% viewport height, never covers target */
+#ltGuideCard.lt-guide-sheet-bottom,
+#ltGuideCard.lt-guide-sheet-top {
+  left: 8px;
+  right: 8px;
+  width: auto;
+  max-width: calc(100vw - 16px);
+  max-height: min(34vh, 260px);
+  border-radius: 14px;
+  padding: 12px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  transform: none;
+}
+#ltGuideCard.lt-guide-sheet-bottom {
+  bottom: 8px;
+  top: auto;
+}
+#ltGuideCard.lt-guide-sheet-top {
+  top: max(8px, env(safe-area-inset-top, 0px));
+  bottom: auto;
+  padding-bottom: 10px;
+}
+
+/* Minimized pill */
+#ltGuideCard.lt-guide-minimized {
+  width: auto;
+  max-width: calc(100vw - 24px);
+  padding: 8px 12px;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  right: 12px;
+  left: auto;
+  top: auto;
+  transform: none;
+  border-radius: 999px;
+}
+#ltGuideCard.lt-guide-minimized .lt-guide-body-wrap,
+#ltGuideCard.lt-guide-minimized .lt-guide-progress-track,
+#ltGuideCard.lt-guide-minimized .lt-guide-actions {
+  display: none;
+}
+
+.lt-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.lt-guide-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.lt-guide-badge {
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #f0a84e;
+  white-space: nowrap;
+}
+.lt-guide-flow-name {
+  font-size: 11px;
+  color: var(--muted, #9aa6b8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lt-guide-head-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.lt-guide-icon-btn {
+  background: transparent;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.16));
+  color: var(--text, #eef2f7);
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  min-height: 28px;
+}
+.lt-guide-icon-btn:hover,
+.lt-guide-icon-btn:focus-visible {
+  border-color: #f0a84e;
+  color: #f0a84e;
+  outline: none;
+}
+
+.lt-guide-progress-track {
+  height: 3px;
+  background: rgba(148, 163, 184, 0.24);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 9px;
+  flex-shrink: 0;
+}
+.lt-guide-progress-bar {
+  height: 100%;
+  background: #f0a84e;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.lt-guide-body-wrap {
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.lt-guide-title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0 0 6px;
+  color: var(--text, #eef2f7);
+}
+.lt-guide-body {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text, #eef2f7);
+  margin: 0;
+}
+.lt-guide-body strong {
+  color: var(--text, #ffffff);
+  font-weight: 700;
+}
+.lt-guide-note {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(240, 168, 78, 0.12);
+  border-left: 3px solid #f0a84e;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text, #eef2f7);
+}
+.lt-guide-fallback-tag {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(96, 165, 250, 0.16);
+  color: #93c5fd;
+  border: 1px solid rgba(96, 165, 250, 0.35);
+}
+
+.lt-guide-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  flex-shrink: 0;
+}
+.lt-guide-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.lt-guide-btn {
+  border-radius: 8px;
+  padding: 7px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 34px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.18));
+  background: transparent;
+  color: var(--text, #eef2f7);
+}
+.lt-guide-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.lt-guide-btn-primary {
+  background: #d97706;
+  border-color: #d97706;
+  color: #ffffff;
+}
+.lt-guide-btn-primary:hover,
+.lt-guide-btn-primary:focus-visible {
+  background: #b45309;
+  border-color: #b45309;
+  outline: none;
+}
+.lt-guide-btn-ghost:hover:not(:disabled),
+.lt-guide-btn-ghost:focus-visible:not(:disabled) {
+  border-color: #f0a84e;
+  outline: none;
+}
+
+/* Light / Paper / Sun theme contrast overrides */
+:root[data-theme="light"] #ltGuideCard,
+:root[data-theme="paper"] #ltGuideCard,
+:root[data-theme="sun"] #ltGuideCard {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: #b45309;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.28);
+}
+:root[data-theme="light"] #ltGuideCard .lt-guide-title,
+:root[data-theme="paper"] #ltGuideCard .lt-guide-title,
+:root[data-theme="sun"] #ltGuideCard .lt-guide-title,
+:root[data-theme="light"] #ltGuideCard .lt-guide-body,
+:root[data-theme="paper"] #ltGuideCard .lt-guide-body,
+:root[data-theme="sun"] #ltGuideCard .lt-guide-body,
+:root[data-theme="light"] #ltGuideCard .lt-guide-body strong,
+:root[data-theme="paper"] #ltGuideCard .lt-guide-body strong,
+:root[data-theme="sun"] #ltGuideCard .lt-guide-body strong,
+:root[data-theme="light"] #ltGuideCard .lt-guide-note,
+:root[data-theme="paper"] #ltGuideCard .lt-guide-note,
+:root[data-theme="sun"] #ltGuideCard .lt-guide-note,
+:root[data-theme="light"] #ltGuideCard .lt-guide-btn-ghost,
+:root[data-theme="paper"] #ltGuideCard .lt-guide-btn-ghost,
+:root[data-theme="sun"] #ltGuideCard .lt-guide-btn-ghost,
+:root[data-theme="light"] #ltGuideCard .lt-guide-icon-btn,
+:root[data-theme="paper"] #ltGuideCard .lt-guide-icon-btn,
+:root[data-theme="sun"] #ltGuideCard .lt-guide-icon-btn {
+  color: #0f172a;
+}
+:root[data-theme="light"] #ltGuideCard .lt-guide-badge,
+:root[data-theme="paper"] #ltGuideCard .lt-guide-badge,
+:root[data-theme="sun"] #ltGuideCard .lt-guide-badge {
+  color: #9a3412;
+}
+:root[data-theme="light"] #ltGuideCard .lt-guide-flow-name,
+:root[data-theme="paper"] #ltGuideCard .lt-guide-flow-name,
+:root[data-theme="sun"] #ltGuideCard .lt-guide-flow-name {
+  color: #475569;
+}
+:root[data-theme="light"] #ltGuideCard .lt-guide-fallback-tag,
+:root[data-theme="paper"] #ltGuideCard .lt-guide-fallback-tag,
+:root[data-theme="sun"] #ltGuideCard .lt-guide-fallback-tag {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #93c5fd;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ltGuideSpotlight,
+  .lt-guide-progress-bar {
+    transition: none;
+  }
+}

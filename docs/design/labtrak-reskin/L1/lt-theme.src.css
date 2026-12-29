@@ -328,7 +328,7 @@ $S :is(.badge.fail, .is-fail, .badge-danger) {
 }
 
 /* Guide docks, tour card, map header. The map canvas is not restyled. */
-$S:is(#concreteGuideDock, #fieldGuideDock, #tourCard) {
+$S:is(#concreteGuideDock, #tourCard) {
   background: var(--lt-surface);
   border: 1px solid var(--lt-border);
   color: var(--lt-text);
@@ -392,7 +392,7 @@ $GATE_SHELL #offlineSyncBtn { font-size: 13px; color: var(--lt-on-accent); backg
     box-shadow: none !important; text-shadow: none !important; color-scheme: light;
   }
   .lt-theme { background: #fff !important; color: #000 !important; }
-  .lt-theme :is(.card, .edit-panel, .lab-mode-tabs, .home-app, table, th, td, .lt-banner, .hub-panel, .hub-kpi-card, .stat-card, .dash-cal-wrap, .hub-action-btn, .concrete-stat, .setup-collapse, #tourCard, #concreteGuideDock, #fieldGuideDock, .map-overlay-header, .mapboxgl-popup-content) { background: #fff !important; color: #000 !important; border-color: #999 !important; }
+  .lt-theme :is(.card, .edit-panel, .lab-mode-tabs, .home-app, table, th, td, .lt-banner, .hub-panel, .hub-kpi-card, .stat-card, .dash-cal-wrap, .hub-action-btn, .concrete-stat, .setup-collapse, #tourCard, #concreteGuideDock, .map-overlay-header, .mapboxgl-popup-content) { background: #fff !important; color: #000 !important; border-color: #999 !important; }
   .lt-theme.edit-overlay { background: #fff !important; }
   .lt-theme :is(.lab-mode-tab.active, .btn-primary, .btn-success, .report-toolbar button) { background: #fff !important; color: #000 !important; border-color: #999 !important; box-shadow: none !important; }
 }
