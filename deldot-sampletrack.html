@@ -11,9 +11,9 @@
 <title>LabTrak</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="config/tenant.js?v=2026.12.83-concrete-cleanup"></script>
-<script src="js/lt-icons.js?v=2026.12.83-concrete-cleanup"></script>
-<script src="js/core/lazy.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="config/tenant.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/lt-icons.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/core/lazy.js?v=2026.12.84-fc-cleanup"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -87,7 +87,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.83-concrete-cleanup">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.84-fc-cleanup">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -2205,8 +2205,8 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
             <div class="fc-foc-chart-box"><svg id="prCurveSvg" width="640" height="400" viewBox="0 0 640 400"></svg></div>
             <div class="btn-row" style="margin-top:12px;flex-wrap:wrap;gap:8px;">
               <button type="button" class="btn btn-primary" onclick="fcProctorSave(false)"><i class="lti lti-save" aria-hidden="true"></i> SAVE DRAFT</button>
-              <button type="button" class="btn btn-success" onclick="fcProctorSave(true)"><i class="lti lti-check" aria-hidden="true"></i> MARK COMPLETE</button>
-              <button type="button" class="btn btn-ghost" onclick="fcProctorDelete()" style="color:var(--red2);">Delete</button>
+              <button type="button" class="btn btn-primary" onclick="fcProctorSave(true)"><i class="lti lti-check" aria-hidden="true"></i> MARK COMPLETE</button>
+              <button type="button" class="btn btn-danger-ghost" onclick="fcProctorDelete()">Delete</button>
             </div>
           </div>
         </div>
@@ -2313,7 +2313,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
                 <button type="button" class="btn btn-primary" onclick="fcFocAddSelectedProctor()">Add curve to family</button>
               </div>
               <div style="margin-top:14px;">
-                <button type="button" id="fcFocDeleteBtn" class="btn btn-ghost" onclick="fcFocDeleteFamily()" style="color:var(--red2);font-size:11px;">Delete this family…</button>
+                <button type="button" id="fcFocDeleteBtn" class="btn btn-danger-ghost" onclick="fcFocDeleteFamily()" style="font-size:11px;">Delete this family…</button>
               </div>
             </div>
             <div id="fcFocAdminCurves" style="display:none;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
@@ -2372,8 +2372,9 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         <div class="card" style="border:1px solid var(--border);background:var(--panel);">
           <div class="card-title" style="color:var(--accent2);"><i class="lti lti-plus" aria-hidden="true"></i> Start New Test</div>
 
+          <div class="fc-eyebrow">Step 1 — test type</div>
           <div class="fc-start-btns" id="fc_start_btns" data-guide="fc-intent">
-            <button type="button" id="fc_density_start" class="btn btn-success fc-start-big" data-guide="fc-start" onclick="fcStartDensityTest()">
+            <button type="button" id="fc_density_start" class="btn btn-primary fc-start-big" data-guide="fc-start" onclick="fcStartDensityTest()">
               <span class="fc-start-big-title"><i class="lti lti-nuclear-gauge" aria-hidden="true"></i> Density test</span>
               <span class="fc-start-big-sub">Gauge / LB-68 at this spot. You can add a bag later.</span>
             </button>
@@ -2385,7 +2386,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
           <div id="fc_intent_last_hint" style="display:none;"></div>
 
           <div id="fc_start_category_block">
-          <div class="fc-eyebrow">Category &amp; test no.</div>
+          <div class="fc-eyebrow">Step 2 — category &amp; test no.</div>
           <div class="form-grid" style="margin-bottom:16px;" data-guide="fc-header">
             <div class="form-group">
               <label>Test Category <span style="color:var(--red2);">*</span></label>
@@ -2534,13 +2535,13 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
             </div>
 
             <div class="btn-row" style="margin-top:18px;">
-              <button type="button" class="btn btn-success" id="fc_labonly_save" onclick="fcSaveLabonlySample()">Save lab sample</button>
+              <button type="button" class="btn btn-primary" id="fc_labonly_save" onclick="fcSaveLabonlySample()">Save lab sample</button>
             </div>
           </div>
           <div id="fc_labonly_saved" style="display:none;">
             <div id="fc_labonly_saved_line" class="fc-labonly-saved-line"></div>
             <div class="btn-row" style="margin-top:16px;">
-              <button type="button" class="btn btn-success" onclick="fcLabonlyNewSameProject()">New lab sample, same project</button>
+              <button type="button" class="btn btn-primary" onclick="fcLabonlyNewSameProject()">New lab sample, same project</button>
               <button type="button" class="btn btn-ghost" onclick="fcCloseLabonlyPanel()">Done</button>
             </div>
           </div>
@@ -2611,11 +2612,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 
           <!-- Full sample form — shown only when toggle ON -->
           <div id="fc_sample_form" style="display:none;" data-guide="fc-lab-form">
-            <div class="card">
-              <div class="card-title">Bag details</div>
-
+            <div class="card fc-bag-section">
+              <div class="card-title">Sample type</div>
               <!-- Test Category -->
-              <div class="form-grid" style="margin-bottom:14px;">
+              <div class="form-grid">
                 <div class="form-group">
                   <label>Sample Category</label>
                   <select id="f_test_category" onchange="updateTestCategoryUI()">
@@ -2634,7 +2634,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
                     <option value="8">Size #8 (1004)</option>
                     <option value="mod8">Mod #8 (1004)</option>
                     <option value="10">Size #10 (1004)</option>
-                                        <option value="1005">1005 Crusher Run (GABC)</option>
+                    <option value="1005">1005 Crusher Run (GABC)</option>
                     <option value="rca">Crushed Concrete (1004)</option>
                     <option value="millings">Millings / RAP (1004)</option>
                     <option value="fine">Fine aggregate, T 27/T 11 (1004)</option>
@@ -2644,9 +2644,12 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
                   </select>
                 </div>
               </div>
+            </div>
 
-              <!-- SOIL FIELDS -->
-              <div id="soilFields">
+            <!-- SOIL FIELDS -->
+            <div id="soilFields">
+              <div class="card fc-bag-section">
+                <div class="card-title">Project &amp; contract</div>
                 <div class="form-grid">
                   <div class="form-group span2" style="position:relative;">
                     <label>Project <span style="font-size:9px;color:var(--muted);font-weight:400;">— search by name or contract no.</span></label>
@@ -2661,6 +2664,12 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
                   <div class="form-group"><label>F.A. Project</label><input type="text" id="f_fa_project" placeholder="FSTP-K029(67)"></div>
                   <div class="form-group"><label>Contractor</label><input type="text" id="f_contractor" placeholder="Alan Myers"></div>
                   <div class="form-group"><label>Road</label><input type="text" id="f_road" placeholder="Proposed Willow Grove"></div>
+                </div>
+              </div>
+
+              <div class="card fc-bag-section">
+                <div class="card-title">Location &amp; material</div>
+                <div class="form-grid">
                   <div class="form-group span2"><label>Location / Description</label><input type="text" id="f_location" placeholder="Stockpile From East Camden Bypass"></div>
                   <div class="form-group">
                     <label>GPS Coordinates <span style="color:var(--muted);font-size:9px;">(auto-capture)</span></label>
@@ -2674,6 +2683,12 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
                   <div class="form-group"><label>Source</label><input type="text" id="f_source" placeholder="E Camden Bypass"></div>
                   <div class="form-group"><label>Type &amp; Use of Material</label><input type="text" id="f_material_type" placeholder="209C"></div>
                   <div class="form-group"><label>Method Placed</label><input type="text" id="f_method_placed" placeholder=""></div>
+                </div>
+              </div>
+
+              <div class="card fc-bag-section">
+                <div class="card-title">Sampling &amp; lab notes</div>
+                <div class="form-grid">
                   <div class="form-group">
                     <label>Type of Sample</label>
                     <select id="f_sample_type">
@@ -2699,17 +2714,18 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
                   </div>
                 </div>
               </div>
+            </div>
 
-              <!-- AGGREGATE FIELDS -->
-              <div id="aggFields" style="display:none;">
+            <!-- AGGREGATE FIELDS -->
+            <div id="aggFields" style="display:none;">
+              <div class="card fc-bag-section">
+                <div class="card-title">Material &amp; source</div>
                 <div class="form-grid">
                   <div class="form-group"><label>Size No.</label><input type="text" id="a_size_no" placeholder="302-B, #57, #8..."></div>
                   <div class="form-group"><label>Lab No.</label><input type="text" id="a_lab_no" placeholder="D-65-26"></div>
                   <div class="form-group"><label>Material</label><input type="text" id="a_material" placeholder="Stone, Millings, Crushed Concrete"></div>
                   <div class="form-group"><label>Est. Quantity</label><input type="text" id="a_est_qty" placeholder=""></div>
-                  <div class="form-group"><label>Sampled At</label><input type="text" id="a_sampled_at" placeholder="Quarry, Middletown MAT III"></div>
                   <div class="form-group"><label>Examined For</label><input type="text" id="a_examined_for" placeholder="1004, 1005, 1006"></div>
-                  <div class="form-group"><label>Sampled From</label><input type="text" id="a_sampled_from" placeholder="Stockpile"></div>
                   <div class="form-group"><label>Contract</label><input type="text" id="a_contract" placeholder="T201709502"></div>
                   <div class="form-group" style="position:relative;">
                     <label>Supplied By</label>
@@ -2724,6 +2740,14 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
                   </div>
                   <div class="form-group span2"><label>Supply Location</label><input type="text" id="a_supply_location" placeholder="Elk Mills, MD"></div>
                   <div class="form-group"><label>Contractor</label><input type="text" id="a_contractor" placeholder="" data-lt-placeholder="{agencyShort}"></div>
+                </div>
+              </div>
+
+              <div class="card fc-bag-section">
+                <div class="card-title">Sampling &amp; location</div>
+                <div class="form-grid">
+                  <div class="form-group"><label>Sampled At</label><input type="text" id="a_sampled_at" placeholder="Quarry, Middletown MAT III"></div>
+                  <div class="form-group"><label>Sampled From</label><input type="text" id="a_sampled_from" placeholder="Stockpile"></div>
                   <div class="form-group"><label>Sampled By</label><input type="text" id="a_sampled_by" placeholder="Lorang"></div>
                   <div class="form-group">
                     <label>GPS Coordinates <span style="color:var(--muted);font-size:9px;">(auto-capture)</span></label>
@@ -2735,15 +2759,17 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
                   <div class="form-group"><label>Date Sampled</label><input type="date" id="a_date_sampled"></div>
                 </div>
               </div>
+            </div>
 
-              <div style="margin-bottom:10px;padding:10px 12px;background:rgba(196,124,42,0.07);border:1px solid rgba(196,124,42,0.2);border-radius:var(--radius);">
+            <div class="card fc-bag-section">
+              <div style="margin-bottom:12px;padding:10px 12px;background:rgba(196,124,42,0.07);border:1px solid rgba(196,124,42,0.2);border-radius:var(--radius);">
                 <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
                   <input type="checkbox" id="f_push_to_sources" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent2);">
                   <span style="font-family:var(--mono);font-size:10px;color:var(--accent2);font-weight:600;">PUSH TO APPROVED SOURCES CHART <span style="color:var(--muted);font-weight:400;">— update the reference chart when this sample is approved</span></span>
                 </label>
               </div>
               <div class="btn-row">
-                <button class="btn btn-success" data-guide="fc-lab-submit" onclick="submitFieldSample()"><i class="lti lti-package" aria-hidden="true"></i> SUBMIT LAB SAMPLE &amp; GET QR CODE</button>
+                <button class="btn btn-primary" data-guide="fc-lab-submit" onclick="submitFieldSample()"><i class="lti lti-package" aria-hidden="true"></i> SUBMIT LAB SAMPLE &amp; GET QR CODE</button>
                 <button class="btn btn-ghost" onclick="fcClearSampleForm()">CLEAR FORM</button>
               </div>
             </div>
@@ -2766,7 +2792,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
                   </p>
                   <div class="btn-row" style="margin-top:16px;">
                     <button class="btn btn-primary" onclick="printQRLabel()"><i class="lti lti-printer" aria-hidden="true"></i> PRINT QR LABEL</button>
-                    <button class="btn btn-success" onclick="fcStartNewTestSameJob()">New test, same job</button>
+                    <button class="btn btn-primary" onclick="fcStartNewTestSameJob()">New test, same job</button>
                     <button class="btn btn-ghost" onclick="clearFC_Session()">END TEST</button>
                   </div>
                 </div>
@@ -2778,7 +2804,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 
         <div id="fc_next_bar" class="fc-next-bar" style="display:none;">
           <div id="fc_next_bar_label">Next</div>
-          <button type="button" id="fc_next_bar_btn" class="btn btn-success" onclick="fcRunNextStep()">Continue</button>
+          <button type="button" id="fc_next_bar_btn" class="btn btn-primary" onclick="fcRunNextStep()">Continue</button>
         </div>
 
       </div><!-- end fc_active_state -->
@@ -4635,21 +4661,21 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         </div>
       </div>
 
-      <div class="hub-actions" data-guide="fieldhub-actions">
+      <div class="hub-actions fieldhub-actions" data-guide="fieldhub-actions">
         <button class="hub-action-btn primary" data-guide="new-test" onclick="switchView('fieldcontrol');setTimeout(()=>fcSetModuleMode('event'),80)">New test</button>
-        <button class="hub-action-btn" onclick="switchView('labarrival')">Lab arrival</button>
-        <button class="hub-action-btn" data-guide="hub-proctor" onclick="fcOpenProctorFromHub()">Proctor</button>
-        <button class="hub-action-btn" data-guide="hub-foc" onclick="fcOpenFocFromHub()">Family of curves</button>
-        <button type="button" class="concrete-guide-toggle" id="btnFieldGuidedHub" onclick="toggleFieldGuidedMode()"
-                title="Turn Guided Mode on or off">
-          <span class="guide-dot" aria-hidden="true"></span>
-          <span class="guide-toggle-label">Guided Mode</span>
-        </button>
-        <button type="button" class="hub-action-btn" id="btnFieldWeather" onclick="toggleFieldHubWeather()">Weather</button>
+        <button type="button" class="hub-action-btn fieldhub-wx-btn" id="btnFieldWeather" onclick="toggleFieldHubWeather()">Weather</button>
+      </div>
+      <div class="fieldhub-quick-links">
+        <button type="button" class="fieldhub-quick-link" onclick="switchView('labarrival')">Lab arrival</button>
+        <button type="button" class="fieldhub-quick-link" data-guide="hub-proctor" onclick="fcOpenProctorFromHub()">Proctor</button>
+        <button type="button" class="fieldhub-quick-link" data-guide="hub-foc" onclick="fcOpenFocFromHub()">Family of curves</button>
       </div>
 
-      <div class="hub-panel hs-sheet-card">
-        <div class="hub-panel-hdr"><span class="hub-panel-title">Handwritten sheets</span></div>
+      <details class="hub-panel hs-sheet-card fieldhub-collapse">
+        <summary class="hub-panel-hdr fieldhub-collapse-summary">
+          <span class="hub-panel-title"><span class="toggle-arrow" aria-hidden="true">▸</span>Handwritten sheets</span>
+          <span class="fieldhub-collapse-hint">Print or photograph paper forms</span>
+        </summary>
         <div class="hs-sheet-body">
           <p class="hs-sheet-copy">Print a soil sheet or an aggregate sheet. Both have a contract number box and a sample number box. Each sheet only has the fields that type uses. Fill one value in each box, then photograph that sheet. Nothing becomes a sample until you confirm the read.</p>
           <div class="btn-row">
@@ -4663,20 +4689,22 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
           </div>
           <div class="hs-sheet-status" data-hs-status="aggregate"></div>
         </div>
-      </div>
+      </details>
 
       <div class="hub-panel">
         <div class="hub-panel-hdr">
           <span class="hub-panel-title">My Recent Samples</span>
-          <button class="hub-panel-link" onclick="switchView('fieldcontrol');setTimeout(()=>fcSetModuleMode('event'),80)">Field Entry →</button>
+          <div class="fieldhub-hdr-links">
+            <button type="button" class="hub-panel-link" id="fhub_open_lab" onclick="switchView('soillab')" hidden>Open lab</button>
+            <button class="hub-panel-link" onclick="switchView('fieldcontrol');setTimeout(()=>fcSetModuleMode('event'),80)">Field Entry →</button>
+          </div>
         </div>
         <div id="fhub_samples"><div class="hub-empty">Loading…</div></div>
       </div>
 
-      <div class="hub-panel" style="margin-top:14px;">
+      <div class="hub-panel" id="fhub_lab_panel" style="margin-top:14px;">
         <div class="hub-panel-hdr">
           <span class="hub-panel-title" id="fhub_lab_title">Soil &amp; Aggregate Results</span>
-          <button type="button" class="hub-panel-link" id="fhub_open_lab" onclick="switchView('soillab')" hidden>Open lab</button>
         </div>
         <input type="search" id="fhub_results_search" placeholder="Search test, contract, or material" autocomplete="off"
           oninput="_fieldResultQuery=this.value; renderFieldLabResults();"
@@ -4702,22 +4730,23 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
       </div>
 
       <!-- ── BORROW COUNT REPORT ──────────────────────────────── -->
-      <div id="fc_borrow_report" class="fc-borrow-wrap" style="margin-top:14px;" data-guide="fc-borrow">
-        <div class="fc-borrow-header">
+      <details id="fc_borrow_report" class="fc-borrow-wrap fieldhub-collapse" style="margin-top:14px;" data-guide="fc-borrow">
+        <summary class="fc-borrow-header fieldhub-collapse-summary">
           <div class="fc-borrow-title-row">
+            <span class="toggle-arrow" aria-hidden="true">▸</span>
             <span class="fc-borrow-icon">&#9632;</span>
             <span class="fc-borrow-title">BORROW COUNT REPORT</span>
             <span class="fc-borrow-sub">per contract · auto-tallied from submitted samples</span>
           </div>
-          <div class="fc-borrow-actions">
-            <button class="btn btn-ghost fc-borrow-btn" onclick="renderBorrowCountReport()">&#8635; REFRESH</button>
-            <button class="btn btn-primary fc-borrow-btn" onclick="printBorrowReport()">&#128438; PRINT / EXPORT</button>
-          </div>
+        </summary>
+        <div class="fc-borrow-collapse-actions">
+          <button type="button" class="btn btn-ghost fc-borrow-btn" onclick="renderBorrowCountReport()">&#8635; REFRESH</button>
+          <button type="button" class="btn btn-primary fc-borrow-btn" onclick="printBorrowReport()">&#128438; PRINT / EXPORT</button>
         </div>
         <div id="fc_borrow_body">
           <div class="fc-borrow-empty">No sample data loaded. Connect to database and navigate here to populate the report.</div>
         </div>
-      </div>
+      </details>
 
       <!-- Field Control Weather — closed until someone asks for it -->
       <div class="hub-wx-panel" id="fieldHubWeather" style="margin-top:18px;" hidden>
@@ -5227,10 +5256,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.83-concrete-cleanup';
+const APP_BUILD = '2026.12.84-fc-cleanup';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.84-fc-cleanup"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -5305,14 +5334,14 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.83-concrete-cleanup"></script>
-<script src="js/core/helpers.js?v=2026.12.83-concrete-cleanup"></script>
-<script src="js/core/data.js?v=2026.12.83-concrete-cleanup"></script>
-<script src="js/core/supabase.js?v=2026.12.83-concrete-cleanup"></script>
-<script src="js/core/sync.js?v=2026.12.83-concrete-cleanup"></script>
-<script src="js/core/theme.js?v=2026.12.83-concrete-cleanup"></script>
-<script src="js/core/auth.js?v=2026.12.83-concrete-cleanup"></script>
-<script src="js/core/approvals.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/modules/maptrak.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/core/helpers.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/core/data.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/core/supabase.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/core/sync.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/core/theme.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/core/auth.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/core/approvals.js?v=2026.12.84-fc-cleanup"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -5626,7 +5655,7 @@ function showPmLetterPanel(data) {
     : '<pre style="white-space:pre-wrap;font-family:Georgia,serif;padding:24px;">' + pmHtml(data.letter_text || 'This letter has no saved text.') + '</pre>';
   if (frame) {
     frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Source letter</title>' +
-      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.83-concrete-cleanup"></head><body style="background:#fff;margin:0;">' +
+      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.84-fc-cleanup"></head><body style="background:#fff;margin:0;">' +
       body + '</body></html>';
   }
   overlay.classList.add('open');
@@ -9736,10 +9765,10 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.83-concrete-cleanup"></script>
-<script src="js/modules/admin.js?v=2026.12.83-concrete-cleanup"></script>
-<script src="js/modules/samples.js?v=2026.12.83-concrete-cleanup"></script>
-<script src="js/modules/soil-lab.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/modules/contrak.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/modules/admin.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/modules/samples.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/modules/soil-lab.js?v=2026.12.84-fc-cleanup"></script>
 <script>
 
 
@@ -14097,6 +14126,16 @@ function hubGreeting(greetId, dateId, suffix) {
 }
 
 // ── FIELD CONTROL ─────────────────────────────────────────────────
+let _fieldHubShowAll = false;
+let _fieldResultsShowAll = false;
+
+function fmtFieldHubDate(dateStr) {
+  if (!dateStr) return '—';
+  const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return m[2] + '/' + m[3] + '/' + m[1];
+  return String(dateStr);
+}
+
 function renderFieldHub() {
   hubGreeting('fhub_greet','fhub_date',('Field Operations · ' + LT_TENANT.cityState));
   renderBorrowCountReport();
@@ -14108,9 +14147,23 @@ function renderFieldHub() {
     ? samples.filter(s => (s.sampled_by||'').toLowerCase().includes(myName.toLowerCase()))
     : samples;
 
-  // ── Recent samples list ──
-  const src    = mine.length ? mine : samples;
-  const recent = src.slice(0, 8);
+  const soilModule = roleCanUseSoilModule();
+  const labPanel = document.getElementById('fhub_lab_panel');
+  const titleEl = document.getElementById('fhub_lab_title');
+  const openLab = document.getElementById('fhub_open_lab');
+  const searchEl = document.getElementById('fhub_results_search');
+  if (openLab) openLab.hidden = !soilModule;
+  if (labPanel) labPanel.hidden = soilModule;
+  if (titleEl) titleEl.textContent = 'Soil & Aggregate Results';
+  if (searchEl) {
+    searchEl.hidden = soilModule;
+    if (!soilModule && searchEl.value !== _fieldResultQuery) searchEl.value = _fieldResultQuery;
+  }
+
+  // ── Unified Recent Samples + Lab Status list ──
+  const src = mine.length ? mine : samples;
+  const limit = _fieldHubShowAll ? src.length : 6;
+  const recent = src.slice(0, limit);
   const listEl = document.getElementById('fhub_samples');
   if (listEl) {
     if (!recent.length) {
@@ -14118,84 +14171,49 @@ function renderFieldHub() {
     } else {
       listEl.innerHTML = recent.map(s => {
         const status = s.status || 'pending';
-        const badgeLabel = status === 'density' ? 'DENSITY' : status.toUpperCase();
-        return `
-        <div class="hub-sample-row ${status}" onclick="openSample('${s.id}')" style="cursor:pointer;">
-          <div>
-            <div class="hub-sr-id">${s.test_no}</div>
-            <div class="hub-sr-info">${s.contract||'—'} · ${s.material_type||'—'} · ${s.location||'—'}</div>
-          </div>
-          <div class="hub-sr-right">
-            <span class="badge badge-${status}" style="font-size:8px;">${badgeLabel}</span>
-            <div class="hub-sr-date">${s.date_sampled||'—'}</div>
-          </div>
-        </div>`;
-      }).join('');
-    }
-  }
-
-  // Lab techs keep the working queue. Field techs get finished reports only.
-  const soilModule = roleCanUseSoilModule();
-  const titleEl = document.getElementById('fhub_lab_title');
-  const openLab = document.getElementById('fhub_open_lab');
-  const searchEl = document.getElementById('fhub_results_search');
-  if (titleEl) titleEl.textContent = soilModule ? 'Lab Testing Status' : 'Soil & Aggregate Results';
-  if (openLab) openLab.hidden = !soilModule;
-  if (searchEl) {
-    searchEl.hidden = soilModule;
-    if (!soilModule && searchEl.value !== _fieldResultQuery) searchEl.value = _fieldResultQuery;
-  }
-  if (!soilModule) {
-    renderFieldLabResults();
-    return;
-  }
-
-  // ── Lab Testing Status ──
-  // Shows the lab analysis status of the field tech's soil + aggregate samples.
-  // Nuclear placeholders are excluded (they're gauge records, not testable samples).
-  const labEl = document.getElementById('fhub_lab_status');
-  if (labEl) {
-    const myLab = filterSoilLabSamples(mine.length ? mine : samples);
-
-    if (!myLab.length) {
-      labEl.innerHTML = '<div class="hub-empty">No samples submitted for lab analysis.</div>';
-    } else {
-      // Sort: pending oldest-first (to flag aging samples), then complete newest-first
-      const labPending  = myLab.filter(s => !s.status || s.status === 'pending')
-                               .sort((a,b) => (a.date_sampled||'') < (b.date_sampled||'') ? -1 : 1);
-      const labComplete = myLab.filter(s => s.status === 'complete')
-                               .sort((a,b) => (b.date_tested||b.date_sampled||'') < (a.date_tested||a.date_sampled||'') ? -1 : 1);
-      const sorted = [...labPending, ...labComplete].slice(0, 12);
-
-      labEl.innerHTML = sorted.map(s => {
-        const isDone  = s.status === 'complete';
-        const isAgg   = s.test_category === 'aggregate';
-        const daysSampled = s.date_sampled
-          ? Math.round((Date.now() - new Date(s.date_sampled).getTime()) / 86400000)
+        const isDensity = status === 'density' || s.record_kind === 'density_test';
+        const isDone = status === 'complete';
+        const isAgg = s.test_category === 'aggregate';
+        const catTag = !isDensity
+          ? `<span class="sl-cat-tag${isAgg?' agg':''}" style="font-size:8px;margin-left:4px;">${isAgg?'Agg':'Soil'}</span>`
+          : '';
+        const daysSampled = (!isDone && !isDensity && s.date_sampled)
+          ? Math.round((Date.now() - new Date(s.date_sampled + 'T12:00:00').getTime()) / 86400000)
           : null;
         const ageColor = daysSampled > 10 ? 'var(--red2)' : daysSampled > 5 ? 'var(--gold)' : 'var(--muted)';
-        const catTag  = `<span class="sl-cat-tag${isAgg?' agg':''}" style="font-size:7px;margin-left:4px;">${isAgg?'◆ AGG':'● SOIL'}</span>`;
-        const rightCol = isDone
-          ? `<button class="btn btn-ghost" style="font-size:9px;padding:3px 9px;" onclick="event.stopPropagation();openSample('${s.id}')"><i class="lti lti-file-text" aria-hidden="true"></i> VIEW REPORT</button>`
-          : `<div class="hub-sr-date" style="color:${ageColor};">${daysSampled!=null ? daysSampled+'d in lab' : s.date_sampled||'—'}</div>`;
-
-        return `<div class="hub-sample-row ${isDone?'complete':'pending'}" style="cursor:pointer;"
-                  onclick="openSample('${s.id}')" >
+        const dateFmt = fmtFieldHubDate(s.date_sampled);
+        const badgeHtml = isDensity
+          ? '<span class="badge badge-density" style="font-size:8px;">DENSITY</span>'
+          : isDone
+            ? '<span class="badge badge-complete" style="font-size:8px;">COMPLETE</span>'
+            : (soilModule && typeof labWorkflowBadgeHtml === 'function')
+              ? labWorkflowBadgeHtml(s, 'font-size:8px;')
+              : `<span class="badge badge-${status}" style="font-size:8px;">${status.toUpperCase()}</span>`;
+        const metaRight = isDone && soilModule
+          ? `<div class="hub-sr-date">${dateFmt}</div>`
+          : (daysSampled != null && soilModule)
+            ? `<div class="hub-sr-date" style="color:${ageColor};">${dateFmt} · ${daysSampled}d in lab</div>`
+            : `<div class="hub-sr-date">${dateFmt}</div>`;
+        return `
+        <div class="hub-sample-row ${status}" onclick="openSample('${s.id}')" style="cursor:pointer;">
           <div style="min-width:0;">
             <div class="hub-sr-id" style="display:flex;align-items:center;gap:4px;">${s.test_no}${catTag}</div>
-            <div class="hub-sr-info">${s.contract||'—'} · ${s.material_type||s.agg_type||'—'}</div>
+            <div class="hub-sr-info">${s.contract||'—'} · ${s.material_type||s.agg_type||'—'}${s.location ? ' · ' + s.location : ''}</div>
           </div>
           <div class="hub-sr-right">
-            ${isDone ? '<span class="badge badge-complete" style="font-size:8px;">COMPLETE</span>' : labWorkflowBadgeHtml(s, 'font-size:8px;')}
-            ${rightCol}
+            ${badgeHtml}
+            ${metaRight}
           </div>
         </div>`;
       }).join('');
-
-      if (myLab.length > 12) {
-        labEl.innerHTML += `<div style="text-align:center;font-family:var(--mono);font-size:10px;color:var(--muted);padding:8px;">+${myLab.length-12} more → Open Lab Module</div>`;
+      if (src.length > 6) {
+        listEl.innerHTML += `<button type="button" class="fieldhub-more-btn" onclick="_fieldHubShowAll=!_fieldHubShowAll;renderFieldHub();">${_fieldHubShowAll ? 'Show fewer' : 'View all (' + src.length + ')'}</button>`;
       }
     }
+  }
+
+  if (!soilModule) {
+    renderFieldLabResults();
   }
 }
 
@@ -14238,11 +14256,12 @@ function renderFieldLabResults() {
     labEl.innerHTML = `<div class="hub-empty">${q ? 'No finished reports match that search.' : 'No finished soil or aggregate reports yet.'}</div>`;
     return;
   }
-  const shown = results.slice(0, 30);
+  const cap = (q || _fieldResultsShowAll) ? 30 : 8;
+  const shown = results.slice(0, cap);
   labEl.innerHTML = shown.map(sample => {
     const isAgg = sample.test_category === 'aggregate';
     const catTag = `<span class="sl-cat-tag${isAgg ? ' agg' : ''}" style="font-size:7px;margin-left:4px;">${isAgg ? 'Agg' : 'Soil'}</span>`;
-    const when = sample.date_tested || sample.date_sampled || '—';
+    const when = fmtFieldHubDate(sample.date_tested || sample.date_sampled);
     return `<div class="hub-sample-row complete" data-result-id="${fieldResultText(sample.id)}" style="cursor:pointer;">
       <div style="min-width:0;">
         <div class="hub-sr-id" style="display:flex;align-items:center;gap:4px;">${fieldResultText(sample.test_no)}${catTag}</div>
@@ -14254,7 +14273,9 @@ function renderFieldLabResults() {
       </div>
     </div>`;
   }).join('');
-  if (results.length > shown.length) {
+  if (!q && results.length > 8) {
+    labEl.innerHTML += `<button type="button" class="fieldhub-more-btn" onclick="_fieldResultsShowAll=!_fieldResultsShowAll;renderFieldLabResults();">${_fieldResultsShowAll ? 'Show fewer' : 'View all (' + results.length + ')'}</button>`;
+  } else if (results.length > shown.length) {
     labEl.innerHTML += `<div style="text-align:center;font-family:var(--mono);font-size:10px;color:var(--muted);padding:8px;">Showing ${shown.length} of ${results.length}. Search to narrow the list.</div>`;
   }
 }
@@ -14696,7 +14717,7 @@ function toggleDashWeather() {
             <button type="button" class="fc-curve-mini-btn" onclick="fcAutoPickFromOnePoint()">Auto</button>
       </div>
       <div class="btn-row fc-nuc-save-bar">
-        <button class="btn btn-success" onclick="saveNuclearAndGenerate()"><i class="lti lti-save" aria-hidden="true"></i> SAVE &amp; GENERATE WORKSHEET</button>
+        <button class="btn btn-primary" onclick="saveNuclearAndGenerate()"><i class="lti lti-save" aria-hidden="true"></i> SAVE &amp; GENERATE WORKSHEET</button>
         <button class="btn btn-ghost" onclick="document.getElementById('nuclearOverlay').classList.remove('open');scrollActiveViewTop()">CANCEL</button>
       </div>
     </aside>
@@ -14741,7 +14762,7 @@ function toggleDashWeather() {
 
   <!-- ── LB-68 DENSITY TEST OVERLAY ── -->
   <div class="edit-overlay fc-theme" id="densityOverlay" style="background:rgba(0,0,0,0.92);">
-    <div class="edit-panel" style="max-width:1100px;">
+    <div class="edit-panel" style="max-width:min(1380px, 96vw);">
       <h2 data-r18-form="field_nuclear">LB-68 — FIELD DENSITY TESTS (T-310 / T-272)</h2>
       <p>Summary of Field Density Tests — linked to sample <span id="den_testno" style="color:var(--accent2);font-weight:700;"></span></p>
 
@@ -14815,7 +14836,7 @@ function toggleDashWeather() {
       <p style="font-size:10px;color:var(--muted);font-family:var(--mono);margin-bottom:16px;">* Auto-calculated fields</p>
 
       <div class="btn-row">
-        <button class="btn btn-success" onclick="saveDensityAndGenerate()"><i class="lti lti-printer" aria-hidden="true"></i> SAVE &amp; GENERATE LB-68</button>
+        <button class="btn btn-primary" onclick="saveDensityAndGenerate()"><i class="lti lti-printer" aria-hidden="true"></i> SAVE &amp; GENERATE LB-68</button>
         <button class="btn btn-ghost" onclick="document.getElementById('densityOverlay').classList.remove('open');scrollActiveViewTop()">CANCEL</button>
       </div>
     </div>
@@ -14855,9 +14876,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.83-concrete-cleanup"></script>
-<script src="js/modules/field-control.js?v=2026.12.83-concrete-cleanup"></script>
-<script src="js/modules/home-hub.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/modules/proctor.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/modules/field-control.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/modules/home-hub.js?v=2026.12.84-fc-cleanup"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -15037,8 +15058,8 @@ async function fcOpenNuke() {
 // ── Toggle lab sample form visibility ─────────────────────────
 
 </script>
-<script src="js/modules/sources.js?v=2026.12.83-concrete-cleanup"></script>
-<script src="js/core/offline.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/modules/sources.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/core/offline.js?v=2026.12.84-fc-cleanup"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -15731,8 +15752,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.83-concrete-cleanup"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/modules/concrete.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.84-fc-cleanup"></script>
 <script>
 
 
@@ -16636,10 +16657,10 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.83-concrete-cleanup">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.83-concrete-cleanup">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.83-concrete-cleanup">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.83-concrete-cleanup">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.84-fc-cleanup">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.84-fc-cleanup">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.84-fc-cleanup">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.84-fc-cleanup">
 
 <script id="motion-js">
 (function () {
@@ -16821,12 +16842,12 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
-<script src="js/labtrak-delta.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/labtrak-delta.js?v=2026.12.84-fc-cleanup"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.83-concrete-cleanup"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.83-concrete-cleanup"></script>
+<script src="js/concrete-ticket.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.84-fc-cleanup"></script>
 <!-- lt-lazy:supplier js/supplier-portal.js -->
 <!-- lt-lazy:people js/people-directory.js -->
 <script>
