@@ -455,62 +455,7 @@ CREATE TABLE IF NOT EXISTS sample_history (
 
 CREATE INDEX IF NOT EXISTS idx_sample_history_sample ON sample_history (sample_id, created_at DESC);
 
--- ── Row Level Security ─────────────────────────────────────────
--- Dev / prototype: open policies below (anon key + client PINs).
--- Production: run supabase/migrations/20260617_production_rls.sql AFTER Supabase Auth.
--- See supabase/docs/production-rls-rollout.md
-
-ALTER TABLE projects         ENABLE ROW LEVEL SECURITY;
-ALTER TABLE samples          ENABLE ROW LEVEL SECURITY;
-ALTER TABLE st_user_profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE st_users         ENABLE ROW LEVEL SECURITY;
-ALTER TABLE approved_sources ENABLE ROW LEVEL SECURITY;
-ALTER TABLE st_cal_notes     ENABLE ROW LEVEL SECURITY;
-ALTER TABLE st_hub_notes     ENABLE ROW LEVEL SECURITY;
-ALTER TABLE concrete_sets       ENABLE ROW LEVEL SECURITY;
-ALTER TABLE concrete_cylinders ENABLE ROW LEVEL SECURITY;
-ALTER TABLE field_tests      ENABLE ROW LEVEL SECURITY;
-ALTER TABLE core_drills      ENABLE ROW LEVEL SECURITY;
-ALTER TABLE sample_history   ENABLE ROW LEVEL SECURITY;
-ALTER TABLE borelog_projects ENABLE ROW LEVEL SECURITY;
-ALTER TABLE borelog_borings  ENABLE ROW LEVEL SECURITY;
-ALTER TABLE borelog_samples  ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "labtrak_projects_all"         ON projects;
-DROP POLICY IF EXISTS "labtrak_samples_all"          ON samples;
-DROP POLICY IF EXISTS "labtrak_profiles_all"         ON st_user_profiles;
-DROP POLICY IF EXISTS "labtrak_st_users_all"         ON st_users;
-DROP POLICY IF EXISTS "labtrak_approved_sources_all" ON approved_sources;
-DROP POLICY IF EXISTS "labtrak_st_cal_notes_all"     ON st_cal_notes;
-DROP POLICY IF EXISTS "labtrak_st_hub_notes_all"     ON st_hub_notes;
-DROP POLICY IF EXISTS "labtrak_concrete_sets_all"       ON concrete_sets;
-DROP POLICY IF EXISTS "labtrak_concrete_cylinders_all" ON concrete_cylinders;
-DROP POLICY IF EXISTS "labtrak_field_tests_all"      ON field_tests;
-DROP POLICY IF EXISTS "labtrak_core_drills_all"      ON core_drills;
-DROP POLICY IF EXISTS "labtrak_sample_history_all"   ON sample_history;
-DROP POLICY IF EXISTS "labtrak_borelog_projects_all"  ON borelog_projects;
-DROP POLICY IF EXISTS "labtrak_borelog_borings_all" ON borelog_borings;
-DROP POLICY IF EXISTS "labtrak_borelog_samples_all"  ON borelog_samples;
-
--- Drop legacy policy names from embedded HTML comment
-DROP POLICY IF EXISTS "Allow all projects" ON projects;
-DROP POLICY IF EXISTS "Allow all"          ON samples;
-
-CREATE POLICY "labtrak_projects_all"         ON projects         FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "labtrak_samples_all"          ON samples          FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "labtrak_profiles_all"           ON st_user_profiles FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "labtrak_st_users_all"         ON st_users         FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "labtrak_approved_sources_all" ON approved_sources FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "labtrak_st_cal_notes_all"     ON st_cal_notes     FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "labtrak_st_hub_notes_all"     ON st_hub_notes     FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "labtrak_concrete_sets_all"       ON concrete_sets       FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "labtrak_concrete_cylinders_all" ON concrete_cylinders FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "labtrak_field_tests_all"      ON field_tests      FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "labtrak_core_drills_all"      ON core_drills      FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "labtrak_sample_history_all"   ON sample_history   FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "labtrak_borelog_projects_all" ON borelog_projects FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "labtrak_borelog_borings_all"  ON borelog_borings  FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "labtrak_borelog_samples_all"  ON borelog_samples  FOR ALL USING (true) WITH CHECK (true);
+-- ── Additional core tables ────────────────────────────────────
 
 -- Source of Supply letters saved from the SOS app. Linked to a project by contract.
 CREATE TABLE IF NOT EXISTS sos_letters (
@@ -533,9 +478,6 @@ CREATE TABLE IF NOT EXISTS sos_letters (
   deleted_at   TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS idx_sos_letters_contract ON sos_letters (contract);
-ALTER TABLE sos_letters ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "labtrak_sos_letters_all" ON sos_letters;
-CREATE POLICY "labtrak_sos_letters_all" ON sos_letters FOR ALL USING (true) WITH CHECK (true);
 
 -- Shared office settings and the Source of Supply workspace (one row per topic).
 CREATE TABLE IF NOT EXISTS labtrak_shared (
@@ -544,11 +486,8 @@ CREATE TABLE IF NOT EXISTS labtrak_shared (
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_by  TEXT NOT NULL DEFAULT ''
 );
-ALTER TABLE labtrak_shared ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "labtrak_shared_all" ON labtrak_shared;
-CREATE POLICY "labtrak_shared_all" ON labtrak_shared FOR ALL USING (true) WITH CHECK (true);
 
--- Consultant project assignments (dev open policy; run 20261224_consultant_portal.sql for production RLS).
+-- Consultant project assignments (read-only consultant portal).
 CREATE TABLE IF NOT EXISTS consultant_projects (
   id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   consultant_user_id TEXT NOT NULL,
@@ -559,6 +498,188 @@ CREATE TABLE IF NOT EXISTS consultant_projects (
 );
 CREATE INDEX IF NOT EXISTS idx_consultant_projects_user ON consultant_projects (consultant_user_id);
 CREATE INDEX IF NOT EXISTS idx_consultant_projects_project ON consultant_projects (project_id);
+
+-- ── Row Level Security (locked down by default) ────────────────
+-- Clean installs deny anon and enforce role-scoped access via st_user_profiles.
+-- Seed the first admin profile via service_role before signing in, then run
+-- supabase/migrations/20261229_rls_lockdown.sql after all module migrations.
+-- (Legacy open dev policies are intentionally removed; never enable USING (true) in production.)
+
+ALTER TABLE projects            ENABLE ROW LEVEL SECURITY;
+ALTER TABLE samples             ENABLE ROW LEVEL SECURITY;
+ALTER TABLE st_user_profiles    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE st_users            ENABLE ROW LEVEL SECURITY;
+ALTER TABLE approved_sources    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE st_cal_notes        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE st_hub_notes        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE concrete_sets       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE concrete_cylinders  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE field_tests         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE core_drills         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sample_history      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE borelog_projects    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE borelog_borings     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE borelog_samples     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sos_letters         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE labtrak_shared      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE consultant_projects ENABLE ROW LEVEL SECURITY;
+
+-- Drop any legacy open starter policies
+DROP POLICY IF EXISTS "labtrak_projects_all"            ON projects;
+DROP POLICY IF EXISTS "labtrak_samples_all"             ON samples;
+DROP POLICY IF EXISTS "labtrak_profiles_all"            ON st_user_profiles;
+DROP POLICY IF EXISTS "labtrak_st_users_all"            ON st_users;
+DROP POLICY IF EXISTS "labtrak_approved_sources_all"    ON approved_sources;
+DROP POLICY IF EXISTS "labtrak_st_cal_notes_all"        ON st_cal_notes;
+DROP POLICY IF EXISTS "labtrak_st_hub_notes_all"        ON st_hub_notes;
+DROP POLICY IF EXISTS "labtrak_concrete_sets_all"       ON concrete_sets;
+DROP POLICY IF EXISTS "labtrak_concrete_cylinders_all"  ON concrete_cylinders;
+DROP POLICY IF EXISTS "labtrak_field_tests_all"         ON field_tests;
+DROP POLICY IF EXISTS "labtrak_core_drills_all"         ON core_drills;
+DROP POLICY IF EXISTS "labtrak_sample_history_all"      ON sample_history;
+DROP POLICY IF EXISTS "labtrak_borelog_projects_all"    ON borelog_projects;
+DROP POLICY IF EXISTS "labtrak_borelog_borings_all"     ON borelog_borings;
+DROP POLICY IF EXISTS "labtrak_borelog_samples_all"     ON borelog_samples;
+DROP POLICY IF EXISTS "labtrak_sos_letters_all"         ON sos_letters;
+DROP POLICY IF EXISTS "labtrak_shared_all"              ON labtrak_shared;
 DROP POLICY IF EXISTS "labtrak_consultant_projects_all" ON consultant_projects;
-CREATE POLICY "labtrak_consultant_projects_all" ON consultant_projects FOR ALL USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow all projects"              ON projects;
+DROP POLICY IF EXISTS "Allow all"                       ON samples;
+
+-- Role helpers for clean installs
+CREATE OR REPLACE FUNCTION public.st_current_role()
+RETURNS TEXT LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT role FROM public.st_user_profiles
+  WHERE auth_user_id = (SELECT auth.uid()) AND active = TRUE LIMIT 1
+$$;
+
+CREATE OR REPLACE FUNCTION public.st_is_admin()
+RETURNS BOOLEAN LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT COALESCE(public.st_current_role() IN ('admin', 'section_admin'), FALSE)
+$$;
+
+CREATE OR REPLACE FUNCTION public.st_is_staff()
+RETURNS BOOLEAN LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT COALESCE(
+    public.st_current_role() IN (
+      'admin', 'section_admin', 'lab', 'field', 'concrete',
+      'hotmix', 'precast', 'chemlab'
+    ),
+    FALSE
+  )
+$$;
+
+REVOKE ALL ON FUNCTION public.st_current_role() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.st_is_admin() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.st_is_staff() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.st_current_role() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.st_is_admin() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.st_is_staff() TO authenticated;
+
+-- Baseline locked-down policies (expanded per portal by supabase/migrations/*.sql)
+DROP POLICY IF EXISTS "profiles self read" ON st_user_profiles;
+DROP POLICY IF EXISTS "profiles admin write" ON st_user_profiles;
+CREATE POLICY "profiles self read" ON st_user_profiles
+  FOR SELECT TO authenticated
+  USING (auth_user_id = (SELECT auth.uid()) OR (SELECT public.st_is_admin()));
+CREATE POLICY "profiles admin write" ON st_user_profiles
+  FOR ALL TO authenticated
+  USING ((SELECT public.st_is_admin())) WITH CHECK ((SELECT public.st_is_admin()));
+
+DROP POLICY IF EXISTS "st_users authenticated read" ON st_users;
+DROP POLICY IF EXISTS "st_users admin write" ON st_users;
+CREATE POLICY "st_users authenticated read" ON st_users
+  FOR SELECT TO authenticated
+  USING ((SELECT public.st_current_role()) IS NOT NULL AND (SELECT public.st_current_role()) <> 'supplier');
+CREATE POLICY "st_users admin write" ON st_users
+  FOR ALL TO authenticated
+  USING ((SELECT public.st_is_admin())) WITH CHECK ((SELECT public.st_is_admin()));
+
+DROP POLICY IF EXISTS "labtrak_shared staff read" ON labtrak_shared;
+DROP POLICY IF EXISTS "labtrak_shared staff write" ON labtrak_shared;
+CREATE POLICY "labtrak_shared staff read" ON labtrak_shared
+  FOR SELECT TO authenticated
+  USING ((SELECT public.st_current_role()) IS NOT NULL AND (SELECT public.st_current_role()) <> 'supplier');
+CREATE POLICY "labtrak_shared staff write" ON labtrak_shared
+  FOR ALL TO authenticated
+  USING ((SELECT public.st_is_staff())) WITH CHECK ((SELECT public.st_is_staff()));
+
+DROP POLICY IF EXISTS "projects staff read" ON projects;
+DROP POLICY IF EXISTS "projects admin write" ON projects;
+DROP POLICY IF EXISTS "projects admin insert" ON projects;
+DROP POLICY IF EXISTS "projects admin update" ON projects;
+DROP POLICY IF EXISTS "projects no hard delete" ON projects;
+CREATE POLICY "projects staff read" ON projects
+  FOR SELECT TO authenticated USING ((SELECT public.st_is_staff()));
+CREATE POLICY "projects admin insert" ON projects
+  FOR INSERT TO authenticated WITH CHECK ((SELECT public.st_is_admin()));
+CREATE POLICY "projects admin update" ON projects
+  FOR UPDATE TO authenticated USING ((SELECT public.st_is_admin())) WITH CHECK ((SELECT public.st_is_admin()));
+CREATE POLICY "projects no hard delete" ON projects
+  FOR DELETE TO authenticated USING (FALSE);
+
+DROP POLICY IF EXISTS "samples staff all" ON samples;
+DROP POLICY IF EXISTS "samples staff read" ON samples;
+DROP POLICY IF EXISTS "samples staff insert" ON samples;
+DROP POLICY IF EXISTS "samples staff update" ON samples;
+DROP POLICY IF EXISTS "samples no hard delete" ON samples;
+CREATE POLICY "samples staff read" ON samples
+  FOR SELECT TO authenticated USING ((SELECT public.st_is_staff()));
+CREATE POLICY "samples staff insert" ON samples
+  FOR INSERT TO authenticated WITH CHECK ((SELECT public.st_is_staff()));
+CREATE POLICY "samples staff update" ON samples
+  FOR UPDATE TO authenticated USING ((SELECT public.st_is_staff())) WITH CHECK ((SELECT public.st_is_staff()));
+CREATE POLICY "samples no hard delete" ON samples
+  FOR DELETE TO authenticated USING (FALSE);
+
+DROP POLICY IF EXISTS "approved_sources staff all" ON approved_sources;
+CREATE POLICY "approved_sources staff all" ON approved_sources
+  FOR ALL TO authenticated USING ((SELECT public.st_is_staff())) WITH CHECK ((SELECT public.st_is_staff()));
+
+DROP POLICY IF EXISTS "st_cal_notes staff all" ON st_cal_notes;
+CREATE POLICY "st_cal_notes staff all" ON st_cal_notes
+  FOR ALL TO authenticated USING ((SELECT public.st_is_staff())) WITH CHECK ((SELECT public.st_is_staff()));
+
+DROP POLICY IF EXISTS "st_hub_notes staff all" ON st_hub_notes;
+CREATE POLICY "st_hub_notes staff all" ON st_hub_notes
+  FOR ALL TO authenticated USING ((SELECT public.st_is_staff())) WITH CHECK ((SELECT public.st_is_staff()));
+
+DROP POLICY IF EXISTS "concrete_sets staff all" ON concrete_sets;
+CREATE POLICY "concrete_sets staff all" ON concrete_sets
+  FOR ALL TO authenticated USING ((SELECT public.st_is_staff())) WITH CHECK ((SELECT public.st_is_staff()));
+
+DROP POLICY IF EXISTS "concrete_cylinders staff all" ON concrete_cylinders;
+CREATE POLICY "concrete_cylinders staff all" ON concrete_cylinders
+  FOR ALL TO authenticated USING ((SELECT public.st_is_staff())) WITH CHECK ((SELECT public.st_is_staff()));
+
+DROP POLICY IF EXISTS "field_tests staff all" ON field_tests;
+CREATE POLICY "field_tests staff all" ON field_tests
+  FOR ALL TO authenticated USING ((SELECT public.st_is_staff())) WITH CHECK ((SELECT public.st_is_staff()));
+
+DROP POLICY IF EXISTS "core_drills staff all" ON core_drills;
+CREATE POLICY "core_drills staff all" ON core_drills
+  FOR ALL TO authenticated USING ((SELECT public.st_is_staff())) WITH CHECK ((SELECT public.st_is_staff()));
+
+DROP POLICY IF EXISTS "sample_history staff all" ON sample_history;
+CREATE POLICY "sample_history staff all" ON sample_history
+  FOR ALL TO authenticated USING ((SELECT public.st_is_staff())) WITH CHECK ((SELECT public.st_is_staff()));
+
+DROP POLICY IF EXISTS "borelog_projects staff all" ON borelog_projects;
+CREATE POLICY "borelog_projects staff all" ON borelog_projects
+  FOR ALL TO authenticated USING ((SELECT public.st_is_staff())) WITH CHECK ((SELECT public.st_is_staff()));
+
+DROP POLICY IF EXISTS "borelog_borings staff all" ON borelog_borings;
+CREATE POLICY "borelog_borings staff all" ON borelog_borings
+  FOR ALL TO authenticated USING ((SELECT public.st_is_staff())) WITH CHECK ((SELECT public.st_is_staff()));
+
+DROP POLICY IF EXISTS "borelog_samples staff all" ON borelog_samples;
+CREATE POLICY "borelog_samples staff all" ON borelog_samples
+  FOR ALL TO authenticated USING ((SELECT public.st_is_staff())) WITH CHECK ((SELECT public.st_is_staff()));
+
+DROP POLICY IF EXISTS "sos_letters staff all" ON sos_letters;
+CREATE POLICY "sos_letters staff all" ON sos_letters
+  FOR ALL TO authenticated USING ((SELECT public.st_is_staff())) WITH CHECK ((SELECT public.st_is_staff()));
+
+DROP POLICY IF EXISTS "consultant_projects admin all" ON consultant_projects;
+CREATE POLICY "consultant_projects admin all" ON consultant_projects
+  FOR ALL TO authenticated USING ((SELECT public.st_is_admin())) WITH CHECK ((SELECT public.st_is_admin()));
