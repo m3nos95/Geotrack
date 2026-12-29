@@ -816,7 +816,7 @@ async function startFC_Session(kind) {
 
   fcSavePrefs(intent, category);
 
-  const btn = document.getElementById('fc_density_start') || document.querySelector('#fc_start_state .btn-success');
+  const btn = document.getElementById('fc_density_start') || document.querySelector('#fc_start_state .btn-primary');
   if (btn) { btn.textContent = 'Creating…'; btn.disabled = true; }
 
   let fieldTestRow = null;
