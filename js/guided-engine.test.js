@@ -242,3 +242,130 @@ for (const t of ['read-only', 'Dashboard', 'Inventory', 'Procedure History', 'Tr
 }
 
 console.log('guided-engine.test.js: PR 3 E-Ticketing + Mix Designs + Portals assertions passed');
+
+// ── PR 4: Core Drill, R-18 Staff, MapTrak/GeoTrak, ConTrak, BoreLog, Sources/SOS, Handwritten, Section Admin, Admin/Settings, Getting Started ──
+const {
+  CORE_DRILL_FLOW,
+  R18_STAFF_FLOW,
+  MAPTRAK_GEOTRAK_FLOW,
+  CONTRAK_FLOW,
+  BORELOG_FLOW,
+  SOURCES_SOS_FLOW,
+  HANDWRITTEN_SHEETS_FLOW,
+} = require('./modules/guided-flows-ops.js');
+const {
+  SECTION_ADMIN_FLOW,
+  ADMIN_SETTINGS_FLOW,
+  GETTING_STARTED_FLOW,
+} = require('./modules/guided-flows-admin.js');
+
+const cssMain = fs.readFileSync(path.join(ROOT, 'css/labtrak.css'), 'utf8');
+assert.ok(!html.includes('const LABTRAK_TOUR_STEPS'), 'old un-filtered LABTRAK_TOUR_STEPS removed');
+assert.ok(!cssMain.includes('#concreteGuideDock'), 'dead #concreteGuideDock CSS removed');
+assert.ok(!cssMain.includes('#fieldGuideDock'), 'dead #fieldGuideDock CSS removed');
+
+// Settings -> Help switches and view-header buttons wired
+for (const id of [
+  'coreDrillGuidedModeSwitch', 'r18StaffGuidedModeSwitch', 'maptrakGuidedModeSwitch',
+  'contrakGuidedModeSwitch', 'borelogGuidedModeSwitch', 'sourcesGuidedModeSwitch',
+  'handwrittenGuidedModeSwitch', 'sectionAdminGuidedModeSwitch', 'adminSettingsGuidedModeSwitch',
+  'btnCoreDrillGuided', 'btnR18StaffGuided', 'btnMaptrakGuided', 'btnSourcesGuided',
+]) {
+  assert.ok(html.includes('id="' + id + '"'), 'HTML has ' + id);
+}
+
+// Core Drill
+assert.equal(CORE_DRILL_FLOW.steps.length, 6, 'Core Drill has 6 steps');
+for (const role of ['core', 'field', 'admin', 'section_admin']) {
+  assert.equal(Guide.filterStepsForUser(CORE_DRILL_FLOW, { role }).length, 6, role + ' gets Core Drill');
+}
+for (const role of ['lab', 'concrete', 'supplier', 'pm', 'ccrl']) {
+  assert.equal(Guide.filterStepsForUser(CORE_DRILL_FLOW, { role }).length, 0, role + ' does not get Core Drill');
+}
+
+// R-18 Staff (editable — never CCRL/supplier/pm/core)
+assert.equal(R18_STAFF_FLOW.steps.length, 8, 'R-18 Staff has 8 steps');
+for (const role of ['admin', 'section_admin', 'lab', 'field', 'concrete']) {
+  assert.equal(Guide.filterStepsForUser(R18_STAFF_FLOW, { role }).length, 8, role + ' gets R-18 Staff');
+}
+for (const role of ['ccrl', 'supplier', 'pm', 'core']) {
+  assert.equal(Guide.filterStepsForUser(R18_STAFF_FLOW, { role }).length, 0, role + ' does not get R-18 Staff');
+}
+
+// MapTrak / GeoTrak
+assert.equal(MAPTRAK_GEOTRAK_FLOW.steps.length, 6, 'MapTrak/GeoTrak has 6 steps');
+for (const role of ['admin', 'section_admin', 'lab', 'field', 'concrete']) {
+  assert.equal(Guide.filterStepsForUser(MAPTRAK_GEOTRAK_FLOW, { role }).length, 6);
+}
+for (const role of ['supplier', 'pm', 'ccrl', 'core']) {
+  assert.equal(Guide.filterStepsForUser(MAPTRAK_GEOTRAK_FLOW, { role }).length, 0);
+}
+
+// ConTrak
+assert.equal(CONTRAK_FLOW.steps.length, 5, 'ConTrak has 5 steps');
+for (const role of ['admin', 'section_admin']) {
+  assert.equal(Guide.filterStepsForUser(CONTRAK_FLOW, { role }).length, 5);
+}
+for (const role of ['field', 'lab', 'concrete', 'supplier', 'pm', 'ccrl', 'core']) {
+  assert.equal(Guide.filterStepsForUser(CONTRAK_FLOW, { role }).length, 0);
+}
+assert.ok(CONTRAK_FLOW.steps.map(s => s.body).join(' ').includes('contrak_books'), 'ConTrak mentions contrak_books');
+
+// BoreLog
+assert.equal(BORELOG_FLOW.steps.length, 5, 'BoreLog has 5 steps');
+for (const role of ['lab', 'admin', 'section_admin']) {
+  assert.equal(Guide.filterStepsForUser(BORELOG_FLOW, { role }).length, 5);
+}
+for (const role of ['field', 'concrete', 'supplier', 'pm', 'ccrl', 'core']) {
+  assert.equal(Guide.filterStepsForUser(BORELOG_FLOW, { role }).length, 0);
+}
+
+// Approved Sources & SOS
+assert.equal(SOURCES_SOS_FLOW.steps.length, 6, 'Sources/SOS has 6 steps');
+for (const role of ['admin', 'section_admin', 'lab', 'field', 'concrete']) {
+  assert.equal(Guide.filterStepsForUser(SOURCES_SOS_FLOW, { role }).length, 6);
+}
+for (const role of ['supplier', 'pm', 'ccrl', 'core']) {
+  assert.equal(Guide.filterStepsForUser(SOURCES_SOS_FLOW, { role }).length, 0);
+}
+
+// Handwritten Sheets
+assert.equal(HANDWRITTEN_SHEETS_FLOW.steps.length, 5, 'Handwritten Sheets has 5 steps');
+for (const role of ['field', 'concrete', 'lab', 'admin', 'section_admin']) {
+  assert.equal(Guide.filterStepsForUser(HANDWRITTEN_SHEETS_FLOW, { role }).length, 5);
+}
+for (const role of ['supplier', 'pm', 'ccrl', 'core']) {
+  assert.equal(Guide.filterStepsForUser(HANDWRITTEN_SHEETS_FLOW, { role }).length, 0);
+}
+
+// Section Admin
+assert.equal(SECTION_ADMIN_FLOW.steps.length, 6, 'Section Admin has 6 steps');
+for (const role of ['section_admin', 'admin']) {
+  assert.equal(Guide.filterStepsForUser(SECTION_ADMIN_FLOW, { role }).length, 6);
+}
+for (const role of ['field', 'lab', 'concrete', 'supplier', 'pm', 'ccrl', 'core']) {
+  assert.equal(Guide.filterStepsForUser(SECTION_ADMIN_FLOW, { role }).length, 0);
+}
+
+// Admin & Settings
+assert.equal(ADMIN_SETTINGS_FLOW.steps.length, 7, 'Admin & Settings has 7 steps');
+assert.equal(Guide.filterStepsForUser(ADMIN_SETTINGS_FLOW, { role: 'admin' }).length, 7);
+for (const role of ['section_admin', 'field', 'lab', 'concrete', 'supplier', 'pm', 'ccrl', 'core']) {
+  assert.equal(Guide.filterStepsForUser(ADMIN_SETTINGS_FLOW, { role }).length, 0);
+}
+const admText = ADMIN_SETTINGS_FLOW.steps.map(s => s.title + ' ' + s.body).join(' ');
+for (const t of ['People directory', 'Ticket rules', 'ConTrak', 'GeoTrak', 'Report glossary']) {
+  assert.ok(admText.includes(t), 'Admin & Settings mentions ' + t);
+}
+
+// Getting Started (role-aware tour)
+assert.equal(Guide.filterStepsForUser(GETTING_STARTED_FLOW, { role: 'admin' }).length, 7, 'admin gets 7 Getting Started steps');
+assert.equal(Guide.filterStepsForUser(GETTING_STARTED_FLOW, { role: 'field' }).length, 7, 'field gets 7 Getting Started steps');
+assert.equal(Guide.filterStepsForUser(GETTING_STARTED_FLOW, { role: 'supplier' }).length, 4, 'supplier gets 4 Getting Started steps');
+assert.equal(Guide.filterStepsForUser(GETTING_STARTED_FLOW, { role: 'pm' }).length, 4, 'pm gets 4 Getting Started steps');
+assert.equal(Guide.filterStepsForUser(GETTING_STARTED_FLOW, { role: 'ccrl' }).length, 4, 'ccrl gets 4 Getting Started steps');
+assert.equal(Guide.filterStepsForUser(GETTING_STARTED_FLOW, { role: 'core' }).length, 4, 'core gets 4 Getting Started steps');
+const ccrlTourText = Guide.filterStepsForUser(GETTING_STARTED_FLOW, { role: 'ccrl' }).map(s => s.body).join(' ');
+assert.ok(!ccrlTourText.includes('Settings → Help'), 'CCRL Getting Started tour does not instruct Settings -> Help');
+
+console.log('guided-engine.test.js: PR 4 Ops + Admin + Tour assertions passed');
