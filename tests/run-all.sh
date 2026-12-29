@@ -28,4 +28,5 @@ node tests/smoke/tenant-swap-smoke.mjs || fail=1
 node tests/smoke/dmf-onepass-smoke.mjs || fail=1
 node tests/smoke/lazy-screens-smoke.mjs || fail=1
 node tests/smoke/guided-fc-smoke.mjs || fail=1
+node tests/smoke/guided-concrete-soil-smoke.mjs || fail=1
 exit $fail

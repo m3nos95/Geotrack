@@ -124,3 +124,59 @@ assert.ok(!html.includes('const FIELD_GUIDE_STEPS ='), 'old FIELD_GUIDE_STEPS re
 assert.ok(!html.includes('id="fieldGuideDock"'), 'old #fieldGuideDock removed');
 
 console.log('guided-engine.test.js: all assertions passed');
+
+// ── PR 2: Concrete + Soil/Agg flows on the shared engine ──
+const { CONCRETE_FLOW } = require('./modules/guided-flows-concrete.js');
+const { LAB_HUB_FLOW, SOIL_LAB_FLOW, LAB_ARRIVAL_FLOW } = require('./modules/guided-flows-soil.js');
+[CONCRETE_FLOW, LAB_HUB_FLOW, SOIL_LAB_FLOW, LAB_ARRIVAL_FLOW].forEach(f => Guide.registerFlow(f));
+
+assert.ok(!html.includes('const CONCRETE_GUIDE_STEPS ='), 'old Concrete guide removed');
+assert.ok(!html.includes('id="concreteGuideDock"'), 'old Concrete dock removed');
+assert.ok(html.includes('js/modules/guided-flows-concrete.js'), 'concrete flow script loaded');
+assert.ok(html.includes('js/modules/guided-flows-soil.js'), 'soil flow script loaded');
+const concreteSrc = fs.readFileSync(path.join(ROOT, 'js/modules/concrete.js'), 'utf8');
+assert.ok(!concreteSrc.includes("concreteGuideAdvanceTo('break')"), 'opening Breaks no longer auto-advances past the Breaks queue step');
+
+const cIds = CONCRETE_FLOW.steps.map(s => s.id);
+const cIdx = (id) => cIds.indexOf(id);
+assert.equal(new Set(cIds).size, cIds.length, 'concrete step ids unique');
+assert.ok(cIdx('conc-intake-job') < cIdx('conc-intake-fresh'), 'Job info before Fresh concrete');
+assert.ok(cIdx('conc-intake-fresh') < cIdx('conc-intake-cylinders'), 'Fresh concrete before Cylinders (Intake card order)');
+assert.ok(cIdx('conc-intake-cylinders') < cIdx('conc-intake-extras'), 'Cylinders before optional Extras');
+assert.ok(cIdx('conc-intake-extras') < cIdx('conc-intake-materials'), 'Extras before extended fields');
+assert.ok(cIdx('conc-intake-materials') < cIdx('conc-intake-create'), 'Extended fields before Create set');
+assert.ok(cIdx('conc-breaks-queue') < cIdx('conc-breaks-groups') && cIdx('conc-breaks-groups') < cIdx('conc-break-record'), 'Breaks queue before Record break');
+const cText = CONCRETE_FLOW.steps.map(s => [s.title, s.body, s.note || ''].join(' ')).join('\n');
+for (const t of ['T 23', 'T 22', 'T-119', 'T-152', 'Contract No.', 'Companies', 'Cyl C', 'SAVE DRAFT']) {
+  assert.ok(cText.includes(t), 'concrete guide mentions ' + t);
+}
+assert.ok(!cText.includes('Contract Number'), 'uses the live label Contract No.');
+assert.equal(Guide.filterStepsForUser(CONCRETE_FLOW, { role: 'concrete' }).length, CONCRETE_FLOW.steps.length);
+for (const role of ['supplier', 'pm', 'ccrl', 'core']) {
+  assert.equal(Guide.filterStepsForUser(CONCRETE_FLOW, { role }).length, 0, role + ' does not get the Concrete guide');
+}
+
+const labAll = Guide.filterStepsForUser(SOIL_LAB_FLOW, { role: 'lab' });
+const labAdmin = Guide.filterStepsForUser(SOIL_LAB_FLOW, { role: 'admin' });
+assert.equal(labAdmin.length, SOIL_LAB_FLOW.steps.length, 'admin gets all Soil Lab steps');
+assert.ok(!labAll.some(s => s.id === 'sl-specs'), 'Specs & Sieves step is admin-only');
+assert.equal(labAll.length, SOIL_LAB_FLOW.steps.length - 1);
+for (const role of ['supplier', 'pm', 'ccrl', 'concrete']) {
+  assert.equal(Guide.filterStepsForUser(SOIL_LAB_FLOW, { role }).length, 0, role + ' does not get the Soil Lab guide');
+  assert.equal(Guide.filterStepsForUser(LAB_HUB_FLOW, { role }).length, 0, role + ' does not get the lab hub guide');
+}
+assert.ok(Guide.filterStepsForUser(LAB_ARRIVAL_FLOW, { role: 'field' }).length > 0, 'field role gets Lab Arrival guide');
+const sIds = SOIL_LAB_FLOW.steps.map(s => s.id);
+const sIdx = (id) => sIds.indexOf(id);
+assert.ok(sIdx('sl-moisture') < sIdx('sl-liquid-limit') && sIdx('sl-liquid-limit') < sIdx('sl-plastic-limit'));
+assert.ok(sIdx('sl-plastic-limit') < sIdx('sl-organic') && sIdx('sl-organic') < sIdx('sl-grain-size'));
+assert.ok(sIdx('sl-grain-size') < sIdx('sl-report-fields') && sIdx('sl-report-fields') < sIdx('sl-generate-report'));
+const sText = SOIL_LAB_FLOW.steps.map(s => [s.title, s.body, s.note || ''].join(' ')).join('\n');
+for (const t of ['T 265', 'T 89', 'T 90', 'T 267', 'T 88', 'T 11', 'T 27', 'Specs & Sieves', 'CREATE SAMPLE']) {
+  assert.ok(sText.includes(t), 'soil guide mentions ' + t);
+}
+
+const cmdRule = ltCss.slice(ltCss.indexOf('#cmdOverlay {'), ltCss.indexOf('#cmdOverlay.open'));
+assert.ok(!/backdrop-filter\s*:\s*blur/i.test(cmdRule), 'command palette #cmdOverlay must not blur');
+
+console.log('guided-engine.test.js: PR 2 Concrete + Soil/Agg assertions passed');

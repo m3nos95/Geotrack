@@ -421,6 +421,7 @@ function applyRoleUI(role) {
   if (searchBtn) searchBtn.hidden = role === 'ccrl' || role === 'core';
   if (typeof lockCcrlR18Writes === 'function') lockCcrlR18Writes();
   if (typeof restoreHomeTileOrder === 'function') restoreHomeTileOrder();
+  if (typeof updateGuidedHelpVisibility === 'function') updateGuidedHelpVisibility();
 
   // Navigate to role home
   switchView(ROLE_HOME[role] || 'home', { skipHistory: true });

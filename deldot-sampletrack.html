@@ -19,9 +19,9 @@
 <title>LabTrak</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="config/tenant.js?v=2026.12.87-guided1"></script>
-<script src="js/lt-icons.js?v=2026.12.87-guided1"></script>
-<script src="js/core/lazy.js?v=2026.12.87-guided1"></script>
+<script src="config/tenant.js?v=2026.12.88-guided2"></script>
+<script src="js/lt-icons.js?v=2026.12.88-guided2"></script>
+<script src="js/core/lazy.js?v=2026.12.88-guided2"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -95,7 +95,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.87-guided1">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.88-guided2">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -942,6 +942,30 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         </div>
         <button type="button" class="comfort-switch" id="fieldGuidedModeSwitch" onclick="toggleFieldGuidedMode()"
                 role="switch" aria-label="Field Control Guided Mode" aria-pressed="false"></button>
+      </div>
+      <div class="comfort-mode-control" id="labHubGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">Soil &amp; Agg Hub Guided Mode</div>
+          <div class="comfort-mode-desc">Optional step-by-step guide for the Soil &amp; Agg hub: pending queue, calendar, and Scan arrival.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="labHubGuidedModeSwitch" onclick="toggleSoilGuidedFlow('soil-agg-hub')"
+                role="switch" aria-label="Soil &amp; Agg Hub Guided Mode" aria-checked="false"></button>
+      </div>
+      <div class="comfort-mode-control" id="soilLabGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">Soil &amp; Aggregate Lab Guided Mode</div>
+          <div class="comfort-mode-desc">Optional step-by-step guide for the lab queue, New sample, soil and aggregate entry, reports, and Specs &amp; Sieves.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="soilLabGuidedModeSwitch" onclick="toggleSoilGuidedFlow('soil-agg-lab')"
+                role="switch" aria-label="Soil &amp; Aggregate Lab Guided Mode" aria-checked="false"></button>
+      </div>
+      <div class="comfort-mode-control" id="labArrivalGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">Lab Arrival &amp; Scan Guided Mode</div>
+          <div class="comfort-mode-desc">Optional step-by-step guide for logging bag arrivals and scanning QR codes.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="labArrivalGuidedModeSwitch" onclick="toggleSoilGuidedFlow('lab-arrival')"
+                role="switch" aria-label="Lab Arrival &amp; Scan Guided Mode" aria-checked="false"></button>
       </div>
       </div>
     </div>
@@ -3208,6 +3232,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
     <div class="page">
       <div class="card" style="border:1px solid rgba(52,211,153,0.35);background:linear-gradient(135deg,rgba(52,211,153,0.06),rgba(52,211,153,0.02));">
         <div class="card-title" style="color:#34d399;"><i class="lti lti-package-check" aria-hidden="true"></i> Lab Sample Arrival</div>
+        <div style="margin:-4px 0 10px;"><button type="button" class="concrete-guide-toggle" id="btnLabArrivalGuided" onclick="toggleSoilGuidedFlow('lab-arrival')" title="Turn Guided Mode on or off" aria-pressed="false"><span class="guide-dot" aria-hidden="true"></span><span class="guide-toggle-label">Guided Mode</span></button></div>
         <p style="color:var(--muted);font-size:12px;margin-bottom:14px;font-family:var(--mono);line-height:1.6;">
           Scan each sample bag as it is delivered to the lab. Each scan logs the arrival time, sets <strong style="color:var(--text);font-weight:600;">Date Received</strong> on the sample (if not already set), and records who received it.
         </p>
@@ -3634,7 +3659,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         </div><!-- /data-guide intake-cylinders -->
 
         <!-- Extras -->
-        <div class="concrete-section-card">
+        <div class="concrete-section-card" data-guide="intake-extras">
           <div class="concrete-section-hdr">
             <span class="concrete-section-title">Extras</span>
             <span class="concrete-section-sub">Remarks, DMP-15 / DMF-13 fields &amp; handwritten sheet</span>
@@ -4224,6 +4249,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
       <div class="sl-queue-panel" data-tour="soillab-queue">
         <div class="sl-queue-header">
           <div class="sl-queue-title">Sample Queue</div>
+          <button type="button" class="concrete-guide-toggle" id="btnSoilLabGuided" onclick="toggleSoilGuidedFlow('soil-agg-lab')" title="Turn Guided Mode on or off" aria-pressed="false"><span class="guide-dot" aria-hidden="true"></span><span class="guide-toggle-label">Guided Mode</span></button>
           <div class="sl-queue-sub" id="sl_queue_sub">Loading…</div>
         </div>
 
@@ -4860,6 +4886,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
       <div class="hub-actions">
         <button class="hub-action-btn primary" onclick="switchView('soillab')">Open lab module</button>
         <button class="hub-action-btn" onclick="switchView('labarrival')">Scan arrival</button>
+        <button type="button" class="concrete-guide-toggle" id="btnLabHubGuided" onclick="toggleSoilGuidedFlow('soil-agg-hub')" title="Turn Guided Mode on or off" aria-pressed="false"><span class="guide-dot" aria-hidden="true"></span><span class="guide-toggle-label">Guided Mode</span></button>
       </div>
 
       <div id="tour-borelog-card" data-tour="borelog" class="borelog-launch-card" onclick="openBoreLog()">
@@ -5310,10 +5337,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.87-guided1';
+const APP_BUILD = '2026.12.88-guided2';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.87-guided1"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.88-guided2"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -5330,6 +5357,7 @@ window.addEventListener('DOMContentLoaded', () => {
   initComfortMode();
   initConcreteGuidedMode();
   initFieldGuidedMode();
+  initSoilGuidedMode();
   initGuideVoice();
   initKonamiCode();
   if (checkAppBuildUpdate()) return;
@@ -5388,16 +5416,18 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.87-guided1"></script>
-<script src="js/core/helpers.js?v=2026.12.87-guided1"></script>
-<script src="js/core/data.js?v=2026.12.87-guided1"></script>
-<script src="js/core/supabase.js?v=2026.12.87-guided1"></script>
-<script src="js/core/sync.js?v=2026.12.87-guided1"></script>
-<script src="js/core/theme.js?v=2026.12.87-guided1"></script>
-<script src="js/core/auth.js?v=2026.12.87-guided1"></script>
-<script src="js/core/approvals.js?v=2026.12.87-guided1"></script>
-<script src="js/core/guided-engine.js?v=2026.12.87-guided1"></script>
-<script src="js/modules/guided-flows-fc.js?v=2026.12.87-guided1"></script>
+<script src="js/modules/maptrak.js?v=2026.12.88-guided2"></script>
+<script src="js/core/helpers.js?v=2026.12.88-guided2"></script>
+<script src="js/core/data.js?v=2026.12.88-guided2"></script>
+<script src="js/core/supabase.js?v=2026.12.88-guided2"></script>
+<script src="js/core/sync.js?v=2026.12.88-guided2"></script>
+<script src="js/core/theme.js?v=2026.12.88-guided2"></script>
+<script src="js/core/auth.js?v=2026.12.88-guided2"></script>
+<script src="js/core/approvals.js?v=2026.12.88-guided2"></script>
+<script src="js/core/guided-engine.js?v=2026.12.88-guided2"></script>
+<script src="js/modules/guided-flows-fc.js?v=2026.12.88-guided2"></script>
+<script src="js/modules/guided-flows-concrete.js?v=2026.12.88-guided2"></script>
+<script src="js/modules/guided-flows-soil.js?v=2026.12.88-guided2"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -5711,7 +5741,7 @@ function showPmLetterPanel(data) {
     : '<pre style="white-space:pre-wrap;font-family:Georgia,serif;padding:24px;">' + pmHtml(data.letter_text || 'This letter has no saved text.') + '</pre>';
   if (frame) {
     frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Source letter</title>' +
-      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.87-guided1"></head><body style="background:#fff;margin:0;">' +
+      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.88-guided2"></head><body style="background:#fff;margin:0;">' +
       body + '</body></html>';
   }
   overlay.classList.add('open');
@@ -6694,331 +6724,8 @@ function initGuideVoice() {
   obs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
 }
 
-// CONCRETE GUIDED MODE — optional coach (off by default)
-// ══════════════════════════════════════════════
-const CONCRETE_GUIDED_KEY = 'labtrak_concrete_guided';
-const CONCRETE_GUIDE_STEP_KEY = 'labtrak_concrete_guide_step';
-let _concreteGuideIndex = 0;
-let _concreteGuidePulseEl = null;
-
-const CONCRETE_GUIDE_STEPS = [
-  {
-    id: 'welcome',
-    view: 'conchub',
-    guide: 'conchub-home',
-    title: 'Welcome — Concrete Guided Mode',
-    body: 'This coach walks you through a pour from start to finish in plain steps. The program still works the same when Guided Mode is off.'
-  },
-  {
-    id: 'loads',
-    view: 'etickets',
-    guide: 'loads-scan',
-    title: 'Receive a truck',
-    body: 'Scan the ticket QR or search the load. Add arrival, discharge, water added, slump, air and temps. Accept or reject; then cast cylinders from the load.'
-  },
-  {
-    id: 'new-pour',
-    view: 'conchub',
-    guide: 'new-pour',
-    title: 'Start a new pour',
-    body: 'When you are at the job site ready to cast cylinders, tap NEW POUR. That opens the Intake form where you enter the pour information.'
-  },
-  {
-    id: 'job-info',
-    view: 'concrete',
-    tab: 'intake',
-    guide: 'intake-job',
-    title: 'Enter the job information',
-    body: 'Fill in the Contract Number first — many fields fill in for you. Add the pour location, contractor, supplier, and mix. Cast date and time are usually already set to today.'
-  },
-  {
-    id: 'gps',
-    view: 'concrete',
-    tab: 'intake',
-    guide: 'intake-gps',
-    title: 'Capture your location',
-    body: 'Tap the pin button to save GPS. This puts the set on the project map so others can find where the pour happened.'
-  },
-  {
-    id: 'fresh',
-    view: 'concrete',
-    tab: 'intake',
-    guide: 'intake-fresh',
-    title: 'Record fresh concrete tests',
-    body: 'Enter the field test results: slump, air content, unit weight, and temperatures. Use the numbers from your gauges — leave a field blank only if you did not run that test.'
-  },
-  {
-    id: 'materials-cement',
-    view: 'concrete',
-    tab: 'intake',
-    guide: 'intake-materials-cement',
-    title: 'Record cement brand + %',
-    body: 'Enter Cement 1/2/3 brand names and the % for each. Make sure the % totals 100.'
-  },
-  {
-    id: 'materials-admix',
-    view: 'concrete',
-    tab: 'intake',
-    guide: 'intake-materials-admix',
-    title: 'Record admixtures + AEA',
-    body: 'Enter Admix 1–4 brand names and Oz/Sk for each. Also enter the AEA Brand and Oz/Sk.'
-  },
-  {
-    id: 'materials-aggregate',
-    view: 'concrete',
-    tab: 'intake',
-    guide: 'intake-materials-aggregate',
-    title: 'Record aggregates + plant details',
-    body: 'Enter the Water Source, Fine Agg, Coarse Agg, Fibers, Plant / Supplier details, and the GGBFS correction factor.'
-  },
-  {
-    id: 'cylinders',
-    view: 'concrete',
-    tab: 'intake',
-    guide: 'intake-cylinders',
-    title: 'Set up the cylinders',
-    body: 'Enter the required strength (f\'c) from the mix design. Then choose how many cylinders for each break age. Most pours use 2 at 7 days and 2 at 28 days.'
-  },
-  {
-    id: 'create',
-    view: 'concrete',
-    tab: 'intake',
-    guide: 'intake-create',
-    title: 'Save the set',
-    body: 'When everything looks right, tap CREATE SET & LOG CYLINDERS. LabTrak saves the set and builds a break schedule for each cylinder.'
-  },
-  {
-    id: 'log',
-    view: 'concrete',
-    tab: 'log',
-    guide: 'cylinder-log',
-    title: 'Find your sets in the Cylinder Log',
-    body: 'Every set you create shows up here. Search by contract, set ID, or location. Open a set later for breaks or reports.'
-  },
-  {
-    id: 'schedule',
-    view: 'concrete',
-    tab: 'break',
-    guide: 'break-entry',
-    title: 'Check the Breaks Queue',
-    body: 'Filter by Overdue, Today, or Upcoming so you do not miss a break age. Click any set and age group to open the break sheet.'
-  },
-  {
-    id: 'break',
-    view: 'concrete',
-    tab: 'break',
-    guide: 'break-entry',
-    title: 'Record a cylinder break',
-    body: 'Pick the set and cylinder, enter the load from the machine (lbf), choose the fracture pattern that matches the break, then tap RECORD BREAK. Strength (psi) is calculated for you.'
-  },
-  {
-    id: 'report',
-    view: 'concrete',
-    tab: 'report',
-    guide: 'concrete-report',
-    title: 'Print the report',
-    body: 'Select a set to fill out the DMP-15 and DMF-13 forms. Review the numbers, then print or save as PDF.'
-  },
-  {
-    id: 'done',
-    view: 'conchub',
-    guide: 'conchub-home',
-    title: 'You are ready',
-    body: 'That is the full concrete workflow. Turn Guided Mode off anytime — the screens stay the same. Tap ? at the top for help on any single screen.'
-  }
-];
-
-function isConcreteGuidedMode() {
-  try { return localStorage.getItem(CONCRETE_GUIDED_KEY) === '1'; } catch { return false; }
-}
-
-function loadConcreteGuideIndex() {
-  try {
-    const n = parseInt(localStorage.getItem(CONCRETE_GUIDE_STEP_KEY) || '0', 10);
-    if (isNaN(n) || n < 0) return 0;
-    return Math.min(n, CONCRETE_GUIDE_STEPS.length - 1);
-  } catch { return 0; }
-}
-
-function saveConcreteGuideIndex(i) {
-  _concreteGuideIndex = i;
-  try { localStorage.setItem(CONCRETE_GUIDE_STEP_KEY, String(i)); } catch {}
-}
-
-function concreteGuideClearPulse() {
-  if (_concreteGuidePulseEl) {
-    _concreteGuidePulseEl.classList.remove('concrete-guide-pulse');
-    _concreteGuidePulseEl = null;
-  }
-  document.querySelectorAll('.concrete-guide-pulse').forEach(el => el.classList.remove('concrete-guide-pulse'));
-}
-
-function concreteGuideFindTarget(step) {
-  if (!step || !step.guide) return null;
-  return document.querySelector('[data-guide="' + step.guide + '"]');
-}
-
-function concreteGuideGoToStepView(step) {
-  if (!step) return;
-  if (step.view && typeof switchView === 'function' && typeof getActiveViewName === 'function') {
-    if (getActiveViewName() !== step.view) switchView(step.view);
-  } else if (step.view && typeof switchView === 'function') {
-    switchView(step.view);
-  }
-  if (step.view === 'concrete' && step.tab && typeof switchConcreteTab === 'function') {
-    if (typeof activeConcSubTab === 'undefined' || activeConcSubTab !== step.tab) {
-      switchConcreteTab(step.tab, { skipHistory: true });
-    }
-  }
-}
-
-function concreteGuideEnsureDmp15Expanded() {
-  try {
-    const intake = document.getElementById('csub-intake');
-    if (!intake) return;
-    // The DMP-15 / DMF-13 section starts collapsed with display:none, so open it before highlighting material fields.
-    const hdr = Array.from(intake.querySelectorAll('div')).find(el => {
-      const t = (el.textContent || '').trim();
-      return t.includes('DMP-15 / DMF-13 Extended Fields') && el.getAttribute('onclick');
-    });
-    if (!hdr) return;
-    const sib = hdr.nextElementSibling;
-    if (!sib) return;
-    const isHidden = sib.style.display === 'none' || getComputedStyle(sib).display === 'none';
-    if (isHidden) hdr.click();
-  } catch {}
-}
-
-function concreteGuideShowTarget() {
-  if (!isConcreteGuidedMode()) return;
-  const step = CONCRETE_GUIDE_STEPS[_concreteGuideIndex];
-  if (!step) return;
-  concreteGuideGoToStepView(step);
-  if (step.guide && step.guide.startsWith('intake-materials-')) concreteGuideEnsureDmp15Expanded();
-  setTimeout(() => {
-    const el = concreteGuideFindTarget(step);
-    concreteGuideClearPulse();
-    if (!el) return;
-    try { el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' }); } catch {}
-    el.classList.add('concrete-guide-pulse');
-    _concreteGuidePulseEl = el;
-  }, step.view === 'concrete' ? 280 : 120);
-}
-
-function updateConcreteGuidedModeUI() {
-  const on = isConcreteGuidedMode();
-  document.body.classList.toggle('concrete-guide-on', on);
-  const sw = document.getElementById('concreteGuidedModeSwitch');
-  if (sw) {
-    sw.classList.toggle('on', on);
-    sw.setAttribute('aria-pressed', on ? 'true' : 'false');
-  }
-  ['btnConcreteGuidedHub', 'btnConcreteGuidedTabs'].forEach(id => {
-    const btn = document.getElementById(id);
-    if (!btn) return;
-    btn.classList.toggle('on', on);
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    const label = btn.querySelector('.guide-toggle-label');
-    if (label) label.textContent = on ? 'Guided Mode On' : 'Guided Mode';
-  });
-  const dock = document.getElementById('concreteGuideDock');
-  if (!dock) return;
-  const view = typeof getActiveViewName === 'function' ? getActiveViewName() : '';
-  const onConcrete = view === 'concrete' || view === 'conchub' || view === 'etickets';
-  if (on && onConcrete) {
-    dock.classList.add('visible');
-    renderConcreteGuideDock();
-  } else {
-    dock.classList.remove('visible');
-    concreteGuideClearPulse();
-  }
-}
-
-function renderConcreteGuideDock() {
-  const step = CONCRETE_GUIDE_STEPS[_concreteGuideIndex] || CONCRETE_GUIDE_STEPS[0];
-  const total = CONCRETE_GUIDE_STEPS.length;
-  const n = _concreteGuideIndex + 1;
-  const badge = document.getElementById('cgStepBadge');
-  const title = document.getElementById('cgStepTitle');
-  const body = document.getElementById('cgStepBody');
-  const back = document.getElementById('cgBackBtn');
-  const next = document.getElementById('cgNextBtn');
-  const bar = document.getElementById('cgProgressBar');
-  if (badge) badge.textContent = 'Step ' + n + ' of ' + total;
-  if (title) title.textContent = step.title || '';
-  if (body) body.textContent = step.body || '';
-  if (back) back.disabled = _concreteGuideIndex <= 0;
-  if (next) next.textContent = _concreteGuideIndex >= total - 1 ? 'Finish' : 'Next';
-  if (bar) bar.style.width = Math.round((n / total) * 100) + '%';
-}
-
-function setConcreteGuidedMode(on, opts) {
-  opts = opts || {};
-  try { localStorage.setItem(CONCRETE_GUIDED_KEY, on ? '1' : '0'); } catch {}
-  if (on) {
-    if (!opts.keepStep) saveConcreteGuideIndex(0);
-    else saveConcreteGuideIndex(loadConcreteGuideIndex());
-  } else {
-    concreteGuideClearPulse();
-  }
-  updateConcreteGuidedModeUI();
-  if (on) {
-    const step = CONCRETE_GUIDE_STEPS[_concreteGuideIndex];
-    concreteGuideGoToStepView(step);
-    setTimeout(concreteGuideShowTarget, 200);
-    if (typeof showToast === 'function') showToast('Guided Mode on — follow the steps at the bottom', 'success');
-  } else if (typeof showToast === 'function' && !opts.silent) {
-    showToast('Guided Mode off — normal Concrete screens', 'info');
-  }
-}
-
-function toggleConcreteGuidedMode() {
-  const turningOn = !isConcreteGuidedMode();
-  setConcreteGuidedMode(turningOn, { keepStep: false });
-}
-
-function concreteGuideNext() {
-  if (!isConcreteGuidedMode()) return;
-  if (_concreteGuideIndex >= CONCRETE_GUIDE_STEPS.length - 1) {
-    setConcreteGuidedMode(false, { silent: true });
-    if (typeof showToast === 'function') showToast('Guided Mode finished — you can turn it back on anytime', 'success');
-    return;
-  }
-  saveConcreteGuideIndex(_concreteGuideIndex + 1);
-  updateConcreteGuidedModeUI();
-  concreteGuideShowTarget();
-}
-
-function concreteGuidePrev() {
-  if (!isConcreteGuidedMode() || _concreteGuideIndex <= 0) return;
-  saveConcreteGuideIndex(_concreteGuideIndex - 1);
-  updateConcreteGuidedModeUI();
-  concreteGuideShowTarget();
-}
-
-function concreteGuideOnViewChange() {
-  if (!isConcreteGuidedMode()) {
-    updateConcreteGuidedModeUI();
-    return;
-  }
-  updateConcreteGuidedModeUI();
-}
-
-function concreteGuideAdvanceTo(stepId) {
-  if (!isConcreteGuidedMode()) return;
-  const idx = CONCRETE_GUIDE_STEPS.findIndex(s => s.id === stepId);
-  if (idx < 0) return;
-  if (idx > _concreteGuideIndex) {
-    saveConcreteGuideIndex(idx);
-    updateConcreteGuidedModeUI();
-    setTimeout(concreteGuideShowTarget, 200);
-  }
-}
-
-function initConcreteGuidedMode() {
-  _concreteGuideIndex = loadConcreteGuideIndex();
-  updateConcreteGuidedModeUI();
-}
+// Concrete Guided Mode now runs on js/core/guided-engine.js + js/modules/guided-flows-concrete.js
+// Soil & Agg / Lab Arrival guides: js/modules/guided-flows-soil.js
 
 // Field Control Guided Mode now runs on js/core/guided-engine.js + js/modules/guided-flows-fc.js
 
@@ -7557,7 +7264,6 @@ function switchView(name, opts) {
     if (typeof loadMixDesigns === 'function' && !(typeof mixDesigns === 'function' && mixDesigns().length)) loadMixDesigns().catch(() => {});
     if (window.LabTrakTickets && typeof window.LabTrakTickets.renderLoads === 'function') window.LabTrakTickets.renderLoads();
     if (typeof concreteGuideOnViewChange === 'function') concreteGuideOnViewChange();
-    if (typeof isConcreteGuidedMode === 'function' && isConcreteGuidedMode() && typeof concreteGuideAdvanceTo === 'function') concreteGuideAdvanceTo('loads');
   }
   if (name === 'soillab') {
     if (typeof slRenderQueue === 'function') slRenderQueue();
@@ -9498,10 +9204,10 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.87-guided1"></script>
-<script src="js/modules/admin.js?v=2026.12.87-guided1"></script>
-<script src="js/modules/samples.js?v=2026.12.87-guided1"></script>
-<script src="js/modules/soil-lab.js?v=2026.12.87-guided1"></script>
+<script src="js/modules/contrak.js?v=2026.12.88-guided2"></script>
+<script src="js/modules/admin.js?v=2026.12.88-guided2"></script>
+<script src="js/modules/samples.js?v=2026.12.88-guided2"></script>
+<script src="js/modules/soil-lab.js?v=2026.12.88-guided2"></script>
 <script>
 
 
@@ -14609,9 +14315,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.87-guided1"></script>
-<script src="js/modules/field-control.js?v=2026.12.87-guided1"></script>
-<script src="js/modules/home-hub.js?v=2026.12.87-guided1"></script>
+<script src="js/modules/proctor.js?v=2026.12.88-guided2"></script>
+<script src="js/modules/field-control.js?v=2026.12.88-guided2"></script>
+<script src="js/modules/home-hub.js?v=2026.12.88-guided2"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -14791,8 +14497,8 @@ async function fcOpenNuke() {
 // ── Toggle lab sample form visibility ─────────────────────────
 
 </script>
-<script src="js/modules/sources.js?v=2026.12.87-guided1"></script>
-<script src="js/core/offline.js?v=2026.12.87-guided1"></script>
+<script src="js/modules/sources.js?v=2026.12.88-guided2"></script>
+<script src="js/core/offline.js?v=2026.12.88-guided2"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -15485,8 +15191,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.87-guided1"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.87-guided1"></script>
+<script src="js/modules/concrete.js?v=2026.12.88-guided2"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.88-guided2"></script>
 <script>
 
 
@@ -15842,24 +15548,7 @@ function openR18() {
      ══════════════════════════════════════════════════════════════ -->
 <button type="button" id="guideVoiceFab" class="guide-voice-fab" onclick="guideVoiceToggle()" aria-label="Speak value into field"><i class="lti lti-mic" aria-hidden="true"></i> Speak</button>
 
-<!-- Concrete Guided Mode coach (optional — off by default) -->
-<div id="concreteGuideDock" class="lt-theme" role="region" aria-label="Concrete guided mode" aria-live="polite">
-  <div class="cg-dock-top">
-    <div class="cg-dock-badge" id="cgStepBadge">Step 1 of 1</div>
-    <div class="cg-dock-copy">
-      <h3 class="cg-dock-title" id="cgStepTitle">Guided Mode</h3>
-      <p class="cg-dock-body" id="cgStepBody">Turn on Guided Mode from the Concrete Hub when you want step-by-step help.</p>
-    </div>
-  </div>
-  <p class="guide-voice-hint">Tip: tap a field (like Slump), then <b>Speak</b> and say the number — e.g. “four” or “4.5”.</p>
-  <div class="guide-voice-status" id="cgVoiceStatus" aria-live="polite"></div>
-  <div class="cg-dock-actions">
-    <button type="button" class="cg-btn ghost" id="cgExitBtn" onclick="setConcreteGuidedMode(false)">Turn off</button>
-    <button type="button" class="cg-btn" id="cgBackBtn" onclick="concreteGuidePrev()">Back</button>
-    <button type="button" class="cg-btn voice" id="cgVoiceBtn" onclick="guideVoiceToggle()"><i class="lti lti-mic" aria-hidden="true"></i> Speak</button>
-    <div class="cg-progress" aria-hidden="true"><span id="cgProgressBar" style="width:0%"></span></div>
-    <button type="button" class="cg-btn primary" id="cgNextBtn" onclick="concreteGuideNext()">Next</button>
-  </div>
+
 </div>
 
 <div id="tourOverlay" class="lt-theme" aria-hidden="true">
@@ -16370,11 +16059,11 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.87-guided1">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.87-guided1">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.87-guided1">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.87-guided1">
-<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.87-guided1">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.88-guided2">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.88-guided2">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.88-guided2">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.88-guided2">
+<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.88-guided2">
 
 <script id="motion-js">
 (function () {
@@ -16556,12 +16245,12 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
-<script src="js/labtrak-delta.js?v=2026.12.87-guided1"></script>
+<script src="js/labtrak-delta.js?v=2026.12.88-guided2"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.87-guided1"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.87-guided1"></script>
+<script src="js/concrete-ticket.js?v=2026.12.88-guided2"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.88-guided2"></script>
 <!-- lt-lazy:supplier js/supplier-portal.js -->
 <!-- lt-lazy:people js/people-directory.js -->
 <script>

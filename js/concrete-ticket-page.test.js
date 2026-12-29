@@ -239,10 +239,11 @@ const toRowFn = html.slice(toRowStart, toRowEnd);
 assert.ok(!toRowFn.includes('owner_id: concreteSetOwnerId(set)'), 'do not send empty owner_id');
 assert.ok(toRowFn.includes('if (ownerId) row.owner_id = ownerId'));
 
-assert.ok(html.includes("id: 'loads'"));
+assert.ok(!html.includes('const CONCRETE_GUIDE_STEPS ='), 'old Concrete guide (with loads step) removed');
 assert.ok(html.includes('data-guide="loads-scan"'));
-assert.ok(html.includes("    id: 'loads',\n    view: 'etickets',"), 'Guided Mode loads step opens E-Ticketing');
-assert.ok(html.includes("isConcreteGuidedMode() && typeof concreteGuideAdvanceTo === 'function') concreteGuideAdvanceTo('loads')"));
+// The E-Ticketing "Receive a truck" step belonged to the old Concrete dock guide; E-Ticketing gets its own guide in a later Guided Mode PR.
+assert.ok(!html.includes('const CONCRETE_GUIDE_STEPS ='), 'old Concrete guide steps removed');
+assert.ok(html.includes('data-guide="loads-scan"'));
 // Scans / ?ticket= open the E-Ticketing view; cast cylinders hops back to Concrete Intake.
 assert.ok(page.includes('function showLoadsView()'));
 assert.ok(!page.includes("switchConcreteTab('loads')"), 'ticket page no longer opens a Concrete Loads tab');

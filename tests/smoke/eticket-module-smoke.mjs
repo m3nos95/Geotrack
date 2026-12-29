@@ -152,8 +152,9 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
   check(mob.includes('etickets') || mob.includes('E-Tickets'), 'phone nav offers E-Tickets: ' + mob.join(','));
 
   // Guided Mode loads step points at E-Ticketing.
-  const guide = await evaluate("(CONCRETE_GUIDE_STEPS.find(s => s.id === 'loads') || {}).view");
-  check(guide === 'etickets', 'Guided Mode loads step view = etickets (got ' + guide + ')');
+  const guide = await evaluate("JSON.stringify({ dock: !!document.getElementById('concreteGuideDock'), flow: !!(window.LabTrakGuide && LabTrakGuide.getFlow('concrete')), marker: !!document.querySelector('[data-guide=loads-scan]') })");
+  const g = JSON.parse(guide);
+  check(!g.dock && g.flow && g.marker, 'old Concrete dock removed, Concrete flow on shared engine, loads-scan marker kept (got ' + guide + ')');
 
   // Supplier: portal + Tickets tab inside Concrete, unchanged; loads/etickets redirect to the portal.
   await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
