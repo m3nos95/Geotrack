@@ -12,8 +12,9 @@ const ROLE_DEFS = {
   pm:            { label: 'Project Manager',  color: '#4a90e2', tabs: ['projects'] },
   ccrl:          { label: 'CCRL Assessor',    color: '#0f6e6a', tabs: ['r18'] },
   core:          { label: 'Core Driller',     color: '#a855f7', tabs: ['coredrill'] },
+  consultant:    { label: 'Consultant',       color: '#14b8a6', tabs: ['projects'] },
 };
-const ROLE_HOME = { admin:'home', section_admin:'home', field:'home', lab:'home', concrete:'home', supplier:'concrete', pm:'projects', ccrl:'r18', core:'coredrill' };
+const ROLE_HOME = { admin:'home', section_admin:'home', field:'home', lab:'home', concrete:'home', supplier:'concrete', pm:'projects', ccrl:'r18', core:'coredrill', consultant:'projects' };
 
 // A core-only user sees the Core Drill module and nothing else (UI guard; RLS enforces the data side).
 function coreOnlyUser(user) {
@@ -213,6 +214,9 @@ async function showLabPicker() {
   if (users.some(u => u.role === 'core')) {
     dynamicTiles.push({ role: 'core', label: 'Core Driller', icon: '', color: '#a855f7', img: 'docs/r18-reference/core-drill-icon-128.png' });
   }
+  if (users.some(u => u.role === 'consultant')) {
+    dynamicTiles.push({ role: 'consultant', label: 'Consultant', icon: '', color: '#14b8a6', img: 'assets/icon-compression-press.png' });
+  }
   customTeams.forEach(t => {
     if (users.some(u => u.role === t.id)) {
       dynamicTiles.push({ role: t.id, label: t.name, icon: t.icon || '', color: t.color || '#94a3b8', img: LAB_PICKER[0].img });
@@ -246,6 +250,7 @@ async function showUsersForLab(role) {
     { role:'pm', label:'Project Manager', icon:'', color:'#4a90e2', img:'assets/icon-compression-press.png' },
     { role:'ccrl', label:'CCRL Assessor', icon:'', color:'#0f6e6a', img:'assets/icon-sieve-stack.png' },
     { role:'core', label:'Core Driller', icon:'', color:'#a855f7', img:'docs/r18-reference/core-drill-icon-128.png' },
+    { role:'consultant', label:'Consultant', icon:'', color:'#14b8a6', img:'assets/icon-compression-press.png' },
     ...customTeams.map(t => ({ role:t.id, label:t.name, icon:t.icon||'', color:t.color||'#94a3b8', img:LAB_PICKER[0].img }))
   ];
   const lab = allTiles.find(l => l.role === role) || { role, label: role, icon: '', color: 'var(--gold)', img: LAB_PICKER[0].img };
@@ -349,6 +354,7 @@ function applyRoleUI(role) {
   let effectiveTabs = (rd.tabs || []).slice();
   if (role === 'ccrl') effectiveTabs = ['r18'];
   else if (role === 'core') effectiveTabs = ['coredrill'];
+  else if (role === 'consultant') effectiveTabs = ['projects'];
   else if (currentUser && currentUser.restricted_hubs && currentUser.restricted_hubs.length > 0) {
     // Always include home + projects for navigation
     effectiveTabs = ['home', 'projects', ...currentUser.restricted_hubs];
@@ -418,7 +424,11 @@ function applyRoleUI(role) {
   const settingsBtn = document.getElementById('btnAppSettings');
   const searchBtn = document.querySelector('.btn-cmd-search');
   if (settingsBtn) settingsBtn.hidden = role === 'ccrl';
-  if (searchBtn) searchBtn.hidden = role === 'ccrl' || role === 'core';
+  if (searchBtn) {
+    const hideSearch = role === 'ccrl' || role === 'core' || role === 'consultant';
+    searchBtn.hidden = hideSearch;
+    searchBtn.style.display = hideSearch ? 'none' : '';
+  }
   if (typeof lockCcrlR18Writes === 'function') lockCcrlR18Writes();
   if (typeof restoreHomeTileOrder === 'function') restoreHomeTileOrder();
   if (typeof updateGuidedHelpVisibility === 'function') updateGuidedHelpVisibility();

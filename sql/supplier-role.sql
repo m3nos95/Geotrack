@@ -18,5 +18,5 @@ ALTER TABLE public.st_user_profiles
   ADD CONSTRAINT st_user_profiles_role_check
   CHECK (role IN (
     'admin', 'section_admin', 'field', 'lab', 'concrete',
-    'hotmix', 'precast', 'chemlab', 'supplier', 'pm', 'ccrl', 'core'
+    'hotmix', 'precast', 'chemlab', 'supplier', 'pm', 'ccrl', 'core', 'consultant'
   ));

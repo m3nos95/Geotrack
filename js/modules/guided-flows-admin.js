@@ -348,7 +348,7 @@
       },
       {
         id: 'gs-settings-help',
-        roles: ['admin', 'section_admin', 'field', 'lab', 'concrete', 'supplier', 'pm'],
+        roles: ['admin', 'section_admin', 'field', 'lab', 'concrete', 'supplier', 'pm', 'consultant'],
         target: function () {
           const btn = $('btnAppSettings');
           return (btn && isVisible(btn)) ? btn : null;

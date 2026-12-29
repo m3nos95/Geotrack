@@ -185,6 +185,11 @@ function kickoffLabtrakLiveLists() {
     if (typeof loadAllCoreDrillsFromCloud === 'function') loadAllCoreDrillsFromCloud(true).catch(() => {});
     return;
   }
+  if (currentUser?.role === 'consultant') {
+    if (typeof loadProjects === 'function') loadProjects();
+    if (samplesReadAllowed()) loadSamples();
+    return;
+  }
   if (samplesReadAllowed()) loadSamples();
   if (typeof loadProjects === 'function') loadProjects();
   if (typeof loadDensityRecords === 'function') loadDensityRecords();
@@ -195,6 +200,7 @@ let _postAuthSyncPromise = null;
 function runPostAuthBackgroundSync() {
   if (!navigator.onLine || !db) return Promise.resolve();
   if (typeof labtrakUserIsSignedIn === 'function' && !labtrakUserIsSignedIn()) return Promise.resolve();
+  if (currentUser?.role === 'consultant') return Promise.resolve();
   if (_postAuthSyncPromise) return _postAuthSyncPromise;
   _postAuthSyncPromise = Promise.resolve()
     .then(() => offlineQueuePruneDeadOps())

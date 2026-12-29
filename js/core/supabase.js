@@ -558,7 +558,7 @@ function supplierMustSetPassword(user) {
   const authUser = _supabaseAuthSession?.user;
   if (!authUser) return false;
   if (passwordResetPending()) return true;
-  if (user.role !== 'supplier' && user.role !== 'pm' && user.role !== 'ccrl') return false;
+  if (user.role !== 'supplier' && user.role !== 'pm' && user.role !== 'ccrl' && user.role !== 'consultant') return false;
   return !supplierHasChosenPassword(authUser);
 }
 
@@ -591,6 +591,8 @@ function showSupplierPasswordPanel(user) {
         ? 'Pick a password for this account. Next time, open LabTrak and sign in with this email and password. You will see the projects linked to you as project manager.'
         : user?.role === 'ccrl'
         ? 'Pick a password for this account. Next time, open LabTrak and sign in with this email and password. You will see R-18 only, and you cannot change records.'
+        : user?.role === 'consultant'
+        ? 'Pick a password for this account. Next time, open LabTrak and sign in with this email and password. You will see source letters and completed reports for your assigned projects.'
         : 'Pick a password for this plant. Next time, open LabTrak and sign in with this email and password. You do not need a new email link to submit mix designs.';
     }
   }
@@ -791,6 +793,7 @@ async function refreshAuthProvisionUI() {
   const section = document.getElementById('authProvisionSection');
   const inviteSection = document.getElementById('supplierInviteSection');
   const pmInviteSection = document.getElementById('pmInviteSection');
+  const consultantInviteSection = document.getElementById('consultantInviteSection');
   const ccrlInviteSection = document.getElementById('ccrlInviteSection');
   const sel = document.getElementById('authModeSelect');
   if (sel) sel.value = getAuthMode();
@@ -799,6 +802,7 @@ async function refreshAuthProvisionUI() {
   const showAdminCloud = isAdmin && window._dbConnected;
   if (inviteSection) inviteSection.style.display = showAdminCloud ? 'block' : 'none';
   if (pmInviteSection) pmInviteSection.style.display = showAdminCloud ? 'block' : 'none';
+  if (consultantInviteSection) consultantInviteSection.style.display = showAdminCloud ? 'block' : 'none';
   if (ccrlInviteSection) ccrlInviteSection.style.display = showAdminCloud ? 'block' : 'none';
   if (!section) return;
   section.style.display = showAdminCloud ? 'block' : 'none';

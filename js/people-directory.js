@@ -9,7 +9,7 @@
   var ROLES = {
     admin: 'Administrator', section_admin: 'Section Admin', field: 'Field Technician', lab: 'Lab Technician',
     concrete: 'Concrete Tech', supplier: 'Concrete Supplier', pm: 'Project Manager', ccrl: 'CCRL Assessor',
-    core: 'Core Driller', hotmix: 'Hot Mix', precast: 'Precast', chemlab: 'Chem Lab'
+    core: 'Core Driller', consultant: 'Consultant', hotmix: 'Hot Mix', precast: 'Precast', chemlab: 'Chem Lab'
   };
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -201,6 +201,12 @@
       if (!p.supplier_company_name) out += '<p class="pd-muted">This supplier has not filled in a company profile yet.</p>';
     }
     if (p.role === 'pm') out += '<div class="pd-sec">Project manager</div>' + kv('Projects assigned', esc(p.pm_project_count == null ? 0 : p.pm_project_count));
+    if (p.role === 'consultant') {
+      out += '<div class="pd-sec">Consultant projects</div>' +
+        '<p class="pd-muted">Assign the projects this consultant can view. They see source letters and completed lab reports for assigned projects only, read-only.</p>' +
+        '<div id="pdConsultantProjects" data-pd-consultant-user="' + esc(p.app_user_id || '') + '"><p class="pd-muted">Loading projects…</p></div>' +
+        '<div class="pd-muted" id="pdConsultantMsg" role="status" aria-live="polite"></div>';
+    }
     if (p.r18_title || p.r18_section) out += '<div class="pd-sec">R-18 roster</div>' + kv('Title', esc(p.r18_title)) + kv('Section', esc(p.r18_section));
     return out;
   }
@@ -212,7 +218,8 @@
     '.pd-row:hover,.pd-row:focus{border-color:var(--accent2,#e09848);outline:none}.pd-main{flex:1;min-width:0}.pd-name{font:700 14px var(--sans);overflow-wrap:anywhere}' +
     '.pd-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.pd-sub,.pd-muted{font-size:12px;color:var(--muted)}.pd-sub{margin-top:3px}' +
     '.pd-av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:700 14px var(--sans);color:#fff;background:#4a5568;flex-shrink:0}.pd-lg{width:48px;height:48px;font-size:18px}' +
-    '.pd-role-admin{background:#e09848}.pd-role-section_admin{background:#fb923c}.pd-role-field{background:#3b82f6}.pd-role-lab{background:#10b981}.pd-role-concrete{background:#8b5cf6}.pd-role-supplier{background:#b8860b}.pd-role-pm{background:#4a90e2}.pd-role-ccrl{background:#0f6e6a}.pd-role-core{background:#a855f7}' +
+    '.pd-role-admin{background:#e09848}.pd-role-section_admin{background:#fb923c}.pd-role-field{background:#3b82f6}.pd-role-lab{background:#10b981}.pd-role-concrete{background:#8b5cf6}.pd-role-supplier{background:#b8860b}.pd-role-pm{background:#4a90e2}.pd-role-ccrl{background:#0f6e6a}.pd-role-core{background:#a855f7}.pd-role-consultant{background:#0f766e}' +
+    '.pd-proj-list{display:flex;flex-direction:column;gap:6px;margin:8px 0}.pd-proj-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);cursor:pointer;min-height:40px;font-size:13px}.pd-proj-item input{width:16px;height:16px;accent-color:var(--accent2,#e09848);flex-shrink:0}.pd-proj-meta{color:var(--muted);font-size:12px}' +
     '.pd-chip{font:600 12px var(--sans);padding:2px 8px;border-radius:999px;border:1px solid var(--border);color:var(--text);white-space:nowrap}.pd-role-chip{border-color:var(--accent2,#e09848);color:var(--accent2,#e09848)}' +
     '.pd-on{color:var(--green2,#3fb950);border-color:currentColor}.pd-off{color:var(--muted)}' +
     '.pd-email{display:inline-flex;align-items:center;gap:4px;max-width:100%}.pd-copy{display:inline-flex;align-items:center;gap:6px;background:none;border:none;color:var(--text);font:13px var(--sans);padding:4px 0;cursor:pointer;min-height:32px;text-align:left;overflow-wrap:anywhere}' +
@@ -264,7 +271,92 @@
       var o = doc.createElement('div'); o.id = 'pdOverlay'; o.className = 'pd-overlay pd lt-theme';
       o.innerHTML = '<div class="pd-sheet" role="dialog" aria-modal="true" aria-label="Profile">' + sheetHtml(p, state.now) + '</div>';
       o.addEventListener('click', function (ev) { if (ev.target === o) closeSheet(); handle(ev); });
+      o.addEventListener('change', function (ev) { handleConsultantToggle(ev, p); });
       doc.body.appendChild(o);
+      if (p.role === 'consultant') populateConsultantProjects(p);
+    }
+    function setConsMsg(text) {
+      var msg = doc.getElementById('pdConsultantMsg');
+      if (msg) msg.textContent = text || '';
+    }
+    function consultantProjectsHtml(projects, assignedIds) {
+      var set = {};
+      (assignedIds || []).forEach(function (pid) { set[String(pid)] = true; });
+      var count = (projects || []).filter(function (pr) { return set[String(pr.id)]; }).length;
+      var head = kv('Projects assigned', esc(count));
+      if (!projects || !projects.length) return head + '<p class="pd-muted">No active projects found.</p>';
+      var rows = projects.map(function (pr) {
+        var pid = String(pr.id || '');
+        var checked = set[pid] ? ' checked' : '';
+        var label = pr.contract || 'Project';
+        var sub = pr.road || pr.description || pr.contractor || '';
+        return '<label class="pd-proj-item"><input type="checkbox" data-pd-consultant-proj="' + esc(pid) + '"' + checked + '>' +
+          '<span><b>' + esc(label) + '</b>' + (sub ? ' <span class="pd-proj-meta">· ' + esc(sub) + '</span>' : '') + '</span></label>';
+      }).join('');
+      return head + '<div class="pd-proj-list">' + rows + '</div>';
+    }
+    async function populateConsultantProjects(p) {
+      var box = doc.getElementById('pdConsultantProjects');
+      if (!box) return;
+      if (!p.app_user_id) { box.innerHTML = '<p class="pd-muted">Link a LabTrak user id before assigning projects.</p>'; return; }
+      try {
+        var data;
+        if (typeof opts.loadConsultantProjects === 'function') {
+          data = await opts.loadConsultantProjects(p);
+        } else if (opts.db && typeof opts.db.from === 'function') {
+          var [projRes, assignRes] = await Promise.all([
+            opts.db.from('projects').select('id,contract,road,description,contractor').is('deleted_at', null),
+            opts.db.from('consultant_projects').select('project_id').eq('consultant_user_id', p.app_user_id)
+          ]);
+          if (assignRes && assignRes.error) throw assignRes.error;
+          if (projRes && projRes.error) throw projRes.error;
+          data = {
+            projects: (projRes && projRes.data) || [],
+            assignedIds: ((assignRes && assignRes.data) || []).map(function (r) { return r.project_id; })
+          };
+        } else {
+          data = { projects: [], assignedIds: [] };
+        }
+        if (!doc.getElementById('pdConsultantProjects')) return;
+        box.innerHTML = consultantProjectsHtml(data.projects || [], data.assignedIds || []);
+      } catch (e) {
+        var msg = String((e && (e.message || e)) || 'Could not load project assignments.');
+        if (/consultant_projects|does not exist|schema cache|relation/i.test(msg)) {
+          msg = 'Run the consultant portal SQL migration once in the Supabase SQL editor before assigning projects.';
+        }
+        box.innerHTML = '<p class="pd-muted">' + esc(msg) + '</p>';
+      }
+    }
+    async function handleConsultantToggle(ev, p) {
+      var cb = ev.target && ev.target.closest && ev.target.closest('[data-pd-consultant-proj]');
+      if (!cb || !p || !p.app_user_id) return;
+      var projectId = cb.getAttribute('data-pd-consultant-proj');
+      var assign = !!cb.checked;
+      cb.disabled = true;
+      setConsMsg(assign ? 'Assigning project…' : 'Removing project…');
+      try {
+        if (typeof opts.toggleConsultantProject === 'function') {
+          await opts.toggleConsultantProject(p, projectId, assign);
+        } else if (opts.db && typeof opts.db.from === 'function') {
+          var res = assign
+            ? await opts.db.from('consultant_projects').insert({ consultant_user_id: p.app_user_id, project_id: projectId })
+            : await opts.db.from('consultant_projects').delete().eq('consultant_user_id', p.app_user_id).eq('project_id', projectId);
+          if (res && res.error) throw res.error;
+        }
+        var box = doc.getElementById('pdConsultantProjects');
+        if (box) {
+          var checked = box.querySelectorAll('[data-pd-consultant-proj]:checked').length;
+          var kvVal = box.querySelector('.pd-kv b');
+          if (kvVal) kvVal.textContent = String(checked);
+        }
+        setConsMsg(assign ? 'Project assigned.' : 'Project removed.');
+        if (opts.toast) opts.toast(assign ? 'Project assigned to consultant' : 'Project removed from consultant');
+      } catch (e) {
+        cb.checked = !assign;
+        setConsMsg(String((e && (e.message || e)) || 'Could not update project assignment.'));
+      } finally {
+        cb.disabled = false;
+      }
     }
     function copy(text) {
       var done = function () { if (opts.toast) opts.toast('Copied ' + text); };
@@ -334,6 +426,7 @@
       if (c) { ev.stopPropagation(); copy(c.getAttribute('data-pd-copy')); return; }
       if (t.closest && t.closest('a.pd-mail')) { ev.stopPropagation(); return; }
       if (t.closest && t.closest('#pdRecoveryEmail')) { ev.stopPropagation(); return; }
+      if (t.closest && t.closest('#pdConsultantProjects')) { ev.stopPropagation(); return; }
       var save = t.closest && t.closest('[data-pd-save-recovery]');
       if (save) { ev.stopPropagation(); saveRecovery(save.getAttribute('data-pd-save-recovery')); return; }
       var send = t.closest && t.closest('[data-pd-send-reset]');

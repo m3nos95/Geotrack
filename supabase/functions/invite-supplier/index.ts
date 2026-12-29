@@ -60,14 +60,15 @@ function safeRedirect(raw: unknown): string {
   }
 }
 
-function portalRole(raw: unknown): "supplier" | "pm" | "ccrl" {
+function portalRole(raw: unknown): "supplier" | "pm" | "ccrl" | "consultant" {
   if (raw === "pm") return "pm";
   if (raw === "ccrl") return "ccrl";
+  if (raw === "consultant") return "consultant";
   return "supplier";
 }
 
-function appUserId(role: "supplier" | "pm" | "ccrl"): string {
-  const prefix = role === "pm" ? "pm_" : role === "ccrl" ? "ccrl_" : "sup_";
+function appUserId(role: "supplier" | "pm" | "ccrl" | "consultant"): string {
+  const prefix = role === "pm" ? "pm_" : role === "ccrl" ? "ccrl_" : role === "consultant" ? "con_" : "sup_";
   return prefix + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 }
 
@@ -76,7 +77,7 @@ function passwordAlreadySet(user: { user_metadata?: Record<string, unknown> } | 
   return meta.password_set === true || meta.password_set === "true";
 }
 
-function portalAuthData(role: "supplier" | "pm" | "ccrl", name: string, passwordSet: boolean) {
+function portalAuthData(role: "supplier" | "pm" | "ccrl" | "consultant", name: string, passwordSet: boolean) {
   const data: Record<string, unknown> = {
     labtrak_role: role,
     must_set_password: !passwordSet,
@@ -84,6 +85,7 @@ function portalAuthData(role: "supplier" | "pm" | "ccrl", name: string, password
   };
   if (role === "pm") data.pm_name = name;
   else if (role === "ccrl") data.assessor_name = name;
+  else if (role === "consultant") data.consultant_name = name;
   else data.plant_name = name;
   return data;
 }
@@ -179,7 +181,7 @@ Deno.serve(async (req) => {
 
     const payload = await req.json().catch(() => null);
     const role = portalRole(payload?.role);
-    const who = role === "pm" ? "project manager" : role === "ccrl" ? "assessor" : "plant";
+    const who = role === "pm" ? "project manager" : role === "ccrl" ? "assessor" : role === "consultant" ? "consultant" : "plant";
     const name = cleanName(payload?.name);
     const email = cleanEmail(payload?.email);
     if (!name || !email) {

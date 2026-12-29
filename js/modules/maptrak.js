@@ -4130,7 +4130,7 @@ function displayedGeoTrakGrant(user, map) {
 async function renderGeoTrakAccess() {
   const el = document.getElementById('geotrakAccessList');
   if (!el) return;
-  const users = (await getUsers()).filter(u => u && u.role !== 'supplier' && u.role !== 'pm');
+  const users = (await getUsers()).filter(u => u && u.role !== 'supplier' && u.role !== 'pm' && u.role !== 'consultant');
   const map = readGeoTrakAccessMap();
   if (!users.length) {
     el.innerHTML = '<div style="font-family:var(--mono);font-size:10px;color:var(--muted);">No people yet.</div>';

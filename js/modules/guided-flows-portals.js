@@ -223,6 +223,59 @@
     ],
   };
 
+  // ── CONSULTANT PORTAL FLOW (read-only) ──────────────────────────
+  const CONSULTANT_PORTAL_FLOW = {
+    id: 'consultant-portal',
+    title: 'Consultant Portal',
+    module: 'projects',
+    views: ['projects', 'report'],
+    roles: function (role) { return role === 'consultant'; },
+    steps: [
+      {
+        id: 'consultant-header',
+        view: 'projects',
+        target: ['#projects-view [data-tour="projects-header"]', '#projViewTitle'],
+        title: 'Your Assigned Projects (Read-Only Portal)',
+        body: '**Your projects** lists only the contracts an administrator has assigned to you. This portal is read-only—you cannot edit records or see projects assigned to other consultants.',
+      },
+      {
+        id: 'consultant-cards',
+        view: 'projects',
+        target: function () {
+          const card = document.querySelector('#projectsGrid .project-card');
+          if (card && isVisible(card)) return card;
+          return $('projectsGrid');
+        },
+        title: 'Assigned Project Cards',
+        body: 'Each card shows a contract assigned to you and the count of completed reports on file. Tap any project card to open its packet below.',
+      },
+      {
+        id: 'consultant-packet',
+        view: 'projects',
+        reveal: pmOpenFirstProject,
+        target: function () {
+          const box = $('pmProjectDetail');
+          if (!box || !isVisible(box)) return null;
+          return box.querySelector('.card-title') || box;
+        },
+        title: 'Project Packet Overview',
+        body: 'Opening a project displays two read-only sections for that contract: **Source letters** and **Completed reports**.',
+        note: 'Tap any assigned project card above to open its Source letters and Completed reports.',
+      },
+      {
+        id: 'consultant-letters-reports',
+        view: 'projects',
+        reveal: pmOpenFirstProject,
+        target: function () {
+          return pmSectionHeading('Source letters') || pmSectionHeading('Completed reports');
+        },
+        title: 'Source Letters & Completed Reports',
+        body: 'Under **Source letters**, tap **View letter** to read the filed letter. Under **Completed reports**, tap **View report** to open and print or save a PDF of any completed lab report, then use **Back** to return to **Your projects**.',
+        note: 'Open a project card to view its filed Source letters and Completed lab reports.',
+      },
+    ],
+  };
+
   // ── CCRL ASSESSOR FLOW (read-only R-18) ─────────────────────────
   function ccrlOpenTab(tabId) {
     if (typeof window.r18_toggleMenu === 'function') window.r18_toggleMenu(false);
@@ -313,7 +366,7 @@
     ],
   };
 
-  [SUPPLIER_PORTAL_FLOW, PM_PORTAL_FLOW, CCRL_ASSESSOR_FLOW].forEach(function (f) {
+  [SUPPLIER_PORTAL_FLOW, PM_PORTAL_FLOW, CONSULTANT_PORTAL_FLOW, CCRL_ASSESSOR_FLOW].forEach(function (f) {
     if (root.LabTrakGuide && typeof root.LabTrakGuide.registerFlow === 'function') {
       root.LabTrakGuide.registerFlow(f);
     }
@@ -325,6 +378,7 @@
     'mix-designs': ['btnMixDesignsGuided'],
     'supplier-portal': ['btnSupplierGuided'],
     'pm-portal': ['btnPmGuided'],
+    'consultant-portal': ['btnConsultantGuided'],
     'ccrl-assessor': ['btnCcrlGuided'],
   };
   const PR3_SWITCHES = {
@@ -332,6 +386,7 @@
     'mix-designs': 'mixDesignsGuidedModeSwitch',
     'supplier-portal': 'supplierGuidedModeSwitch',
     'pm-portal': 'pmGuidedModeSwitch',
+    'consultant-portal': 'consultantGuidedModeSwitch',
     'ccrl-assessor': 'ccrlGuidedModeSwitch',
   };
   const PR3_CONTROLS = {
@@ -339,6 +394,7 @@
     'mix-designs': 'mixDesignsGuidedModeControl',
     'supplier-portal': 'supplierGuidedModeControl',
     'pm-portal': 'pmGuidedModeControl',
+    'consultant-portal': 'consultantGuidedModeControl',
     'ccrl-assessor': 'ccrlGuidedModeControl',
   };
 
@@ -406,12 +462,12 @@
     updatePr3GuidedModeUI();
   }
 
-  root.PORTAL_GUIDED_FLOWS = { SUPPLIER_PORTAL_FLOW, PM_PORTAL_FLOW, CCRL_ASSESSOR_FLOW };
+  root.PORTAL_GUIDED_FLOWS = { SUPPLIER_PORTAL_FLOW, PM_PORTAL_FLOW, CONSULTANT_PORTAL_FLOW, CCRL_ASSESSOR_FLOW };
   root.togglePr3GuidedFlow = togglePr3GuidedFlow;
   root.updatePr3GuidedModeUI = updatePr3GuidedModeUI;
   root.initPr3GuidedMode = initPr3GuidedMode;
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { SUPPLIER_PORTAL_FLOW, PM_PORTAL_FLOW, CCRL_ASSESSOR_FLOW };
+    module.exports = { SUPPLIER_PORTAL_FLOW, PM_PORTAL_FLOW, CONSULTANT_PORTAL_FLOW, CCRL_ASSESSOR_FLOW };
   }
 })(typeof window !== 'undefined' ? window : globalThis);
