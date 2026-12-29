@@ -5100,3 +5100,75 @@ button.concrete-stat.active {
     flex-shrink: 0;
   }
 }
+
+/* ── Install LabTrak (PWA) ─────────────────────────────────── */
+.lt-install-banner[hidden],
+.lt-install-setting[hidden],
+.lt-install-btn[hidden] { display: none !important; }
+.lt-install-banner {
+  display: flex; align-items: center; gap: 12px;
+  margin: 0 0 14px; padding: 10px 12px;
+  background: var(--panel, #0b2748); border: 1px solid var(--border, #1e4a78);
+  border-left: 3px solid var(--lt-accent, #f77706);
+  border-radius: 10px; color: var(--text, #eef3f8);
+}
+.lt-install-icon { width: 36px; height: 36px; border-radius: 8px; flex-shrink: 0; }
+.lt-install-copy { flex: 1; min-width: 0; }
+.lt-install-title { font: 700 14px var(--sans); }
+.lt-install-text { font: 400 12px var(--sans); color: var(--muted, #8ea4c2); margin-top: 2px; }
+.lt-install-btn {
+  flex-shrink: 0; cursor: pointer;
+  background: var(--lt-accent, #f77706); color: #041428; border: 1px solid var(--lt-accent, #f77706);
+  border-radius: 8px; padding: 8px 14px; font: 700 13px var(--sans);
+}
+.lt-install-btn:hover { background: var(--lt-accent-2, #ff8d2a); }
+.lt-install-dismiss {
+  flex-shrink: 0; cursor: pointer; background: transparent; border: none;
+  color: var(--muted, #8ea4c2); font-size: 22px; line-height: 1; padding: 4px 6px;
+}
+.lt-install-setting { margin-top: 14px; padding-top: 6px; border-top: 1px solid var(--border, #1e4a78); }
+.lt-install-setting .lt-install-btn { margin-bottom: 6px; }
+@media (max-width: 768px) {
+  @media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
+    #phoneModuleBar { top: calc(48px + env(safe-area-inset-top, 0px)); }
+  }
+}
+@media (max-width: 480px) {
+  .lt-install-banner { gap: 8px; padding: 8px 10px; }
+}
+
+/* Installed app only: keep the top bar and bottom bars clear of the notch,
+   status bar, and home indicator. Browser tabs never match this query. */
+@media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
+  #app {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    box-sizing: border-box;
+  }
+  /* #phoneTabBar and #mobileNav already pad their bottom with env(safe-area-inset-bottom).
+     #phoneTabBar has a fixed height with border-box, so grow it by the inset or the
+     icons and labels get squeezed against the home indicator. */
+  #phoneTabBar { height: calc(64px + env(safe-area-inset-bottom, 0px)) !important; }
+  /* Fixed below the top bar, so it moves down with the top inset. */
+  #phoneModuleBar {
+    top: calc(52px + env(safe-area-inset-top, 0px));
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  #phoneTabBar {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #userOverlay {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-sizing: border-box;
+  }
+}
+/* Phone layout only: the bottom tab bar grew by the home-indicator inset. */
+@media (max-width: 820px) {
+  @media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
+    .view.active { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  }
+}
