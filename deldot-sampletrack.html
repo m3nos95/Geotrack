@@ -19,9 +19,9 @@
 <title>LabTrak</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="config/tenant.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/lt-icons.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/core/lazy.js?v=2026.12.91-multipoint-ll"></script>
+<script src="config/tenant.js?v=2026.12.92-consultant"></script>
+<script src="js/lt-icons.js?v=2026.12.92-consultant"></script>
+<script src="js/core/lazy.js?v=2026.12.92-consultant"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -95,7 +95,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.91-multipoint-ll">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.92-consultant">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -455,10 +455,29 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
       </div>
       <div id="pmInviteMsg" class="si-action-msg" role="status" aria-live="polite"></div>
       <p style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:12px 0 0;line-height:1.6;">
-        One-time: run the role SQL from Invite a concrete supplier (it now includes project managers and CCRL assessors), and redeploy
+        One-time: run the role SQL from Invite a concrete supplier (it now includes project managers, consultants, and CCRL assessors), and redeploy
         <code style="background:var(--bg);padding:1px 5px;border-radius:3px;">invite-supplier</code>
         so this invite can create the account.
       </p>
+      </div>
+    </div>
+
+<div class="user-mgmt-section setup-collapse" id="consultantInviteSection" data-setup-open="false" style="display:none;">
+      <button type="button" class="setup-collapse-hdr" onclick="toggleSetupSection(this)" aria-expanded="false">
+        <span class="setup-collapse-title">Invite a consultant</span>
+        <span class="setup-collapse-chevron" aria-hidden="true"><i class="lti lti-chevron-down" aria-hidden="true"></i></span>
+      </button>
+      <div class="setup-collapse-body">
+      <p style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:0 0 12px;line-height:1.6;">
+        Name and email. LabTrak creates their read-only account and emails a one-time link. You stay signed in.
+        They only see source letters and completed lab reports for projects you assign to them in the People directory below.
+      </p>
+      <div class="um-add-form supplier-invite-form">
+        <input type="text" id="consultant_name" placeholder="Consultant name" autocomplete="off" maxlength="80">
+        <input type="email" id="consultant_email" placeholder="Email address" autocomplete="off">
+        <button type="button" class="btn-um-add" id="consultantInviteBtn" onclick="inviteConsultant()">Send sign-in link</button>
+      </div>
+      <div id="consultantInviteMsg" class="si-action-msg" role="status" aria-live="polite"></div>
       </div>
     </div>
 
@@ -512,6 +531,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
           <option value="supplier">Concrete Supplier</option>
           <option value="ccrl">CCRL Assessor</option>
           <option value="core">Core Driller</option>
+          <option value="consultant">Consultant</option>
         </select>
         <select id="ap_app_user" style="grid-column:span 2;">
           <option value="">— Link to LabTrak user (optional) —</option>
@@ -571,6 +591,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
           <option value="supplier">Concrete Supplier</option>
           <option value="ccrl">CCRL Assessor</option>
           <option value="core">Core Driller</option>
+          <option value="consultant">Consultant</option>
           <optgroup id="um_custom_role_options" label="Custom Teams"></optgroup>
         </select>
         <button class="btn-um-add" onclick="umAddUser()" style="grid-column:span 2;">+ ADD USER</button>
@@ -998,6 +1019,14 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         </div>
         <button type="button" class="comfort-switch" id="pmGuidedModeSwitch" onclick="togglePr3GuidedFlow('pm-portal')"
                 role="switch" aria-label="PM Portal Guided Mode" aria-checked="false"></button>
+      </div>
+      <div class="comfort-mode-control" id="consultantGuidedModeControl" style="margin-top:12px;">
+        <div class="comfort-mode-copy">
+          <div class="comfort-mode-title">Consultant Portal Guided Mode</div>
+          <div class="comfort-mode-desc">Optional read-only step-by-step guide for reviewing assigned projects, source letters, and completed lab reports.</div>
+        </div>
+        <button type="button" class="comfort-switch" id="consultantGuidedModeSwitch" onclick="togglePr3GuidedFlow('consultant-portal')"
+                role="switch" aria-label="Consultant Portal Guided Mode" aria-checked="false"></button>
       </div>
       <div class="comfort-mode-control" id="ccrlGuidedModeControl" style="margin-top:12px;">
         <div class="comfort-mode-copy">
@@ -1897,6 +1926,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <button type="button" class="concrete-guide-toggle" id="btnPmGuided" onclick="togglePr3GuidedFlow('pm-portal')" title="Turn Guided Mode on or off" aria-pressed="false" hidden><span class="guide-dot" aria-hidden="true"></span><span class="guide-toggle-label">Guided Mode</span></button>
+          <button type="button" class="concrete-guide-toggle" id="btnConsultantGuided" onclick="togglePr3GuidedFlow('consultant-portal')" title="Turn Guided Mode on or off" aria-pressed="false" hidden><span class="guide-dot" aria-hidden="true"></span><span class="guide-toggle-label">Guided Mode</span></button>
           <button class="btn btn-primary" id="btnNewProject" onclick="openNewProject()" style="font-size:13px;padding:10px 18px;">+ New project</button>
         </div>
       </div>
@@ -5464,10 +5494,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.91-multipoint-ll';
+const APP_BUILD = '2026.12.92-consultant';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.91-multipoint-ll"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.92-consultant"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -5545,22 +5575,22 @@ initPr4GuidedMode();
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/core/helpers.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/core/data.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/core/supabase.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/core/sync.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/core/theme.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/core/auth.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/core/approvals.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/core/guided-engine.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/modules/guided-flows-fc.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/modules/guided-flows-concrete.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/modules/guided-flows-soil.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/modules/guided-flows-etickets.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/modules/guided-flows-portals.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/modules/guided-flows-ops.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/modules/guided-flows-admin.js?v=2026.12.91-multipoint-ll"></script>
+<script src="js/modules/maptrak.js?v=2026.12.92-consultant"></script>
+<script src="js/core/helpers.js?v=2026.12.92-consultant"></script>
+<script src="js/core/data.js?v=2026.12.92-consultant"></script>
+<script src="js/core/supabase.js?v=2026.12.92-consultant"></script>
+<script src="js/core/sync.js?v=2026.12.92-consultant"></script>
+<script src="js/core/theme.js?v=2026.12.92-consultant"></script>
+<script src="js/core/auth.js?v=2026.12.92-consultant"></script>
+<script src="js/core/approvals.js?v=2026.12.92-consultant"></script>
+<script src="js/core/guided-engine.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/guided-flows-fc.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/guided-flows-concrete.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/guided-flows-soil.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/guided-flows-etickets.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/guided-flows-portals.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/guided-flows-ops.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/guided-flows-admin.js?v=2026.12.92-consultant"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -5603,10 +5633,29 @@ function projectLinkedToPm(project, user) {
   return !!name && raw.toLowerCase() === name.toLowerCase();
 }
 
+let _consultantProjectIds = null;
+
+function isConsultantPortalUser(user) {
+  const u = user || currentUser;
+  return !!(u && u.role === 'consultant');
+}
+
+function projectLinkedToConsultant(proj, user) {
+  if (!proj || !user || user.role !== 'consultant') return false;
+  if (_consultantProjectIds instanceof Set) {
+    return _consultantProjectIds.has(String(proj.id));
+  }
+  if (Array.isArray(proj.consultant_ids)) {
+    return proj.consultant_ids.map(String).includes(String(user.id));
+  }
+  return false;
+}
+
 function projectsForCurrentUser(list) {
   const rows = list || [];
-  if (currentUser?.role !== 'pm') return rows;
-  return rows.filter(p => projectLinkedToPm(p, currentUser));
+  if (currentUser?.role === 'pm') return rows.filter(p => projectLinkedToPm(p, currentUser));
+  if (currentUser?.role === 'consultant') return rows.filter(p => projectLinkedToConsultant(p, currentUser));
+  return rows;
 }
 
 function projectManagerLabel(raw) {
@@ -5637,15 +5686,19 @@ async function fillProjectManagerSelect(selected) {
 
 function refreshPmPortalChrome() {
   const pm = currentUser?.role === 'pm';
+  const consultant = currentUser?.role === 'consultant';
+  const portal = pm || consultant;
   const title = document.getElementById('projViewTitle');
   const sub = document.getElementById('projViewSub');
-  if (title) title.textContent = pm ? 'Your projects' : 'Projects';
+  if (title) title.textContent = portal ? 'Your projects' : 'Projects';
   if (sub) {
-    sub.textContent = pm
+    sub.textContent = consultant
+      ? 'Read-only access to source letters and completed lab reports for projects assigned to you.'
+      : pm
       ? 'These are the projects linked to your LabTrak id in the project manager field.'
       : 'Select a project to view its samples, or add a new one below.';
   }
-  if (!pm) {
+  if (!portal) {
     const detail = document.getElementById('pmProjectDetail');
     if (detail) {
       detail.style.display = 'none';
@@ -5686,6 +5739,16 @@ async function _loadProjectsImpl() {
     return;
   }
   try {
+    if (currentUser?.role === 'consultant') {
+      const assignRes = await db.from('consultant_projects').select('project_id').eq('consultant_user_id', currentUser.id);
+      if (assignRes && !assignRes.error) {
+        _consultantProjectIds = new Set((assignRes.data || []).map(r => String(r.project_id)));
+      } else {
+        _consultantProjectIds = new Set();
+      }
+    } else {
+      _consultantProjectIds = null;
+    }
     const data = await fetchAllLabtrakRows(() => db.from('projects').select('*').is('deleted_at', null));
     applyCloudProjects(data);
     setLabtrakSourceState('ok');
@@ -5710,7 +5773,9 @@ async function renderProjectCards(projects) {
   if (!grid) return;
 
   if (!projects.length) {
-    const empty = currentUser?.role === 'pm'
+    const empty = currentUser?.role === 'consultant'
+      ? 'No projects are assigned to you yet. Ask an administrator to assign your projects in Settings → People.'
+      : currentUser?.role === 'pm'
       ? 'No projects are linked to you yet. Materials & Research chooses you as Project Manager on the project.'
       : 'No projects yet. Click + New Project to create one.';
     grid.innerHTML = '<div style="color:var(--muted);font-family:var(--mono);font-size:11px;padding:20px;grid-column:span 3;">' + empty + '</div>';
@@ -5724,7 +5789,7 @@ async function renderProjectCards(projects) {
           ? allSamples
           : await fetchAllLabtrakRows(() => {
           let q = db.from('samples').select('id,contract,status').or('archived.is.null,archived.eq.false');
-          if (currentUser?.role === 'pm') {
+          if (currentUser?.role === 'pm' || currentUser?.role === 'consultant') {
             const contracts = projects.map(p => p.contract).filter(Boolean);
             if (!contracts.length) return q.eq('id', '00000000-0000-0000-0000-000000000000');
             q = q.in('contract', contracts);
@@ -5736,21 +5801,23 @@ async function renderProjectCards(projects) {
       if (!s.contract) return;
       if (!counts[s.contract]) counts[s.contract] = { total:0, complete:0, pending:0 };
       counts[s.contract].total++;
-      if (s.status === 'complete') counts[s.contract].complete++;
+      if (s.status === 'complete' || s.status === 'approved') counts[s.contract].complete++;
       else counts[s.contract].pending++;
     });
   } catch(e) {}
 
   const pmView = currentUser?.role === 'pm';
+  const consultantView = currentUser?.role === 'consultant';
+  const portalView = pmView || consultantView;
   grid.innerHTML = projects.map(p => {
     const c = counts[p.contract] || { total:0, complete:0, pending:0 };
     const safeName     = (p.road || p.description || p.contractor || 'Unnamed Project').replace(/'/g, "\'");
     const safeContract = (p.contract || '').replace(/'/g, "\'");
     const manager = projectManagerLabel(p.project_manager);
-    const open = pmView
+    const open = portalView
       ? `openPmProject('${String(p.id).replace(/'/g, '')}')`
       : `filterByProject('${safeContract}','${safeName}')`;
-    const actions = pmView ? '' : `
+    const actions = portalView ? '' : `
       <div class="pc-actions" onclick="event.stopPropagation()">
         <button class="pc-action-btn" onclick="openProjectMap('${p.contract}','${(p.road||p.contractor||'Project').replace(/'/g,"\'")}')">&#128506; Map</button>
         <button class="pc-action-btn" onclick="openEditProject('${p.id}')">&#9998; Edit</button>
@@ -5765,9 +5832,11 @@ async function renderProjectCards(projects) {
       ${manager ? `<div class="pc-meta" style="color:var(--accent2);"><i class="lti lti-user" aria-hidden="true"></i> ${pmHtml(manager)}</div>` : ''}
       ${p.email_distribution ? `<div class="pc-meta" style="color:var(--muted);font-size:9px;"><i class="lti lti-mail" aria-hidden="true"></i> ${p.email_distribution.split(',').length} email recipient${p.email_distribution.split(',').length !== 1 ? 's' : ''}</div>` : ''}
       <div class="pc-stats">
-        <div class="pc-stat"><div class="n">${c.total}</div><div class="l">TOTAL</div></div>
+        ${consultantView
+          ? `<div class="pc-stat done"><div class="n">${c.complete}</div><div class="l">REPORTS</div></div>`
+          : `<div class="pc-stat"><div class="n">${c.total}</div><div class="l">TOTAL</div></div>
         <div class="pc-stat pend"><div class="n">${c.pending}</div><div class="l">PENDING</div></div>
-        <div class="pc-stat done"><div class="n">${c.complete}</div><div class="l">COMPLETE</div></div>
+        <div class="pc-stat done"><div class="n">${c.complete}</div><div class="l">COMPLETE</div></div>`}
       </div>
     </div>`;
   }).join('');
@@ -5874,14 +5943,14 @@ function showPmLetterPanel(data) {
     : '<pre style="white-space:pre-wrap;font-family:Georgia,serif;padding:24px;">' + pmHtml(data.letter_text || 'This letter has no saved text.') + '</pre>';
   if (frame) {
     frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Source letter</title>' +
-      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.91-multipoint-ll"></head><body style="background:#fff;margin:0;">' +
+      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.92-consultant"></head><body style="background:#fff;margin:0;">' +
       body + '</body></html>';
   }
   overlay.classList.add('open');
 }
 
 async function openPmLetter(id) {
-  if (currentUser?.role !== 'pm' || !db || !id) return;
+  if ((currentUser?.role !== 'pm' && currentUser?.role !== 'consultant') || !db || !id) return;
   const { data, error } = await db.from('sos_letters')
     .select('id,contract,letter_date,letter_html,letter_text')
     .eq('id', id)
@@ -5894,12 +5963,13 @@ async function openPmLetter(id) {
 }
 
 async function openPmSampleReport(id) {
-  if (currentUser?.role !== 'pm' || !id) return;
+  if ((currentUser?.role !== 'pm' && currentUser?.role !== 'consultant') || !id) return;
   await viewReport(id);
 }
 
 async function openPmProject(id) {
-  if (currentUser?.role !== 'pm') return;
+  const consultant = currentUser?.role === 'consultant';
+  if (currentUser?.role !== 'pm' && !consultant) return;
   const proj = (allProjects || []).find(p => p.id === id);
   const box = document.getElementById('pmProjectDetail');
   if (!box || !proj) return;
@@ -5913,20 +5983,28 @@ async function openPmProject(id) {
   let fieldTests = { rows: [], error: offline };
   let concrete = { rows: [], error: offline };
   if (db && proj.contract) {
-    [letters, samples, fieldTests, concrete] = await Promise.all([
-      pmLoadRowsPaged(() => pmContractQuery('sos_letters', 'id,contract,title,contractor,letter_date,revision,sources,created_at', proj.contract).is('deleted_at', null)),
-      pmLoadRowsPaged(() => pmContractQuery('samples', 'id,test_no,sample_type,status,date_sampled,location,contract,archived,lab_data,test_category', proj.contract).is('deleted_at', null)),
-      pmLoadRowsPaged(() => pmContractQuery('field_tests', 'id,test_no,test_category,location,status,test_date,contract', proj.contract)),
-      pmLoadRowsPaged(() => pmContractQuery('concrete_sets', 'id,test_no,pour_location,cast_date,supplier,contract', proj.contract)),
-    ]);
+    if (consultant) {
+      [letters, samples] = await Promise.all([
+        pmLoadRowsPaged(() => pmContractQuery('sos_letters', 'id,contract,title,contractor,letter_date,revision,sources,created_at', proj.contract).is('deleted_at', null)),
+        pmLoadRowsPaged(() => pmContractQuery('samples', 'id,test_no,sample_type,status,date_sampled,location,contract,archived,lab_data,test_category', proj.contract).is('deleted_at', null)),
+      ]);
+      samples.rows = (samples.rows || []).filter(s => !s.archived && (s.status === 'complete' || s.status === 'approved'));
+    } else {
+      [letters, samples, fieldTests, concrete] = await Promise.all([
+        pmLoadRowsPaged(() => pmContractQuery('sos_letters', 'id,contract,title,contractor,letter_date,revision,sources,created_at', proj.contract).is('deleted_at', null)),
+        pmLoadRowsPaged(() => pmContractQuery('samples', 'id,test_no,sample_type,status,date_sampled,location,contract,archived,lab_data,test_category', proj.contract).is('deleted_at', null)),
+        pmLoadRowsPaged(() => pmContractQuery('field_tests', 'id,test_no,test_category,location,status,test_date,contract', proj.contract)),
+        pmLoadRowsPaged(() => pmContractQuery('concrete_sets', 'id,test_no,pour_location,cast_date,supplier,contract', proj.contract)),
+      ]);
+      samples.rows = (samples.rows || []).filter(s => !s.archived);
+    }
     letters.rows = (letters.rows || []).slice().sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
-    samples.rows = (samples.rows || []).filter(s => !s.archived);
   }
-  box.innerHTML = pmProjectPacketHtml(proj, letters, samples, fieldTests, concrete);
+  box.innerHTML = pmProjectPacketHtml(proj, letters, samples, fieldTests, concrete, { consultant });
   box.scrollIntoView({ block: 'nearest' });
 }
 
-function pmProjectPacketHtml(proj, letters, samples, fieldTests, concrete) {
+function pmProjectPacketHtml(proj, letters, samples, fieldTests, concrete, opts) {
   const title = proj.contract || 'Project';
   const name = proj.road || proj.description || proj.contractor || '';
   const offline = 'These records appear when LabTrak is connected.';
@@ -5950,6 +6028,13 @@ function pmProjectPacketHtml(proj, letters, samples, fieldTests, concrete) {
     if (result.error) return 'Could not load this list.';
     return none;
   };
+  const consultant = !!(opts && opts.consultant);
+  if (consultant) {
+    return '<div class="card"><div class="card-title">' + pmHtml(title + (name ? ' — ' + name : '')) + '</div>' +
+      pmDetailSection('Source letters', letterRows || pmEmptyLine(sectionEmpty(letters, 'No source letter has been filed on this project yet.', /sos_letters|schema cache|relation|does not exist/i))) +
+      pmDetailSection('Completed reports', sampleRows || pmEmptyLine(sectionEmpty(samples, 'No completed reports on this project yet.'))) +
+      '</div>';
+  }
   return '<div class="card"><div class="card-title">' + pmHtml(title + (name ? ' — ' + name : '')) + '</div>' +
     pmDetailSection('Source letters', letterRows || pmEmptyLine(sectionEmpty(letters, 'No source letter has been filed on this project yet.', /sos_letters|schema cache|relation|does not exist/i))) +
     pmDetailSection('Samples', sampleRows || pmEmptyLine(sectionEmpty(samples, 'No samples on this project yet.'))) +
@@ -5979,12 +6064,91 @@ async function openNewProject() {
    'proj_examined_for','proj_reported_by','proj_reviewed_by','proj_qa_sup','proj_geo_eng',
    'proj_description','proj_email_dist'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
   await fillProjectManagerSelect('');
+  await fillProjectConsultantPicker(null);
   const _tsEl = document.getElementById('proj_track_sources'); if (_tsEl) _tsEl.checked = false;
   document.getElementById('projectOverlay').classList.add('open');
   navUpdateBackButton();
 }
 
+let _projInitialConsultantIds = [];
+
+function toggleProjectConsultantPicker() {
+  const cb = document.getElementById('proj_has_consultant');
+  const wrap = document.getElementById('projConsultantPickerWrap');
+  if (wrap) wrap.style.display = (cb && cb.checked) ? '' : 'none';
+}
+
+async function fillProjectConsultantPicker(projectId) {
+  const block = document.getElementById('projConsultantBlock');
+  const cb = document.getElementById('proj_has_consultant');
+  const listEl = document.getElementById('projConsultantList');
+  _projInitialConsultantIds = [];
+  if (!block || !cb || !listEl) return;
+  if (!canManageProjects()) {
+    block.style.display = 'none';
+    return;
+  }
+  block.style.display = '';
+  const consultants = (await getUsers()).filter(u => u && u.role === 'consultant');
+  let assigned = [];
+  if (projectId && db) {
+    try {
+      const res = await db.from('consultant_projects').select('consultant_user_id').eq('project_id', projectId);
+      if (res && !res.error && Array.isArray(res.data)) {
+        assigned = res.data.map(r => String(r.consultant_user_id)).filter(Boolean);
+      }
+    } catch (e) {}
+  }
+  _projInitialConsultantIds = assigned.slice();
+  const assignedSet = new Set(assigned);
+  cb.checked = assigned.length > 0;
+  toggleProjectConsultantPicker();
+  if (!consultants.length) {
+    listEl.innerHTML = '<div style="font-size:12px;color:var(--muted);">No consultant users yet. Invite or add one in Settings → People.</div>';
+    return;
+  }
+  listEl.innerHTML = consultants.map(u => {
+    const uid = String(u.id || '');
+    const checked = assignedSet.has(uid) ? ' checked' : '';
+    return '<label style="display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:13px;">' +
+      '<input type="checkbox" data-proj-consultant-id="' + pmHtml(uid) + '"' + checked + ' style="width:15px;height:15px;accent-color:var(--accent2);flex-shrink:0;">' +
+      '<span>' + pmHtml(u.name || uid) + '</span></label>';
+  }).join('');
+}
+
+async function syncProjectConsultants(projectId) {
+  if (!projectId || !db || !canManageProjects()) return;
+  const cb = document.getElementById('proj_has_consultant');
+  const listEl = document.getElementById('projConsultantList');
+  if (!cb || !listEl) return;
+  const desired = cb.checked
+    ? Array.from(listEl.querySelectorAll('[data-proj-consultant-id]:checked')).map(el => el.getAttribute('data-proj-consultant-id')).filter(Boolean)
+    : [];
+  const prevSet = new Set(_projInitialConsultantIds || []);
+  const nextSet = new Set(desired);
+  const toAdd = desired.filter(uid => !prevSet.has(uid));
+  const toRemove = Array.from(prevSet).filter(uid => !nextSet.has(uid));
+  if (!toAdd.length && !toRemove.length) return;
+  for (const uid of toRemove) {
+    const res = await db.from('consultant_projects').delete().eq('project_id', projectId).eq('consultant_user_id', uid);
+    if (res && res.error) throw res.error;
+  }
+  for (const uid of toAdd) {
+    const res = await db.from('consultant_projects').insert({
+      consultant_user_id: uid,
+      project_id: projectId,
+      created_by: currentUser?.id || ''
+    });
+    if (res && res.error) throw res.error;
+  }
+  _projInitialConsultantIds = desired.slice();
+}
+
 async function openEditProject(id) {
+  if (!canManageProjects()) {
+    showToast('Only administrators can edit projects', 'error');
+    return;
+  }
   const proj = allProjects.find(p => p.id === id);
   if (!proj) return;
   document.getElementById('projOverlayTitle').textContent = 'EDIT PROJECT';
@@ -5995,6 +6159,7 @@ async function openEditProject(id) {
   sv('proj_contractor', proj.contractor);
   sv('proj_fa_project', proj.fa_project);
   await fillProjectManagerSelect(proj.project_manager);
+  await fillProjectConsultantPicker(proj.id);
   sv('proj_email_dist', proj.email_distribution);
   const tsEl = document.getElementById('proj_track_sources');
   if (tsEl) tsEl.checked = !!proj.track_sources;
@@ -6044,6 +6209,19 @@ async function saveProject() {
     showToast('Save failed: ' + formatDbRlsError('projects', error), 'error');
     if (isDbRlsError(error) && !_supabaseAuthSession?.user) showAuthSignInPanel();
     return;
+  }
+  let savedProjectId = id;
+  if (!savedProjectId && data.contract) {
+    try {
+      const look = await db.from('projects').select('id').eq('contract', data.contract).is('deleted_at', null).maybeSingle();
+      if (look && !look.error && look.data && look.data.id) savedProjectId = look.data.id;
+    } catch (e) {}
+  }
+  try {
+    await syncProjectConsultants(savedProjectId);
+  } catch (e) {
+    console.warn('syncProjectConsultants:', e);
+    showToast('Project saved, but consultant assignment failed: ' + ((e && e.message) || 'run the consultant SQL migration'), 'error');
   }
   document.getElementById('projectOverlay').classList.remove('open');
   showToast(id ? 'Project updated ✓' : 'Project created ✓', 'success');
@@ -6114,7 +6292,7 @@ function atterbergMoistureParts(block) {
   return { raw: (water / dry) * 100, dry, water };
 }
 
-// ── Multipoint Atterberg limits (2026.12.91-multipoint-ll) ─────────
+// ── Multipoint Atterberg limits (2026.12.92-consultant) ─────────
 // T 89 Method A (multipoint): three or more trials, flow curve = straight line of
 // moisture content vs. log10(blows), LL = moisture at 25 blows, nearest 1%.
 // T 89 Method B (one-point) stays exactly as before when no method / method B is saved.
@@ -7456,6 +7634,7 @@ function switchView(name, opts) {
   opts = opts || {};
   if (currentUser?.role === 'supplier' && name !== 'concrete') name = 'concrete';
   if (currentUser?.role === 'pm' && name !== 'projects' && name !== 'report') name = 'projects';
+  if (currentUser?.role === 'consultant' && name !== 'projects' && name !== 'report') name = 'projects';
   if (currentUser?.role === 'ccrl' && name !== 'r18') name = 'r18';
   if (currentUser?.role === 'core' && name !== 'coredrill') name = 'coredrill';
   if (name === 'labmap') name = 'maptrak';
@@ -9267,10 +9446,10 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/modules/admin.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/modules/samples.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/modules/soil-lab.js?v=2026.12.91-multipoint-ll"></script>
+<script src="js/modules/contrak.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/admin.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/samples.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/soil-lab.js?v=2026.12.92-consultant"></script>
 <script>
 
 
@@ -14264,6 +14443,16 @@ function toggleDashWeather() {
           </select>
           <div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.4;">People invited under Invite a project manager. Saving stores their LabTrak id, and that login only sees this project.</div>
         </div>
+        <div class="mf" id="projConsultantBlock" style="grid-column:span 2;">
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+            <input type="checkbox" id="proj_has_consultant" onchange="toggleProjectConsultantPicker()" style="width:16px;height:16px;cursor:pointer;accent-color:var(--accent2);">
+            <span>Consultant on this project <span style="font-size:10px;color:var(--muted);font-weight:400;">— read-only access to source letters &amp; completed reports</span></span>
+          </label>
+          <div id="projConsultantPickerWrap" style="display:none;margin-top:8px;padding:10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--panel);">
+            <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">Select one or more consultants to assign to this project. Syncs with Settings → People.</div>
+            <div id="projConsultantList" style="display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
+        </div>
         <div class="mf" style="grid-column:span 2;">
           <label>Email Distribution <span style="font-size:9px;color:var(--muted);font-weight:400;">(comma-separated — auto-emailed when reports complete)</span></label>
           <input type="text" id="proj_email_dist" placeholder="" data-lt-placeholder="{projectEmailPlaceholder}">
@@ -14398,9 +14587,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/modules/field-control.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/modules/home-hub.js?v=2026.12.91-multipoint-ll"></script>
+<script src="js/modules/proctor.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/field-control.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/home-hub.js?v=2026.12.92-consultant"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -14580,8 +14769,8 @@ async function fcOpenNuke() {
 // ── Toggle lab sample form visibility ─────────────────────────
 
 </script>
-<script src="js/modules/sources.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/core/offline.js?v=2026.12.91-multipoint-ll"></script>
+<script src="js/modules/sources.js?v=2026.12.92-consultant"></script>
+<script src="js/core/offline.js?v=2026.12.92-consultant"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -15274,8 +15463,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.91-multipoint-ll"></script>
+<script src="js/modules/concrete.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.92-consultant"></script>
 <script>
 
 
@@ -16142,11 +16331,11 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.91-multipoint-ll">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.91-multipoint-ll">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.91-multipoint-ll">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.91-multipoint-ll">
-<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.91-multipoint-ll">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.92-consultant">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.92-consultant">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.92-consultant">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.92-consultant">
+<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.92-consultant">
 
 <script id="motion-js">
 (function () {
@@ -16328,12 +16517,12 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
-<script src="js/labtrak-delta.js?v=2026.12.91-multipoint-ll"></script>
+<script src="js/labtrak-delta.js?v=2026.12.92-consultant"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.91-multipoint-ll"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.91-multipoint-ll"></script>
+<script src="js/concrete-ticket.js?v=2026.12.92-consultant"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.92-consultant"></script>
 <!-- lt-lazy:supplier js/supplier-portal.js -->
 <!-- lt-lazy:people js/people-directory.js -->
 <script>

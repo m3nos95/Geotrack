@@ -296,7 +296,7 @@ function refreshReportEmailBtn(sample) {
   const concrete = isConcreteApprovalRecord(sample);
 
   // Resend stays with the lab. Field techs only read the finished report.
-  const fieldReader = currentUser?.role === 'field' || currentUser?.role === 'pm';
+  const fieldReader = currentUser?.role === 'field' || currentUser?.role === 'pm' || currentUser?.role === 'consultant';
   if (btn) btn.style.display = (!fieldReader && !concrete && hasDist && isApproved && gmailSendReady()) ? '' : 'none';
   const editBtn = document.getElementById('rpt-soillab-edit-btn');
   if (editBtn && (compaction || concrete || !roleCanUseSoilModule())) editBtn.style.display = 'none';

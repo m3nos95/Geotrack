@@ -183,7 +183,7 @@ console.log('guided-engine.test.js: PR 2 Concrete + Soil/Agg assertions passed')
 
 // ── PR 3: E-Ticketing, Mix Designs & Companies, Supplier, PM, CCRL ──
 const { ETICKETS_FLOW, MIX_DESIGNS_FLOW } = require('./modules/guided-flows-etickets');
-const { SUPPLIER_PORTAL_FLOW, PM_PORTAL_FLOW, CCRL_ASSESSOR_FLOW } = require('./modules/guided-flows-portals');
+const { SUPPLIER_PORTAL_FLOW, PM_PORTAL_FLOW, CONSULTANT_PORTAL_FLOW, CCRL_ASSESSOR_FLOW } = require('./modules/guided-flows-portals');
 
 assert.equal(ETICKETS_FLOW.steps.length, 10, 'E-Ticketing has 10 steps for office/admin roles');
 assert.equal(Guide.filterStepsForUser(ETICKETS_FLOW, { role: 'admin' }).length, 10);
@@ -222,13 +222,24 @@ for (const t of ['Company profile', 'Submit for approval', 'Issue e-ticket', 'QR
 
 assert.equal(PM_PORTAL_FLOW.steps.length, 5, 'PM Portal has 5 steps');
 assert.equal(Guide.filterStepsForUser(PM_PORTAL_FLOW, { role: 'pm' }).length, 5);
-for (const role of ['admin', 'section_admin', 'concrete', 'field', 'lab', 'supplier', 'ccrl']) {
+for (const role of ['admin', 'section_admin', 'concrete', 'field', 'lab', 'supplier', 'ccrl', 'consultant']) {
   assert.equal(Guide.filterStepsForUser(PM_PORTAL_FLOW, { role }).length, 0, role + ' does not get PM Portal guide');
 }
 const pmText = PM_PORTAL_FLOW.steps.map(s => [s.title, s.body].join(' ')).join('\n');
 assert.ok(!pmText.includes('+ New project'), 'PM read-only guide must not instruct + New project');
 for (const t of ['Source letters', 'Samples', 'Field tests', 'Concrete', 'View letter', 'View report']) {
   assert.ok(pmText.includes(t), 'PM Portal guide mentions ' + t);
+}
+
+assert.equal(CONSULTANT_PORTAL_FLOW.steps.length, 4, 'Consultant Portal has 4 steps');
+assert.equal(Guide.filterStepsForUser(CONSULTANT_PORTAL_FLOW, { role: 'consultant' }).length, 4);
+for (const role of ['admin', 'section_admin', 'concrete', 'field', 'lab', 'supplier', 'pm', 'ccrl', 'core']) {
+  assert.equal(Guide.filterStepsForUser(CONSULTANT_PORTAL_FLOW, { role }).length, 0, role + ' does not get Consultant Portal guide');
+}
+const conText = CONSULTANT_PORTAL_FLOW.steps.map(s => [s.title, s.body].join(' ')).join('\n');
+assert.ok(!conText.includes('+ New project'), 'Consultant read-only guide must not instruct + New project');
+for (const t of ['Source letters', 'Completed reports', 'View letter', 'View report']) {
+  assert.ok(conText.includes(t), 'Consultant Portal guide mentions ' + t);
 }
 
 assert.equal(CCRL_ASSESSOR_FLOW.steps.length, 7, 'CCRL Assessor has 7 steps');

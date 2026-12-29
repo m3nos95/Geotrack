@@ -371,6 +371,76 @@ async function inviteProjectManager() {
   }
 }
 
+async function inviteConsultant() {
+  const btn = document.getElementById('consultantInviteBtn');
+  const fail = (text) => {
+    setSupplierActionMsg('consultantInviteMsg', text, 'bad');
+    showToast(text.length > 140 ? 'Invite failed. See the note under the form.' : text, 'error');
+  };
+  setSupplierActionMsg('consultantInviteMsg', '', '');
+  if (currentUser?.role !== 'admin') {
+    fail('Admin only');
+    return;
+  }
+  if (!db || !window._dbConnected) {
+    fail('Connect to Supabase first');
+    return;
+  }
+  const name = document.getElementById('consultant_name')?.value.trim() || '';
+  const email = document.getElementById('consultant_email')?.value.trim() || '';
+  if (name.length < 2 || !email) {
+    fail('Enter the consultant name and email');
+    return;
+  }
+  if (!_supabaseAuthSession) {
+    fail('Sign in with your admin email first. This sends the link without signing you out.');
+    return;
+  }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Sending…';
+  }
+  setSupplierActionMsg('consultantInviteMsg', 'Sending the sign-in link…', 'wait');
+  let sent = false;
+  try {
+    const redirectTo = window.location.href.split('#')[0].split('?')[0];
+    const { data, error } = await db.functions.invoke('invite-supplier', {
+      body: { name, email, role: 'consultant', redirectTo },
+    });
+    if (error) throw error;
+    if (data && data.error) throw new Error(data.error);
+    const note = data?.resent
+      ? 'Sign-in link resent to ' + email + '. Assign their projects in the People directory below.'
+      : 'Sign-in link sent to ' + email + '. Assign their projects in the People directory below.';
+    setSupplierActionMsg('consultantInviteMsg', note, 'ok');
+    showToast('Sign-in link sent to ' + email, 'success');
+    sent = true;
+    const nameEl = document.getElementById('consultant_name');
+    const emailEl = document.getElementById('consultant_email');
+    if (nameEl) nameEl.value = '';
+    if (emailEl) emailEl.value = '';
+    _stUsersCache = null;
+    await getUsers();
+    if (typeof umRenderUsers === 'function') umRenderUsers();
+  } catch (e) {
+    let parsed = await parseInvokeError(e);
+    if (/failed to send a request|function was not found|not found|404/i.test(parsed)) {
+      parsed = 'Invite service is not deployed yet. From the project folder run: supabase functions deploy invite-supplier';
+    }
+    fail(parsed);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = sent ? 'Link sent' : 'Send sign-in link';
+      if (sent) {
+        setTimeout(() => {
+          if (btn.textContent === 'Link sent') btn.textContent = 'Send sign-in link';
+        }, 5000);
+      }
+    }
+  }
+}
+
 async function inviteCcrlAssessor() {
   const btn = document.getElementById('ccrlInviteBtn');
   const fail = (text) => {
@@ -681,7 +751,7 @@ function releasePeopleSettingsDom() {
 function collapsePeopleHeavySections() {
   // 583 stopped force-open but kept saved collapse. Aaron still had invite SQL,
   // user tiles, and the approver×tech grid all open from that session.
-  ['supplierInviteSection', 'pmInviteSection', 'ccrlInviteSection', 'authProvisionSection',
+  ['supplierInviteSection', 'pmInviteSection', 'consultantInviteSection', 'ccrlInviteSection', 'authProvisionSection',
     'userMgmtSection', 'manageTeamsSection', 'teamAssignSection'].forEach(function (id) {
     const s = document.getElementById(id);
     if (s) setSetupSectionOpen(s, false);
@@ -1545,8 +1615,8 @@ async function umRenderUsers() {
   const vis = users.slice(0, cap);
   el.innerHTML = vis.map(u => {
     const rd = ROLE_DEFS[u.role] || ROLE_DEFS.admin;
-    const isApprover = u.role === 'admin' || (!!(u.can_approve_reports) && u.role !== 'ccrl');
-    const lockApprover = u.role === 'admin' || u.role === 'ccrl';
+    const isApprover = u.role === 'admin' || (!!(u.can_approve_reports) && u.role !== 'ccrl' && u.role !== 'consultant');
+    const lockApprover = u.role === 'admin' || u.role === 'ccrl' || u.role === 'consultant';
     return `<div class="um-user-row" style="flex-wrap:wrap;gap:6px;">
       <div class="um-av" style="background:${u.color || rd.color};">${u.initials || u.name[0]}</div>
       <div class="um-info" style="flex:1;min-width:120px;">
@@ -2004,8 +2074,8 @@ async function saveApprovalPaths() {
 async function umToggleApprover(userId, checked) {
   const users = await getUsers();
   const target = users.find(u => u.id === userId);
-  if (target && target.role === 'ccrl') {
-    showToast('CCRL assessors cannot approve records.');
+  if (target && (target.role === 'ccrl' || target.role === 'consultant')) {
+    showToast(target.role === 'consultant' ? 'Consultants cannot approve records.' : 'CCRL assessors cannot approve records.');
     await umRenderUsers();
     return;
   }

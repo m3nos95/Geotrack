@@ -244,7 +244,7 @@ CREATE TABLE IF NOT EXISTS st_user_profiles (
   app_user_id         TEXT,
   display_name        TEXT,
   role                TEXT NOT NULL DEFAULT 'field' CHECK (role IN (
-    'admin', 'section_admin', 'field', 'lab', 'concrete', 'hotmix', 'precast', 'chemlab', 'supplier', 'pm', 'ccrl'
+    'admin', 'section_admin', 'field', 'lab', 'concrete', 'hotmix', 'precast', 'chemlab', 'supplier', 'pm', 'ccrl', 'core', 'consultant'
   )),
   can_approve_reports BOOLEAN NOT NULL DEFAULT FALSE,
   active              BOOLEAN NOT NULL DEFAULT TRUE,
@@ -547,3 +547,18 @@ CREATE TABLE IF NOT EXISTS labtrak_shared (
 ALTER TABLE labtrak_shared ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "labtrak_shared_all" ON labtrak_shared;
 CREATE POLICY "labtrak_shared_all" ON labtrak_shared FOR ALL USING (true) WITH CHECK (true);
+
+-- Consultant project assignments (dev open policy; run 20261224_consultant_portal.sql for production RLS).
+CREATE TABLE IF NOT EXISTS consultant_projects (
+  id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  consultant_user_id TEXT NOT NULL,
+  project_id         UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_by         TEXT NOT NULL DEFAULT '',
+  UNIQUE (consultant_user_id, project_id)
+);
+CREATE INDEX IF NOT EXISTS idx_consultant_projects_user ON consultant_projects (consultant_user_id);
+CREATE INDEX IF NOT EXISTS idx_consultant_projects_project ON consultant_projects (project_id);
+ALTER TABLE consultant_projects ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "labtrak_consultant_projects_all" ON consultant_projects;
+CREATE POLICY "labtrak_consultant_projects_all" ON consultant_projects FOR ALL USING (true) WITH CHECK (true);

@@ -520,7 +520,7 @@ function refreshContrakTile() {
   if (tile) tile.hidden = !userCanOpenConTrak(currentUser);
 }
 function openConTrak() {
-  if (currentUser?.role === 'ccrl') return;
+  if (currentUser?.role === 'ccrl' || currentUser?.role === 'consultant') return;
   if (!userCanOpenConTrak(currentUser)) return;
   window.location.href = 'psa/';
 }
