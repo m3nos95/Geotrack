@@ -866,6 +866,7 @@ function slPrefill(labData, isAgg, sample, skipSections) {
       write('sl_pl_dry', pl.wt_dry_bottle);  write('sl_pl_tare', pl.wt_bottle);
       const npEl = document.getElementById('sl_pl_np');
       if (npEl) npEl.checked = !!(pl.non_plastic || pl.np);
+      atlPrefill('sl', labData);
     }
     if (!skip.has('organic')) {
       write('sl_org_bottle', org.bottle_no); write('sl_org_pre', org.wt_wet_soil_bottle);
@@ -1450,20 +1451,8 @@ function slCollectSoilLab() {
       wt_dry: slFormNum('sl_moist_dry'),
       wt_tare: slFormNum('sl_moist_tare'),
     },
-    liquid_limit: {
-      bottle_no: slFormText('sl_ll_bottle'),
-      wt_wet_soil_bottle: slFormNum('sl_ll_wet'),
-      wt_dry_bottle: slFormNum('sl_ll_dry'),
-      wt_bottle: slFormNum('sl_ll_tare'),
-      blows: slFormNum('sl_ll_blows'),
-    },
-    plastic_limit: {
-      bottle_no: slFormText('sl_pl_bottle'),
-      wt_wet_soil_bottle: slFormNum('sl_pl_wet'),
-      wt_dry_bottle: slFormNum('sl_pl_dry'),
-      wt_bottle: slFormNum('sl_pl_tare'),
-      non_plastic: !!document.getElementById('sl_pl_np')?.checked,
-    },
+    liquid_limit: atlCollectLL('sl'),
+    plastic_limit: atlCollectPL('sl'),
     organic: {
       bottle_no: slFormText('sl_org_bottle'),
       wt_wet_soil_bottle: slFormNum('sl_org_pre'),
@@ -1663,8 +1652,446 @@ function slClearEntry() {
      'sl_agg_pan'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
     slUpdateMoisturePreview();
     slRenderTestingBy(null);
+    atlPrefill('sl', {});
   }
   const status = document.getElementById('sl_status');
   if (status) status.textContent = '';
   showToast('Unsaved edits cleared', 'success');
 }
+
+// ══════════════════════════════════════════════
+// MULTIPOINT ATTERBERG LIMITS (T 89 Method A / T 90 trials)
+// Shared by the Soil Lab (sl_), the legacy Lab Entry panel (m_) and the report edit overlay (e_).
+// ══════════════════════════════════════════════
+const ATL_FORMS = {
+  sl: { llAnchor: 'sl_ll_bottle', plAnchor: 'sl_pl_bottle' },
+  m: { llAnchor: 'm_ll_bottle', plAnchor: 'm_pl_bottle' },
+  e: { llAnchor: 'e_ll_bottle', plAnchor: 'e_pl_bottle' },
+};
+const atlState = {};
+
+function atlEsc(v) {
+  return v == null ? '' : String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function atlNum(v) {
+  if (v == null || v === '') return null;
+  const n = parseFloat(v);
+  return Number.isFinite(n) ? n : null;
+}
+function atlText(v) {
+  const s = v == null ? '' : String(v).trim();
+  return s || null;
+}
+function atlHasLegacyLL(ll) {
+  return !!ll && [ll.wt_wet_soil_bottle, ll.wt_dry_bottle, ll.wt_bottle, ll.blows].some(v => v != null && v !== '');
+}
+// Saved method, or for older records: one-point when a single LL trial was saved, multipoint for new entry.
+function atlDefaultLLMethod(ll) {
+  ll = ll || {};
+  const m = String(ll.method == null ? '' : ll.method).trim().toUpperCase();
+  if (m === 'A' || m === 'MULTIPOINT' || m === 'MULTI') return 'A';
+  if (m === 'B' || m === 'ONEPOINT' || m === 'ONE-POINT') return 'B';
+  if (atlHasLegacyLL(ll)) return 'B';
+  return 'A';
+}
+function atlBlankLL() { return { bottle_no: '', blows: '', wt_wet_soil_bottle: '', wt_dry_bottle: '', wt_bottle: '' }; }
+function atlBlankPL() { return { bottle_no: '', wt_wet_soil_bottle: '', wt_dry_bottle: '', wt_bottle: '' }; }
+function atlTrialFrom(t) {
+  t = t || {};
+  const v = (x) => (x == null ? '' : x);
+  return { bottle_no: v(t.bottle_no), blows: v(t.blows), wt_wet_soil_bottle: v(t.wt_wet_soil_bottle), wt_dry_bottle: v(t.wt_dry_bottle), wt_bottle: v(t.wt_bottle) };
+}
+
+function atlMount(prefix) {
+  const f = ATL_FORMS[prefix];
+  if (!f || atlState[prefix]) return atlState[prefix];
+  const llAnchor = document.getElementById(f.llAnchor);
+  const plAnchor = document.getElementById(f.plAnchor);
+  if (!llAnchor || !plAnchor) return null;
+  const llGrid = llAnchor.closest('.manual-grid');
+  const plGrid = plAnchor.closest('.manual-grid');
+  if (!llGrid || !plGrid) return null;
+  const st = { prefix, method: 'A', llTrials: [atlBlankLL(), atlBlankLL(), atlBlankLL()], plTrials: [atlBlankPL(), atlBlankPL()] };
+  atlState[prefix] = st;
+
+  const llWrap = document.createElement('div');
+  llWrap.className = 'atl-wrap';
+  llWrap.id = prefix + '_ll_limits_ui';
+  llWrap.setAttribute('data-atl-prefix', prefix);
+  llWrap.innerHTML =
+    '<div class="atl-method" role="radiogroup" aria-label="Liquid limit method">' +
+      '<span class="atl-method-lbl">Method</span>' +
+      '<button type="button" class="atl-method-btn" data-atl-method="A" id="' + prefix + '_ll_method_a">Multipoint (Method A)</button>' +
+      '<button type="button" class="atl-method-btn" data-atl-method="B" id="' + prefix + '_ll_method_b">One-point (Method B)</button>' +
+    '</div>' +
+    '<div class="atl-multi" id="' + prefix + '_ll_multi"></div>' +
+    '<div class="atl-onepoint-slot" id="' + prefix + '_ll_onepoint"></div>' +
+    '<div class="atl-results" id="' + prefix + '_ll_results" aria-live="polite"></div>';
+  llGrid.parentNode.insertBefore(llWrap, llGrid);
+  llWrap.querySelector('.atl-onepoint-slot').appendChild(llGrid);
+  llWrap.querySelectorAll('[data-atl-method]').forEach(btn => {
+    btn.addEventListener('click', () => atlSetLLMethod(prefix, btn.getAttribute('data-atl-method')));
+  });
+
+  const plWrap = document.createElement('div');
+  plWrap.className = 'atl-wrap';
+  plWrap.id = prefix + '_pl_limits_ui';
+  plWrap.innerHTML =
+    '<div class="atl-multi" id="' + prefix + '_pl_multi"></div>' +
+    '<div class="atl-legacy-slot" id="' + prefix + '_pl_legacy" hidden></div>' +
+    '<div class="atl-results" id="' + prefix + '_pl_results" aria-live="polite"></div>';
+  plGrid.parentNode.insertBefore(plWrap, plGrid);
+  const legacySlot = plWrap.querySelector('.atl-legacy-slot');
+  // The legacy single-trial grid stays in place (hidden) so the Non-plastic (NP) checkbox keeps its styling.
+  legacySlot.appendChild(plGrid);
+  legacySlot.hidden = false;
+  legacySlot.classList.add('atl-pl-legacy');
+  const np = document.getElementById(prefix + '_pl_np');
+  if (np) np.addEventListener('change', () => atlRefresh(prefix));
+  llWrap.addEventListener('input', (ev) => atlOnTrialInput(prefix, ev));
+  plWrap.addEventListener('input', (ev) => atlOnTrialInput(prefix, ev));
+  llWrap.addEventListener('click', (ev) => atlOnTrialClick(prefix, ev));
+  plWrap.addEventListener('click', (ev) => atlOnTrialClick(prefix, ev));
+  return st;
+}
+
+function atlMountAll() {
+  Object.keys(ATL_FORMS).forEach(atlMount);
+}
+
+function atlMarkDirty(prefix) {
+  if (prefix === 'sl' && typeof slDirtySections !== 'undefined' && slDirtySections) slDirtySections.add('limits');
+}
+
+function atlSetLLMethod(prefix, method) {
+  const st = atlState[prefix] || atlMount(prefix);
+  if (!st) return;
+  const next = method === 'B' ? 'B' : 'A';
+  if (next !== st.method && next === 'A') {
+    // Carry a typed one-point trial into trial 1 when the multipoint rows are still empty.
+    const one = {
+      bottle_no: (document.getElementById(prefix + '_ll_bottle') || {}).value || '',
+      wt_wet_soil_bottle: (document.getElementById(prefix + '_ll_wet') || {}).value || '',
+      wt_dry_bottle: (document.getElementById(prefix + '_ll_dry') || {}).value || '',
+      wt_bottle: (document.getElementById(prefix + '_ll_tare') || {}).value || '',
+      blows: (document.getElementById(prefix + '_ll_blows') || {}).value || '',
+    };
+    const emptyMulti = st.llTrials.every(t => Object.values(t).every(v => v === '' || v == null));
+    if (emptyMulti && Object.values(one).some(v => v !== '')) st.llTrials[0] = one;
+  }
+  if (next !== st.method && next === 'B') {
+    const bEl = document.getElementById(prefix + '_ll_blows');
+    const legacyEmpty = ['bottle', 'wet', 'dry', 'tare', 'blows'].every(k => { const el = document.getElementById(prefix + '_ll_' + k); return !el || !el.value; });
+    const t = st.llTrials.find(x => Object.values(x).some(v => v !== '' && v != null));
+    if (bEl && legacyEmpty && t) {
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v == null ? '' : v; };
+      set(prefix + '_ll_bottle', t.bottle_no); set(prefix + '_ll_wet', t.wt_wet_soil_bottle);
+      set(prefix + '_ll_dry', t.wt_dry_bottle); set(prefix + '_ll_tare', t.wt_bottle); set(prefix + '_ll_blows', t.blows);
+    }
+  }
+  st.method = next;
+  atlMarkDirty(prefix);
+  atlRender(prefix);
+}
+
+function atlOnTrialInput(prefix, ev) {
+  const el = ev.target;
+  if (!el || !el.getAttribute) return;
+  const kind = el.getAttribute('data-atl-kind');
+  if (!kind) return;
+  const st = atlState[prefix];
+  if (!st) return;
+  const i = parseInt(el.getAttribute('data-atl-i'), 10);
+  const field = el.getAttribute('data-atl-field');
+  const list = kind === 'll' ? st.llTrials : st.plTrials;
+  if (!list[i] || !field) return;
+  list[i][field] = el.value;
+  atlRefresh(prefix);
+}
+
+function atlOnTrialClick(prefix, ev) {
+  const btn = ev.target && ev.target.closest ? ev.target.closest('[data-atl-act]') : null;
+  if (!btn) return;
+  const st = atlState[prefix];
+  if (!st) return;
+  const act = btn.getAttribute('data-atl-act');
+  const kind = btn.getAttribute('data-atl-kind');
+  const list = kind === 'll' ? st.llTrials : st.plTrials;
+  if (act === 'add') {
+    list.push(kind === 'll' ? atlBlankLL() : atlBlankPL());
+  } else if (act === 'remove') {
+    const i = parseInt(btn.getAttribute('data-atl-i'), 10);
+    const min = kind === 'll' ? 3 : 1;
+    if (list.length <= min) return;
+    list.splice(i, 1);
+  }
+  atlMarkDirty(prefix);
+  atlRender(prefix);
+}
+
+function atlTrialMoistureText(t) {
+  const m = atterbergMoistureParts(t || {});
+  return m.raw == null ? '—' : m.raw.toFixed(1) + '%';
+}
+
+function atlLLTrialHtml(prefix, t, i, count) {
+  const id = (k) => prefix + '_llm_' + i + '_' + k;
+  const inp = (k, label, type, step) =>
+    '<div class="mf"><label for="' + id(k) + '">' + label + '</label><input type="' + type + '"' + (step ? ' step="' + step + '"' : '') +
+    (type === 'number' ? ' inputmode="decimal"' : '') + ' id="' + id(k) + '" data-atl-kind="ll" data-atl-i="' + i + '" data-atl-field="' + k + '" value="' + atlEsc(t[k]) + '"></div>';
+  return '<div class="atl-trial" data-atl-trial="ll-' + i + '">' +
+    '<div class="atl-trial-head"><span class="atl-trial-no">Trial ' + (i + 1) + '</span>' +
+      '<span class="atl-trial-moist">Moisture <strong data-atl-moist="ll-' + i + '">' + atlTrialMoistureText(t) + '</strong></span>' +
+      (count > 3 ? '<button type="button" class="atl-remove" data-atl-act="remove" data-atl-kind="ll" data-atl-i="' + i + '" aria-label="Remove LL trial ' + (i + 1) + '">Remove</button>' : '') +
+    '</div>' +
+    '<div class="atl-grid atl-grid-ll">' +
+      inp('blows', 'Blows for Closure', 'number', '1') +
+      inp('bottle_no', 'Bottle No.', 'text') +
+      inp('wt_wet_soil_bottle', 'Wt. Wet Soil &amp; Bottle', 'number', '0.01') +
+      inp('wt_dry_bottle', 'Wt. Dry Soil &amp; Bottle', 'number', '0.01') +
+      inp('wt_bottle', 'Wt. Bottle (Tare)', 'number', '0.01') +
+    '</div></div>';
+}
+
+function atlPLTrialHtml(prefix, t, i, count) {
+  const id = (k) => prefix + '_plm_' + i + '_' + k;
+  const inp = (k, label, type, step) =>
+    '<div class="mf"><label for="' + id(k) + '">' + label + '</label><input type="' + type + '"' + (step ? ' step="' + step + '"' : '') +
+    (type === 'number' ? ' inputmode="decimal"' : '') + ' id="' + id(k) + '" data-atl-kind="pl" data-atl-i="' + i + '" data-atl-field="' + k + '" value="' + atlEsc(t[k]) + '"></div>';
+  return '<div class="atl-trial" data-atl-trial="pl-' + i + '">' +
+    '<div class="atl-trial-head"><span class="atl-trial-no">Trial ' + (i + 1) + '</span>' +
+      '<span class="atl-trial-moist">Moisture <strong data-atl-moist="pl-' + i + '">' + atlTrialMoistureText(t) + '</strong></span>' +
+      (count > 1 ? '<button type="button" class="atl-remove" data-atl-act="remove" data-atl-kind="pl" data-atl-i="' + i + '" aria-label="Remove PL trial ' + (i + 1) + '">Remove</button>' : '') +
+    '</div>' +
+    '<div class="atl-grid atl-grid-pl">' +
+      inp('bottle_no', 'Bottle No.', 'text') +
+      inp('wt_wet_soil_bottle', 'Wt. Wet Soil &amp; Bottle', 'number', '0.01') +
+      inp('wt_dry_bottle', 'Wt. Dry Soil &amp; Bottle', 'number', '0.01') +
+      inp('wt_bottle', 'Wt. Bottle (Tare)', 'number', '0.01') +
+    '</div></div>';
+}
+
+function atlFlowChartSvg(multi, ll) {
+  const pts = (multi.usable || []).slice().sort((a, b) => a.blows - b.blows);
+  if (!pts.length) return '';
+  const W = 320, H = 190, L = 38, R = 10, T = 10, B = 30;
+  const ns = pts.map(p => p.blows).concat([25]);
+  let nMin = Math.min.apply(null, ns), nMax = Math.max.apply(null, ns);
+  nMin = Math.max(1, Math.min(10, Math.floor(nMin * 0.85)));
+  nMax = Math.max(40, Math.ceil(nMax * 1.15));
+  const ms = pts.map(p => p.moisture);
+  if (multi.fit) ms.push(multi.fit.llAt25);
+  let mMin = Math.floor(Math.min.apply(null, ms) - 2), mMax = Math.ceil(Math.max.apply(null, ms) + 2);
+  if (mMax - mMin < 4) { mMax += 2; mMin -= 2; }
+  const x = (n) => L + (Math.log10(n) - Math.log10(nMin)) / (Math.log10(nMax) - Math.log10(nMin)) * (W - L - R);
+  const y = (m) => T + (mMax - m) / (mMax - mMin) * (H - T - B);
+  let g = '';
+  [10, 15, 20, 25, 30, 35, 40, 50].filter(n => n >= nMin && n <= nMax).forEach(n => {
+    g += '<line x1="' + x(n).toFixed(1) + '" y1="' + T + '" x2="' + x(n).toFixed(1) + '" y2="' + (H - B) + '" class="atl-grid-line' + (n === 25 ? ' atl-25' : '') + '"/>' +
+      '<text x="' + x(n).toFixed(1) + '" y="' + (H - B + 13) + '" class="atl-axis" text-anchor="middle">' + n + '</text>';
+  });
+  const step = (mMax - mMin) > 12 ? 4 : 2;
+  for (let m = Math.ceil(mMin / step) * step; m <= mMax; m += step) {
+    g += '<line x1="' + L + '" y1="' + y(m).toFixed(1) + '" x2="' + (W - R) + '" y2="' + y(m).toFixed(1) + '" class="atl-grid-line"/>' +
+      '<text x="' + (L - 5) + '" y="' + (y(m) + 3).toFixed(1) + '" class="atl-axis" text-anchor="end">' + m + '</text>';
+  }
+  if (multi.fit) {
+    const f = multi.fit;
+    const yA = f.intercept + f.slope * Math.log10(nMin), yB = f.intercept + f.slope * Math.log10(nMax);
+    g += '<line x1="' + x(nMin).toFixed(1) + '" y1="' + y(yA).toFixed(1) + '" x2="' + x(nMax).toFixed(1) + '" y2="' + y(yB).toFixed(1) + '" class="atl-fit"/>';
+    g += '<line x1="' + L + '" y1="' + y(f.llAt25).toFixed(1) + '" x2="' + x(25).toFixed(1) + '" y2="' + y(f.llAt25).toFixed(1) + '" class="atl-25"/>';
+    g += '<circle cx="' + x(25).toFixed(1) + '" cy="' + y(f.llAt25).toFixed(1) + '" r="4.5" class="atl-ll-pt"/>';
+  }
+  pts.forEach(p => { g += '<circle cx="' + x(p.blows).toFixed(1) + '" cy="' + y(p.moisture).toFixed(1) + '" r="4" class="atl-pt"/>'; });
+  g += '<text x="' + ((L + W - R) / 2).toFixed(1) + '" y="' + (H - 3) + '" class="atl-axis" text-anchor="middle">Blows for Closure, N (log scale)</text>';
+  return '<svg class="atl-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Flow curve: moisture content vs. blows' + (ll != null ? ', liquid limit ' + ll : '') + '">' + g + '</svg>';
+}
+
+function atlCollectLab(prefix) {
+  const st = atlState[prefix];
+  if (!st) return null;
+  return { liquid_limit: atlCollectLL(prefix), plastic_limit: atlCollectPL(prefix) };
+}
+
+function atlTrialOut(t, withBlows) {
+  const o = {
+    bottle_no: atlText(t.bottle_no),
+    wt_wet_soil_bottle: atlNum(t.wt_wet_soil_bottle),
+    wt_dry_bottle: atlNum(t.wt_dry_bottle),
+    wt_bottle: atlNum(t.wt_bottle),
+  };
+  if (withBlows) o.blows = atlNum(t.blows);
+  return o;
+}
+function atlTrialEmpty(o) {
+  return Object.keys(o).every(k => o[k] == null);
+}
+
+function atlCollectLL(prefix) {
+  const st = atlState[prefix];
+  const g = (id) => document.getElementById(id);
+  const txt = (id) => { const el = g(id); return el ? atlText(el.value) : null; };
+  const num = (id) => { const el = g(id); return el ? atlNum(el.value) : null; };
+  if (!st || st.method !== 'A') {
+    return {
+      bottle_no: txt(prefix + '_ll_bottle'),
+      wt_wet_soil_bottle: num(prefix + '_ll_wet'),
+      wt_dry_bottle: num(prefix + '_ll_dry'),
+      wt_bottle: num(prefix + '_ll_tare'),
+      blows: num(prefix + '_ll_blows'),
+      method: 'B',
+    };
+  }
+  const trials = st.llTrials.map(t => atlTrialOut(t, true));
+  while (trials.length > 3 && atlTrialEmpty(trials[trials.length - 1])) trials.pop();
+  // Mirror the trial closest to 25 blows into the single-trial fields for older readers.
+  let mirror = null;
+  trials.forEach(t => {
+    if (t.blows == null && t.wt_wet_soil_bottle == null) return;
+    if (!mirror) { mirror = t; return; }
+    const d = t.blows == null ? Infinity : Math.abs(t.blows - 25);
+    const dm = mirror.blows == null ? Infinity : Math.abs(mirror.blows - 25);
+    if (d < dm) mirror = t;
+  });
+  mirror = mirror || {};
+  return {
+    bottle_no: mirror.bottle_no != null ? mirror.bottle_no : null,
+    wt_wet_soil_bottle: mirror.wt_wet_soil_bottle != null ? mirror.wt_wet_soil_bottle : null,
+    wt_dry_bottle: mirror.wt_dry_bottle != null ? mirror.wt_dry_bottle : null,
+    wt_bottle: mirror.wt_bottle != null ? mirror.wt_bottle : null,
+    blows: mirror.blows != null ? mirror.blows : null,
+    method: 'A',
+    trials,
+  };
+}
+
+function atlCollectPL(prefix) {
+  const st = atlState[prefix];
+  const npEl = document.getElementById(prefix + '_pl_np');
+  const np = npEl ? !!npEl.checked : !!(st && st.plNp);
+  if (!st) {
+    const txt = (id) => { const el = document.getElementById(id); return el ? atlText(el.value) : null; };
+    const num = (id) => { const el = document.getElementById(id); return el ? atlNum(el.value) : null; };
+    return { bottle_no: txt(prefix + '_pl_bottle'), wt_wet_soil_bottle: num(prefix + '_pl_wet'), wt_dry_bottle: num(prefix + '_pl_dry'), wt_bottle: num(prefix + '_pl_tare'), non_plastic: np };
+  }
+  const trials = st.plTrials.map(t => atlTrialOut(t, false));
+  while (trials.length > 1 && atlTrialEmpty(trials[trials.length - 1])) trials.pop();
+  const first = trials.find(t => !atlTrialEmpty(t)) || trials[0] || {};
+  const out = {
+    bottle_no: first.bottle_no != null ? first.bottle_no : null,
+    wt_wet_soil_bottle: first.wt_wet_soil_bottle != null ? first.wt_wet_soil_bottle : null,
+    wt_dry_bottle: first.wt_dry_bottle != null ? first.wt_dry_bottle : null,
+    wt_bottle: first.wt_bottle != null ? first.wt_bottle : null,
+    non_plastic: np,
+  };
+  if (trials.filter(t => !atlTrialEmpty(t)).length > 1) out.trials = trials;
+  return out;
+}
+
+function atlPrefill(prefix, lab) {
+  const st = atlState[prefix] || atlMount(prefix);
+  if (!st) return;
+  lab = lab || {};
+  const ll = lab.liquid_limit || {};
+  const pl = lab.plastic_limit || {};
+  st.method = atlDefaultLLMethod(ll);
+  const llSaved = Array.isArray(ll.trials) ? ll.trials : [];
+  st.llTrials = llSaved.length ? llSaved.map(atlTrialFrom) : [atlBlankLL(), atlBlankLL(), atlBlankLL()];
+  while (st.llTrials.length < 3) st.llTrials.push(atlBlankLL());
+  const plSaved = Array.isArray(pl.trials) ? pl.trials : [];
+  if (plSaved.length) st.plTrials = plSaved.map(atlTrialFrom);
+  else if ([pl.bottle_no, pl.wt_wet_soil_bottle, pl.wt_dry_bottle, pl.wt_bottle].some(v => v != null && v !== '')) st.plTrials = [atlTrialFrom(pl)];
+  else st.plTrials = [atlBlankPL(), atlBlankPL()];
+  st.plNp = !!(pl.non_plastic || pl.np);
+  // Legacy one-point inputs
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v == null ? '' : v; };
+  if (st.method === 'B') {
+    set(prefix + '_ll_bottle', ll.bottle_no); set(prefix + '_ll_wet', ll.wt_wet_soil_bottle);
+    set(prefix + '_ll_dry', ll.wt_dry_bottle); set(prefix + '_ll_tare', ll.wt_bottle); set(prefix + '_ll_blows', ll.blows);
+  }
+  const npEl = document.getElementById(prefix + '_pl_np');
+  if (npEl) npEl.checked = st.plNp;
+  atlRender(prefix);
+}
+
+function atlRender(prefix) {
+  const st = atlState[prefix];
+  if (!st) return;
+  const wrap = document.getElementById(prefix + '_ll_limits_ui');
+  if (wrap) {
+    wrap.querySelectorAll('[data-atl-method]').forEach(b => {
+      const on = b.getAttribute('data-atl-method') === st.method;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  const multi = document.getElementById(prefix + '_ll_multi');
+  const slot = document.getElementById(prefix + '_ll_onepoint');
+  if (multi) {
+    multi.style.display = st.method === 'A' ? '' : 'none';
+    multi.innerHTML = st.llTrials.map((t, i) => atlLLTrialHtml(prefix, t, i, st.llTrials.length)).join('') +
+      '<div class="atl-actions"><button type="button" class="btn atl-add" data-atl-act="add" data-atl-kind="ll" id="' + prefix + '_ll_add_trial">+ Add trial</button>' +
+      '<span class="atl-hint">Method A: 3 or more trials, with blows in the 25-35, 20-30 and 15-25 ranges.</span></div>';
+  }
+  if (slot) slot.style.display = st.method === 'B' ? '' : 'none';
+  const plMulti = document.getElementById(prefix + '_pl_multi');
+  if (plMulti) {
+    plMulti.innerHTML = st.plTrials.map((t, i) => atlPLTrialHtml(prefix, t, i, st.plTrials.length)).join('') +
+      '<div class="atl-actions"><button type="button" class="btn atl-add" data-atl-act="add" data-atl-kind="pl" id="' + prefix + '_pl_add_trial">+ Add trial</button>' +
+      '<span class="atl-hint">T 90: run more than one trial when possible. The plastic limit is the average.</span></div>';
+  }
+  atlRefresh(prefix);
+}
+
+function atlRefresh(prefix) {
+  const st = atlState[prefix];
+  if (!st) return;
+  const lab = atlCollectLab(prefix);
+  if (!lab) return;
+  // One-point LL moisture preview uses the legacy inputs as typed.
+  const at = atterbergCalc(lab);
+  st.llTrials.forEach((t, i) => {
+    const el = document.querySelector('[data-atl-moist="ll-' + i + '"][id], #' + prefix + '_ll_multi [data-atl-moist="ll-' + i + '"]');
+    if (el) el.textContent = atlTrialMoistureText(t);
+  });
+  st.plTrials.forEach((t, i) => {
+    const el = document.querySelector('#' + prefix + '_pl_multi [data-atl-moist="pl-' + i + '"]');
+    if (el) el.textContent = atlTrialMoistureText(t);
+  });
+  const llBox = document.getElementById(prefix + '_ll_results');
+  if (llBox) {
+    if (st.method === 'A') {
+      const multi = t89MultipointLL(lab.liquid_limit);
+      const fi = at.flowIndex != null ? at.flowIndex.toFixed(1) : '—';
+      llBox.innerHTML =
+        '<div class="atl-stats">' +
+          '<div class="atl-stat hl"><span>Liquid Limit (T-89 A)</span><strong id="' + prefix + '_ll_value">' + atlEsc(at.llDisplay || '—') + '</strong></div>' +
+          '<div class="atl-stat"><span>Flow Index</span><strong id="' + prefix + '_ll_flow_index">' + fi + '</strong></div>' +
+          '<div class="atl-stat"><span>Trials used</span><strong>' + multi.usable.length + '</strong></div>' +
+        '</div>' +
+        atlFlowChartSvg(multi, at.llValid ? at.ll : null) +
+        (multi.warnings.length ? '<ul class="atl-warn" id="' + prefix + '_ll_warnings">' + multi.warnings.map(w => '<li>' + atlEsc(w) + '</li>').join('') + '</ul>' : '');
+    } else {
+      const one = atterbergMoistureParts(lab.liquid_limit);
+      llBox.innerHTML = '<div class="atl-stats">' +
+        '<div class="atl-stat"><span>Moisture</span><strong>' + (one.raw == null ? '—' : one.raw.toFixed(1) + '%') + '</strong></div>' +
+        '<div class="atl-stat hl"><span>Liquid Limit (T-89 B)</span><strong id="' + prefix + '_ll_value">' + atlEsc(at.llDisplay || '—') + '</strong></div>' +
+        '</div>';
+    }
+  }
+  const plBox = document.getElementById(prefix + '_pl_results');
+  if (plBox) {
+    const npEl = document.getElementById(prefix + '_pl_np');
+    const np = npEl ? npEl.checked : false;
+    const pm = t90PlasticTrials(lab.plastic_limit);
+    plBox.innerHTML = '<div class="atl-stats">' +
+      '<div class="atl-stat"><span>Average moisture</span><strong>' + (np ? '—' : (pm.avg == null ? '—' : pm.avg.toFixed(1) + '%')) + '</strong></div>' +
+      '<div class="atl-stat hl"><span>Plastic Limit (T-90)</span><strong id="' + prefix + '_pl_value">' + atlEsc(at.plDisplay) + '</strong></div>' +
+      '<div class="atl-stat hl"><span>Plasticity Index</span><strong id="' + prefix + '_pi_value">' + atlEsc(at.piDisplay) + '</strong></div>' +
+      '</div>' +
+      (pm.warnings.length && !np ? '<ul class="atl-warn">' + pm.warnings.map(w => '<li>' + atlEsc(w) + '</li>').join('') + '</ul>' : '');
+  }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', atlMountAll);
+else atlMountAll();
