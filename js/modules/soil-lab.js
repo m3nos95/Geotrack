@@ -97,7 +97,7 @@ function slShowBrokenSamplePanel(sample) {
   document.getElementById('sl_b_contract').textContent   = sample.contract || '—';
   document.getElementById('sl_b_location').textContent   = sample.location || '—';
   document.getElementById('sl_b_material').textContent   = sample.material_type || '—';
-  document.getElementById('sl_b_date').textContent       = sample.date_sampled || '—';
+  document.getElementById('sl_b_date').textContent       = fmtSoilDate(sample.date_sampled);
   document.getElementById('sl_b_sampled_by').textContent = sample.sampled_by || '—';
 
   applyLabWorkflowBadge(document.getElementById('sl_b_status_badge'), sample);
@@ -153,6 +153,14 @@ function slHideBrokenNotice() {
   if (broken) broken.style.display = 'none';
   const chrome = document.getElementById('sl_entry_chrome');
   if (chrome) chrome.style.display = '';
+}
+
+// Display only: stored ISO dates (YYYY-MM-DD) shown as MM/DD/YYYY.
+function fmtSoilDate(dateStr) {
+  if (!dateStr) return '—';
+  if (typeof queueDateLabel === 'function') return queueDateLabel(dateStr) || '—';
+  const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? m[2] + '/' + m[3] + '/' + m[1] : String(dateStr);
 }
 
 function slUpdateDeleteButton() {
@@ -301,16 +309,16 @@ async function loadSoilLab() {
 function slSetFilter(type, value, btn) {
   if (type === 'status') {
     slStatusFilter = value;
-    document.querySelectorAll('#soillab-view .sl-filter-row:nth-child(1) .sl-filter-btn')
+    document.querySelectorAll('#soillab-view .sl-filter-btn.sl-f-status')
       .forEach(b => b.classList.remove('active'));
     if (value === 'approval') void slRefreshPendingApprovalSamples().then(() => slRenderQueue());
   } else if (type === 'scope') {
     slMineFilter = value;
-    document.querySelectorAll('#soillab-view .sl-filter-row:nth-child(3) .sl-filter-btn')
+    document.querySelectorAll('#soillab-view .sl-filter-btn.sl-f-scope')
       .forEach(b => b.classList.remove('active'));
   } else {
     slCatFilter = value;
-    document.querySelectorAll('#soillab-view .sl-filter-row:nth-child(2) .sl-filter-btn')
+    document.querySelectorAll('#soillab-view .sl-filter-btn.sl-f-cat')
       .forEach(b => b.classList.remove('active'));
   }
   btn.classList.add('active');
@@ -328,7 +336,7 @@ function slGoToApprovalQueue() {
       slStatusFilter = 'approval';
       switchView('soillab');
       await slRefreshPendingApprovalSamples();
-      document.querySelectorAll('#soillab-view .sl-filter-row:nth-child(1) .sl-filter-btn')
+      document.querySelectorAll('#soillab-view .sl-filter-btn.sl-f-status')
         .forEach(b => b.classList.remove('active'));
       const btn = document.getElementById('sl-filter-approval');
       if (btn) btn.classList.add('active');
@@ -442,7 +450,7 @@ function slRenderQueue() {
         <span class="sl-cat-tag${isAgg ? ' agg' : ''}">${isAgg ? 'Agg' : 'Soil'}</span>
         <span class="sl-qc-loc">${locText}</span>
       </div>
-      <div class="sl-qc-date">${s.date_sampled || '—'}</div>
+      <div class="sl-qc-date">${fmtSoilDate(s.date_sampled)}</div>
     </div>`;
   }
 
@@ -720,7 +728,7 @@ async function slLoadSample(id, opts) {
   document.getElementById('sl_b_contract').textContent   = sample.contract || '—';
   document.getElementById('sl_b_location').textContent   = sample.location || '—';
   document.getElementById('sl_b_material').textContent   = sample.material_type || '—';
-  document.getElementById('sl_b_date').textContent       = sample.date_sampled || '—';
+  document.getElementById('sl_b_date').textContent       = fmtSoilDate(sample.date_sampled);
   document.getElementById('sl_b_sampled_by').textContent = sample.sampled_by || '—';
 
   applyLabWorkflowBadge(document.getElementById('sl_b_status_badge'), sample);

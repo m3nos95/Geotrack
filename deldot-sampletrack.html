@@ -11,9 +11,9 @@
 <title>LabTrak</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="config/tenant.js?v=2026.12.84-fc-cleanup"></script>
-<script src="js/lt-icons.js?v=2026.12.84-fc-cleanup"></script>
-<script src="js/core/lazy.js?v=2026.12.84-fc-cleanup"></script>
+<script src="config/tenant.js?v=2026.12.85-soil-polish"></script>
+<script src="js/lt-icons.js?v=2026.12.85-soil-polish"></script>
+<script src="js/core/lazy.js?v=2026.12.85-soil-polish"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -87,7 +87,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.84-fc-cleanup">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.85-soil-polish">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -4208,9 +4208,11 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         </div>
 
         <div class="sl-queue-actions">
-          <button type="button" class="btn btn-success sl-act-primary" onclick="slOpenNewSample()">+ New sample</button>
-          <button type="button" class="btn btn-ghost" onclick="openSlSpecMgmt()">Specs &amp; Sieves</button>
-          <button type="button" class="btn btn-ghost" onclick="slToggleScanner()">Scan QR code</button>
+          <button type="button" class="btn btn-primary sl-act-primary" onclick="slOpenNewSample()">+ New sample</button>
+          <div class="sl-queue-actions-row">
+            <button type="button" class="btn btn-ghost" onclick="openSlSpecMgmt()"><i class="lti lti-sieve" aria-hidden="true"></i> Specs &amp; Sieves</button>
+            <button type="button" class="btn btn-ghost" onclick="slToggleScanner()"><i class="lti lti-qr-code" aria-hidden="true"></i> Scan QR code</button>
+          </div>
           <div id="sl-scanner-wrap" style="display:none;">
             <div id="sl-reader" style="width:100%;border-radius:6px;overflow:hidden;"></div>
           </div>
@@ -4224,20 +4226,19 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         <div class="sl-filters">
           <div class="sl-filter-row">
             <span class="sl-filter-label">Status</span>
-            <button type="button" class="sl-filter-btn active" onclick="slSetFilter('status','pending',this)">Queue</button>
-            <button type="button" class="sl-filter-btn" id="sl-filter-approval" onclick="slSetFilter('status','approval',this)">Approval</button>
-            <button type="button" class="sl-filter-btn" onclick="slSetFilter('status','archive',this)">Archive</button>
+            <button type="button" class="sl-filter-btn sl-f-status active" onclick="slSetFilter('status','pending',this)">Queue</button>
+            <button type="button" class="sl-filter-btn sl-f-status" id="sl-filter-approval" onclick="slSetFilter('status','approval',this)">Approval</button>
+            <button type="button" class="sl-filter-btn sl-f-status" onclick="slSetFilter('status','archive',this)">Archive</button>
           </div>
-          <div class="sl-filter-row">
+          <div class="sl-filter-row sl-filter-row-pair">
             <span class="sl-filter-label">Type</span>
-            <button type="button" class="sl-filter-btn active" onclick="slSetFilter('cat','all',this)">All</button>
-            <button type="button" class="sl-filter-btn" onclick="slSetFilter('cat','soil',this)">Soil</button>
-            <button type="button" class="sl-filter-btn" onclick="slSetFilter('cat','aggregate',this)">Agg</button>
-          </div>
-          <div class="sl-filter-row">
+            <button type="button" class="sl-filter-btn sl-f-cat active" onclick="slSetFilter('cat','all',this)">All</button>
+            <button type="button" class="sl-filter-btn sl-f-cat" onclick="slSetFilter('cat','soil',this)">Soil</button>
+            <button type="button" class="sl-filter-btn sl-f-cat" onclick="slSetFilter('cat','aggregate',this)">Agg</button>
+            <span class="sl-filter-sep" aria-hidden="true"></span>
             <span class="sl-filter-label">Scope</span>
-            <button type="button" class="sl-filter-btn active" id="sl-scope-all" onclick="slSetFilter('scope','all',this)">All</button>
-            <button type="button" class="sl-filter-btn" id="sl-scope-mine" onclick="slSetFilter('scope','mine',this)">Mine</button>
+            <button type="button" class="sl-filter-btn sl-f-scope active" id="sl-scope-all" onclick="slSetFilter('scope','all',this)">All</button>
+            <button type="button" class="sl-filter-btn sl-f-scope" id="sl-scope-mine" onclick="slSetFilter('scope','mine',this)">Mine</button>
           </div>
         </div>
 
@@ -4493,7 +4494,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
       <textarea id="slRejectComment" placeholder="e.g. Missing location data, please re-enter and re-submit…"></textarea>
       <div class="rej-actions">
         <button class="btn btn-ghost" style="font-size:11px;" onclick="document.getElementById('slRejectModal').classList.remove('open');">CANCEL</button>
-        <button style="background:#7f1d1d;color:#f87171;border:1px solid #dc2626;padding:8px 18px;font-family:var(--mono);font-size:11px;letter-spacing:1px;border-radius:var(--radius);cursor:pointer;" onclick="slSubmitRejection()">CONFIRM REJECTION</button>
+        <button type="button" class="btn btn-danger-ghost" style="padding:8px 18px;font-family:var(--mono);font-size:11px;letter-spacing:1px;border-radius:var(--radius);cursor:pointer;" onclick="slSubmitRejection()">CONFIRM REJECTION</button>
       </div>
     </div>
   </div>
@@ -4506,8 +4507,8 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 
       <!-- Category toggle -->
       <div style="display:flex;gap:8px;margin-bottom:18px;">
-        <button id="sl_ns_tab_soil" class="lab-mode-tab active" onclick="slNsSwitchCat('soil')" style="flex:1;">⬛ SOIL / GEOTECHNICAL</button>
-        <button id="sl_ns_tab_agg"  class="lab-mode-tab"        onclick="slNsSwitchCat('aggregate')" style="flex:1;">◆ COARSE AGGREGATE</button>
+        <button id="sl_ns_tab_soil" class="lab-mode-tab active" onclick="slNsSwitchCat('soil')" style="flex:1;"><i class="lti lti-flask-conical" aria-hidden="true"></i> SOIL / GEOTECHNICAL</button>
+        <button id="sl_ns_tab_agg"  class="lab-mode-tab"        onclick="slNsSwitchCat('aggregate')" style="flex:1;"><i class="lti lti-sieve" aria-hidden="true"></i> COARSE AGGREGATE</button>
       </div>
 
       <!-- Aggregate size row — only shown for aggregate -->
@@ -4533,7 +4534,9 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
       </div>
 
       <!-- Suggested test number -->
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+      <div class="sl-ns-card">
+      <div class="sl-ns-card-hdr"><span class="sl-ns-card-title">Sample</span><span class="sl-ns-card-sub">Test number &amp; date sampled</span></div>
+      <div class="sl-ns-grid">
         <div class="mf">
           <label>Test No. <span id="sl_ns_testno_hint" style="font-size:9px;color:var(--muted);font-weight:400;"></span></label>
           <input type="text" id="sl_ns_testno" placeholder="Auto-assigned" style="font-family:var(--mono);">
@@ -4544,10 +4547,13 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
           <input type="date" id="sl_ns_date_sampled">
         </div>
       </div>
+      </div>
 
       <!-- ── SOIL FIELDS ── -->
       <div id="sl_ns_soil_fields">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="sl-ns-card">
+          <div class="sl-ns-card-hdr"><span class="sl-ns-card-title">Project &amp; contract</span><span class="sl-ns-card-sub">Contract, project, contractor &amp; road</span></div>
+          <div class="sl-ns-grid">
           <div class="mf" style="grid-column:span 2;">
             <label>Contract No. *</label>
             <input type="text" id="sl_ns_contract" placeholder="T201709502"
@@ -4556,11 +4562,21 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
           <div class="mf"><label>F.A. Project</label><input type="text" id="sl_ns_fa_project" placeholder="ESTP-K029(07)"></div>
           <div class="mf"><label>Contractor</label><input type="text" id="sl_ns_contractor" placeholder="Allan Myers"></div>
           <div class="mf" style="grid-column:span 2;"><label>Road</label><input type="text" id="sl_ns_road" placeholder="Proposed Willow Grove Road"></div>
+          </div>
+        </div>
+        <div class="sl-ns-card">
+          <div class="sl-ns-card-hdr"><span class="sl-ns-card-title">Material &amp; location</span><span class="sl-ns-card-sub">Where it came from and what it is</span></div>
+          <div class="sl-ns-grid">
           <div class="mf" style="grid-column:span 2;"><label>Location / Description</label><input type="text" id="sl_ns_location" placeholder="Stockpile from East Camden Bypass, Sta. 12+50 Left"></div>
           <div class="mf"><label>Depth</label><input type="text" id="sl_ns_depth" placeholder=""></div>
           <div class="mf"><label>Elevation</label><input type="text" id="sl_ns_elevation" placeholder=""></div>
           <div class="mf"><label>Source</label><input type="text" id="sl_ns_source" placeholder="E Camden Bypass"></div>
           <div class="mf"><label>Type &amp; Use of Material</label><input type="text" id="sl_ns_material_type" placeholder="209C"></div>
+          </div>
+        </div>
+        <div class="sl-ns-card">
+          <div class="sl-ns-card-hdr"><span class="sl-ns-card-title">Sampling</span><span class="sl-ns-card-sub">Method, sample type, sampler &amp; remarks</span></div>
+          <div class="sl-ns-grid">
           <div class="mf"><label>Method Placed</label><input type="text" id="sl_ns_method_placed" placeholder=""></div>
           <div class="mf">
             <label>Type of Sample</label>
@@ -4576,19 +4592,33 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
             <label>Remarks</label>
             <textarea id="sl_ns_remarks" placeholder="Any additional notes…" style="min-height:60px;resize:vertical;"></textarea>
           </div>
+          </div>
         </div>
       </div>
 
       <!-- ── AGGREGATE FIELDS ── -->
       <div id="sl_ns_agg_fields" style="display:none;">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="sl-ns-card">
+          <div class="sl-ns-card-hdr"><span class="sl-ns-card-title">Material</span><span class="sl-ns-card-sub">Size, lab number, quantity &amp; spec</span></div>
+          <div class="sl-ns-grid">
           <div class="mf"><label>Size No.</label><input type="text" id="sl_ns_a_size_no" placeholder="302-B, #57, #8…"></div>
           <div class="mf"><label>Lab No.</label><input type="text" id="sl_ns_a_lab_no" placeholder="D-65-26"></div>
           <div class="mf" style="grid-column:span 2;"><label>Material *</label><input type="text" id="sl_ns_a_material" placeholder="Stone, Millings, Crushed Concrete"></div>
           <div class="mf"><label>Est. Quantity</label><input type="text" id="sl_ns_a_est_qty" placeholder=""></div>
           <div class="mf"><label>Examined For</label><input type="text" id="sl_ns_a_examined_for" placeholder="1004, 1005, 1006"></div>
+          </div>
+        </div>
+        <div class="sl-ns-card">
+          <div class="sl-ns-card-hdr"><span class="sl-ns-card-title">Sampling</span><span class="sl-ns-card-sub">Where and by whom it was sampled</span></div>
+          <div class="sl-ns-grid">
           <div class="mf"><label>Sampled At</label><input type="text" id="sl_ns_a_sampled_at" placeholder="Quarry, Middletown MAT III"></div>
           <div class="mf"><label>Sampled From</label><input type="text" id="sl_ns_a_sampled_from" placeholder="Stockpile"></div>
+          <div class="mf"><label>Sampled By</label><input type="text" id="sl_ns_a_sampled_by" placeholder="Lorang"></div>
+          </div>
+        </div>
+        <div class="sl-ns-card">
+          <div class="sl-ns-card-hdr"><span class="sl-ns-card-title">Project &amp; supply</span><span class="sl-ns-card-sub">Contract, supplier &amp; contractor</span></div>
+          <div class="sl-ns-grid">
           <div class="mf"><label>Contract</label><input type="text" id="sl_ns_a_contract" placeholder="T201709502"></div>
           <div class="mf" style="position:relative;">
           <label>Supplied By</label>
@@ -4603,13 +4633,13 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         </div>
           <div class="mf" style="grid-column:span 2;"><label>Supply Location</label><input type="text" id="sl_ns_a_supply_location" placeholder="Elk Mills, MD"></div>
           <div class="mf"><label>Contractor</label><input type="text" id="sl_ns_a_contractor" placeholder="" data-lt-placeholder="{agencyShort}"></div>
-          <div class="mf"><label>Sampled By</label><input type="text" id="sl_ns_a_sampled_by" placeholder="Lorang"></div>
+          </div>
         </div>
       </div>
 
       <div id="sl_ns_err" style="font-family:var(--mono);font-size:10px;color:var(--red2);min-height:14px;margin-top:12px;"></div>
       <div class="btn-row" style="margin-top:16px;">
-        <button class="btn btn-success" id="sl_ns_submit_btn" onclick="slCreateNewSample()">＋ CREATE SAMPLE</button>
+        <button class="btn btn-primary" id="sl_ns_submit_btn" onclick="slCreateNewSample()">＋ CREATE SAMPLE</button>
         <button class="btn btn-ghost" onclick="document.getElementById('slNewSampleOverlay').classList.remove('open')">CANCEL</button>
       </div>
     </div>
@@ -4640,7 +4670,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         <button type="button" class="btn btn-ghost" onclick="specMgmtResetDefaults()">Reset defaults</button>
         <button type="button" class="btn btn-ghost" onclick="pullLabSpecConfigFromDb().then(ok => { if (ok) { specMgmtRender(); showToast('Loaded from database ✓','success'); } else showToast('No cloud config yet','info'); })">Load from database</button>
         <button type="button" class="btn btn-primary" onclick="specMgmtSave()">Save on device</button>
-        <button type="button" class="btn btn-success" onclick="specMgmtSave(); saveLabSpecConfigToDb()">Save to database</button>
+        <button type="button" class="btn btn-ghost" onclick="specMgmtSave(); saveLabSpecConfigToDb()">Save to database</button>
       </div>
     </div>
   </div>
@@ -5146,7 +5176,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
     </div>
     <div style="display:flex;gap:10px;justify-content:flex-end;">
       <button class="btn btn-ghost" onclick="slHideDeleteModal()" style="font-size:11px;">Cancel</button>
-      <button class="btn" onclick="slConfirmDelete()" style="background:var(--red);border:1px solid var(--red2);color:#fff;font-size:11px;letter-spacing:0.5px;"><i class="lti lti-trash" aria-hidden="true"></i> Delete</button>
+      <button class="btn btn-danger-ghost" onclick="slConfirmDelete()" style="font-size:11px;letter-spacing:0.5px;"><i class="lti lti-trash" aria-hidden="true"></i> Delete</button>
     </div>
   </div>
 </div>
@@ -5256,10 +5286,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.84-fc-cleanup';
+const APP_BUILD = '2026.12.85-soil-polish';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.85-soil-polish"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -5334,14 +5364,14 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.84-fc-cleanup"></script>
-<script src="js/core/helpers.js?v=2026.12.84-fc-cleanup"></script>
-<script src="js/core/data.js?v=2026.12.84-fc-cleanup"></script>
-<script src="js/core/supabase.js?v=2026.12.84-fc-cleanup"></script>
-<script src="js/core/sync.js?v=2026.12.84-fc-cleanup"></script>
-<script src="js/core/theme.js?v=2026.12.84-fc-cleanup"></script>
-<script src="js/core/auth.js?v=2026.12.84-fc-cleanup"></script>
-<script src="js/core/approvals.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/modules/maptrak.js?v=2026.12.85-soil-polish"></script>
+<script src="js/core/helpers.js?v=2026.12.85-soil-polish"></script>
+<script src="js/core/data.js?v=2026.12.85-soil-polish"></script>
+<script src="js/core/supabase.js?v=2026.12.85-soil-polish"></script>
+<script src="js/core/sync.js?v=2026.12.85-soil-polish"></script>
+<script src="js/core/theme.js?v=2026.12.85-soil-polish"></script>
+<script src="js/core/auth.js?v=2026.12.85-soil-polish"></script>
+<script src="js/core/approvals.js?v=2026.12.85-soil-polish"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -5655,7 +5685,7 @@ function showPmLetterPanel(data) {
     : '<pre style="white-space:pre-wrap;font-family:Georgia,serif;padding:24px;">' + pmHtml(data.letter_text || 'This letter has no saved text.') + '</pre>';
   if (frame) {
     frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Source letter</title>' +
-      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.84-fc-cleanup"></head><body style="background:#fff;margin:0;">' +
+      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.85-soil-polish"></head><body style="background:#fff;margin:0;">' +
       body + '</body></html>';
   }
   overlay.classList.add('open');
@@ -9765,10 +9795,10 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.84-fc-cleanup"></script>
-<script src="js/modules/admin.js?v=2026.12.84-fc-cleanup"></script>
-<script src="js/modules/samples.js?v=2026.12.84-fc-cleanup"></script>
-<script src="js/modules/soil-lab.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/modules/contrak.js?v=2026.12.85-soil-polish"></script>
+<script src="js/modules/admin.js?v=2026.12.85-soil-polish"></script>
+<script src="js/modules/samples.js?v=2026.12.85-soil-polish"></script>
+<script src="js/modules/soil-lab.js?v=2026.12.85-soil-polish"></script>
 <script>
 
 
@@ -14306,7 +14336,7 @@ function renderLabHub() {
       </div>
       <div class="hub-sr-right">
         ${labWorkflowBadgeHtml(s, 'font-size:8px;')}
-        <div class="hub-sr-date" style="color:${dateDiff>7?'var(--red2)':dateDiff>3?'var(--gold)':'var(--muted)'};">${dateDiff!=null?dateDiff+'d ago':s.date_sampled||'—'}</div>
+        <div class="hub-sr-date" style="color:${dateDiff>7?'var(--red2)':dateDiff>3?'var(--gold)':'var(--muted)'};">${s.date_sampled ? fmtSoilDate(s.date_sampled) : '—'}</div>
         <div class="hub-sr-info">${s.sampled_by||''}</div>
       </div>
     </div>`;
@@ -14876,9 +14906,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.84-fc-cleanup"></script>
-<script src="js/modules/field-control.js?v=2026.12.84-fc-cleanup"></script>
-<script src="js/modules/home-hub.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/modules/proctor.js?v=2026.12.85-soil-polish"></script>
+<script src="js/modules/field-control.js?v=2026.12.85-soil-polish"></script>
+<script src="js/modules/home-hub.js?v=2026.12.85-soil-polish"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -15058,8 +15088,8 @@ async function fcOpenNuke() {
 // ── Toggle lab sample form visibility ─────────────────────────
 
 </script>
-<script src="js/modules/sources.js?v=2026.12.84-fc-cleanup"></script>
-<script src="js/core/offline.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/modules/sources.js?v=2026.12.85-soil-polish"></script>
+<script src="js/core/offline.js?v=2026.12.85-soil-polish"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -15752,8 +15782,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.84-fc-cleanup"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/modules/concrete.js?v=2026.12.85-soil-polish"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.85-soil-polish"></script>
 <script>
 
 
@@ -16657,10 +16687,10 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.84-fc-cleanup">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.84-fc-cleanup">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.84-fc-cleanup">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.84-fc-cleanup">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.85-soil-polish">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.85-soil-polish">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.85-soil-polish">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.85-soil-polish">
 
 <script id="motion-js">
 (function () {
@@ -16842,12 +16872,12 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
-<script src="js/labtrak-delta.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/labtrak-delta.js?v=2026.12.85-soil-polish"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.84-fc-cleanup"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.84-fc-cleanup"></script>
+<script src="js/concrete-ticket.js?v=2026.12.85-soil-polish"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.85-soil-polish"></script>
 <!-- lt-lazy:supplier js/supplier-portal.js -->
 <!-- lt-lazy:people js/people-directory.js -->
 <script>
