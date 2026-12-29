@@ -1077,7 +1077,11 @@ async function openProjectMap(contract, projectName, opts) {
           ((parseFloat(lab.liquid_limit.wt_wet_soil_bottle)-parseFloat(lab.liquid_limit.wt_dry_bottle))/(parseFloat(lab.liquid_limit.wt_dry_bottle)-parseFloat(lab.liquid_limit.wt_bottle))*100) : null : null;
         const plv = lab.plastic_limit ? (parseFloat(lab.plastic_limit.wt_wet_soil_bottle)||0) > 0 ?
           ((parseFloat(lab.plastic_limit.wt_wet_soil_bottle)-parseFloat(lab.plastic_limit.wt_dry_bottle))/(parseFloat(lab.plastic_limit.wt_dry_bottle)-parseFloat(lab.plastic_limit.wt_bottle))*100) : null : null;
-        const borrowTypes = scoreBorrow(calc, llv, plv, null, atterbergCalc(lab));
+        const atMap = atterbergCalc(lab);
+        const plTrialsSaved = lab.plastic_limit && Array.isArray(lab.plastic_limit.trials) && lab.plastic_limit.trials.length > 1;
+        if (atMap.llMethod === 'A') llv = atMap.llValid ? atMap.ll : null;
+        if (plTrialsSaved) plv = atMap.pl;
+        const borrowTypes = scoreBorrow(calc, llv, plv, null, atMap);
         const required = parseBorrowTypes(s.material_type);
         if (required.length > 0) {
           const tags = ['A','B','C','D','F'].map(t => {

@@ -31,4 +31,5 @@ node tests/smoke/guided-fc-smoke.mjs || fail=1
 node tests/smoke/guided-concrete-soil-smoke.mjs || fail=1
 node tests/smoke/guided-etickets-portals-smoke.mjs || fail=1
 node tests/smoke/guided-ops-admin-smoke.mjs || fail=1
+node tests/smoke/soil-multipoint-limits-smoke.mjs || fail=1
 exit $fail

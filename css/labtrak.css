@@ -5054,3 +5054,57 @@ button.concrete-stat.active {
     .view.active { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
   }
 }
+
+/* Multipoint Atterberg limits (T 89 Method A / T 90 trials) */
+.atl-wrap { display: block; }
+.atl-method { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.atl-method-lbl { font-family: var(--mono); font-size: 10px; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+.atl-method-btn { border: 1px solid #1e4a78; background: #0b2748; color: #eef6ff; border-radius: 999px; padding: 7px 12px; font: 600 12px var(--sans); cursor: pointer; min-height: 36px; }
+.atl-method-btn.active { background: #f77706; border-color: #f77706; color: #fff; }
+.atl-trial { border: 1px solid rgba(148, 180, 220, .22); border-radius: 12px; padding: 8px 10px 10px; margin-bottom: 8px; background: rgba(255, 255, 255, .02); }
+.atl-trial-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.atl-trial-no { font: 700 12px var(--sans); color: #f77706; letter-spacing: .4px; text-transform: uppercase; }
+.atl-trial-moist { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-left: auto; }
+.atl-trial-moist strong { color: var(--text); }
+.atl-remove { border: 1px solid #1e4a78; background: transparent; color: #cfe0f5; border-radius: 8px; font: 600 11px var(--sans); padding: 4px 8px; cursor: pointer; }
+.atl-grid { display: grid; gap: 8px; }
+.atl-grid-ll { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.atl-grid-pl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.atl-grid .mf label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.atl-grid .mf input { width: 100%; box-sizing: border-box; }
+.atl-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; }
+.atl-add { background: #0b2748 !important; color: #eef6ff !important; border: 1px solid #1e4a78 !important; border-radius: 10px !important; font: 600 12px var(--sans) !important; text-transform: none !important; letter-spacing: 0 !important; padding: 8px 12px; min-height: 36px; }
+.atl-add:hover { border-color: #f77706 !important; }
+.atl-hint { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.atl-np { margin: 4px 0 6px; }
+.atl-results { margin-top: 6px; }
+.atl-stats { display: flex; gap: 8px; flex-wrap: wrap; }
+.atl-stat { flex: 1 1 110px; border: 1px solid rgba(148, 180, 220, .22); border-radius: 10px; padding: 6px 10px; display: flex; flex-direction: column; gap: 2px; }
+.atl-stat span { font-family: var(--mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.atl-stat strong { font-size: 18px; color: var(--text); }
+.atl-stat.hl { border-color: rgba(247, 119, 6, .55); }
+.atl-stat.hl strong { color: #f77706; }
+.atl-chart { display: block; width: 100%; max-width: 420px; height: auto; margin-top: 8px; background: rgba(255, 255, 255, .03); border: 1px solid rgba(148, 180, 220, .22); border-radius: 10px; }
+.atl-chart .atl-grid-line { stroke: rgba(148, 180, 220, .18); stroke-width: 1; }
+.atl-chart .atl-25 { stroke: #f77706; stroke-width: 1.2; stroke-dasharray: 4 3; }
+.atl-chart .atl-axis { fill: #cfe0f5; font-size: 9px; font-family: var(--mono); }
+.atl-chart .atl-fit { stroke: #7dd3fc; stroke-width: 2; }
+.atl-chart .atl-pt { fill: #eef6ff; stroke: #0b2748; stroke-width: 1; }
+.atl-chart .atl-ll-pt { fill: #f77706; stroke: #fff; stroke-width: 1.2; }
+.atl-warn { margin: 8px 0 0; padding: 6px 10px 6px 26px; border-radius: 10px; border: 1px solid rgba(250, 204, 21, .45); background: rgba(250, 204, 21, .08); color: #fde68a; font-size: 12px; }
+.edit-panel .atl-method-btn, #lab-view .atl-method-btn { font-size: 12px; }
+@media (max-width: 1100px) {
+  .atl-grid-ll { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .atl-grid-pl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .atl-grid-ll, .atl-grid-pl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .atl-method-btn { flex: 1 1 auto; }
+}
+.atl-legacy-slot.atl-pl-legacy .manual-grid > .mf:not(:has(#sl_pl_np)):not(:has(#m_pl_np)) { display: none !important; }
+.atl-legacy-slot.atl-pl-legacy .manual-grid { display: flex !important; justify-content: flex-end; margin: 2px 0 6px; }
+#sl_pl_np, #m_pl_np { width: 18px !important; height: 18px !important; min-height: 0 !important; flex: 0 0 auto; }
+.edit-panel .atl-grid-ll, #lab-view .atl-grid-ll { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.edit-panel .atl-grid .mf label, #lab-view .atl-grid .mf label { white-space: normal; }
+@media (max-width: 1100px) { .edit-panel .atl-grid-ll, #lab-view .atl-grid-ll { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .edit-panel .atl-grid-ll, #lab-view .atl-grid-ll { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
