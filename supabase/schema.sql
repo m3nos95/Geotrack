@@ -595,14 +595,41 @@ CREATE POLICY "st_users admin write" ON st_users
   FOR ALL TO authenticated
   USING ((SELECT public.st_is_admin())) WITH CHECK ((SELECT public.st_is_admin()));
 
+-- labtrak_shared: same rules as 20261229_rls_lockdown.sql.
+-- 'sos' (Source of Supply workspace) is readable only by admin, section_admin, lab;
+-- other rows by any signed-in role except pm and supplier.
+DROP POLICY IF EXISTS "labtrak_shared staff all" ON labtrak_shared;
 DROP POLICY IF EXISTS "labtrak_shared staff read" ON labtrak_shared;
 DROP POLICY IF EXISTS "labtrak_shared staff write" ON labtrak_shared;
+DROP POLICY IF EXISTS "labtrak_shared staff insert" ON labtrak_shared;
+DROP POLICY IF EXISTS "labtrak_shared staff update" ON labtrak_shared;
+DROP POLICY IF EXISTS "labtrak_shared admin delete" ON labtrak_shared;
 CREATE POLICY "labtrak_shared staff read" ON labtrak_shared
   FOR SELECT TO authenticated
-  USING ((SELECT public.st_current_role()) IS NOT NULL AND (SELECT public.st_current_role()) <> 'supplier');
-CREATE POLICY "labtrak_shared staff write" ON labtrak_shared
-  FOR ALL TO authenticated
-  USING ((SELECT public.st_is_staff())) WITH CHECK ((SELECT public.st_is_staff()));
+  USING (
+    (SELECT public.st_current_role()) IS NOT NULL
+    AND (SELECT public.st_current_role()) NOT IN ('pm', 'supplier')
+    AND (id <> 'sos' OR (SELECT public.st_current_role()) IN ('admin', 'section_admin', 'lab'))
+  );
+CREATE POLICY "labtrak_shared staff insert" ON labtrak_shared
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    (SELECT public.st_is_staff())
+    AND (id <> 'sos' OR (SELECT public.st_current_role()) IN ('admin', 'section_admin', 'lab'))
+  );
+CREATE POLICY "labtrak_shared staff update" ON labtrak_shared
+  FOR UPDATE TO authenticated
+  USING (
+    (SELECT public.st_is_staff())
+    AND (id <> 'sos' OR (SELECT public.st_current_role()) IN ('admin', 'section_admin', 'lab'))
+  )
+  WITH CHECK (
+    (SELECT public.st_is_staff())
+    AND (id <> 'sos' OR (SELECT public.st_current_role()) IN ('admin', 'section_admin', 'lab'))
+  );
+CREATE POLICY "labtrak_shared admin delete" ON labtrak_shared
+  FOR DELETE TO authenticated
+  USING ((SELECT public.st_is_admin()));
 
 DROP POLICY IF EXISTS "projects staff read" ON projects;
 DROP POLICY IF EXISTS "projects admin write" ON projects;

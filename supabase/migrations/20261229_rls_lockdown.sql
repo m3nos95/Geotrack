@@ -1,6 +1,8 @@
 -- LabTrak full Row Level Security (RLS) lockdown.
 -- Run once in the Supabase SQL Editor after earlier migrations (including 20261224_consultant_portal.sql).
 -- Safe to re-run (idempotent). Rollback: supabase/migrations/20261229_rls_lockdown_rollback.sql.
+-- If an earlier copy of this file was already run, also run 20261229_rls_lockdown_sos_hotfix.sql
+-- (re-running this corrected file does the same thing).
 
 BEGIN;
 
@@ -213,7 +215,10 @@ BEGIN
   END IF;
 END $$;
 
--- labtrak_shared: read for signed-in non-supplier roles; staff insert/update; admin delete
+-- labtrak_shared: read as before the lockdown (20261212_source_supply_hardening.sql):
+--   'sos' row (Source of Supply workspace) only for admin, section_admin, lab;
+--   other rows for any signed-in role except pm and supplier.
+-- staff insert/update; admin delete
 DO $$
 BEGIN
   IF to_regclass('public.labtrak_shared') IS NOT NULL THEN
@@ -223,11 +228,18 @@ BEGIN
     DROP POLICY IF EXISTS "labtrak_shared staff update" ON public.labtrak_shared;
     DROP POLICY IF EXISTS "labtrak_shared admin delete" ON public.labtrak_shared;
 
+    DROP POLICY IF EXISTS "labtrak_shared staff all" ON public.labtrak_shared;
+    DROP POLICY IF EXISTS "labtrak_shared_all" ON public.labtrak_shared;
+
     CREATE POLICY "labtrak_shared staff read" ON public.labtrak_shared
       FOR SELECT TO authenticated
       USING (
         (SELECT public.st_current_role()) IS NOT NULL
-        AND (SELECT public.st_current_role()) <> 'supplier'
+        AND (SELECT public.st_current_role()) NOT IN ('pm', 'supplier')
+        AND (
+          id <> 'sos'
+          OR (SELECT public.st_current_role()) IN ('admin', 'section_admin', 'lab')
+        )
       );
     CREATE POLICY "labtrak_shared staff insert" ON public.labtrak_shared
       FOR INSERT TO authenticated

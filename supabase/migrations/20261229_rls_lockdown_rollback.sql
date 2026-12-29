@@ -108,6 +108,52 @@ BEGIN
   END IF;
 END $$;
 
+-- labtrak_shared: restore the policies that were in place before the lockdown
+-- (from 20261212_source_supply_hardening.sql). The lockdown's read policy let every
+-- signed-in non-supplier role read every row, including the 'sos' workspace.
+DO $$
+BEGIN
+  IF to_regclass('public.labtrak_shared') IS NOT NULL THEN
+    DROP POLICY IF EXISTS "labtrak_shared staff all" ON public.labtrak_shared;
+    DROP POLICY IF EXISTS "labtrak_shared_all" ON public.labtrak_shared;
+    DROP POLICY IF EXISTS "labtrak_shared staff write" ON public.labtrak_shared;
+    DROP POLICY IF EXISTS "labtrak_shared staff read" ON public.labtrak_shared;
+    DROP POLICY IF EXISTS "labtrak_shared staff insert" ON public.labtrak_shared;
+    DROP POLICY IF EXISTS "labtrak_shared staff update" ON public.labtrak_shared;
+    DROP POLICY IF EXISTS "labtrak_shared staff delete" ON public.labtrak_shared;
+    DROP POLICY IF EXISTS "labtrak_shared admin delete" ON public.labtrak_shared;
+
+    CREATE POLICY "labtrak_shared staff read" ON public.labtrak_shared
+      FOR SELECT TO authenticated USING (
+        public.st_current_role() IS NOT NULL
+        AND public.st_current_role() NOT IN ('pm', 'supplier')
+        AND (id <> 'sos' OR public.st_current_role() IN ('admin', 'section_admin', 'lab'))
+      );
+    CREATE POLICY "labtrak_shared staff insert" ON public.labtrak_shared
+      FOR INSERT TO authenticated WITH CHECK (
+        public.st_current_role() IS NOT NULL
+        AND public.st_current_role() NOT IN ('pm', 'supplier', 'ccrl')
+        AND (id <> 'sos' OR public.st_current_role() IN ('admin', 'section_admin', 'lab'))
+      );
+    CREATE POLICY "labtrak_shared staff update" ON public.labtrak_shared
+      FOR UPDATE TO authenticated
+      USING (
+        public.st_current_role() IS NOT NULL
+        AND public.st_current_role() NOT IN ('pm', 'supplier', 'ccrl')
+        AND (id <> 'sos' OR public.st_current_role() IN ('admin', 'section_admin', 'lab'))
+      )
+      WITH CHECK (
+        public.st_current_role() IS NOT NULL
+        AND public.st_current_role() NOT IN ('pm', 'supplier', 'ccrl')
+        AND (id <> 'sos' OR public.st_current_role() IN ('admin', 'section_admin', 'lab'))
+      );
+
+    GRANT SELECT, INSERT, UPDATE ON public.labtrak_shared TO authenticated;
+    REVOKE DELETE ON public.labtrak_shared FROM authenticated;
+    REVOKE ALL ON public.labtrak_shared FROM anon;
+  END IF;
+END $$;
+
 COMMIT;
 
 NOTIFY pgrst, 'reload schema';

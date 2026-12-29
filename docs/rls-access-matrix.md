@@ -21,11 +21,11 @@ This document inventories LabTrak's authentication model, every database table, 
 | `field` | Staff | Field control (samples, field tests, core drills, concrete sets/cylinders, e-ticketing receive/decide, R-18, BoreLog, GeoTrak, notes, glossary). |
 | `concrete` | Staff | Concrete & e-ticketing (concrete sets/cylinders, pours, tickets, packages, mix designs, supplier profiles read, samples, R-18, notes, glossary). |
 | `hotmix`, `precast`, `chemlab` | Staff (Legacy) | Included in `st_is_staff()` so existing section logins keep working without disruption. |
-| `core` | Restricted | Core Drill only: read/write `core_drills` and `field_tests` where `field_workflow = 'core_drill'`, plus read-only sign-in config (`st_user_profiles` self, `st_users`, `labtrak_shared`) and `st_last_test_no()` RPC. |
+| `core` | Restricted | Core Drill only: read/write `core_drills` and `field_tests` where `field_workflow = 'core_drill'`, plus read-only sign-in config (`st_user_profiles` self, `st_users`, `labtrak_shared` except the `sos` row) and `st_last_test_no()` RPC. |
 | `supplier` | Restricted | Own company only: read/write own `supplier_profiles` and `mix_designs` (within guard triggers); read-only own company rows via `concrete_sets_supplier`, `concrete_cylinders_supplier`, `concrete_tickets_supplier`, `concrete_ticket_events_supplier` views; issue/reissue/void own e-tickets via RPCs; upload/read own plant folder in `concrete-tickets` storage bucket. Excluded from all other tables (including `st_users` and `labtrak_shared`). |
-| `pm` | Restricted (Read-Only) | Assigned projects only (matched via `projects.project_manager` = `st_app_user_id()` or `st_profile_name()`): read-only on `projects`, `sos_letters`, `samples`, `field_tests`, `concrete_sets`, `concrete_cylinders` for those contracts, plus read-only `st_user_profiles` (self), `st_users`, `labtrak_shared`. Zero writes anywhere; excluded from all other tables. |
-| `ccrl` | Restricted (Read-Only) | R-18 assessor: read-only on all `r18_*` tables, plus read-only `st_user_profiles` (self), `st_users`, `labtrak_shared`. Zero writes anywhere; excluded from all non-R-18 tables. |
-| `consultant` | Restricted (Read-Only) | Preserved from `20261224_consultant_portal.sql`: assigned projects via `consultant_projects` only; read-only on `projects`, `consultant_projects` (own links), `sos_letters` (non-deleted), and `samples` (non-deleted, non-archived, `status IN ('complete','approved')`), plus read-only `st_user_profiles` (self), `st_users`, `labtrak_shared`. Zero writes anywhere; excluded from all other tables. |
+| `pm` | Restricted (Read-Only) | Assigned projects only (matched via `projects.project_manager` = `st_app_user_id()` or `st_profile_name()`): read-only on `projects`, `sos_letters`, `samples`, `field_tests`, `concrete_sets`, `concrete_cylinders` for those contracts, plus read-only `st_user_profiles` (self) and `st_users`. Cannot read `labtrak_shared` (same as before the lockdown). Zero writes anywhere; excluded from all other tables. |
+| `ccrl` | Restricted (Read-Only) | R-18 assessor: read-only on all `r18_*` tables, plus read-only `st_user_profiles` (self), `st_users`, and `labtrak_shared` except the `sos` row. Zero writes anywhere; excluded from all non-R-18 tables. |
+| `consultant` | Restricted (Read-Only) | Preserved from `20261224_consultant_portal.sql`: assigned projects via `consultant_projects` only; read-only on `projects`, `consultant_projects` (own links), `sos_letters` (non-deleted), and `samples` (non-deleted, non-archived, `status IN ('complete','approved')`), plus read-only `st_user_profiles` (self), `st_users`, and `labtrak_shared` except the `sos` row. Zero writes anywhere; excluded from all other tables. |
 | `anon` | Unauthenticated | Denied on all tables, views, functions, and storage objects. |
 
 ## 3. Table Access Matrix
@@ -36,7 +36,7 @@ Legend: **R** = SELECT, **I** = INSERT, **U** = UPDATE, **D** = DELETE, **own** 
 |---|---|---|---|---|---|---|---|---|---|---|
 | `st_user_profiles` | R/I/U/D | R (self) | R (self) | R (self) | R (self) | R (self) | R (self) | R (self) | R (self) | — |
 | `st_users` | R/I/U/D | R | R | R | R | — | R | R | R | — |
-| `labtrak_shared` | R/I/U/D | R/I/U | R/I/U (non-sos) | R/I/U (non-sos) | R | — | R | R | R | — |
+| `labtrak_shared` | R/I/U/D | R/I/U | R/I/U (non-sos) | R/I/U (non-sos) | R (non-sos) | — | — | R (non-sos) | R (non-sos) | — |
 | `projects` | R/I/U | R | R | R | — | — | R (own) | — | R (own) | — |
 | `consultant_projects` | R/I/U/D | — | — | — | — | — | — | — | R (own) | — |
 | `samples` | R/I/U | R/I/U | R/I/U | R/I/U | — | — | R (own) | — | R (own, complete/approved) | — |
@@ -72,6 +72,17 @@ Legend: **R** = SELECT, **I** = INSERT, **U** = UPDATE, **D** = DELETE, **own** 
 | `geotrak_office` | R/I/U/D | R (if granted) | R (if granted) | R (if granted) | — | — | — | — | — | — |
 | `geotrak_map_points` | R/I/U/D | R/I/U/D | R/I/U/D | R/I/U/D | — | — | — | — | — | — |
 | `r18_*` (all R-18 tables) | R/I/U/D | R/I/U/D | R/I/U/D | R/I/U/D | — | — | — | R (all `r18_*`) | — | — |
+
+### `labtrak_shared` rows
+
+`labtrak_shared` holds shared office settings keyed by `id`: `custom_teams`, `hub_restrictions`, `src_materials`, `proctors`, `curve_families`, `map_pins`, `map_style`, `gmail`, `r18_shortcuts`, `fc_prefs`, `home_tile_order`, and `sos` (the Source of Supply shared workspace: draft letters, projects, CC contacts, signature image).
+
+| Row | admin / section_admin | lab | field / concrete / hotmix / precast / chemlab | core | supplier | pm | ccrl | consultant | anon |
+|---|---|---|---|---|---|---|---|---|---|
+| `sos` | R/I/U | R/I/U | — | — | — | — | — | — | — |
+| every other id | R/I/U/D | R/I/U | R/I/U | R | — | — | R | R | — |
+
+These are the same read rules as before the lockdown (`20261212_source_supply_hardening.sql`). The first version of `20261229_rls_lockdown.sql` let every signed-in non-supplier role read every row; `20261229_rls_lockdown_sos_hotfix.sql` restores the rules above on a database where that version was already run. Core could write non-`sos` rows before the lockdown; the lockdown made core read-only there, and that stays.
 
 ## 4. Views
 
