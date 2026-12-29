@@ -736,12 +736,7 @@ function switchConcreteTab(tab, opts) {
   }
   if (tab !== 'report' && _approvalTarget && _approvalTarget._approvalKind === 'concrete') _approvalTarget = null;
   if (typeof concreteGuideOnViewChange === 'function') concreteGuideOnViewChange();
-  if (typeof isConcreteGuidedMode === 'function' && isConcreteGuidedMode() && typeof concreteGuideAdvanceTo === 'function') {
-    if (tab === 'intake') concreteGuideAdvanceTo('job-info');
-    else if (tab === 'log') concreteGuideAdvanceTo('log');
-    else if (tab === 'break') concreteGuideAdvanceTo('break');
-    else if (tab === 'report') concreteGuideAdvanceTo('report');
-  }
+  // Guided Mode no longer auto-advances on tab switches (opening Breaks skipped the Breaks queue step).
 }
 
 // ══════════════════════════════════════════════════════════════

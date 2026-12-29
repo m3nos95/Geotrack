@@ -40,14 +40,18 @@ assert.ok(html.includes('id="csub-mixes"'), 'Mix Designs stay in Concrete');
 // ── Routing: switchView + legacy switchConcreteTab('loads') ──
 assert.ok(source.includes("if (name === 'etickets') {"), 'switchView renders E-Ticketing');
 assert.ok(source.includes("window.LabTrakTickets.renderLoads();\n    if (typeof concreteGuideOnViewChange === 'function') concreteGuideOnViewChange();"));
+const concreteFlowSrc = fs.readFileSync(path.join(__dirname, 'modules', 'guided-flows-concrete.js'), 'utf8');
 assert.ok(concrete.includes("if (tab === 'loads') {\n    if (typeof switchView === 'function') switchView('etickets', opts);\n    return;\n  }"));
 assert.ok(concrete.indexOf("tab = 'portal';") < concrete.indexOf("if (tab === 'loads') {"), 'suppliers are sent to the portal before the loads redirect');
 assert.ok(!/\['intake','loads'/.test(concrete) && !/'report', 'loads'\]/.test(mix));
 assert.ok(source.includes("etickets: 'E-Tickets'"), 'VIEW_LABELS');
 assert.ok(source.includes("etickets: LTIcons.svg('clipboard-list'"), 'phone nav icon');
 assert.ok(source.includes("etickets:'E-Ticketing'"), 'top bar section label');
-assert.ok(source.includes("view === 'concrete' || view === 'conchub' || view === 'etickets'"), 'Guided Mode dock shows on E-Ticketing');
-assert.ok(source.includes("    id: 'loads',\n    view: 'etickets',\n    guide: 'loads-scan',"));
+// Old Concrete dock (which also showed on E-Ticketing) is removed; Concrete Guided Mode runs on the shared engine.
+assert.ok(!source.includes('id="concreteGuideDock"'), 'old Concrete guide dock removed');
+assert.ok(!source.includes('const CONCRETE_GUIDE_STEPS ='), 'old Concrete guide steps removed');
+assert.ok(source.includes('js/modules/guided-flows-concrete.js'), 'new Concrete guide flow loaded');
+assert.ok(concreteFlowSrc.includes("id: 'concrete',"), 'Concrete flow registered on shared engine');
 
 // ── Ticket page: scans and ?ticket= open E-Ticketing, cast cylinders returns to Concrete ──
 assert.ok(page.includes('function showLoadsView()'));
