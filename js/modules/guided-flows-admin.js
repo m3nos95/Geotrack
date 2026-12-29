@@ -50,6 +50,7 @@
       const sec = $(expandId);
       if (sec) {
         if (sec.style.display === 'none') sec.style.display = '';
+        sec.classList.add('is-open');
         sec.setAttribute('data-setup-open', 'true');
         const hdr = sec.querySelector('.setup-collapse-hdr');
         if (hdr) hdr.setAttribute('aria-expanded', 'true');
@@ -90,8 +91,17 @@
       },
       {
         id: 'sa-approvals',
-        view: 'home',
+        view: 'soillab',
+        reveal: function () {
+          closeSettingsIfOpen();
+          const btn = $('sl-filter-approval');
+          if (btn && !btn.classList.contains('active')) { try { btn.click(); } catch {} }
+        },
         target: function () {
+          const appr = $('sl-filter-approval');
+          if (appr && isVisible(appr)) return appr;
+          const banner = $('approvalAlertBanner');
+          if (banner && isVisible(banner)) return banner;
           const kpi = $('dkpi-pending');
           if (kpi && isVisible(kpi)) return kpi;
           const samples = $('home-app-samples');
@@ -129,7 +139,12 @@
         view: 'home',
         target: function () {
           const tile = $('home-app-r18');
-          return (tile && isVisible(tile)) ? tile : null;
+          if (tile && isVisible(tile)) return tile;
+          // R-18 tile hidden for this section: point at the Home launcher instead.
+          const search = $('homeSearch');
+          if (search && isVisible(search)) return search;
+          const first = document.querySelector('#home-view .home-app:not([hidden])');
+          return (first && isVisible(first)) ? first : null;
         },
         title: 'R-18 Checklists & Evaluations',
         body: 'Open **R-18** to maintain competency checklist templates, track method qualifications, and sign off technician evaluations for your section.',
@@ -187,7 +202,18 @@
       {
         id: 'adm-ticket-rules',
         view: 'home',
-        reveal: function () { openSettingsPanel('people', 'supplierInviteSection'); const tr = $('ticketRulesSection'); if (tr) tr.style.display = ''; },
+        reveal: function () {
+          openSettingsPanel('people', 'supplierInviteSection');
+          const sec = $('supplierInviteSection');
+          if (sec) {
+            // Ticket rules sits inside the supplier invite panel, which stays hidden until the lab database connects.
+            if (sec.style.display === 'none') sec.style.display = 'block';
+            sec.classList.add('is-open');
+            sec.setAttribute('data-setup-open', 'true');
+          }
+          const tr = $('ticketRulesSection');
+          if (tr) tr.style.display = '';
+        },
         target: function () { return sectionTarget('ticketRulesSection'); },
         title: 'Ticket Rules (E-Ticketing)',
         body: 'Under **Settings → People**, **Ticket rules** sets the automatic mix-check and tolerance flags evaluated when field or concrete staff receive e-tickets.',
@@ -258,13 +284,22 @@
         view: 'home',
         roles: ['admin', 'section_admin', 'field', 'lab', 'concrete'],
         target: function () {
+          const launcher = document.querySelector('#home-view .home-launcher');
+          if (launcher && isVisible(launcher) && !isMobile()) {
+            const first = document.querySelector('#home-view .home-app:not([hidden])');
+            if (first && isVisible(first)) return first;
+          }
+          const first = document.querySelector('#home-view .home-app:not([hidden])');
+          if (first && isVisible(first)) return first;
+          const search = $('homeSearch');
+          if (search && isVisible(search)) return search;
           const homeItem = $('ri-home');
           if (homeItem && isVisible(homeItem)) return homeItem;
-          const rail = $('navRail');
-          return (rail && isVisible(rail)) ? rail : null;
+          const back = $('btnNavBack');
+          return (back && isVisible(back)) ? back : null;
         },
-        title: 'Navigation Rail',
-        body: 'Switch between your assigned modules from the navigation rail on the left (or the bottom bar on a phone). Only modules for your role appear here.',
+        title: 'Getting Around',
+        body: '**Home** launches every module assigned to your role. Open a tile to go in, and use **Back** in the top bar to return to Home. Only modules for your role appear here.',
       },
       {
         id: 'gs-home',
@@ -294,6 +329,14 @@
       },
       {
         id: 'gs-screen-help',
+        reveal: function () {
+          closeSettingsIfOpen();
+          // The Help button is hidden on Home; open a module screen so it shows.
+          const help = $('btnTourHelp');
+          if ((!help || !isVisible(help)) && typeof window.switchView === 'function') {
+            try { window.switchView('projects'); } catch {}
+          }
+        },
         target: function () {
           const btn = $('btnTourHelp');
           if (btn && isVisible(btn)) return btn;
@@ -327,6 +370,15 @@
       },
       {
         id: 'gs-install-pwa',
+        reveal: function () {
+          closeSettingsIfOpen();
+          const banner = $('ltInstallBanner');
+          if (banner) banner.hidden = false;
+          const cur = typeof window.getActiveViewName === 'function' ? window.getActiveViewName() : '';
+          if (cur !== 'home' && typeof window.switchView === 'function') {
+            try { window.switchView('home'); } catch {}
+          }
+        },
         target: function () {
           const banner = $('ltInstallBanner');
           if (banner && isVisible(banner)) return banner;
