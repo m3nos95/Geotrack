@@ -3434,7 +3434,8 @@ h2 { font-family: var(--display); font-size: 20px; font-weight: 700; color: var(
 
 /* ── Overlays / modals ── */
 .project-overlay, [id$="Overlay"]:not(#setupOverlay):not(#userOverlay):not(#calNoteModal):not(#tourOverlay):not(#glossaryOverlay):not(#settingsGroupOverlay) {
-  backdrop-filter: blur(4px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .overlay-card {
   background: var(--surface);

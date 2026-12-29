@@ -19,9 +19,9 @@
 <title>LabTrak</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="config/tenant.js?v=2026.12.86-pwa"></script>
-<script src="js/lt-icons.js?v=2026.12.86-pwa"></script>
-<script src="js/core/lazy.js?v=2026.12.86-pwa"></script>
+<script src="config/tenant.js?v=2026.12.87-guided1"></script>
+<script src="js/lt-icons.js?v=2026.12.87-guided1"></script>
+<script src="js/core/lazy.js?v=2026.12.87-guided1"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -95,7 +95,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.86-pwa">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.87-guided1">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -5310,10 +5310,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.86-pwa';
+const APP_BUILD = '2026.12.87-guided1';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.86-pwa"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.87-guided1"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -5388,14 +5388,16 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.86-pwa"></script>
-<script src="js/core/helpers.js?v=2026.12.86-pwa"></script>
-<script src="js/core/data.js?v=2026.12.86-pwa"></script>
-<script src="js/core/supabase.js?v=2026.12.86-pwa"></script>
-<script src="js/core/sync.js?v=2026.12.86-pwa"></script>
-<script src="js/core/theme.js?v=2026.12.86-pwa"></script>
-<script src="js/core/auth.js?v=2026.12.86-pwa"></script>
-<script src="js/core/approvals.js?v=2026.12.86-pwa"></script>
+<script src="js/modules/maptrak.js?v=2026.12.87-guided1"></script>
+<script src="js/core/helpers.js?v=2026.12.87-guided1"></script>
+<script src="js/core/data.js?v=2026.12.87-guided1"></script>
+<script src="js/core/supabase.js?v=2026.12.87-guided1"></script>
+<script src="js/core/sync.js?v=2026.12.87-guided1"></script>
+<script src="js/core/theme.js?v=2026.12.87-guided1"></script>
+<script src="js/core/auth.js?v=2026.12.87-guided1"></script>
+<script src="js/core/approvals.js?v=2026.12.87-guided1"></script>
+<script src="js/core/guided-engine.js?v=2026.12.87-guided1"></script>
+<script src="js/modules/guided-flows-fc.js?v=2026.12.87-guided1"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -5709,7 +5711,7 @@ function showPmLetterPanel(data) {
     : '<pre style="white-space:pre-wrap;font-family:Georgia,serif;padding:24px;">' + pmHtml(data.letter_text || 'This letter has no saved text.') + '</pre>';
   if (frame) {
     frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Source letter</title>' +
-      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.86-pwa"></head><body style="background:#fff;margin:0;">' +
+      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.87-guided1"></head><body style="background:#fff;margin:0;">' +
       body + '</body></html>';
   }
   overlay.classList.add('open');
@@ -7018,330 +7020,7 @@ function initConcreteGuidedMode() {
   updateConcreteGuidedModeUI();
 }
 
-// ══════════════════════════════════════════════
-// FIELD CONTROL GUIDED MODE — optional coach (off by default)
-// ══════════════════════════════════════════════
-const FIELD_GUIDED_KEY = 'labtrak_field_guided';
-const FIELD_GUIDE_STEP_KEY = 'labtrak_field_guide_step';
-let _fieldGuideIndex = 0;
-let _fieldGuidePulseEl = null;
-
-const FIELD_GUIDE_STEPS = [
-  {
-    id: 'welcome',
-    view: 'fieldhub',
-    guide: 'fieldhub-home',
-    title: 'Welcome — Field Control Guided Mode',
-    body: 'This coach walks you through a field test in plain steps. The program still works the same when Guided Mode is off — turn it on only when you want help.'
-  },
-  {
-    id: 'new-test',
-    view: 'fieldhub',
-    guide: 'new-test',
-    title: 'Start a new test',
-    body: 'When you are ready to work in the field, tap NEW TEST. That opens Field Control where you choose what kind of work you are doing.'
-  },
-  {
-    id: 'intent',
-    view: 'fieldcontrol',
-    guide: 'fc-intent',
-    title: 'Choose what you are doing',
-    body: 'Tap Density test for a gauge shot, or Lab sample for a bag only.'
-  },
-  {
-    id: 'header',
-    view: 'fieldcontrol',
-    guide: 'fc-header',
-    title: 'Enter category and test number',
-    body: 'Choose Soil or Aggregate, then check the Test No. LabTrak suggests the next number — change it only if you need a different one.'
-  },
-  {
-    id: 'header-fields',
-    view: 'fieldcontrol',
-    guide: 'fc-header-fields',
-    title: 'Fill in the field header',
-    body: 'Enter the contract, location, material, your name, road, and date. These carry into the density and lab forms for this test.'
-  },
-  {
-    id: 'start',
-    view: 'fieldcontrol',
-    guide: 'fc-start',
-    title: 'Start the field event',
-    body: 'When the header looks right, tap Density test. That opens the active test with the tabs you need.'
-  },
-  {
-    id: 'lb68',
-    view: 'fieldcontrol',
-    tab: 'lb68',
-    guide: 'fc-lb68',
-    title: 'Record LB-68 density',
-    body: 'If you are doing density work, open the LB-68 tab and tap OPEN LB-68 FORM to enter one-point compaction and density summary data.'
-  },
-  {
-    id: 'nuclear',
-    view: 'fieldcontrol',
-    tab: 'dmf68c',
-    guide: 'fc-nuclear',
-    title: 'Record nuclear density',
-    body: 'Use the Nuclear tab for DMF-68C gauge readings. Open the form, enter the shots, and save. Not every nuclear shot needs a lab bag.'
-  },
-  {
-    id: 'lab-form',
-    view: 'fieldcontrol',
-    tab: 'sample',
-    guide: 'fc-lab-form',
-    title: 'Fill out the lab bag form',
-    body: 'On the Lab bag tab, fill in the soil or aggregate details and capture GPS. Match what is on the bag ticket.'
-  },
-  {
-    id: 'lab-submit',
-    view: 'fieldcontrol',
-    tab: 'sample',
-    guide: 'fc-lab-submit',
-    title: 'Submit and get the QR code',
-    body: 'Tap SUBMIT LAB SAMPLE & GET QR CODE. Print the label and attach it to the bag so the lab can scan it later.'
-  },
-  {
-    id: 'core-start',
-    view: 'coredrill',
-    guide: 'fc-core-start',
-    title: 'Core drill is its own module',
-    body: 'Pavement cores are not a field event. Open Core Drill from the home screen, enter the core number and header, then tap START CORE DRILL SESSION.'
-  },
-  {
-    id: 'core-log',
-    view: 'coredrill',
-    guide: 'fc-core-form',
-    title: 'Log each core',
-    body: 'Enter layer, thickness, GPS, and a photo if needed, then tap SAVE CORE. Repeat for each core in the session.'
-  },
-  {
-    id: 'sessions',
-    view: 'fieldcontrol',
-    moduleMode: 'event',
-    guide: 'fc-sessions',
-    title: 'Resume or end a test',
-    body: 'Open tests lists work still in progress. Use END TEST on the amber banner when you are finished. You can also resume by test number.'
-  },
-  {
-    id: 'modules',
-    view: 'fieldcontrol',
-    moduleMode: 'event',
-    guide: 'fc-modules',
-    title: 'Field Event, Proctor, Family of Curves',
-    body: 'At the top of Field Control, switch between Field Event (density and lab work), Proctor, and Family of Curves. Core drill is its own module, opened from the home screen.'
-  },
-  {
-    id: 'proctor',
-    view: 'fieldcontrol',
-    moduleMode: 'proctor',
-    guide: 'fc-proctor',
-    title: 'Enter a full Proctor',
-    body: 'Fill the Proctor worksheet: mold weights, mold volume, and moisture-can weights. Wet density, moisture, and corrected dry density calculate automatically. Mark Complete when the curve is finished.'
-  },
-  {
-    id: 'foc',
-    view: 'fieldcontrol',
-    moduleMode: 'foc',
-    guide: 'fc-foc',
-    title: 'Build a Family of Curves',
-    body: 'When you complete a proctor, LabTrak asks if you want to add it to a family. The Family screen charts only the 80%–100% spine of each proctor — you do not need the old T-99 curve numbers for this library.'
-  },
-  {
-    id: 'borrow',
-    view: 'fieldhub',
-    guide: 'fc-borrow',
-    title: 'Borrow Count Report',
-    body: 'Back on the Field Hub, the Borrow Count Report tallies A–F material letters per contract from your submitted samples. Refresh or print when needed.'
-  },
-  {
-    id: 'done',
-    view: 'fieldhub',
-    guide: 'fieldhub-home',
-    title: 'You are ready',
-    body: 'That covers field events, Proctor, and Family of Curves. Turn Guided Mode off anytime — the screens stay the same. Tap ? at the top for help on any single screen.'
-  }
-];
-
-function isFieldGuidedMode() {
-  try { return localStorage.getItem(FIELD_GUIDED_KEY) === '1'; } catch { return false; }
-}
-
-function loadFieldGuideIndex() {
-  try {
-    const n = parseInt(localStorage.getItem(FIELD_GUIDE_STEP_KEY) || '0', 10);
-    if (isNaN(n) || n < 0) return 0;
-    return Math.min(n, FIELD_GUIDE_STEPS.length - 1);
-  } catch { return 0; }
-}
-
-function saveFieldGuideIndex(i) {
-  _fieldGuideIndex = i;
-  try { localStorage.setItem(FIELD_GUIDE_STEP_KEY, String(i)); } catch {}
-}
-
-function fieldGuideClearPulse() {
-  if (_fieldGuidePulseEl) {
-    _fieldGuidePulseEl.classList.remove('concrete-guide-pulse');
-    _fieldGuidePulseEl = null;
-  }
-}
-
-function fieldGuideFindTarget(step) {
-  if (!step || !step.guide) return null;
-  return document.querySelector('[data-guide="' + step.guide + '"]');
-}
-
-function fieldGuideGoToStepView(step) {
-  if (!step) return;
-  if (step.view && typeof switchView === 'function' && typeof getActiveViewName === 'function') {
-    if (getActiveViewName() !== step.view) switchView(step.view);
-  } else if (step.view && typeof switchView === 'function') {
-    switchView(step.view);
-  }
-  if (step.view === 'fieldcontrol' && typeof fcSetModuleMode === 'function') {
-    const mode = step.moduleMode || 'event';
-    if (typeof _fcModuleMode === 'undefined' || _fcModuleMode !== mode) {
-      fcSetModuleMode(mode);
-    }
-  }
-  if (step.view === 'fieldcontrol' && step.tab && typeof switchFCTab === 'function') {
-    const active = document.getElementById('fc_active_state');
-    const sessionOn = active && active.style.display !== 'none';
-    if (sessionOn && (typeof activeFCTab === 'undefined' || activeFCTab !== step.tab)) {
-      // Only switch tabs when a session is already open
-      const tabBtn = document.getElementById('fctab-' + step.tab);
-      if (tabBtn && tabBtn.style.display !== 'none') switchFCTab(step.tab);
-    }
-  }
-}
-
-function fieldGuideShowTarget() {
-  if (!isFieldGuidedMode()) return;
-  const step = FIELD_GUIDE_STEPS[_fieldGuideIndex];
-  if (!step) return;
-  fieldGuideGoToStepView(step);
-  setTimeout(() => {
-    const el = fieldGuideFindTarget(step);
-    fieldGuideClearPulse();
-    if (!el) return;
-    const hidden = el.offsetParent === null && getComputedStyle(el).display === 'none';
-    if (hidden) return;
-    try { el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' }); } catch {}
-    el.classList.add('concrete-guide-pulse');
-    _fieldGuidePulseEl = el;
-  }, step.view === 'fieldcontrol' ? 280 : 120);
-}
-
-function updateFieldGuidedModeUI() {
-  const on = isFieldGuidedMode();
-  document.body.classList.toggle('field-guide-on', on);
-  const sw = document.getElementById('fieldGuidedModeSwitch');
-  if (sw) {
-    sw.classList.toggle('on', on);
-    sw.setAttribute('aria-pressed', on ? 'true' : 'false');
-  }
-  ['btnFieldGuidedHub', 'btnFieldGuidedModule'].forEach(id => {
-    const btn = document.getElementById(id);
-    if (!btn) return;
-    btn.classList.toggle('on', on);
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    const label = btn.querySelector('.guide-toggle-label');
-    if (label) label.textContent = on ? 'Guided Mode On' : 'Guided Mode';
-  });
-  const dock = document.getElementById('fieldGuideDock');
-  if (!dock) return;
-  const view = typeof getActiveViewName === 'function' ? getActiveViewName() : '';
-  const onField = view === 'fieldcontrol' || view === 'fieldhub' || view === 'coredrill';
-  if (on && onField) {
-    dock.classList.add('visible');
-    renderFieldGuideDock();
-  } else {
-    dock.classList.remove('visible');
-    fieldGuideClearPulse();
-  }
-}
-
-function renderFieldGuideDock() {
-  const step = FIELD_GUIDE_STEPS[_fieldGuideIndex] || FIELD_GUIDE_STEPS[0];
-  const total = FIELD_GUIDE_STEPS.length;
-  const n = _fieldGuideIndex + 1;
-  const badge = document.getElementById('fgStepBadge');
-  const title = document.getElementById('fgStepTitle');
-  const body = document.getElementById('fgStepBody');
-  const back = document.getElementById('fgBackBtn');
-  const next = document.getElementById('fgNextBtn');
-  const bar = document.getElementById('fgProgressBar');
-  if (badge) badge.textContent = 'Step ' + n + ' of ' + total;
-  if (title) title.textContent = step.title || '';
-  if (body) body.textContent = step.body || '';
-  if (back) back.disabled = _fieldGuideIndex <= 0;
-  if (next) next.textContent = _fieldGuideIndex >= total - 1 ? 'Finish' : 'Next';
-  if (bar) bar.style.width = Math.round((n / total) * 100) + '%';
-}
-
-function setFieldGuidedMode(on, opts) {
-  opts = opts || {};
-  try { localStorage.setItem(FIELD_GUIDED_KEY, on ? '1' : '0'); } catch {}
-  if (on) {
-    if (!opts.keepStep) saveFieldGuideIndex(0);
-    else saveFieldGuideIndex(loadFieldGuideIndex());
-  } else {
-    fieldGuideClearPulse();
-  }
-  updateFieldGuidedModeUI();
-  if (on) {
-    const step = FIELD_GUIDE_STEPS[_fieldGuideIndex];
-    fieldGuideGoToStepView(step);
-    setTimeout(fieldGuideShowTarget, 200);
-    if (typeof showToast === 'function') showToast('Field Guided Mode on — follow the steps at the bottom', 'success');
-  } else if (typeof showToast === 'function' && !opts.silent) {
-    showToast('Field Guided Mode off — normal Field Control screens', 'info');
-  }
-}
-
-function toggleFieldGuidedMode() {
-  setFieldGuidedMode(!isFieldGuidedMode(), { keepStep: false });
-}
-
-function fieldGuideNext() {
-  if (!isFieldGuidedMode()) return;
-  if (_fieldGuideIndex >= FIELD_GUIDE_STEPS.length - 1) {
-    setFieldGuidedMode(false, { silent: true });
-    if (typeof showToast === 'function') showToast('Field Guided Mode finished — you can turn it back on anytime', 'success');
-    return;
-  }
-  saveFieldGuideIndex(_fieldGuideIndex + 1);
-  updateFieldGuidedModeUI();
-  fieldGuideShowTarget();
-}
-
-function fieldGuidePrev() {
-  if (!isFieldGuidedMode() || _fieldGuideIndex <= 0) return;
-  saveFieldGuideIndex(_fieldGuideIndex - 1);
-  updateFieldGuidedModeUI();
-  fieldGuideShowTarget();
-}
-
-function fieldGuideOnViewChange() {
-  updateFieldGuidedModeUI();
-}
-
-function fieldGuideAdvanceTo(stepId) {
-  if (!isFieldGuidedMode()) return;
-  const idx = FIELD_GUIDE_STEPS.findIndex(s => s.id === stepId);
-  if (idx < 0) return;
-  if (idx > _fieldGuideIndex) {
-    saveFieldGuideIndex(idx);
-    updateFieldGuidedModeUI();
-    setTimeout(fieldGuideShowTarget, 200);
-  }
-}
-
-function initFieldGuidedMode() {
-  _fieldGuideIndex = loadFieldGuideIndex();
-  updateFieldGuidedModeUI();
-}
+// Field Control Guided Mode now runs on js/core/guided-engine.js + js/modules/guided-flows-fc.js
 
 const KONAMI_UNLOCK_KEY = 'labtrak_konami_unlocked';
 const KONAMI_PREV_SKIN_KEY = 'labtrak_konami_prev_skin';
@@ -9819,10 +9498,10 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.86-pwa"></script>
-<script src="js/modules/admin.js?v=2026.12.86-pwa"></script>
-<script src="js/modules/samples.js?v=2026.12.86-pwa"></script>
-<script src="js/modules/soil-lab.js?v=2026.12.86-pwa"></script>
+<script src="js/modules/contrak.js?v=2026.12.87-guided1"></script>
+<script src="js/modules/admin.js?v=2026.12.87-guided1"></script>
+<script src="js/modules/samples.js?v=2026.12.87-guided1"></script>
+<script src="js/modules/soil-lab.js?v=2026.12.87-guided1"></script>
 <script>
 
 
@@ -14930,9 +14609,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.86-pwa"></script>
-<script src="js/modules/field-control.js?v=2026.12.86-pwa"></script>
-<script src="js/modules/home-hub.js?v=2026.12.86-pwa"></script>
+<script src="js/modules/proctor.js?v=2026.12.87-guided1"></script>
+<script src="js/modules/field-control.js?v=2026.12.87-guided1"></script>
+<script src="js/modules/home-hub.js?v=2026.12.87-guided1"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -15112,8 +14791,8 @@ async function fcOpenNuke() {
 // ── Toggle lab sample form visibility ─────────────────────────
 
 </script>
-<script src="js/modules/sources.js?v=2026.12.86-pwa"></script>
-<script src="js/core/offline.js?v=2026.12.86-pwa"></script>
+<script src="js/modules/sources.js?v=2026.12.87-guided1"></script>
+<script src="js/core/offline.js?v=2026.12.87-guided1"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -15806,8 +15485,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.86-pwa"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.86-pwa"></script>
+<script src="js/modules/concrete.js?v=2026.12.87-guided1"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.87-guided1"></script>
 <script>
 
 
@@ -16180,26 +15859,6 @@ function openR18() {
     <button type="button" class="cg-btn voice" id="cgVoiceBtn" onclick="guideVoiceToggle()"><i class="lti lti-mic" aria-hidden="true"></i> Speak</button>
     <div class="cg-progress" aria-hidden="true"><span id="cgProgressBar" style="width:0%"></span></div>
     <button type="button" class="cg-btn primary" id="cgNextBtn" onclick="concreteGuideNext()">Next</button>
-  </div>
-</div>
-
-<!-- Field Control Guided Mode coach (optional — off by default) -->
-<div id="fieldGuideDock" class="lt-theme" role="region" aria-label="Field Control guided mode" aria-live="polite">
-  <div class="cg-dock-top">
-    <div class="cg-dock-badge" id="fgStepBadge">Step 1 of 1</div>
-    <div class="cg-dock-copy">
-      <h3 class="cg-dock-title" id="fgStepTitle">Guided Mode</h3>
-      <p class="cg-dock-body" id="fgStepBody">Turn on Guided Mode from the Field Hub when you want step-by-step help.</p>
-    </div>
-  </div>
-  <p class="guide-voice-hint">Tip: tap a field, then <b>Speak</b> and say the value — e.g. “four” or “station twelve fifty”.</p>
-  <div class="guide-voice-status" id="fgVoiceStatus" aria-live="polite"></div>
-  <div class="cg-dock-actions">
-    <button type="button" class="cg-btn ghost" id="fgExitBtn" onclick="setFieldGuidedMode(false)">Turn off</button>
-    <button type="button" class="cg-btn" id="fgBackBtn" onclick="fieldGuidePrev()">Back</button>
-    <button type="button" class="cg-btn voice" id="fgVoiceBtn" onclick="guideVoiceToggle()"><i class="lti lti-mic" aria-hidden="true"></i> Speak</button>
-    <div class="cg-progress" aria-hidden="true"><span id="fgProgressBar" style="width:0%"></span></div>
-    <button type="button" class="cg-btn primary" id="fgNextBtn" onclick="fieldGuideNext()">Next</button>
   </div>
 </div>
 
@@ -16711,10 +16370,11 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.86-pwa">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.86-pwa">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.86-pwa">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.86-pwa">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.87-guided1">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.87-guided1">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.87-guided1">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.87-guided1">
+<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.87-guided1">
 
 <script id="motion-js">
 (function () {
@@ -16896,12 +16556,12 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
-<script src="js/labtrak-delta.js?v=2026.12.86-pwa"></script>
+<script src="js/labtrak-delta.js?v=2026.12.87-guided1"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.86-pwa"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.86-pwa"></script>
+<script src="js/concrete-ticket.js?v=2026.12.87-guided1"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.87-guided1"></script>
 <!-- lt-lazy:supplier js/supplier-portal.js -->
 <!-- lt-lazy:people js/people-directory.js -->
 <script>
