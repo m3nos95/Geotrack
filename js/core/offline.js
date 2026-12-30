@@ -108,13 +108,17 @@ function renderLabtrakOfflineDrafts() {
   const tests = Offline ? Offline.queuedDraftRows(ops, 'field_tests') : [];
   const concrete = Offline ? Offline.queuedDraftRows(ops, 'concrete_sets') : [];
   const rows = samples.concat(tests).filter((row, idx, all) => all.findIndex(r => r.id === row.id) === idx);
+  const sampleIds = new Set(samples.map(row => String(row.id)));
   const html = rows.length
     ? rows.map(row => {
         const where = [row.contract, row.location, row.material_type, row.sampled_by].filter(Boolean).join(' · ') || 'Field sample';
+        const reprint = sampleIds.has(String(row.id)) && typeof labtrakReprintQrButton === 'function'
+          ? labtrakReprintQrButton(row) : '';
         const cat = row.test_category === 'aggregate' ? 'Agg' : 'Soil';
         return `<div class="lt-draft-row">
           <div class="lt-draft-no">${labtrakDraftNumberLabel(row)}</div>
           <div class="lt-draft-meta">${where} <span>${cat}</span></div>
+          ${reprint}
         </div>`;
       }).join('')
     : '';

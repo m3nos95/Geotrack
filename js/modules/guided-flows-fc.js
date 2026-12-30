@@ -167,7 +167,7 @@
         view: 'fieldcontrol',
         target: ['[data-guide="fc-lab-submit"]', '[data-guide="fc-lab-form"]'],
         title: 'Submit Lab Bag & Print QR Label',
-        body: 'Tap **SUBMIT LAB SAMPLE & GET QR CODE**, then tap **PRINT QR LABEL** and attach the label to the bag. When bags reach the lab, log them in with **Lab arrival** from the hub.',
+        body: 'Tap **SUBMIT LAB SAMPLE & GET QR CODE**, then tap **PRINT QR LABEL** and attach the label to the bag. When bags reach the lab, log them in with **Lab arrival** from the hub. If you need another label later, tap **Reprint QR slip** in Field Control.',
         reveal: revealBagForm,
         fallbackNote: 'After tapping **+ Pulled a bag?** on an active test, complete the grouped Lab bag cards and tap **SUBMIT LAB SAMPLE & GET QR CODE**.',
       },
