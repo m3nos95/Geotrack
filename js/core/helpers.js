@@ -594,3 +594,48 @@ if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => labtrakAttachGlossarySuggestions());
   else labtrakAttachGlossarySuggestions();
 }
+
+// ══════════════════════════════════════════════
+// SHARED SAMPLE LIST
+// ══════════════════════════════════════════════
+// One status label, date, and row source for All Samples, the phone Queue,
+// the Soil Lab queue, hub queues, and phone Recent activity.
+function labtrakSampleListStatus(sample) {
+  if (!sample) return { label: 'AWAITING', cls: 'awaiting', key: 'awaiting' };
+  const concrete = sample._registrySource === 'concrete' || sample._queueKind === 'concrete' || sample.test_category === 'concrete';
+  if (concrete) {
+    const st = sample.status || 'pending';
+    if (st === 'complete') return { label: 'COMPLETE', cls: 'complete', key: 'complete' };
+    return { label: 'QUEUE', cls: 'pending', key: 'pending' };
+  }
+  if (sample._registrySource === 'core' || sample._registrySource === 'borelog') {
+    return { label: 'COMPLETE', cls: 'complete', key: 'complete' };
+  }
+  const stage = getLabWorkflowStage(sample);
+  return { label: stage.label, cls: stage.badgeClass, key: stage.key };
+}
+
+function labtrakSampleListDate(sample) {
+  if (!sample) return '—';
+  return labtrakFormatDate(sample.date_sampled || sample.date_tested || '', '—');
+}
+
+function labtrakSampleListSource(samples) {
+  if (typeof registryRows === 'function') return registryRows(samples || (typeof allSamples !== 'undefined' ? allSamples : []) || []);
+  return (samples || []).slice();
+}
+
+function labtrakSampleListSort(rows, order) {
+  const dir = order === 'oldest' ? 1 : -1;
+  return (rows || []).slice().sort((a, b) => {
+    const da = String((a && (a.date_sampled || a.created_at)) || '');
+    const db = String((b && (b.date_sampled || b.created_at)) || '');
+    return dir * da.localeCompare(db);
+  });
+}
+
+function labtrakSampleListBadgeHtml(sample, style) {
+  const st = labtrakSampleListStatus(sample);
+  const safe = String(st.label || '').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  return '<span class="badge badge-' + String(st.cls || 'pending') + '"' + (style ? ' style="' + style + '"' : '') + '>' + safe + '</span>';
+}
