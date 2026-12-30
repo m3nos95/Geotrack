@@ -177,51 +177,27 @@
     } catch (e) {}
     return out;
   }
-  function statusText(s) {
-    return s && s.status ? String(s.status).replace(/[_-]/g, ' ') : '—';
-  }
-
   var ui = {};
 
   function initHome() {
     var v = $('home-view'), c = v && v.querySelector('.dash-container');
     if (!c) return;
-    var side = sidePanel('Recent samples');
-    side.id = 'lg-home-side';
+    // Home has no Recent samples side list; the launcher uses the full width.
     var main = split(v, c);
     while (c.firstChild) main.appendChild(c.firstChild);
-    c.append(side, main);
+    c.appendChild(main);
+    c.classList.add('lg-no-side');
     var dh = c.querySelector('.dash-header');
     dh.classList.add('lg-header', 'lg-existing-header');
-    ui.homeDrawer = drawer(side, dh, 'Recent samples');
     var sm = summary(main, 'Lab overview', c.querySelector('.home-launcher'));
     ui.homeSummary = sm;
-    var all = btn('View all samples', 'lg-btn lg-side-action', function () {
-      closeDrawers();
-      if (typeof switchView === 'function') switchView('dashboard');
-    });
-    side.appendChild(all);
-    ui.homeSide = side;
-    ui.homeAll = all;
+    ui.homeMain = main;
   }
   function updateHome() {
-    if (!ui.homeSide) return;
+    if (!ui.homeMain) return;
     var rows = allowedSamples().slice();
-    rows.sort(function (a, b) { return String(b.date_sampled || '').localeCompare(String(a.date_sampled || '')); });
-    var recent = rows.slice(0, 12);
-    var data = recent.map(function (s) { return [String(s.id), String(s.test_no || 'Sample'), [s.contract, s.location].filter(Boolean).join(' · '), statusText(s)]; });
-    signature(ui.homeSide.list, JSON.stringify(data), function (box) {
-      data.forEach(function (d) {
-        box.appendChild(listButton(d[1], d[2], d[3], false, function () {
-          if (typeof openSampleHub === 'function') openSampleHub(d[0]);
-        }));
-      });
-      if (!data.length) box.appendChild(node('p', 'lg-empty', 'No recent samples.'));
-    });
-    ui.homeDrawer.setCount(recent.length);
     var can = false;
     try { can = typeof samplesReadAllowed === 'function' && samplesReadAllowed() && !(currentUser && currentUser.role === 'supplier'); } catch (e) {}
-    cls(ui.homeSide.parentNode, 'lg-no-side', !can);
     ui.homeSummary.hidden = !can;
     if (can) {
       var complete = rows.filter(function (s) { return s.status === 'complete' || s.status === 'approved'; }).length;
