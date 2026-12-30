@@ -39,4 +39,5 @@ node tests/smoke/borelog-back-smoke.mjs || fail=1
 node tests/rls/eticket-mix-fixes.test.mjs || fail=1
 node tests/rls/rls-lockdown.test.mjs || fail=1
 node tests/rls/rls-lockdown-sos.test.mjs || fail=1
+node tests/rls/r18-staff-access.test.mjs || fail=1
 exit $fail
