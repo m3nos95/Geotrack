@@ -2499,6 +2499,7 @@
   }
 
   window.LabTrakTickets = {
+    layoutTicketInfo: function () { return currentTicket ? Object.assign({}, currentTicket) : null; },
     openUpload: openUpload,
     confirmRead: confirmRead,
     renderSupplierTickets: renderSupplierTickets,
