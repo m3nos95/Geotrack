@@ -374,7 +374,7 @@ function fcSampledByIsMine(sampledBy) {
 }
 
 function fcRowDateIsToday(row) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = labtrakTodayISO();
   const raw = String(row?.date_sampled || row?.test_date || row?.created_at || '');
   return raw.slice(0, 10) === today;
 }
@@ -668,7 +668,7 @@ function initFC_View() {
     fcSetModuleMode(_fcModuleMode);
     return;
   }
-  const today = new Date().toISOString().split('T')[0];
+  const today = labtrakTodayISO();
   const dateEl = document.getElementById('fc_s_date');
   if (dateEl) dateEl.value = today;
   const cdDateEl = document.getElementById('fc_cd_date');
@@ -798,7 +798,7 @@ async function startFC_Session(kind) {
   const requestedTestNo = offlineCreate
     ? (_tnEl?.value || '').trim()
     : (_tnEl?.value || _tnEl?.placeholder || '').trim();
-  const today    = new Date().toISOString().slice(0,10);
+  const today    = labtrakTodayISO();
   const draftGroup = labtrakDraftGroup();
   const writeOpts = { group: draftGroup };
 
@@ -995,7 +995,7 @@ async function fcOpenLabonlyPanel(opts) {
   const startTech = document.getElementById('fc_s_tech');
   if (techEl && !techEl.value) techEl.value = (startTech && startTech.value) || (typeof currentUser !== 'undefined' && currentUser && currentUser.name) || '';
   const dateEl = document.getElementById('fc_labonly_date');
-  if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().slice(0, 10);
+  if (dateEl && !dateEl.value) dateEl.value = labtrakTodayISO();
   fcLabonlyPaintPurpose();
   await fcLabonlyLoadPickers();
   fcLabonlyApplyPurposeDefaults();
@@ -1213,7 +1213,7 @@ async function fcSaveLabonlySample() {
   const source = ((srcInp && srcInp.value) || _fcLabonlySource || '').trim();
   const whereText = (document.getElementById('fc_labonly_where_text') || {}).value || '';
   const tech = (document.getElementById('fc_labonly_tech') || {}).value || '';
-  const date = (document.getElementById('fc_labonly_date') || {}).value || new Date().toISOString().slice(0, 10);
+  const date = (document.getElementById('fc_labonly_date') || {}).value || labtrakTodayISO();
   const job = typeof fcReadStoredJob === 'function' ? fcReadStoredJob() : null;
   let isRef = false;
   if (_fcLabonlyProject && _fcLabonlyRef.project && !_fcLabonlyRef.ambiguous) {
@@ -1308,7 +1308,7 @@ async function fcAddLinkedBag() {
     location: header.location || null,
     material_type: header.material_type || null,
     sampled_by: header.sampled_by || null,
-    date_sampled: header.date_sampled || new Date().toISOString().slice(0, 10),
+    date_sampled: header.date_sampled || labtrakTodayISO(),
     sample_type: 'Field Control',
     status: 'pending',
     record_kind: 'linked',
@@ -1411,7 +1411,7 @@ async function startFC_CoreSession() {
   const category = (document.getElementById('fc_cd_category')?.value || 'soil');
   const _cnEl = document.getElementById('fc_cd_coreno');
   const requestedCoreNo = fcGetCoreStartNoFromInput(_cnEl);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = labtrakTodayISO();
   const matchedProject = fcFindProjectByContract(typedContract);
   if (matchedProject) fcApplyCoreProject(matchedProject);
   const contract = (matchedProject && matchedProject.contract) || typedContract;
@@ -1933,7 +1933,7 @@ function fcGetSessionHeader() {
     road:         rec?.road || null,
     location:     rec?.location || null,
     sampled_by:   rec?.sampled_by || (currentUser?.name || '').split(' ').pop() || null,
-    date_drilled: rec?.date_sampled || rec?.test_date || new Date().toISOString().slice(0, 10),
+    date_drilled: rec?.date_sampled || rec?.test_date || labtrakTodayISO(),
     field_test_id: activeFC_fieldTestId || (activeFC_table === 'field_tests' ? activeFC_sessionId : null),
   };
 }

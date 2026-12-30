@@ -1460,7 +1460,7 @@ function fcRefreshCoreScreen() {
     if (typeof fcPrefillCoreLogContract === 'function') fcPrefillCoreLogContract(rec && rec.contract);
     return;
   }
-  const today = new Date().toISOString().split('T')[0];
+  const today = labtrakTodayISO();
   const cdDateEl = document.getElementById('fc_cd_date');
   if (cdDateEl && !cdDateEl.value) cdDateEl.value = today;
   if (typeof _autoFillTech === 'function') _autoFillTech();
@@ -2012,7 +2012,7 @@ function fcProctorNew() {
   set('pr_contract', '');
   set('pr_material', '');
   set('pr_source', '');
-  set('pr_date', new Date().toISOString().slice(0, 10));
+  set('pr_date', labtrakTodayISO());
   set('pr_tech', '');
   set('pr_curve_no', '');
   set('pr_spec', 'AASHTO T 99 Method C');

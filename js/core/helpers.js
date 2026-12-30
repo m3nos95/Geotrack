@@ -463,3 +463,44 @@ function getLogoSrc() {
   const img = document.querySelector('.r18-side-logo') || document.querySelector('.nav-logo img');
   return img ? (img.getAttribute('src') || '') : '';
 }
+
+// ══════════════════════════════════════════════
+// DATES
+// ══════════════════════════════════════════════
+// One local-date "today" for every default date. new Date().toISOString() is UTC,
+// so after 7 PM Eastern it returns tomorrow. Stored dates stay YYYY-MM-DD.
+function labtrakLocalISODate(d) {
+  const dt = d instanceof Date ? d : (d == null || d === '' ? new Date() : new Date(d));
+  if (isNaN(dt.getTime())) return '';
+  const p = n => String(n).padStart(2, '0');
+  return dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate());
+}
+function labtrakTodayISO() {
+  return labtrakLocalISODate(new Date());
+}
+// Local YYYY-MM-DD a number of days from today (negative = past).
+function labtrakLocalISODateOffset(days) {
+  const dt = new Date();
+  dt.setHours(12, 0, 0, 0);
+  dt.setDate(dt.getDate() + (Number(days) || 0));
+  return labtrakLocalISODate(dt);
+}
+// One display format for dates users see: MM/DD/YYYY. Storage is unchanged.
+// Plain YYYY-MM-DD values are reformatted as written (no time-zone shift).
+function labtrakFormatDate(value, empty) {
+  const blank = empty == null ? '' : empty;
+  if (value == null) return blank;
+  const s = String(value).trim();
+  if (!s) return blank;
+  let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (m) return m[2] + '/' + m[3] + '/' + m[1];
+  m = /^(\d{4})-(\d{2})-(\d{2})[T ]/.exec(s);
+  if (m) {
+    const dt = new Date(s);
+    if (!isNaN(dt.getTime())) return labtrakFormatDate(labtrakLocalISODate(dt), blank);
+    return m[2] + '/' + m[3] + '/' + m[1];
+  }
+  m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+  if (m) return m[1].padStart(2, '0') + '/' + m[2].padStart(2, '0') + '/' + m[3];
+  return s;
+}

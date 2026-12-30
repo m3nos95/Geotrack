@@ -19,9 +19,9 @@
 <title>LabTrak</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="config/tenant.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/lt-icons.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/core/lazy.js?v=2026.12.93-eticket-fixes"></script>
+<script src="config/tenant.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/lt-icons.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/core/lazy.js?v=2026.12.94-dedupe-dates"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -95,7 +95,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.93-eticket-fixes">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.94-dedupe-dates">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -5494,10 +5494,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.93-eticket-fixes';
+const APP_BUILD = '2026.12.94-dedupe-dates';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.94-dedupe-dates"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -5551,7 +5551,7 @@ initPr4GuidedMode();
   setTimeout(refreshSessionActionsUI, 600);
 
   // Set today's date defaults (received/tested come from scans or sample record)
-  const today = new Date().toISOString().split('T')[0];
+  const today = labtrakTodayISO();
   ['f_date_sampled','l_date_reported','a_date_sampled'].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = today;
   });
@@ -5575,22 +5575,22 @@ initPr4GuidedMode();
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/core/helpers.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/core/data.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/core/supabase.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/core/sync.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/core/theme.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/core/auth.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/core/approvals.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/core/guided-engine.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/modules/guided-flows-fc.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/modules/guided-flows-concrete.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/modules/guided-flows-soil.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/modules/guided-flows-etickets.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/modules/guided-flows-portals.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/modules/guided-flows-ops.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/modules/guided-flows-admin.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/maptrak.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/core/helpers.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/core/data.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/core/supabase.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/core/sync.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/core/theme.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/core/auth.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/core/approvals.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/core/guided-engine.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/guided-flows-fc.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/guided-flows-concrete.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/guided-flows-soil.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/guided-flows-etickets.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/guided-flows-portals.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/guided-flows-ops.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/guided-flows-admin.js?v=2026.12.94-dedupe-dates"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -5943,7 +5943,7 @@ function showPmLetterPanel(data) {
     : '<pre style="white-space:pre-wrap;font-family:Georgia,serif;padding:24px;">' + pmHtml(data.letter_text || 'This letter has no saved text.') + '</pre>';
   if (frame) {
     frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Source letter</title>' +
-      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.93-eticket-fixes"></head><body style="background:#fff;margin:0;">' +
+      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.94-dedupe-dates"></head><body style="background:#fff;margin:0;">' +
       body + '</body></html>';
   }
   overlay.classList.add('open');
@@ -6292,7 +6292,7 @@ function atterbergMoistureParts(block) {
   return { raw: (water / dry) * 100, dry, water };
 }
 
-// ── Multipoint Atterberg limits (2026.12.93-eticket-fixes) ─────────
+// ── Multipoint Atterberg limits (2026.12.94-dedupe-dates) ─────────
 // T 89 Method A (multipoint): three or more trials, flow curve = straight line of
 // moisture content vs. log10(blows), LL = moisture at 25 blows, nearest 1%.
 // T 89 Method B (one-point) stays exactly as before when no method / method B is saved.
@@ -8668,8 +8668,8 @@ function updateTopbarStatus() {
   }
   if (currentUser?.role === 'admin') return;
   const labSamples = filterSoilLabSamples(allSamples || []);
-  const today   = new Date().toISOString().split('T')[0];
-  const weekAgo = new Date(Date.now() - 7*86400000).toISOString().split('T')[0];
+  const today   = labtrakTodayISO();
+  const weekAgo = labtrakLocalISODateOffset(-7);
   const total   = labSamples.length;
   const pending = countPendingLabSamples(allSamples);
   const overdue = labSamples.filter(s => (!s.status || s.status === 'pending') && s.date_sampled && s.date_sampled < weekAgo).length;
@@ -8689,7 +8689,7 @@ function updateTopbarStatus() {
 
 
 function updateStats(samples) {
-  const today = new Date().toISOString().split('T')[0];
+  const today = labtrakTodayISO();
   const rows = samples || [];
   const total = document.getElementById('statTotal');
   const pending = document.getElementById('statPending');
@@ -8737,7 +8737,7 @@ function renderDashboard() {
   setText('dashDate', LT_TENANT.labName);
 
   // ── KPIs (lab samples only — excludes FC density stubs / deleted rows) ──
-  const todayStr = now.toISOString().slice(0,10);
+  const todayStr = labtrakLocalISODate(now);
   const total    = labSamples.length;
   const pending  = countPendingLabSamples(allSamples);
   const todayCt  = labSamples.filter(s => (s.date_sampled||'') === todayStr || (s.created_at||'').slice(0,10) === todayStr).length;
@@ -9030,7 +9030,7 @@ function renderHubCal(hub) {
   if (!state) return;
   const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const DAYS   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = labtrakTodayISO();
 
   const lbl = document.getElementById('hcal-label-' + hub);
   if (lbl) lbl.textContent = MONTHS[state.month] + ' ' + state.year;
@@ -9300,7 +9300,7 @@ async function deleteHubNote(btn) {
 function _renderDashCal() {
   const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const DAYS   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = labtrakTodayISO();
 
   // Sync dropdown
   const filterEl = document.getElementById('dash-cal-filter');
@@ -9446,10 +9446,10 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/modules/admin.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/modules/samples.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/modules/soil-lab.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/contrak.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/admin.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/samples.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/soil-lab.js?v=2026.12.94-dedupe-dates"></script>
 <script>
 
 
@@ -9479,7 +9479,7 @@ function homeSearchChanged(value) {
 
 function renderPhoneDash() {
   const samples = allSamples || [];
-  const today = new Date().toISOString().slice(0, 10);
+  const today = labtrakTodayISO();
   const pending = samples.filter(s => !s.status || s.status === 'pending').length;
   const complete = samples.filter(s => s.status === 'complete' || s.status === 'approved').length;
   const todayN = samples.filter(s => (s.date_sampled || '') === today).length;
@@ -9635,7 +9635,7 @@ function showQR(sample) {
 
   document.getElementById('qrTestNo').textContent = sample.test_no;
   document.getElementById('qrTestNoText').textContent = sample.test_no;
-  document.getElementById('qrInfo').textContent = `${sample.contract} | ${sample.location || ''}\n${sample.date_sampled || ''}`;
+  document.getElementById('qrInfo').textContent = `${sample.contract} | ${sample.location || ''}\n${labtrakFormatDate(sample.date_sampled)}`;
   document.getElementById('qrInfo').dataset.material = sample.material_type || '';
 
   document.getElementById('qrCard').scrollIntoView({ behavior: 'smooth' });
@@ -9820,7 +9820,7 @@ let _laLastScan = { id: null, ts: 0 };
 const LA_SCAN_DEBOUNCE_MS = 3500;
 
 function _laLocalDate() {
-  return new Date().toISOString().split('T')[0];
+  return labtrakTodayISO();
 }
 
 function _laParseSampleIdFromQr(text) {
@@ -10087,7 +10087,7 @@ function laRenderSessionLog() {
       </div>
       <div style="text-align:right;white-space:nowrap;">
         <div style="color:var(--text);font-size:10px;">${when}</div>
-        <div style="color:var(--muted);font-size:9px;">Recv ${row.date_received || '—'}</div>
+        <div style="color:var(--muted);font-size:9px;">Recv ${row.date_received ? labtrakFormatDate(row.date_received) : '—'}</div>
       </div>
     </div>`;
   }).join('');
@@ -10123,11 +10123,17 @@ async function laRefreshTodayCount() {
 // ══════════════════════════════════════════════
 // LAB ENTRY
 // ══════════════════════════════════════════════
+// "Lab Entry" (All Samples → Actions) opens the sample in the Soil & Aggregate Lab,
+// the one lab form for soil and aggregate samples, including older records.
+// The old Lab Entry panel (lab-view) is retired and no longer opened from here.
 async function loadIntoLab(id) {
-  const sample = await fetchSample(id);
-  if (!sample) return;
-  loadSampleIntoLab(sample);
-  switchView('lab');
+  if (!id) return;
+  if (!roleCanUseSoilModule()) {
+    switchView('soillab'); // shows the "stays with the lab techs" notice
+    return;
+  }
+  switchView('soillab');
+  await slLoadSample(id);
 }
 
 function loadSampleIntoLab(sample) {
@@ -10455,7 +10461,7 @@ async function viewQR(id) {
   });
   document.getElementById('qrTestNo').textContent = sample.test_no;
   document.getElementById('qrTestNoText').textContent = sample.test_no;
-  document.getElementById('qrInfo').textContent = `${sample.contract} | ${sample.location||''}\n${sample.date_sampled||''}`;
+  document.getElementById('qrInfo').textContent = `${sample.contract} | ${sample.location||''}\n${labtrakFormatDate(sample.date_sampled)}`;
   document.getElementById('qrInfo').dataset.material = sample.material_type || '';
 }
 
@@ -11418,7 +11424,7 @@ async function renderAggregateReport(sample, calc) {
     </tr>`;
   }).join('');
   const lockup = (document.querySelector('.r18-side-logo') || document.querySelector('.r18-header-logo') || {}).src || '';
-  const dateRpt = sample.date_reported || new Date().toISOString().slice(0, 10);
+  const dateRpt = sample.date_reported || labtrakTodayISO();
   const verdict = calc.verdict || aggCalcVerdict(calc);
   const reject = verdict === 'no' ? `<div class="car-reject">${carIcon('x').replace('car-ico', 'car-ico car-x')}
       <div><strong>This sample DOES NOT conform with the requirements of the specifications.</strong>
@@ -11473,10 +11479,10 @@ async function renderAggregateReport(sample, calc) {
         ${row('Supply Location:', sample.supply_location)}
         ${row('Sampled By:', sample.sampled_by)}
         ${row('Testing By:', labTestingByLine(lab))}
-        ${row('Date Sampled:', sample.date_sampled)}
-        ${row('Date Received:', sample.date_received)}
-        ${row('Date Tested:', sample.date_tested)}
-        ${row('Date Reported:', dateRpt)}
+        ${row('Date Sampled:', labtrakFormatDate(sample.date_sampled))}
+        ${row('Date Received:', labtrakFormatDate(sample.date_received))}
+        ${row('Date Tested:', labtrakFormatDate(sample.date_tested))}
+        ${row('Date Reported:', labtrakFormatDate(dateRpt))}
         ${row('GPS:', sample.gps_coordinates)}
       </section>
     </div>
@@ -11542,7 +11548,7 @@ async function openNuclearDensity(id, tableHint) {
   sv('nuc_fa',        sample.fa_project);
   sv('nuc_material',  sample.material_type);
   sv('nuc_road',      sample.road);
-  sv('nuc_date',      new Date().toISOString().split('T')[0]);
+  sv('nuc_date',      labtrakTodayISO());
 
   document.getElementById('nuc_testno').textContent = sample.test_no;
   const famNote = document.getElementById('nuc_family_note');
@@ -11579,7 +11585,7 @@ async function openNuclearDensity(id, tableHint) {
   if (eEl && !eEl.value) eEl.value = '0';
 
   if (!loadedNuclear) {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = labtrakTodayISO();
     const carry = fcReadGaugeDay();
     const pre = fcGaugeDayPrefill(carry, false, today);
     if (pre.apply) {
@@ -11771,7 +11777,7 @@ async function saveNuclearAndGenerate() {
     fcCacheRecord(tbl, currentNuclearSample.id, { nuclear_data: nucData });
     currentNuclearSample.nuclear_data = nucData;
     fcWriteGaugeDay({
-      date: new Date().toISOString().slice(0, 10),
+      date: labtrakTodayISO(),
       time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
       serial: nucData.serial,
       standardCm: nucData.standard_cm,
@@ -11830,7 +11836,7 @@ async function renderNuclearReport(sample, d) {
     `<tr${highlight ? ' style="background:#f0f7ff;"' : ''}><td class="dd-rpt-lbl">${label}</td><td class="dd-rpt-num"${bold ? ' style="font-weight:700;"' : ''}>${val}</td></tr>`;
 
   const nucInfo = ddRptKvGrid([
-    ['Contract #:', fv(d.contract)], ['F.A. #:', fv(d.fa)], ['Date:', fv(d.date)],
+    ['Contract #:', fv(d.contract)], ['F.A. #:', fv(d.fa)], ['Date:', fv(labtrakFormatDate(d.date))],
     ['Type & Use of Material:', fv(d.material)], ['Family Used:', (typeof fcFamilyById === 'function' && d.curveFamily && fcFamilyById(d.curveFamily) ? fcFamilyById(d.curveFamily).name : fv(d.family))], ['', ''],
     ['Serial No. Gauge:', fv(d.serial)], ['Density #:', fv(d.density_no)], ['Agg. Specific Gravity:', fv(d.agg_sg)],
     ['Type of Test:', fv(d.test_type)], ['Operator(s):', fv(d.operator)], ['', ''],
@@ -12019,7 +12025,7 @@ async function openDensity(id, tableHint) {
 
   const sv = (elId, val) => { const el = document.getElementById(elId); if (el && val != null) el.value = val; };
   document.getElementById('den_testno').textContent = sample.test_no;
-  const today = new Date().toISOString().split('T')[0];
+  const today = labtrakTodayISO();
 
   // ── If nuclear data exists, auto-populate LB-68 from DMF-68C
   const nuc = sample.nuclear_data
@@ -12251,7 +12257,7 @@ async function renderLB68(sample, d) {
     ${ddRptBanner('SUMMARY OF FIELD DENSITY TESTS', LT_TENANT.forms.fieldDensitySummary.banner)}
     ${ddRptKvGrid([
       ['Contract:', fv(sample.contract)], ['F.A. Project:', fv(d.fa_project)], ['Contractor:', fv(d.contractor)],
-      ['Testing Agency:', fv(d.agency)], ['Date Tested:', fv(d.date_tested)], ['Material Source:', fv(d.material_source)],
+      ['Testing Agency:', fv(d.agency)], ['Date Tested:', fv(labtrakFormatDate(d.date_tested))], ['Material Source:', fv(d.material_source)],
       ['Type and Use of Material:', fv(d.material_type)], ['', ''], ['', ''],
       ['Moisture Density Method:', fv(d.method)], ['Family of Curves Used:', fv(d.family)], ['', ''],
       ['Test Hole Depth:', fv(d.hole_depth) + ' · Type: ' + fv(d.test_type)], ['Tested by:', fv(d.tested_by)], ['Reviewed by:', fv(d.reviewed_by)],
@@ -13110,7 +13116,7 @@ async function renderLB44(sample, labData, calc) {
     rejectNote: conformsResult.rejectNote || '',
     reasonNote: (!conformsResult.rejectNote && conformsResult.reason) ? conformsResult.reason : '',
   });
-  const dateRpt = sample.date_reported || new Date().toLocaleDateString('en-US');
+  const dateRpt = sample.date_reported || labtrakTodayISO();
   const noWashSplit = !!calc.noWashSplit;
   const washSampleRowHtml = noWashSplit
     ? `<div class="test-row" style="background:#f8f9fa;">
@@ -13153,11 +13159,11 @@ async function renderLB44(sample, labData, calc) {
       <div class="info-line"><div class="lbl">Source:</div><div class="val">${fv(sample.source)}</div><div class="lbl">REPORTED BY:</div><div class="val">${fv(sample.reported_by)}</div></div>
       <div class="info-line"><div class="lbl">Type and Use of Material:</div><div class="val">${fv(sample.material_type)}</div><div class="lbl">Method Placed:</div><div class="val">${fv(sample.method_placed)}</div></div>
       <div class="info-line"><div class="lbl">Type of Sample:</div><div class="val">${fv(sample.sample_type)}</div><div class="lbl">Remarks:</div><div class="val">${fv(sample.lab_remarks)}</div></div>
-      <div class="info-line"><div class="lbl">REVIEWED BY:</div><div class="val">${fv(sample.reviewed_by)}</div><div class="lbl">Date Sampled:</div><div class="val">${fv(sample.date_sampled)}</div></div>
+      <div class="info-line"><div class="lbl">REVIEWED BY:</div><div class="val">${fv(sample.reviewed_by)}</div><div class="lbl">Date Sampled:</div><div class="val">${fv(labtrakFormatDate(sample.date_sampled))}</div></div>
       <div class="info-line"><div class="lbl">Sampled By:</div><div class="val">${fv(sample.sampled_by)}</div><div class="lbl">Location of Lab:</div><div class="val">${LT_TENANT.cityUpper}</div></div>
       <div class="info-line"><div class="lbl">TESTING BY:</div><div class="val">${r18Esc(labTestingByLine(labData))}</div><div class="lbl">MOISTURE %:</div><div class="val">${(function () { const pct = labMoisturePercent(labData.moisture || {}); return pct == null ? '' : pct.toFixed(1) + '%'; })()}</div></div>
-      <div class="info-line"><div class="lbl">Date Received:</div><div class="val">${fv(sample.date_received)}</div><div class="lbl">Date Tested:</div><div class="val">${fv(sample.date_tested)}</div></div>
-      <div class="info-single"><div class="lbl">Date Reported:</div><div class="val">${dateRpt}</div></div>
+      <div class="info-line"><div class="lbl">Date Received:</div><div class="val">${fv(labtrakFormatDate(sample.date_received))}</div><div class="lbl">Date Tested:</div><div class="val">${fv(labtrakFormatDate(sample.date_tested))}</div></div>
+      <div class="info-single"><div class="lbl">Date Reported:</div><div class="val">${fv(labtrakFormatDate(dateRpt))}</div></div>
     </div>
     <div class="lb44-body">
       <div class="lb44-left">
@@ -13831,10 +13837,7 @@ let _fieldHubShowAll = false;
 let _fieldResultsShowAll = false;
 
 function fmtFieldHubDate(dateStr) {
-  if (!dateStr) return '—';
-  const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (m) return m[2] + '/' + m[3] + '/' + m[1];
-  return String(dateStr);
+  return labtrakFormatDate(dateStr, '—');
 }
 
 function renderFieldHub() {
@@ -14587,9 +14590,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/modules/field-control.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/modules/home-hub.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/proctor.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/field-control.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/home-hub.js?v=2026.12.94-dedupe-dates"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -14694,7 +14697,7 @@ async function fcResumeSession() {
 
 // ── Pre-fill sample form fields from session record ───────────
 function fcPrefillSampleForm(s) {
-  const today = new Date().toISOString().split('T')[0];
+  const today = labtrakTodayISO();
   const setVal = (id, val) => { const el = document.getElementById(id); if (el && val) el.value = val; };
 
   // Set sample category from session and trigger UI update
@@ -14769,8 +14772,8 @@ async function fcOpenNuke() {
 // ── Toggle lab sample form visibility ─────────────────────────
 
 </script>
-<script src="js/modules/sources.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/core/offline.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/sources.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/core/offline.js?v=2026.12.94-dedupe-dates"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -15239,7 +15242,7 @@ async function submitFieldSample() {
   const labCollected = _fcIntent === 'lab' || _fcIntent === 'both' || document.getElementById('fc_lab_sample_toggle')?.checked;
   if (!labCollected) { showToast('Lab sample toggle is OFF — nothing submitted', 'info'); return; }
   const isAgg = (document.getElementById('f_test_category')?.value || 'soil') === 'aggregate';
-  const today = new Date().toISOString().slice(0,10);
+  const today = labtrakTodayISO();
   const updates = isAgg ? {
     test_category:   'aggregate',
     sample_type:     'Field Control',
@@ -15463,8 +15466,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/concrete.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.94-dedupe-dates"></script>
 <script>
 
 
@@ -16331,11 +16334,11 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.93-eticket-fixes">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.93-eticket-fixes">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.93-eticket-fixes">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.93-eticket-fixes">
-<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.93-eticket-fixes">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.94-dedupe-dates">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.94-dedupe-dates">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.94-dedupe-dates">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.94-dedupe-dates">
+<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.94-dedupe-dates">
 
 <script id="motion-js">
 (function () {
@@ -16517,12 +16520,12 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
-<script src="js/labtrak-delta.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/labtrak-delta.js?v=2026.12.94-dedupe-dates"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.93-eticket-fixes"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/concrete-ticket.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.94-dedupe-dates"></script>
 <!-- lt-lazy:supplier js/supplier-portal.js -->
 <!-- lt-lazy:people js/people-directory.js -->
 <script>

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regression smoke tests for E-Ticketing & Mix Designs bug fixes (build 2026.12.93-eticket-fixes).
+// Regression smoke tests for E-Ticketing & Mix Designs bug fixes (build 2026.12.94-dedupe-dates).
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';

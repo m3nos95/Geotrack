@@ -53,6 +53,8 @@ function runFns(fns, extra) {
     localStorage: extra && extra.localStorage,
   }, extra || {});
   vm.createContext(sandbox);
+  // Shared local-date helpers (js/core/helpers.js) used by the default dates.
+  vm.runInContext(require('fs').readFileSync(require('path').join(__dirname, 'core', 'helpers.js'), 'utf8').split('// DATES')[1].replace(/^[^\n]*\n/, ''), sandbox);
   fns.forEach(fn => vm.runInContext(fn, sandbox));
   return sandbox;
 }
