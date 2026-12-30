@@ -19,9 +19,9 @@
 <title>LabTrak</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="config/tenant.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/lt-icons.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/core/lazy.js?v=2026.12.94-dedupe-dates"></script>
+<script src="config/tenant.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/lt-icons.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/core/lazy.js?v=2026.12.95-dedupe-autofill"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -95,7 +95,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.94-dedupe-dates">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.95-dedupe-autofill">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -3712,7 +3712,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
           <div class="form-group"><label>Contract No.</label><input type="text" id="ci_contract" placeholder="T201109502" onblur="autoFillFromProject(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();autoFillFromProject(this.value);}"></div>
           <div class="form-group"><label>F.A. Project</label><input type="text" id="ci_fa_project" placeholder="FSTP-K029(67)"></div>
           <div class="form-group"><label>Contractor</label><input type="text" id="ci_contractor" placeholder="Allan Myers"></div>
-          <div class="form-group"><label>Concrete Supplier</label><input type="text" id="ci_supplier" placeholder="Eastern Concrete"></div>
+          <div class="form-group"><label>Concrete Supplier</label><input type="text" id="ci_supplier" placeholder="Eastern Concrete" list="ci_supplier_list" autocomplete="off" onfocus="refreshConcreteSupplierChoices()"><datalist id="ci_supplier_list"></datalist></div>
           <div class="form-group"><label>Mix Design / Class</label>
             <select id="ci_mix_pick" onchange="applyApprovedMixDesign(this.value)">
               <option value="">Approved design…</option>
@@ -5494,10 +5494,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.94-dedupe-dates';
+const APP_BUILD = '2026.12.95-dedupe-autofill';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.95-dedupe-autofill"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -5575,22 +5575,22 @@ initPr4GuidedMode();
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/core/helpers.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/core/data.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/core/supabase.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/core/sync.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/core/theme.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/core/auth.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/core/approvals.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/core/guided-engine.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/modules/guided-flows-fc.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/modules/guided-flows-concrete.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/modules/guided-flows-soil.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/modules/guided-flows-etickets.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/modules/guided-flows-portals.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/modules/guided-flows-ops.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/modules/guided-flows-admin.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/maptrak.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/core/helpers.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/core/data.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/core/supabase.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/core/sync.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/core/theme.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/core/auth.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/core/approvals.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/core/guided-engine.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/modules/guided-flows-fc.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/modules/guided-flows-concrete.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/modules/guided-flows-soil.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/modules/guided-flows-etickets.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/modules/guided-flows-portals.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/modules/guided-flows-ops.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/modules/guided-flows-admin.js?v=2026.12.95-dedupe-autofill"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -5943,7 +5943,7 @@ function showPmLetterPanel(data) {
     : '<pre style="white-space:pre-wrap;font-family:Georgia,serif;padding:24px;">' + pmHtml(data.letter_text || 'This letter has no saved text.') + '</pre>';
   if (frame) {
     frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Source letter</title>' +
-      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.94-dedupe-dates"></head><body style="background:#fff;margin:0;">' +
+      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.95-dedupe-autofill"></head><body style="background:#fff;margin:0;">' +
       body + '</body></html>';
   }
   overlay.classList.add('open');
@@ -6160,6 +6160,10 @@ async function openEditProject(id) {
   sv('proj_fa_project', proj.fa_project);
   await fillProjectManagerSelect(proj.project_manager);
   await fillProjectConsultantPicker(proj.id);
+  sv('proj_reported_by', proj.reported_by || '');
+  sv('proj_reviewed_by', proj.reviewed_by || '');
+  sv('proj_qa_sup', proj.qa_supervisor || '');
+  sv('proj_geo_eng', proj.geo_engineer || '');
   sv('proj_email_dist', proj.email_distribution);
   const tsEl = document.getElementById('proj_track_sources');
   if (tsEl) tsEl.checked = !!proj.track_sources;
@@ -6188,6 +6192,10 @@ async function saveProject() {
     fa_project:         gv('proj_fa_project'),
     project_manager:    gv('proj_manager'),
     email_distribution: gv('proj_email_dist'),
+    reported_by:        gv('proj_reported_by'),
+    reviewed_by:        gv('proj_reviewed_by'),
+    qa_supervisor:      gv('proj_qa_sup'),
+    geo_engineer:       gv('proj_geo_eng'),
     track_sources:      document.getElementById('proj_track_sources')?.checked || false,
   };
   if (!data.contract) { showToast('Contract number is required', 'error'); return; }
@@ -6292,7 +6300,7 @@ function atterbergMoistureParts(block) {
   return { raw: (water / dry) * 100, dry, water };
 }
 
-// ── Multipoint Atterberg limits (2026.12.94-dedupe-dates) ─────────
+// ── Multipoint Atterberg limits (2026.12.95-dedupe-autofill) ─────────
 // T 89 Method A (multipoint): three or more trials, flow curve = straight line of
 // moisture content vs. log10(blows), LL = moisture at 25 blows, nearest 1%.
 // T 89 Method B (one-point) stays exactly as before when no method / method B is saved.
@@ -6760,7 +6768,7 @@ function autoFillFromProject(contract) {
     });
     return;
   }
-  const proj = allProjects.find(p => p.contract && p.contract.toLowerCase() === contract.toLowerCase());
+  const proj = labtrakFindProjectByContract(contract);
   if (!proj) { showToast('No project found matching "' + contract + '"', 'error'); return; }
 
   // Always overwrite — user explicitly triggered fill
@@ -6786,6 +6794,11 @@ function autoFillFromProject(contract) {
   set('ci_contract',      proj.contract);
   set('ci_fa_project',    proj.fa_project);
   set('ci_contractor',    proj.contractor);
+
+  // Edit sample info
+  set('es_fa_project',    proj.fa_project);
+  set('es_contractor',    proj.contractor);
+  set('es_road',          proj.road);
 
   const filled = [
     proj.contractor  ? 'Contractor: ' + proj.contractor  : null,
@@ -8795,36 +8808,148 @@ let _notesCache  = {};            // { 'YYYY-MM-DD': [{id,userId,authorName,text
 let _notesScope  = 'mine';        // 'mine' | 'all'  (admins can toggle)
 
 // ── Notes persistence ────────────────────────────────────────────────────────
+// One set of calendar notes. Hub calendar notes live in st_hub_notes (it has hub and
+// scope). Phone Dashboard calendar notes used to live in st_cal_notes; they are copied
+// into st_hub_notes once per browser (see labtrakMigrateDashNotes), and until that copy
+// succeeds the Dashboard notes are still read from st_cal_notes so none are lost.
+const LABTRAK_DASH_NOTE_HUB = 'dashboard';
+
+// A deleted Dashboard note must not come back from st_cal_notes on another device.
+function labtrakNoteIsDashboard(note) {
+  return !!note && (note.store === 'cal' || note.hub === LABTRAK_DASH_NOTE_HUB || note.localHub === LABTRAK_DASH_NOTE_HUB);
+}
+
+async function labtrakForgetOldDashNote(note, date) {
+  if (!db || !note || !note.text || !labtrakNoteIsDashboard(note) || note.store === 'cal') return;
+  const uid = note.userId || currentUser?.id || 'anon';
+  const day = note.date || date;
+  if (!day) return;
+  try {
+    await db.from('st_cal_notes').delete().eq('user_id', uid).eq('text', note.text).eq('date', day);
+  } catch (e) {}
+}
+
+// Offline phone notes live in dashCalNotes_. Remove the matching one so a later
+// offline copy does not bring a deleted Dashboard note back.
+function labtrakForgetLocalDashNote(note, date) {
+  if (!note || !labtrakNoteIsDashboard(note)) return;
+  const day = note.date || date;
+  if (!day) return;
+  try {
+    const uid = note.userId || currentUser?.id || 'anon';
+    const key = 'dashCalNotes_' + uid;
+    const raw = JSON.parse(localStorage.getItem(key) || '{}');
+    if (!raw[day]) return;
+    const at = raw[day].findIndex(function(t) { return (typeof t === 'string' ? t : t.text) === note.text; });
+    if (at < 0) return;
+    raw[day].splice(at, 1);
+    if (!raw[day].length) delete raw[day];
+    localStorage.setItem(key, JSON.stringify(raw));
+  } catch (e) {}
+}
+
+function _labtrakNoteMigratedKey() { return 'labtrakDashNotesMigrated_' + (currentUser?.id || 'anon'); }
+function _labtrakDashNotesMigrated() {
+  try { return localStorage.getItem(_labtrakNoteMigratedKey()) === '1'; } catch (e) { return false; }
+}
+
+// Copy this user's phone Dashboard notes into the shared note store. Safe to run again:
+// a note already copied (same user, date, text, hub 'dashboard') is not copied twice.
+async function labtrakMigrateDashNotes() {
+  const uid = currentUser?.id || 'anon';
+  if (_labtrakDashNotesMigrated()) return true;
+  // Offline copy first.
+  try {
+    const raw = JSON.parse(localStorage.getItem('dashCalNotes_' + uid) || '{}');
+    const key = 'hubNotes_' + LABTRAK_DASH_NOTE_HUB + '_' + uid;
+    const hubRaw = JSON.parse(localStorage.getItem(key) || '{}');
+    Object.keys(raw).forEach(function(date) {
+      if (!hubRaw[date]) hubRaw[date] = [];
+      (raw[date] || []).forEach(function(t) {
+        const note = typeof t === 'string' ? { id: null, userId: uid, authorName: currentUser?.name || 'Me', text: t, scope: 'mine' } : Object.assign({ scope: 'mine' }, t);
+        const dup = hubRaw[date].some(function(x) { return (typeof x === 'string' ? x : x.text) === note.text; });
+        if (!dup) hubRaw[date].push(note);
+      });
+    });
+    if (Object.keys(raw).length) localStorage.setItem(key, JSON.stringify(hubRaw));
+  } catch (e) {}
+  if (!db) return false;
+  try {
+    const old = await db.from('st_cal_notes').select('*').eq('user_id', uid);
+    if (old.error) throw old.error;
+    const rows = old.data || [];
+    if (rows.length) {
+      const have = await db.from('st_hub_notes').select('date,text,user_id').eq('hub', LABTRAK_DASH_NOTE_HUB).eq('user_id', uid);
+      if (have.error) throw have.error;
+      const seen = new Set((have.data || []).map(function(r) { return r.date + '\u0000' + r.text; }));
+      const copies = rows.filter(function(r) { return !seen.has(r.date + '\u0000' + r.text); }).map(function(r) {
+        return { hub: LABTRAK_DASH_NOTE_HUB, user_id: r.user_id, author_name: r.author_name, date: r.date, text: r.text, scope: 'mine', created_at: r.created_at };
+      });
+      if (copies.length) {
+        const ins = await db.from('st_hub_notes').insert(copies);
+        if (ins.error) throw ins.error;
+      }
+    }
+    try { localStorage.setItem(_labtrakNoteMigratedKey(), '1'); } catch (e) {}
+    return true;
+  } catch (e) {
+    console.warn('labtrakMigrateDashNotes:', e);
+    return false;
+  }
+}
+
+// Notes from st_hub_notes that belong on a calendar: every hub's notes plus the
+// Dashboard notes. Same visibility as before: shared (scope 'all') or your own.
+function _labtrakHubNoteVisible(row, uid) { return row.scope === 'all' || row.user_id === uid; }
 function _getCalNotes() { return _notesCache; } // sync — reads in-memory cache
 
 async function _loadCalNotes() {
   const uid = currentUser?.id || 'anon';
   if (db) {
     try {
-      let q = db.from('st_cal_notes').select('*').order('created_at', { ascending: true });
-      if (_notesScope === 'mine') q = q.eq('user_id', uid);
-      const { data, error } = await q;
+      const migrated = await labtrakMigrateDashNotes();
+      const { data, error } = await db.from('st_hub_notes').select('*').order('created_at', { ascending: true });
       if (error) throw error;
       _notesCache = {};
+      const push = function(note, date) {
+        if (!_notesCache[date]) _notesCache[date] = [];
+        _notesCache[date].push(note);
+      };
       (data || []).forEach(function(row) {
-        if (!_notesCache[row.date]) _notesCache[row.date] = [];
-        _notesCache[row.date].push({ id: row.id, userId: row.user_id, authorName: row.author_name, text: row.text });
+        if (_notesScope === 'mine' ? row.user_id === uid : _labtrakHubNoteVisible(row, uid) || row.hub === LABTRAK_DASH_NOTE_HUB) {
+          push({ id: row.id, userId: row.user_id, authorName: row.author_name, text: row.text, store: 'hub', hub: row.hub, date: row.date }, row.date);
+        }
       });
+      // Old Dashboard notes not copied yet (copy failed, or written by an older app version).
+      {
+        let q = db.from('st_cal_notes').select('*').order('created_at', { ascending: true });
+        if (_notesScope === 'mine') q = q.eq('user_id', uid);
+        const old = await q;
+        if (!old.error) (old.data || []).forEach(function(row) {
+          const copied = migrated && (data || []).some(function(h) {
+            return h.hub === LABTRAK_DASH_NOTE_HUB && h.user_id === row.user_id && h.date === row.date && h.text === row.text;
+          });
+          if (!copied) push({ id: row.id, userId: row.user_id, authorName: row.author_name, text: row.text, store: 'cal', hub: LABTRAK_DASH_NOTE_HUB, date: row.date }, row.date);
+        });
+      }
       return;
     } catch(e) { console.warn('_loadCalNotes Supabase:', e); }
   }
-  // localStorage fallback — keyed per user
-  try {
-    const raw = JSON.parse(localStorage.getItem('dashCalNotes_' + uid) || '{}');
-    _notesCache = {};
-    Object.keys(raw).forEach(function(date) {
-      _notesCache[date] = (raw[date] || []).map(function(t) {
-        return typeof t === 'string'
-          ? { id: null, userId: uid, authorName: currentUser?.name || 'Me', text: t }
-          : t;
+  // localStorage fallback — keyed per user, one store for every calendar
+  try { await labtrakMigrateDashNotes(); } catch (e) {}
+  _notesCache = {};
+  ['lab', 'concrete', 'field', LABTRAK_DASH_NOTE_HUB].forEach(function(hub) {
+    try {
+      const raw = JSON.parse(localStorage.getItem('hubNotes_' + hub + '_' + uid) || '{}');
+      Object.keys(raw).forEach(function(date) {
+        (raw[date] || []).forEach(function(t) {
+          const note = typeof t === 'string' ? { id: null, userId: uid, authorName: currentUser?.name || 'Me', text: t } : t;
+          if (!_notesCache[date]) _notesCache[date] = [];
+          _notesCache[date].push(Object.assign({ store: 'local', localHub: hub, date: date }, note));
+        });
       });
-    });
-  } catch(e) { _notesCache = {}; }
+    } catch(e) {}
+  });
 }
 
 // ── Note modal ────────────────────────────────────────────────────────────────
@@ -8904,8 +9029,8 @@ async function saveCalNote() {
   let noteId  = null;
   if (db) {
     try {
-      const { data, error } = await db.from('st_cal_notes')
-        .insert({ user_id: uid, author_name: uname, date: _calNoteDate, text: txt })
+      const { data, error } = await db.from('st_hub_notes')
+        .insert({ hub: LABTRAK_DASH_NOTE_HUB, user_id: uid, author_name: uname, date: _calNoteDate, text: txt, scope: 'mine' })
         .select('id').single();
       if (error) throw error;
       noteId = data?.id || null;
@@ -8913,7 +9038,7 @@ async function saveCalNote() {
   }
   if (!noteId) {
     // localStorage fallback
-    const key = 'dashCalNotes_' + uid;
+    const key = 'hubNotes_' + LABTRAK_DASH_NOTE_HUB + '_' + uid;
     try {
       const raw = JSON.parse(localStorage.getItem(key) || '{}');
       if (!raw[_calNoteDate]) raw[_calNoteDate] = [];
@@ -8922,7 +9047,7 @@ async function saveCalNote() {
     } catch(e) {}
   }
   if (!_notesCache[_calNoteDate]) _notesCache[_calNoteDate] = [];
-  _notesCache[_calNoteDate].push({ id: noteId, userId: uid, authorName: uname, text: txt });
+  _notesCache[_calNoteDate].push({ id: noteId, userId: uid, authorName: uname, text: txt, store: noteId ? 'hub' : 'local', localHub: LABTRAK_DASH_NOTE_HUB });
   inp.value = '';
   _refreshNoteList();
 }
@@ -8932,20 +9057,24 @@ async function deleteCalNote(idx) {
   const note = dayNotes[idx];
   if (db && note.id) {
     try {
-      const { error } = await db.from('st_cal_notes').delete().eq('id', note.id);
+      const { error } = await db.from(note.store === 'cal' ? 'st_cal_notes' : 'st_hub_notes').delete().eq('id', note.id);
       if (error) throw error;
+      await labtrakForgetOldDashNote(note, _calNoteDate);
+      labtrakForgetLocalDashNote(note, _calNoteDate);
     } catch(e) { showToast('Delete failed', 'error'); return; }
   } else {
     try {
       const uid = currentUser?.id || 'anon';
-      const key = 'dashCalNotes_' + uid;
+      const key = 'hubNotes_' + (note.localHub || LABTRAK_DASH_NOTE_HUB) + '_' + uid;
       const raw = JSON.parse(localStorage.getItem(key) || '{}');
       if (raw[_calNoteDate]) {
-        raw[_calNoteDate].splice(idx, 1);
+        const at = raw[_calNoteDate].findIndex(function(t) { return (typeof t === 'string' ? t : t.text) === note.text; });
+        raw[_calNoteDate].splice(at >= 0 ? at : idx, 1);
         if (!raw[_calNoteDate].length) delete raw[_calNoteDate];
         localStorage.setItem(key, JSON.stringify(raw));
       }
     } catch(e) {}
+    labtrakForgetLocalDashNote(note, _calNoteDate);
   }
   dayNotes.splice(idx, 1);
   if (!dayNotes.length) delete _notesCache[_calNoteDate];
@@ -8991,37 +9120,53 @@ async function _loadHubNotes(hub) {
   const uid = currentUser ? currentUser.id : 'anon';
   if (db) {
     try {
+      const migrated = await labtrakMigrateDashNotes();
+      // This hub's notes plus the notes added on the phone Dashboard calendar.
       const { data, error } = await db.from('st_hub_notes')
         .select('*')
-        .eq('hub', hub)
+        .in('hub', [hub, LABTRAK_DASH_NOTE_HUB])
         .order('created_at', { ascending: true });
       if (error) throw error;
       const cache = {};
+      const push = function(row, store) {
+        if (!cache[row.date]) cache[row.date] = [];
+        cache[row.date].push({ id: row.id, userId: row.user_id, authorName: row.author_name, text: row.text, scope: row.scope, store: store, hub: store === 'cal' ? LABTRAK_DASH_NOTE_HUB : row.hub, date: row.date });
+      };
       (data || []).forEach(function(row) {
         // Show if: scope='all' OR it belongs to current user
-        if (row.scope === 'all' || row.user_id === uid) {
-          if (!cache[row.date]) cache[row.date] = [];
-          cache[row.date].push({ id: row.id, userId: row.user_id, authorName: row.author_name, text: row.text, scope: row.scope });
-        }
+        if (_labtrakHubNoteVisible(row, uid)) push(row, 'hub');
       });
+      {
+        const old = await db.from('st_cal_notes').select('*').eq('user_id', uid).order('created_at', { ascending: true });
+        if (!old.error) (old.data || []).forEach(function(row) {
+          const copied = migrated && (data || []).some(function(h) {
+            return h.hub === LABTRAK_DASH_NOTE_HUB && h.user_id === row.user_id && h.date === row.date && h.text === row.text;
+          });
+          if (!copied) push(Object.assign({ scope: 'mine' }, row), 'cal');
+        });
+      }
       _hubCal[hub].notes = cache;
       return;
     } catch(e) { console.warn('_loadHubNotes Supabase:', e); }
   }
-  // localStorage fallback keyed per user+hub
-  try {
-    const key = 'hubNotes_' + hub + '_' + uid;
-    const raw = JSON.parse(localStorage.getItem(key) || '{}');
-    const cache = {};
-    Object.keys(raw).forEach(function(date) {
-      cache[date] = (raw[date] || []).map(function(t) {
-        return typeof t === 'string'
-          ? { id: null, userId: uid, authorName: currentUser ? currentUser.name : 'Me', text: t, scope: 'mine' }
-          : t;
+  // localStorage fallback keyed per user+hub, plus the Dashboard notes
+  try { await labtrakMigrateDashNotes(); } catch (e) {}
+  const cache = {};
+  [hub, LABTRAK_DASH_NOTE_HUB].forEach(function(h) {
+    try {
+      const raw = JSON.parse(localStorage.getItem('hubNotes_' + h + '_' + uid) || '{}');
+      Object.keys(raw).forEach(function(date) {
+        if (!cache[date]) cache[date] = [];
+        (raw[date] || []).forEach(function(t) {
+          const note = typeof t === 'string'
+            ? { id: null, userId: uid, authorName: currentUser ? currentUser.name : 'Me', text: t, scope: 'mine' }
+            : t;
+          cache[date].push(Object.assign({ store: 'local', localHub: h, date: date }, note));
+        });
       });
-    });
-    _hubCal[hub].notes = cache;
-  } catch(e) { _hubCal[hub].notes = {}; }
+    } catch(e) {}
+  });
+  _hubCal[hub].notes = cache;
 }
 
 // Render a hub calendar into its grid element
@@ -9275,20 +9420,24 @@ async function deleteHubNote(btn) {
 
   if (db && note.id) {
     try {
-      const { error } = await db.from('st_hub_notes').delete().eq('id', note.id);
+      const { error } = await db.from(note.store === 'cal' ? 'st_cal_notes' : 'st_hub_notes').delete().eq('id', note.id);
       if (error) throw error;
+      await labtrakForgetOldDashNote(note, _hubNoteDate);
+      labtrakForgetLocalDashNote(note, _hubNoteDate);
     } catch(e) { showToast('Delete failed', 'error'); return; }
   } else {
     try {
       const uid = currentUser ? currentUser.id : 'anon';
-      const key = 'hubNotes_' + hub + '_' + uid;
+      const key = 'hubNotes_' + (note.localHub || hub) + '_' + uid;
       const raw = JSON.parse(localStorage.getItem(key) || '{}');
       if (raw[_hubNoteDate]) {
-        raw[_hubNoteDate].splice(idx, 1);
+        const at = raw[_hubNoteDate].findIndex(function(t) { return (typeof t === 'string' ? t : t.text) === note.text; });
+        raw[_hubNoteDate].splice(at >= 0 ? at : idx, 1);
         if (!raw[_hubNoteDate].length) delete raw[_hubNoteDate];
         localStorage.setItem(key, JSON.stringify(raw));
       }
     } catch(e) {}
+    labtrakForgetLocalDashNote(note, _hubNoteDate);
   }
 
   dayNotes.splice(idx, 1);
@@ -9446,10 +9595,10 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/modules/admin.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/modules/samples.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/modules/soil-lab.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/contrak.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/modules/admin.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/modules/samples.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/modules/soil-lab.js?v=2026.12.95-dedupe-autofill"></script>
 <script>
 
 
@@ -14225,7 +14374,7 @@ function toggleDashWeather() {
       <input type="hidden" id="es_id">
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
-        <div class="mf"><label>Contract No.</label><input type="text" id="es_contract"></div>
+        <div class="mf"><label>Contract No.</label><input type="text" id="es_contract" onchange="autoFillFromProject(this.value)"></div>
         <div class="mf"><label>F.A. Project</label><input type="text" id="es_fa_project"></div>
         <div class="mf"><label>Contractor</label><input type="text" id="es_contractor"></div>
         <div class="mf"><label>Road</label><input type="text" id="es_road"></div>
@@ -14456,6 +14605,11 @@ function toggleDashWeather() {
             <div id="projConsultantList" style="display:flex;flex-direction:column;gap:6px;"></div>
           </div>
         </div>
+        <div class="mf"><label>Reported By</label><input type="text" id="proj_reported_by" placeholder="Name"></div>
+        <div class="mf"><label>Reviewed By</label><input type="text" id="proj_reviewed_by" placeholder="Name"></div>
+        <div class="mf"><label>QA Supervisor</label><input type="text" id="proj_qa_sup" placeholder="Name"></div>
+        <div class="mf"><label>Geotechnical Engineer</label><input type="text" id="proj_geo_eng" placeholder="Name"></div>
+        <div class="mf" style="grid-column:span 2;font-size:10px;color:var(--muted);line-height:1.4;">Report sign-offs. Blank Soil Lab report fields start with these names for samples on this contract.</div>
         <div class="mf" style="grid-column:span 2;">
           <label>Email Distribution <span style="font-size:9px;color:var(--muted);font-weight:400;">(comma-separated — auto-emailed when reports complete)</span></label>
           <input type="text" id="proj_email_dist" placeholder="" data-lt-placeholder="{projectEmailPlaceholder}">
@@ -14590,9 +14744,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/modules/field-control.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/modules/home-hub.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/proctor.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/modules/field-control.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/modules/home-hub.js?v=2026.12.95-dedupe-autofill"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -14772,8 +14926,8 @@ async function fcOpenNuke() {
 // ── Toggle lab sample form visibility ─────────────────────────
 
 </script>
-<script src="js/modules/sources.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/core/offline.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/sources.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/core/offline.js?v=2026.12.95-dedupe-autofill"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -15466,8 +15620,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/modules/concrete.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.95-dedupe-autofill"></script>
 <script>
 
 
@@ -16334,11 +16488,11 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.94-dedupe-dates">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.94-dedupe-dates">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.94-dedupe-dates">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.94-dedupe-dates">
-<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.94-dedupe-dates">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.95-dedupe-autofill">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.95-dedupe-autofill">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.95-dedupe-autofill">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.95-dedupe-autofill">
+<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.95-dedupe-autofill">
 
 <script id="motion-js">
 (function () {
@@ -16520,12 +16674,12 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
-<script src="js/labtrak-delta.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/labtrak-delta.js?v=2026.12.95-dedupe-autofill"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.94-dedupe-dates"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.94-dedupe-dates"></script>
+<script src="js/concrete-ticket.js?v=2026.12.95-dedupe-autofill"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.95-dedupe-autofill"></script>
 <!-- lt-lazy:supplier js/supplier-portal.js -->
 <!-- lt-lazy:people js/people-directory.js -->
 <script>

@@ -1092,6 +1092,53 @@
       el.addEventListener('change', refreshDigitalMissing);
       el.addEventListener('input', refreshDigitalMissing);
     });
+    const contractEl = host.querySelector('[data-lt-df="contract"]');
+    if (contractEl) contractEl.addEventListener('change', function () { fillDigitalContractFromProject(contractEl.value); });
+  }
+
+  // Contract autofill on the supplier e-ticket: same project lookup as the other forms.
+  // Contract name comes from the project's road / contract name, plus contractor.
+  // Only blank fields are filled, so a supplier's own entry is kept.
+  let digitalProjects = null;
+  let digitalPriorTickets = [];
+  async function digitalProjectRows() {
+    if (typeof allProjects !== 'undefined' && Array.isArray(allProjects) && allProjects.length) return allProjects;
+    if (digitalProjects) return digitalProjects;
+    const client = database();
+    if (!client) return [];
+    try {
+      const res = await client.from('projects').select('contract,road,contractor,fa_project,deleted_at');
+      if (!res || res.error) return [];
+      digitalProjects = (res.data || []).filter(function (p) { return !p.deleted_at; });
+      return digitalProjects;
+    } catch (e) { return []; }
+  }
+  async function fillDigitalContractFromProject(contract) {
+    const host = document.getElementById('ltDigitalForm');
+    if (!host || !String(contract || '').trim()) return;
+    const rows = await digitalProjectRows();
+    const proj = typeof labtrakFindProjectByContract === 'function'
+      ? labtrakFindProjectByContract(contract, rows || [])
+      : (rows || []).find(function (p) { return p && String(p.contract || '').trim().toLowerCase() === String(contract).trim().toLowerCase(); });
+    let name = proj && proj.road;
+    let contractor = proj && proj.contractor;
+    if (!proj) {
+      // Suppliers cannot read Projects, so use this supplier's earlier ticket for the same contract.
+      const want = String(contract).trim().toLowerCase();
+      const prior = (digitalPriorTickets || []).find(function (r) {
+        return r && String(r.contract || '').trim().toLowerCase() === want && (r.contract_name || r.contractor_name);
+      });
+      if (!prior) return;
+      name = prior.contract_name;
+      contractor = prior.contractor_name;
+    }
+    const fill = function (key, val) {
+      const el = host.querySelector('[data-lt-df="' + key + '"]');
+      if (el && !String(el.value || '').trim() && val) el.value = val;
+    };
+    fill('contract_name', name);
+    fill('contractor_name', contractor);
+    refreshDigitalMissing();
   }
 
   function refreshDigitalMissing() {
@@ -1193,6 +1240,7 @@
             return true;
           })
         : rawMixes;
+      digitalPriorTickets = rows || [];
       digitalSuggestions = CT.digitalFormSuggestions(CT.collectFormMemory(rows), CT.approvedMixNames(mixes));
       return rows;
     } catch (e) {

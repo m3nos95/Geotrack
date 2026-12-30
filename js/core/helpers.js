@@ -504,3 +504,93 @@ function labtrakFormatDate(value, empty) {
   if (m) return m[1].padStart(2, '0') + '/' + m[2].padStart(2, '0') + '/' + m[3];
   return s;
 }
+
+// ══════════════════════════════════════════════
+// PROJECT LOOKUP BY CONTRACT
+// ══════════════════════════════════════════════
+// One lookup for every form that fills project details from a contract number.
+function labtrakContractKey(contract) {
+  return String(contract == null ? '' : contract).trim().toLowerCase();
+}
+function labtrakFindProjectByContract(contract, projects) {
+  const want = labtrakContractKey(contract);
+  if (!want) return null;
+  const list = projects || (typeof allProjects !== 'undefined' ? allProjects : []) || [];
+  return list.find(p => p && !p.deleted_at && labtrakContractKey(p.contract) === want) || null;
+}
+
+// ══════════════════════════════════════════════
+// REPORT GLOSSARY SUGGESTIONS ON FORMS
+// ══════════════════════════════════════════════
+// Suggest shared glossary terms (contractors, technicians, suppliers, materials,
+// sources, roads, locations) while typing on the main forms, not only on
+// handwritten sheets. Suggestions only; nothing is replaced automatically.
+const LABTRAK_GLOSSARY_FIELD_KIND = {
+  // contract numbers
+  es_contract: 'contract', ci_contract: 'contract', f_contract: 'contract', a_contract: 'contract',
+  fc_s_contract: 'contract', sl_ns_contract: 'contract', sl_ns_a_contract: 'contract', fc_cd_contract: 'contract',
+  // contractors
+  es_contractor: 'contractor', ci_contractor: 'contractor', f_contractor: 'contractor', a_contractor: 'contractor',
+  fc_s_contractor: 'contractor', sl_ns_contractor: 'contractor', sl_ns_a_contractor: 'contractor', proj_contractor: 'contractor',
+  // roads
+  es_road: 'road', f_road: 'road', fc_s_road: 'road', sl_ns_road: 'road', proj_road: 'road',
+  // people
+  es_sampled_by: 'technician', f_sampled_by: 'technician', a_sampled_by: 'technician', sl_ns_sampled_by: 'technician',
+  sl_ns_a_sampled_by: 'technician', fc_s_tech: 'technician',
+  // sources and suppliers
+  es_source: 'source', f_source: 'source', sl_ns_source: 'source', ci_supplier: 'supplier', a_supplied_by: 'supplier',
+  sl_ns_a_supplied_by: 'supplier',
+  // materials
+  es_material_type: 'material', f_material_type: 'material', a_material: 'material', sl_ns_material_type: 'material',
+  sl_ns_a_material: 'material',
+  // locations
+  es_location: 'location', f_location: 'location', sl_ns_location: 'location', ci_pour_location: 'location'
+};
+
+function labtrakGlossaryTermsForKind(kind) {
+  const rows = (typeof window !== 'undefined' && Array.isArray(window.LabTrakGlossaryRows)) ? window.LabTrakGlossaryRows : [];
+  const seen = new Set();
+  const out = [];
+  rows.forEach(r => {
+    if (!r || r.kind !== kind || r.active === false) return;
+    const term = String(r.term || '').trim();
+    const key = term.toLowerCase();
+    if (!term || seen.has(key)) return;
+    seen.add(key);
+    out.push(term);
+  });
+  return out.sort((a, b) => a.localeCompare(b)).slice(0, 200);
+}
+
+function labtrakAttachGlossarySuggestions(root) {
+  const scope = root || document;
+  Object.keys(LABTRAK_GLOSSARY_FIELD_KIND).forEach(id => {
+    const el = scope.getElementById ? scope.getElementById(id) : document.getElementById(id);
+    if (!el || el.tagName !== 'INPUT' || (el.type && el.type !== 'text')) return;
+    if (el.getAttribute('list')) return; // already has its own picker
+    const listId = 'lt_gloss_' + id;
+    let list = document.getElementById(listId);
+    if (!list) {
+      list = document.createElement('datalist');
+      list.id = listId;
+      document.body.appendChild(list);
+    }
+    el.setAttribute('list', listId);
+    el.setAttribute('autocomplete', 'off');
+    const paint = () => {
+      const esc = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      list.innerHTML = labtrakGlossaryTermsForKind(LABTRAK_GLOSSARY_FIELD_KIND[id]).map(t => '<option value="' + esc(t) + '"></option>').join('');
+    };
+    el.addEventListener('focus', () => {
+      paint();
+      if (!list.childNodes.length && typeof pullLabTrakGlossary === 'function') {
+        Promise.resolve().then(() => pullLabTrakGlossary()).then(paint).catch(() => {});
+      }
+    });
+  });
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => labtrakAttachGlossarySuggestions());
+  else labtrakAttachGlossarySuggestions();
+}
