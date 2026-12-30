@@ -493,3 +493,11 @@ html:root:root:root:root:root #fieldcontrol-view.fc-theme.lf-ready #fc_session_b
 html:root:root:root:root:root :is(#fieldcontrol-view,#coredrill-view).fc-theme.lf-ready .lf-header .lf-key { flex:1 1 auto!important; }
 }
 }
+
+@media screen {
+
+@media (max-width:768px) {
+ html:root:root:root :is(#nuclearOverlay,#densityOverlay).fc-theme.lf-ready .lf-overlay-title h2 {font-size:14px!important;overflow-wrap:normal!important;word-break:normal!important;}
+}
+
+}

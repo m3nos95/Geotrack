@@ -724,3 +724,52 @@ html body #settingsGroupOverlay .glossary-screen-back:focus-visible { outline: 2
  html body #soillab-view .sl-sample-banner { padding-top: 8px !important; }
 }
 }
+
+@media screen {
+
+html body #labhub-view .borelog-launch-card {
+ background:var(--lt-panel)!important; border:1px solid var(--lt-border)!important;
+ color:var(--lt-text)!important; border-radius:12px!important; margin-bottom:12px;
+}
+html body #labhub-view .borelog-launch-name {color:var(--lt-text)!important;}
+html body #labhub-view .borelog-launch-sub {color:var(--lt-muted)!important;}
+@media (min-width:1200px) {
+ html body #dashboard-view .lg-main > .lg-header {gap:8px 12px;}
+ html body #dashboard-view .lg-meta {flex-wrap:nowrap; gap:4px 10px;}
+ html body #dashboard-view .lg-meta .lg-label {white-space:nowrap;}
+ html body #dashboard-view .lg-main > .lg-header .lg-title {white-space:nowrap;}
+ html body #dashboard-view .lg-actions {gap:6px;}
+}
+
+}
+
+@media screen {
+html body #setupOverlay .lg-settings-heading .setup-logo {margin:0!important;display:flex;align-items:center;}
+html body #setupOverlay .lg-settings-heading .setup-logo .labtrak-lockup {height:32px!important;width:auto!important;max-width:120px;margin:0!important;object-fit:contain;}
+@media (max-width:768px) {
+ html body #setupOverlay .lg-settings-heading .setup-logo .labtrak-lockup {height:26px!important;max-width:94px;}
+}
+}
+
+@media screen {
+html body #dashboard-view .action-menu.lg-floating-menu.open {
+ position:fixed!important; right:auto!important; bottom:auto!important;
+ z-index:1000!important; width:max-content; max-width:calc(100vw - 16px);
+ max-height:calc(100vh - 16px); overflow-x:hidden!important; overflow-y:auto!important;
+ white-space:nowrap; box-sizing:border-box;
+}
+}
+
+@media screen {
+@media (max-width:768px) {
+ html body #setupOverlay .lg-header.lg-settings-heading {
+   display:grid!important; grid-template-columns:auto minmax(0,1fr) auto; gap:4px 8px!important;
+ }
+ html body #setupOverlay .lg-settings-heading > .lg-drawer-btn {grid-column:1;grid-row:1;}
+ html body #setupOverlay .lg-settings-heading > .lg-title {grid-column:2;grid-row:1;}
+ html body #setupOverlay .lg-settings-heading > .lg-actions {grid-column:3;grid-row:1;width:auto;margin:0;justify-content:flex-end;}
+ html body #setupOverlay .lg-settings-heading > .lg-meta {grid-column:1 / -1;grid-row:2;display:block;}
+ html body #setupOverlay .lg-settings-heading .setup-sub {font-size:12px;line-height:1.3;margin:0;}
+ html body #setupOverlay .lg-settings-heading .setup-logo .labtrak-lockup {height:24px!important;max-width:86px;}
+}
+}

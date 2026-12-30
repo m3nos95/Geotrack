@@ -507,8 +507,9 @@
       });
       if (logo) logo.remove();
       if (sub) sub.remove();
-      // Keep branding and lab name available in the header.
+      // Keep the tenant's branding and lab name available in the header.
       if (sub) h.meta.appendChild(sub);
+      if (logo) h.actions.appendChild(logo);
       card.append(side, main);
       card.classList.add('lg-settings-shell');
       ui.setup = { side: side, h: h, intro: intro, d: drawer(side, h.el, 'Settings') };
@@ -792,6 +793,42 @@
     }, 1200);
     update();
   }
+  // Keep the All Samples actions menu, including Reprint QR slip, outside the
+  // scrolling table's clipping area.
+  function positionSampleMenu() {
+    var m = document.querySelector('#dashboard-view .action-menu.open');
+    if (!m || !m.parentElement) return;
+    var anchor = m.parentElement.querySelector('.action-btn-main') || m.parentElement;
+    m.classList.add('lg-floating-menu');
+    var a = anchor.getBoundingClientRect();
+    var r = m.getBoundingClientRect();
+    var left = Math.max(8, Math.min(a.right - r.width, window.innerWidth - r.width - 8));
+    var top = a.bottom + 4;
+    if (top + r.height > window.innerHeight - 8 && a.top - r.height - 4 >= 8) top = a.top - r.height - 4;
+    top = Math.max(8, Math.min(top, window.innerHeight - r.height - 8));
+    // Compensate for any transformed ancestor that becomes the containing block.
+    m.style.setProperty('left', left + 'px', 'important');
+    m.style.setProperty('top', top + 'px', 'important');
+    var actual = m.getBoundingClientRect();
+    if (Math.abs(actual.left - left) > 1 || Math.abs(actual.top - top) > 1) {
+      m.style.setProperty('left', (left + left - actual.left) + 'px', 'important');
+      m.style.setProperty('top', (top + top - actual.top) + 'px', 'important');
+    }
+  }
+  if (typeof window.toggleDropdown === 'function') {
+    var originalToggleDropdown = window.toggleDropdown;
+    window.toggleDropdown = function () {
+      var result = originalToggleDropdown.apply(this, arguments);
+      positionSampleMenu();
+      return result;
+    };
+  }
+  window.addEventListener('resize', positionSampleMenu);
+  window.addEventListener('scroll', function () {
+    var m = document.querySelector('#dashboard-view .action-menu.open');
+    if (m) positionSampleMenu();
+  }, true);
+
   var lastView = '';
   function closeDrawersOnNavigation() {
     var v = document.querySelector('.view.active');
