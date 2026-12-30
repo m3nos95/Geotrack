@@ -787,10 +787,20 @@
       const basis = rulesObj.time_basis === 'discharge_start' ? 'discharge_start_at' : 'discharge_end_at';
       const endIso = r[basis] || r.discharge_end_at || r.discharge_start_at;
       const maxMin = num(rulesObj.max_batch_to_discharge_min);
-      if (batchIso && endIso && maxMin != null) {
-        const mins = (Date.parse(endIso) - Date.parse(batchIso)) / 60000;
-        if (Number.isFinite(mins) && mins > maxMin) {
-          flags.push(flag('OVER_TIME', 'fail', 'receive', 'Time from batch to discharge is over the limit.', Math.round(mins) + ' min', maxMin + ' min'));
+      if (batchIso && maxMin != null) {
+        if (endIso) {
+          const mins = (Date.parse(endIso) - Date.parse(batchIso)) / 60000;
+          if (Number.isFinite(mins) && mins > maxMin) {
+            flags.push(flag('OVER_TIME', 'fail', 'receive', 'Time from batch to discharge is over the limit.', Math.round(mins) + ' min', maxMin + ' min'));
+          }
+        } else {
+          const refIso = r.arrival_at || r.device_at || new Date().toISOString();
+          const mins = (Date.parse(refIso) - Date.parse(batchIso)) / 60000;
+          if (Number.isFinite(mins) && mins > maxMin) {
+            flags.push(flag('OVER_TIME', 'fail', 'receive', 'Elapsed time since batching is over the limit (discharge time blank).', Math.round(mins) + ' min', maxMin + ' min'));
+          } else {
+            flags.push(flag('TIME_UNCHECKED', 'warn', 'receive', 'Discharge time is blank — time limit has not been verified.', '', maxMin + ' min'));
+          }
         }
       }
 
@@ -1077,8 +1087,7 @@
 
   function canAddToPackage(ticket) {
     if (!ticket || ticket.package_id) return false;
-    if (ticket.status === 'void') return false;
-    return true;
+    return ticket.status === 'accepted';
   }
 
   function packageSummary(tickets) {

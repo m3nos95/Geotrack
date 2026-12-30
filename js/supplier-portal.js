@@ -18,7 +18,7 @@
   function num(v) { var n = Number(v); return v === null || v === '' || v === undefined || isNaN(n) ? null : n; }
   function day(v) { return v ? String(v).slice(0, 10) : ''; }
 
-  var MIX_STATUS = { approved: 'Approved', pending: 'Pending', rejected: 'Rejected' };
+  var MIX_STATUS = { approved: 'Approved', pending: 'Pending', rejected: 'Sent back' };
   var TICKET_STATUS = {
     draft: 'Draft', blocked: 'Blocked', issued: 'Issued', received: 'Received on site',
     accepted: 'Accepted', rejected: 'Rejected', void: 'Void'
