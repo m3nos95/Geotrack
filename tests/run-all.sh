@@ -35,4 +35,6 @@ node tests/smoke/soil-multipoint-limits-smoke.mjs || fail=1
 node tests/smoke/consultant-portal-smoke.mjs || fail=1
 node tests/smoke/eticket-mix-fixes-smoke.mjs || fail=1
 node tests/rls/eticket-mix-fixes.test.mjs || fail=1
+node tests/rls/rls-lockdown.test.mjs || fail=1
+node tests/rls/rls-lockdown-sos.test.mjs || fail=1
 exit $fail
