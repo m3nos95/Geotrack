@@ -10,7 +10,7 @@ const { ROOT, EXPECTED_APP_BUILD } = require('./test-support/labtrak-source');
 const appPath = path.join(ROOT, 'js/modules/r18-app.js');
 const app = fs.readFileSync(appPath, 'utf8');
 
-assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.94-dedupe-dates');
+assert.strictEqual(EXPECTED_APP_BUILD, '2026.12.95-dedupe-autofill');
 assert.ok(app.includes("id: 'eq-form'"), 'add-equipment modal has the built-in form picker');
 assert.ok(app.includes("id: 'proc-form'"), 'procedure modal has the built-in form picker');
 assert.ok(app.includes('Built-in R-18 sheets'), 'picker groups built-in sheets');

@@ -2178,3 +2178,40 @@ async function labtrakPushQueuedConcreteSet(op, assignedByGroup) {
     return { data: null, error: e };
   }
 }
+
+// Concrete Supplier: pick from supplier company profiles and suppliers already used
+// on concrete sets, or type a new name.
+function concreteSupplierChoices() {
+  const names = [];
+  const seen = new Set();
+  const add = (v) => {
+    const name = String(v == null ? '' : v).trim();
+    const key = name.toLowerCase();
+    if (!name || seen.has(key)) return;
+    seen.add(key);
+    names.push(name);
+  };
+  try {
+    if (typeof supplierProfiles === 'function') supplierProfiles().forEach(p => add(p && p.companyName));
+  } catch (e) {}
+  try {
+    if (typeof loadConcreteSets === 'function') loadConcreteSets().forEach(s => add(s && s.supplier));
+  } catch (e) {}
+  try {
+    const G = window.LabTrakGlossary;
+    (window.LabTrakGlossaryRows || []).forEach(r => { if (r && r.kind === 'supplier' && r.active !== false) add(r.term); });
+  } catch (e) {}
+  return names.sort((a, b) => a.localeCompare(b));
+}
+function refreshConcreteSupplierChoices() {
+  const list = document.getElementById('ci_supplier_list');
+  if (!list) return;
+  const paint = () => {
+    list.innerHTML = concreteSupplierChoices().map(n => '<option value="' + String(n).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '"></option>').join('');
+  };
+  paint();
+  if (typeof loadSupplierProfiles === 'function' && !list.dataset.loaded) {
+    list.dataset.loaded = '1';
+    Promise.resolve().then(() => loadSupplierProfiles()).then(paint).catch(() => {});
+  }
+}
