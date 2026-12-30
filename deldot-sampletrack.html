@@ -19,9 +19,9 @@
 <title>LabTrak</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="config/tenant.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/lt-icons.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/core/lazy.js?v=2026.12.97-qr-reprint"></script>
+<script src="config/tenant.js?v=2026.12.98-dark-light"></script>
+<script src="js/lt-icons.js?v=2026.12.98-dark-light"></script>
+<script src="js/core/lazy.js?v=2026.12.98-dark-light"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -95,7 +95,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.97-qr-reprint">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.98-dark-light">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -234,7 +234,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
       <button type="button" class="glossary-open-btn" id="btnOpenSettings_appearance" onclick="openSettingsGroup('appearance')" aria-haspopup="dialog" aria-controls="settingsGroupOverlay">
         <span class="glossary-open-copy">
           <span class="glossary-open-title">Appearance</span>
-          <span class="glossary-open-sub">Theme, color, and type</span>
+          <span class="glossary-open-sub">Dark or light mode</span>
         </span>
         <span class="glossary-open-go">Open</span>
       </button>
@@ -1110,22 +1110,16 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
       </div>
     </div>
     </div>
-    <div id="settingsGroup-appearance" class="settings-group-panel" hidden data-settings-title="Appearance" data-settings-sub="Theme, color, and type">
+    <div id="settingsGroup-appearance" class="settings-group-panel" hidden data-settings-title="Appearance" data-settings-sub="Dark or light mode">
 <div class="user-mgmt-section setup-collapse" id="appearanceSection" data-setup-open="true">
       <button type="button" class="setup-collapse-hdr" onclick="toggleSetupSection(this)" aria-expanded="true">
         <span class="setup-collapse-title">Appearance</span>
         <span class="setup-collapse-chevron" aria-hidden="true"><i class="lti lti-chevron-down" aria-hidden="true"></i></span>
       </button>
       <div class="setup-collapse-body">
-      <div class="appear-note">Theme, color, and type for this browser.</div>
-      <div class="appear-label">Theme</div>
+      <div class="appear-note">Choose Dark or Light mode for this browser.</div>
+      <div class="appear-label">Display</div>
       <div class="appear-row" id="themePicker"></div>
-      <div class="appear-label">Color</div>
-      <div class="appear-row" id="colorPicker"></div>
-      <div class="appear-label">Type</div>
-      <div class="appear-row" id="fontPicker"></div>
-      <div class="appear-label">Size</div>
-      <div class="appear-row" id="sizePicker"></div>
       </div>
     <div id="ltInstallSetting" class="lt-install-setting" hidden>
       <div class="appear-label">Home screen</div>
@@ -4297,6 +4291,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         <div class="sl-queue-list" id="sl_queue_list">
           <div class="sl-empty">Loading samples…</div>
         </div>
+        <div class="sl-queue-footer">
+          <span class="sl-queue-footer-lbl">Display</span>
+          <button type="button" class="lt-theme-toggle-btn" data-lt-theme-toggle onclick="toggleAppTheme()" aria-pressed="false"><span class="lt-theme-toggle-label">Light mode</span></button>
+        </div>
       </div>
 
       <!-- ── RIGHT: LAB ENTRY PANEL ── -->
@@ -4314,7 +4312,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 
           <!-- Sample banner -->
           <div class="sl-sample-banner">
-            <button type="button" class="btn btn-ghost sl-mobile-back" onclick="slBackToQueue()" aria-label="Back to sample queue"><i class="lti lti-arrow-left" aria-hidden="true"></i> Queue</button>
+            <button type="button" class="btn btn-ghost sl-mobile-back" onclick="slBackToQueue()" aria-label="Back to sample queue"><i class="lti lti-arrow-left" aria-hidden="true"></i> Queue <span id="sl_mobile_queue_count"></span></button>
             <div class="sl-banner-info">
               <div class="sl-banner-block">
                 <div class="sl-banner-label">Test No.</div>
@@ -4395,45 +4393,80 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 
               <!-- Manual data entry -->
               <div id="sl_manual_panel">
-                <div class="card" data-lab-section="moisture" data-r18-test="soil_moisture">
-                  <div class="card-title" data-r18-test-title>Moisture Content (T-265)</div>
-                  <div class="manual-grid" style="grid-template-columns:repeat(4,1fr);">
-                    <div class="mf"><label>Tin No.</label><input type="text" id="sl_moist_tin" placeholder="M"></div>
-                    <div class="mf"><label>Wt. Wet Soil &amp; Tin</label><input type="number" step="0.01" id="sl_moist_wet" placeholder="42.18"></div>
-                    <div class="mf"><label>Wt. Dry Soil &amp; Tin</label><input type="number" step="0.01" id="sl_moist_dry" placeholder="38.40"></div>
-                    <div class="mf"><label>Wt. Tin (Tare)</label><input type="number" step="0.01" id="sl_moist_tare" placeholder="16.22"></div>
+                <div class="sl-phone-summary" aria-label="Sample results summary">
+                  <div class="sl-phone-summary-title">Sample results</div>
+                  <div class="sl-phone-summary-grid">
+                    <div class="sl-phone-stat"><span>Moisture %</span><strong id="sl_phone_moist">—</strong></div>
+                    <div class="sl-phone-stat"><span>LL</span><strong id="sl_phone_ll">—</strong></div>
+                    <div class="sl-phone-stat"><span>PL</span><strong id="sl_phone_pl">—</strong></div>
+                    <div class="sl-phone-stat"><span>PI</span><strong id="sl_phone_pi">—</strong></div>
                   </div>
-                  <div class="sl-section-save">
-                    <button type="button" class="btn btn-primary" style="font-size:10px;" onclick="slSaveLabSection('moisture')">Save moisture</button>
-                    <span class="hint">Moisture <strong id="sl_moist_pct" style="color:var(--text);font-weight:700;">—</strong></span>
+                </div>
+                <div class="card" data-lab-section="moisture" data-r18-test="soil_moisture">
+                  <div class="sl-card-head">
+                    <div class="card-title" data-r18-test-title>Moisture Content (T-265)</div>
+                    <button type="button" class="btn btn-primary" onclick="slSaveLabSection('moisture')">Save moisture</button>
+                  </div>
+                  <div class="sl-test-row">
+                    <div class="manual-grid" style="grid-template-columns:repeat(4,1fr);">
+                      <div class="mf"><label>Tin No.</label><input type="text" id="sl_moist_tin" placeholder="M"></div>
+                      <div class="mf"><label>Wt. Wet Soil &amp; Tin</label><input type="number" step="0.01" id="sl_moist_wet" placeholder="42.18"></div>
+                      <div class="mf"><label>Wt. Dry Soil &amp; Tin</label><input type="number" step="0.01" id="sl_moist_dry" placeholder="38.40"></div>
+                      <div class="mf"><label>Wt. Tin (Tare)</label><input type="number" step="0.01" id="sl_moist_tare" placeholder="16.22"></div>
+                    </div>
+                    <div class="sl-result-box" aria-live="polite">
+                      <span class="sl-result-box-lbl">Moisture %</span>
+                      <strong class="sl-result-box-val" id="sl_moist_pct">—</strong>
+                    </div>
                   </div>
                 </div>
                 <div class="card" data-lab-section="limits" data-r18-test="soil_liquid_limit">
-                  <div class="card-title" data-r18-test-title>Atterberg Limits — Liquid Limit (T-89)</div>
-                  <div class="manual-grid five">
-                    <div class="mf"><label>Bottle No.</label><input type="text" id="sl_ll_bottle" placeholder="B"></div>
-                    <div class="mf"><label>Wt. Wet Soil &amp; Bottle</label><input type="number" step="0.01" id="sl_ll_wet" placeholder="30.68"></div>
-                    <div class="mf"><label>Wt. Dry Soil &amp; Bottle</label><input type="number" step="0.01" id="sl_ll_dry" placeholder="27.42"></div>
-                    <div class="mf"><label>Wt. Bottle (Tare)</label><input type="number" step="0.01" id="sl_ll_tare" placeholder="20.11"></div>
-                    <div class="mf"><label>Blows for Closure</label><input type="number" id="sl_ll_blows" placeholder="25"></div>
+                  <div class="sl-card-head">
+                    <div class="card-title" data-r18-test-title>Atterberg Limits — Liquid Limit (T-89)</div>
+                  </div>
+                  <div class="sl-test-row">
+                    <div class="manual-grid five">
+                      <div class="mf"><label>Bottle No.</label><input type="text" id="sl_ll_bottle" placeholder="B"></div>
+                      <div class="mf"><label>Wt. Wet Soil &amp; Bottle</label><input type="number" step="0.01" id="sl_ll_wet" placeholder="30.68"></div>
+                      <div class="mf"><label>Wt. Dry Soil &amp; Bottle</label><input type="number" step="0.01" id="sl_ll_dry" placeholder="27.42"></div>
+                      <div class="mf"><label>Wt. Bottle (Tare)</label><input type="number" step="0.01" id="sl_ll_tare" placeholder="20.11"></div>
+                      <div class="mf"><label>Blows for Closure</label><input type="number" id="sl_ll_blows" placeholder="25"></div>
+                    </div>
+                    <div class="sl-result-box" aria-live="polite">
+                      <span class="sl-result-box-lbl">Liquid Limit (LL)</span>
+                      <strong class="sl-result-box-val" id="sl_ll_box_val">—</strong>
+                    </div>
                   </div>
                 </div>
                 <div class="card" data-lab-section="limits" data-r18-test="soil_plastic_limit">
-                  <div class="card-title" data-r18-test-title>Atterberg Limits — Plastic Limit (T-90)</div>
-                  <div class="manual-grid" style="grid-template-columns:repeat(4,1fr);">
-                    <div class="mf"><label>Bottle No.</label><input type="text" id="sl_pl_bottle" placeholder="C"></div>
-                    <div class="mf"><label>Wt. Wet Soil &amp; Bottle</label><input type="number" step="0.01" id="sl_pl_wet" placeholder="30.00"></div>
-                    <div class="mf"><label>Wt. Dry Soil &amp; Bottle</label><input type="number" step="0.01" id="sl_pl_dry" placeholder="29.01"></div>
-                    <div class="mf"><label>Wt. Bottle (Tare)</label><input type="number" step="0.01" id="sl_pl_tare" placeholder="20.10"></div>
-                    <div class="mf" style="display:flex;align-items:flex-end;gap:8px;">
-                      <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
-                        <input type="checkbox" id="sl_pl_np"> Non-plastic (NP)
-                      </label>
+                  <div class="sl-card-head">
+                    <div class="card-title" data-r18-test-title>Atterberg Limits — Plastic Limit (T-90)</div>
+                    <label class="sl-np-toggle">
+                      <input type="checkbox" id="sl_pl_np"> Non-plastic (NP)
+                    </label>
+                  </div>
+                  <div class="sl-test-row">
+                    <div class="manual-grid" style="grid-template-columns:repeat(4,1fr);">
+                      <div class="mf"><label>Bottle No.</label><input type="text" id="sl_pl_bottle" placeholder="C"></div>
+                      <div class="mf"><label>Wt. Wet Soil &amp; Bottle</label><input type="number" step="0.01" id="sl_pl_wet" placeholder="30.00"></div>
+                      <div class="mf"><label>Wt. Dry Soil &amp; Bottle</label><input type="number" step="0.01" id="sl_pl_dry" placeholder="29.01"></div>
+                      <div class="mf"><label>Wt. Bottle (Tare)</label><input type="number" step="0.01" id="sl_pl_tare" placeholder="20.10"></div>
+                    </div>
+                    <div class="sl-result-box" aria-live="polite">
+                      <span class="sl-result-box-lbl">Plastic Limit (PL)</span>
+                      <strong class="sl-result-box-val" id="sl_pl_box_val">—</strong>
                     </div>
                   </div>
-                  <div class="sl-section-save">
-                    <button type="button" class="btn btn-primary" style="font-size:10px;" onclick="slSaveLabSection('limits')">Save limits</button>
-                    <span class="hint">Saves liquid limit and plastic limit. Your name is added to Testing By.</span>
+                  <div class="sl-limits-footer">
+                    <div class="sl-summary-pills" aria-label="Atterberg limits summary">
+                      <span class="sl-summary-pill">LL <strong id="sl_sum_ll">—</strong></span>
+                      <span class="sl-summary-pill">PL <strong id="sl_sum_pl">—</strong></span>
+                      <span class="sl-summary-pill">PI <strong id="sl_sum_pi">—</strong></span>
+                    </div>
+                    <div class="sl-limits-save-wrap">
+                      <span class="hint">Saves liquid limit and plastic limit. Your name is added to Testing By.</span>
+                      <button type="button" class="btn btn-primary" onclick="slSaveLabSection('limits')">Save limits</button>
+                    </div>
                   </div>
                 </div>
                 <div class="card" data-lab-section="organic" data-r18-test="soil_organic">
@@ -4533,6 +4566,9 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
             </div><!-- end sl_entry_chrome -->
 
           </div><!-- end sl-entry-inner -->
+          <div class="sl-phone-save" id="sl_phone_save_bar">
+            <button type="button" class="btn btn-primary" onclick="slPhoneSaveDirty()">Save changes</button>
+          </div>
         </div><!-- end sl_lab_content -->
       </div><!-- end sl-entry-panel -->
 
@@ -5278,10 +5314,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.97-qr-reprint';
+const APP_BUILD = '2026.12.98-dark-light';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.97-qr-reprint"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.98-dark-light"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -5359,22 +5395,22 @@ initPr4GuidedMode();
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/core/helpers.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/core/data.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/core/supabase.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/core/sync.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/core/theme.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/core/auth.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/core/approvals.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/core/guided-engine.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/modules/guided-flows-fc.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/modules/guided-flows-concrete.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/modules/guided-flows-soil.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/modules/guided-flows-etickets.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/modules/guided-flows-portals.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/modules/guided-flows-ops.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/modules/guided-flows-admin.js?v=2026.12.97-qr-reprint"></script>
+<script src="js/modules/maptrak.js?v=2026.12.98-dark-light"></script>
+<script src="js/core/helpers.js?v=2026.12.98-dark-light"></script>
+<script src="js/core/data.js?v=2026.12.98-dark-light"></script>
+<script src="js/core/supabase.js?v=2026.12.98-dark-light"></script>
+<script src="js/core/sync.js?v=2026.12.98-dark-light"></script>
+<script src="js/core/theme.js?v=2026.12.98-dark-light"></script>
+<script src="js/core/auth.js?v=2026.12.98-dark-light"></script>
+<script src="js/core/approvals.js?v=2026.12.98-dark-light"></script>
+<script src="js/core/guided-engine.js?v=2026.12.98-dark-light"></script>
+<script src="js/modules/guided-flows-fc.js?v=2026.12.98-dark-light"></script>
+<script src="js/modules/guided-flows-concrete.js?v=2026.12.98-dark-light"></script>
+<script src="js/modules/guided-flows-soil.js?v=2026.12.98-dark-light"></script>
+<script src="js/modules/guided-flows-etickets.js?v=2026.12.98-dark-light"></script>
+<script src="js/modules/guided-flows-portals.js?v=2026.12.98-dark-light"></script>
+<script src="js/modules/guided-flows-ops.js?v=2026.12.98-dark-light"></script>
+<script src="js/modules/guided-flows-admin.js?v=2026.12.98-dark-light"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -5727,7 +5763,7 @@ function showPmLetterPanel(data) {
     : '<pre style="white-space:pre-wrap;font-family:Georgia,serif;padding:24px;">' + pmHtml(data.letter_text || 'This letter has no saved text.') + '</pre>';
   if (frame) {
     frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Source letter</title>' +
-      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.97-qr-reprint"></head><body style="background:#fff;margin:0;">' +
+      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.98-dark-light"></head><body style="background:#fff;margin:0;">' +
       body + '</body></html>';
   }
   overlay.classList.add('open');
@@ -6084,7 +6120,7 @@ function atterbergMoistureParts(block) {
   return { raw: (water / dry) * 100, dry, water };
 }
 
-// ── Multipoint Atterberg limits (2026.12.97-qr-reprint) ─────────
+// ── Multipoint Atterberg limits (2026.12.98-dark-light) ─────────
 // T 89 Method A (multipoint): three or more trials, flow curve = straight line of
 // moisture content vs. log10(blows), LL = moisture at 25 blows, nearest 1%.
 // T 89 Method B (one-point) stays exactly as before when no method / method B is saved.
@@ -9445,10 +9481,10 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/modules/admin.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/modules/samples.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/modules/soil-lab.js?v=2026.12.97-qr-reprint"></script>
+<script src="js/modules/contrak.js?v=2026.12.98-dark-light"></script>
+<script src="js/modules/admin.js?v=2026.12.98-dark-light"></script>
+<script src="js/modules/samples.js?v=2026.12.98-dark-light"></script>
+<script src="js/modules/soil-lab.js?v=2026.12.98-dark-light"></script>
 <script>
 
 
@@ -14638,9 +14674,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/modules/field-control.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/modules/home-hub.js?v=2026.12.97-qr-reprint"></script>
+<script src="js/modules/proctor.js?v=2026.12.98-dark-light"></script>
+<script src="js/modules/field-control.js?v=2026.12.98-dark-light"></script>
+<script src="js/modules/home-hub.js?v=2026.12.98-dark-light"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -14820,8 +14856,8 @@ async function fcOpenNuke() {
 // ── Toggle lab sample form visibility ─────────────────────────
 
 </script>
-<script src="js/modules/sources.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/core/offline.js?v=2026.12.97-qr-reprint"></script>
+<script src="js/modules/sources.js?v=2026.12.98-dark-light"></script>
+<script src="js/core/offline.js?v=2026.12.98-dark-light"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -15514,8 +15550,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.97-qr-reprint"></script>
+<script src="js/modules/concrete.js?v=2026.12.98-dark-light"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.98-dark-light"></script>
 <script>
 
 
@@ -16379,11 +16415,14 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.97-qr-reprint">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.97-qr-reprint">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.97-qr-reprint">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.97-qr-reprint">
-<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.97-qr-reprint">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.98-dark-light">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.98-dark-light">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.98-dark-light">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.98-dark-light">
+<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.98-dark-light">
+<link rel="stylesheet" media="screen" id="layoutGeneralCss" href="css/layout-general.css?v=2026.12.98-dark-light">
+<link rel="stylesheet" id="layoutFieldCss" media="screen" href="css/layout-field.css?v=2026.12.98-dark-light">
+<link rel="stylesheet" id="layoutConcreteCss" media="screen" href="css/layout-concrete.css?v=2026.12.98-dark-light">
 
 <script id="motion-js">
 (function () {
@@ -16565,12 +16604,12 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
-<script src="js/labtrak-delta.js?v=2026.12.97-qr-reprint"></script>
+<script src="js/labtrak-delta.js?v=2026.12.98-dark-light"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.97-qr-reprint"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.97-qr-reprint"></script>
+<script src="js/concrete-ticket.js?v=2026.12.98-dark-light"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.98-dark-light"></script>
 <!-- lt-lazy:supplier js/supplier-portal.js -->
 <!-- lt-lazy:people js/people-directory.js -->
 <script>
@@ -16677,5 +16716,8 @@ document.addEventListener('keydown', function(e) {
 })();
 </script>
 
+<script src="js/layout-general.js?v=2026.12.98-dark-light"></script>
+<script src="js/layout-field.js?v=2026.12.98-dark-light"></script>
+<script src="js/layout-concrete.js?v=2026.12.98-dark-light"></script>
 </body>
 </html>

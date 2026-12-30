@@ -22,7 +22,7 @@ assert.ok(sw.includes('css/lt-theme.css?v=' + EXPECTED_APP_BUILD), 'lt-theme.css
 
 // 2. the gate's id list == the containers that carry .lt-theme in the markup
 const noComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
-const gate = noComments.match(/:root:not\(\[data-skin="retro"\]\):not\(\[data-theme="paper"\]\):not\(\[data-theme="sun"\]\) :is\(([^)]*)\)\.lt-theme/);
+const gate = noComments.match(/:root :is\(([^)]*)\)\.lt-theme/);
 assert.ok(gate, 'gate present');
 const gateIds = gate[1].split(',').map(s => s.trim().replace(/^#/, '')).sort();
 const marked = [];
@@ -53,8 +53,8 @@ const selectors = [];
 screenCss.replace(/([^{}]+)\{[^{}]*\}/g, (m, sel) => { selectors.push(sel.trim()); return m; });
 assert.ok(selectors.length > 40, 'parsed rules: ' + selectors.length);
 selectors.flatMap(splitTop).forEach(s => {
-  assert.ok(/^(:root|html):not\(\[data-skin="retro"\]\):not\(\[data-theme="paper"\]\):not\(\[data-theme="sun"\]\)/.test(s), 'ungated selector: ' + s.slice(0, 90));
-  assert.ok(/\.lt-theme|\.fc-theme|^:root:not\([^ ]*$/.test(s), 'unscoped selector: ' + s.slice(0, 90));
+  assert.ok(/^(:root|html)(\[data-theme="light"\])?(\s|$)/.test(s), 'ungated selector: ' + s.slice(0, 90));
+  assert.ok(/\.lt-theme|\.fc-theme|^:root(\[data-theme="light"\])?$/.test(s), 'unscoped selector: ' + s.slice(0, 90));
 });
 
 // 5. print + type floor + one palette

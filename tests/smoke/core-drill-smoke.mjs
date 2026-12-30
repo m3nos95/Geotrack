@@ -195,7 +195,7 @@ check(!session.inFieldControl.banner && session.inFieldControl.notice && session
 check(session.noticeTarget === 'coredrill-view' && session.aliasTarget === 'coredrill-view', 'resume notice / fcSetModuleMode(core) alias target: ' + session.noticeTarget + ' / ' + session.aliasTarget);
 check(session.afterEnd.view === 'coredrill-view' && session.afterEnd.startShown && session.afterEnd.logHidden && !session.noticeAfterEnd, 'after ending the core session: ' + JSON.stringify(session.afterEnd) + ' notice=' + session.noticeAfterEnd);
 // theme
-check(look.themed && look.bg === 'rgb(4, 20, 40)', 'Core Drill not on the Field Control navy: ' + look.bg);
+check(look.themed && look.bg === 'rgb(7, 19, 33)', 'Core Drill not on the Field Control navy: ' + look.bg);
 for (const [k, r] of Object.entries(look.ratios)) { if (r == null) fails.push('missing contrast element ' + k); else if (r < 4.5) fails.push(`contrast ${k} ${r} < 4.5`); }
 check(look.minFont >= 12, 'text under 12px in Core Drill: ' + look.minFont);
 check(/Core drill/.test(look.crumb), 'Core Drill header crumb: ' + look.crumb);

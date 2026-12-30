@@ -422,6 +422,15 @@
     }
 
     const vp = getViewport();
+    // On phones, open the Concrete / E-Ticketing list drawer when a guide points inside it.
+    if (allowScroll && typeof window !== 'undefined' && typeof window.labtrakConcreteLayoutReveal === 'function' &&
+        step.target && typeof step.target !== 'function') {
+      try {
+        const first = Array.isArray(step.target) ? step.target[0] : step.target;
+        const el = first ? document.querySelector(first) : null;
+        if (el && el.closest('.lc-view')) window.labtrakConcreteLayoutReveal(el);
+      } catch {}
+    }
     const targetEl = resolveTarget(step);
 
     if (targetEl && allowScroll) {

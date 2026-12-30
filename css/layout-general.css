@@ -1,0 +1,775 @@
+/* LabTrak shared layout: Home, lists, projects, settings and supporting screens. */
+@media screen {
+:root {
+ --lg-gap: 12px;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) {
+ font-family: var(--lt-font-sans);
+ color: var(--lt-text);
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view) > :is(.page, .page-wide, .hub-wrap) {
+ width: 100% !important; max-width: none !important; margin: 0 !important;
+ padding: 12px !important; box-sizing: border-box !important;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) :is(h2,h3,.card-title,.hub-panel-title,.dash-section-title,.lt-title) {
+ font-family: Inter, Arial, sans-serif !important;
+ color: var(--lt-text) !important;
+ text-transform: none !important; letter-spacing: 0 !important;
+ -webkit-text-fill-color: currentColor;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) :is(.card, .hub-panel, .lg-card, .dash-cal-wrap, .dash-weather-layout, .setup-collapse) {
+ background: var(--lt-panel) !important;
+ border: 1px solid var(--lt-border) !important;
+ border-radius: 12px !important;
+ box-shadow: var(--lt-shadow) !important;
+ color: var(--lt-text);
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) :is(.card, .hub-panel, .lg-card) { padding: 16px 18px !important; margin-bottom: 12px; box-sizing: border-box; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) :is(.card-title, .hub-panel-title, .dash-section-title) {
+ font-size: 17px !important; font-weight: 650 !important;
+ margin-bottom: 12px; line-height: 1.35;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .card-title::after { content: none; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) :is(label, .mf > label, .form-group > label, .s-lbl, .setup-sub, .pc-meta, .hub-date-line) {
+ color: var(--lt-muted) !important;
+ font-family: Inter, Arial, sans-serif !important;
+ font-size: 13px; text-transform: none; letter-spacing: 0;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]), select, textarea):not(:is(.lg-never)) {
+ font-family: Inter, Arial, sans-serif !important;
+ color: var(--lt-text) !important;
+ -webkit-text-fill-color: var(--lt-text);
+ background-color: var(--lt-field) !important;
+ border-color: var(--lt-border-2) !important;
+ font-weight: 500;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) [style*="var(--mono)"], html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) [style*="var(--display)"] {
+ font-family: Inter, Arial, sans-serif !important;
+ letter-spacing: normal !important;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) [hidden] { display: none !important; }
+
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) {
+ --lg-top: 0px;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-split {
+ display: grid !important;
+ grid-template-columns: 280px minmax(0, 1fr);
+ gap: 12px;
+ align-items: start;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-split.lg-no-side { grid-template-columns: minmax(0, 1fr); }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-no-side > .lg-side, html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-no-side .lg-drawer-btn { display: none !important; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-main { min-width: 0; width: 100%; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-side {
+ min-width: 0; box-sizing: border-box;
+ position: sticky; top: 0;
+ max-height: calc(100dvh - 76px);
+ overflow-y: auto; overflow-x: hidden;
+ background: var(--lt-side) !important;
+ border: 1px solid var(--lt-border) !important;
+ border-radius: 12px !important;
+ padding: 12px !important;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-side-head { padding: 2px 2px 10px; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-side-head h2 { margin: 0; font-size: 17px; font-weight: 700; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-list { display: flex; flex-direction: column; gap: 8px; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) button.lg-item {
+ display: block; width: 100%; text-align: left;
+ padding: 11px 12px; border-radius: 10px;
+ background: var(--lt-panel) !important;
+ border: 1px solid var(--lt-border) !important;
+ color: var(--lt-text) !important;
+ font: 400 13px/1.4 Inter, Arial, sans-serif;
+ cursor: pointer; box-shadow: none;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) button.lg-item.active {
+ background: var(--lt-orange-soft) !important;
+ border-color: var(--lt-orange-line) !important;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) button.lg-item:hover { border-color: var(--lt-border-2) !important; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) button.lg-item.active:hover { border-color: var(--lt-orange-line) !important; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-item-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-item-top strong { font-size: 16px; color: var(--lt-text); overflow-wrap: anywhere; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-item-sub { display: block; margin-top: 4px; color: var(--lt-muted); overflow-wrap: anywhere; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-status {
+ display: inline-flex; align-items: center;
+ padding: 2px 8px; border-radius: 999px;
+ background: var(--lt-pending-bg); color: var(--lt-pending);
+ border: 1px solid var(--lt-border);
+ font: 600 11px/1.5 Inter, Arial, sans-serif;
+ white-space: nowrap; text-transform: capitalize;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-header {
+ position: sticky !important; top: var(--lg-top) !important; z-index: 20;
+ display: flex !important; align-items: center !important;
+ justify-content: flex-start !important;
+ flex-wrap: wrap; gap: 10px 18px;
+ width: 100%; box-sizing: border-box;
+ padding: 10px 14px !important; margin: 0 0 12px !important;
+ background: var(--lt-panel) !important;
+ border: 1px solid var(--lt-border) !important;
+ border-radius: 12px !important;
+ box-shadow: var(--lt-shadow);
+ text-align: left !important;
+ min-height: 58px;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-header :is(.lg-title, h2) {
+ margin: 0 !important; font-size: 21px !important; line-height: 1.2;
+ font-weight: 700; overflow-wrap: anywhere;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; min-width: 0; flex: 1 1 280px; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-field { min-width: 0; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-label { display: block; color: var(--lt-muted); font: 400 12px/1.4 Inter, Arial, sans-serif; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-value { display: block; color: var(--lt-text); font: 600 14px/1.4 Inter, Arial, sans-serif; overflow-wrap: anywhere; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) button.lg-btn {
+ display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+ min-height: 36px; padding: 6px 12px;
+ border: 1px solid var(--lt-border-2) !important;
+ border-radius: 9px !important;
+ background: var(--lt-panel-2) !important;
+ color: var(--lt-text) !important;
+ font: 600 13px/1.3 Inter, Arial, sans-serif;
+ cursor: pointer; box-shadow: none;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) button.lg-btn.lg-primary {
+ background: var(--lt-accent) !important;
+ border-color: var(--lt-accent) !important;
+ color: var(--lt-on-accent) !important;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) button:disabled { opacity: .55; cursor: not-allowed; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) button:focus-visible { outline: 3px solid var(--lt-orange-line); outline-offset: 2px; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) button.lg-drawer-btn, html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) button.lg-drawer-close, html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-backdrop { display: none; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-count { display: inline-flex; justify-content: center; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--lt-soft); color: var(--lt-text); }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-side-action { width: 100%; margin-top: 12px; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-empty { color: var(--lt-muted); font-size: 13px; margin: 6px 2px; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-summary {
+ background: var(--lt-panel); border: 1px solid var(--lt-border);
+ border-radius: 12px; padding: 12px 14px; margin: 0 0 12px;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-summary-title { font-size: 14px !important; margin: 0 0 8px; font-weight: 600; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-results { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-result {
+ display: flex; align-items: center; justify-content: space-between; gap: 8px;
+ background: var(--lt-result-bg); border: 1px solid var(--lt-result-border);
+ border-radius: 9px; padding: 9px 12px; min-width: 0;
+ color: var(--lt-result);
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-result > span { font-size: 12px; color: var(--lt-result); }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-result > strong { font-size: 20px; line-height: 1.2; font-weight: 700; overflow-wrap: anywhere; color: var(--lt-result); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Shared controls within these screens */
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) :is(.btn-primary, .btn-success, .btn-setup, .queue-new) {
+ background: var(--lt-accent) !important;
+ border: 1px solid var(--lt-accent) !important;
+ color: var(--lt-on-accent) !important;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) :is(.btn-ghost, .action-btn-main:not(.danger), .pc-action-btn) {
+ background: var(--lt-panel-2) !important;
+ color: var(--lt-text) !important;
+ border-color: var(--lt-border-2) !important;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) :is(.btn-danger, .pc-action-btn[style*="#ef4444"]) {
+ color: var(--lt-fail) !important;
+ background: transparent !important;
+ border-color: var(--lt-fail) !important;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .action-menu {
+ background: var(--lt-panel) !important;
+ border-color: var(--lt-border-2) !important;
+}
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .action-menu-item { color: var(--lt-text) !important; background: transparent; font-family: Inter, Arial, sans-serif; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .action-menu-item:hover { background: var(--lt-soft) !important; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .action-menu-item.danger { color: var(--lt-fail) !important; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) table { color: var(--lt-text); font-family: Inter, Arial, sans-serif; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) table th { color: var(--lt-muted) !important; background: var(--lt-panel-2) !important; font-family: Inter, Arial, sans-serif !important; font-weight: 500; text-transform: none !important; letter-spacing: 0 !important; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) table td { color: var(--lt-text) !important; border-color: var(--lt-border) !important; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) table tr.lg-selected-row > td { background: var(--lt-orange-soft) !important; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) :is(.badge, .queue-card-status) {
+ background: var(--lt-pending-bg) !important;
+ color: var(--lt-pending) !important;
+ border: 1px solid var(--lt-border) !important;
+ box-shadow: none !important;
+}
+
+/* Home */
+html body #app.on-home #home-view.active { display: block !important; align-items: stretch !important; overflow-y: auto !important; }
+html body #app.on-home #home-view .dash-container.lg-split,
+html body #home-view .dash-container.lg-split {
+ width: 100% !important; max-width: none !important; margin: 0 !important;
+ padding: 12px !important; box-sizing: border-box !important;
+}
+html body #app #home-view .dash-header.lg-header { display: flex !important; }
+html body #app #home-view .dash-header > div { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+html body #app.on-home #home-view .dash-greet-main,
+html body #home-view .dash-greet-main { font: 700 21px/1.25 Inter, Arial, sans-serif !important; color: var(--lt-text) !important; text-align: left !important; letter-spacing: 0 !important; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .dash-greet-sub { color: var(--lt-muted) !important; font: 400 13px Inter, Arial, sans-serif !important; text-align: left !important; }
+html body #app #home-view .lt-rule { display: none !important; }
+html body #app #home-view .home-launcher {
+ width: 100% !important; max-width: none !important; margin: 0 0 12px !important;
+ padding: 16px !important; box-sizing: border-box;
+ background: var(--lt-panel) !important; border: 1px solid var(--lt-border);
+ border-radius: 12px; height: auto !important; min-height: 0 !important;
+}
+html body #app #home-view .home-app-grid {
+ display: grid !important; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)) !important;
+ gap: 10px !important; width: 100% !important; height: auto !important;
+ justify-content: stretch !important; grid-auto-rows: auto !important;
+}
+html body #app #home-view .home-app {
+ display: flex; flex-direction: row !important; align-items: center !important;
+ justify-content: flex-start !important; gap: 12px !important;
+ min-height: 76px !important; height: auto !important; aspect-ratio: auto !important;
+ padding: 12px !important; max-width: none !important;
+ background: var(--lt-panel-2) !important; border: 1px solid var(--lt-border) !important;
+ border-radius: 10px !important; box-shadow: none !important; color: var(--lt-text) !important;
+}
+html body #app #home-view #home-app-samples { grid-column: auto !important; }
+html body #app #home-view .home-app:hover { border-color: var(--lt-border-2) !important; background: var(--lt-soft) !important; }
+html body #app #home-view .home-app-icon {
+ width: 36px !important; height: 36px !important; flex: 0 0 36px;
+ background: transparent !important; border: 0 !important; box-shadow: none !important;
+ color: var(--lt-text-2) !important;
+}
+html body #app #home-view .home-app-icon :is(svg,img) { width: 32px !important; height: 32px !important; color: var(--lt-text-2) !important; }
+html body #app #home-view .home-app-copy { align-items: flex-start !important; text-align: left !important; min-width: 0; }
+html body #app #home-view .home-app-name { color: var(--lt-text) !important; font: 600 15px/1.3 Inter, Arial, sans-serif !important; text-align: left !important; }
+html body #home-view .dash-weather-panel { margin-top: 12px; }
+html body #home-view .dash-weather-panel * { font-family: Inter, Arial, sans-serif !important; }
+
+/* All Samples */
+html body #dashboard-view .stats-grid {
+ display: grid !important; grid-template-columns: repeat(4,minmax(0,1fr)) !important;
+ gap: 8px !important; margin: 0 0 12px !important;
+}
+html body #dashboard-view .stat-card {
+ background: var(--lt-panel) !important; border: 1px solid var(--lt-border) !important;
+ border-radius: 10px !important; padding: 8px 12px !important; min-height: 0 !important;
+ box-shadow: none !important;
+}
+html body #dashboard-view .stat-card::before, html body #dashboard-view .stat-card::after,
+html body #dashboard-view .stat-icon { display: none !important; }
+html body #dashboard-view .s-num { color: var(--lt-text) !important; font: 700 20px/1.25 Inter,Arial,sans-serif !important; -webkit-text-fill-color: var(--lt-text); background: none !important; }
+html body #dashboard-view .project-breadcrumb { color: var(--lt-text-2) !important; margin: 0 0 12px !important; }
+html body #dashboard-view .lg-registry { overflow: visible !important; }
+html body #dashboard-view .table-scroll-wrap { max-width: 100%; }
+html body #dashboard-view #searchInput { box-sizing: border-box; }
+html body #dashboard-view .queue-card {
+ background: var(--lt-panel) !important; color: var(--lt-text) !important;
+ border: 1px solid var(--lt-border) !important; border-radius: 10px !important;
+ padding: 12px !important;
+}
+html body #dashboard-view .queue-card :is(.queue-card-no) { color: var(--lt-text) !important; font-weight: 700; }
+html body #dashboard-view .queue-card :is(.queue-card-sub,.queue-card-meta) { color: var(--lt-muted) !important; }
+html body #dashboard-view .queue-chip-set button {
+ background: var(--lt-panel-2) !important; color: var(--lt-text-2) !important;
+ border: 1px solid var(--lt-border) !important;
+}
+html body #dashboard-view .queue-chip-set button.on {
+ background: var(--lt-orange-soft) !important; color: var(--lt-text) !important;
+ border-color: var(--lt-orange-line) !important;
+}
+html body #dashboard-view .queue-quick button {
+ background: var(--lt-panel-2) !important; color: var(--lt-text) !important;
+ border: 1px solid var(--lt-border-2) !important;
+}
+
+/* Projects and consultant / project manager portal */
+html body #projects-view #projectsGrid {
+ display: flex !important; flex-direction: column; gap: 8px !important;
+ width: 100%; margin: 0 !important;
+}
+html body #projects-view .project-card {
+ display: flex !important; flex-direction: column;
+ position: relative; width: 100%; box-sizing: border-box;
+ padding: 11px 12px !important; margin: 0 !important;
+ background: var(--lt-panel) !important; border: 1px solid var(--lt-border) !important;
+ border-radius: 10px !important; box-shadow: none !important; transform: none !important;
+}
+html body #projects-view .project-card::before, html body #projects-view .project-card::after { display: none !important; }
+html body #projects-view .project-card.lg-selected { background: var(--lt-orange-soft) !important; border-color: var(--lt-orange-line) !important; }
+html body #projects-view .pc-contract { color: var(--lt-text) !important; font: 700 16px/1.3 Inter,Arial,sans-serif !important; overflow-wrap: anywhere; }
+html body #projects-view .pc-name { color: var(--lt-text) !important; font: 500 14px/1.4 Inter,Arial,sans-serif !important; margin: 3px 0 !important; }
+html body #projects-view .pc-stats { display: flex !important; gap: 8px; margin-top: 8px !important; padding-top: 8px !important; border-color: var(--lt-border) !important; }
+html body #projects-view .pc-stat { flex: 1; text-align: left; min-width: 0; }
+html body #projects-view .pc-stat .n { color: var(--lt-text) !important; font: 700 15px Inter,Arial,sans-serif !important; }
+html body #projects-view .pc-stat .l { color: var(--lt-muted) !important; font: 400 11px Inter,Arial,sans-serif !important; text-transform: capitalize; letter-spacing: 0 !important; }
+html body #projects-view .pc-actions { display: flex !important; flex-wrap: wrap; order: 10; position: static !important; gap: 5px !important; margin-top: 8px; opacity: 1 !important; }
+html body #projects-view .pc-action-btn { padding: 4px 7px !important; font-size: 12px !important; }
+html body #projects-view .lg-project-heading { margin: 0 0 12px !important; }
+html body #projects-view #projViewTitle { display: none !important; }
+html body #projects-view #projViewSub { margin: 0 !important; color: var(--lt-muted) !important; font-size: 13px !important; }
+html body #projects-view #pmProjectDetail { margin-top: 0 !important; }
+html body #projects-view #pmProjectDetail > .card { background: transparent !important; border: 0 !important; padding: 0 !important; box-shadow: none !important; }
+html body #projects-view #pmProjectDetail > .card > .card-title { display: none; }
+html body #projects-view #pmProjectDetail > .card > div:not(.card-title) {
+ background: var(--lt-panel) !important; border: 1px solid var(--lt-border);
+ border-radius: 12px; padding: 16px 18px; margin: 0 0 12px !important;
+}
+html body #projects-view #pmProjectDetail > .card > div:not(.card-title) > div:first-child {
+ color: var(--lt-text) !important; font-size: 16px !important; font-weight: 650;
+ margin-bottom: 8px !important;
+}
+html body #projects-view #pmProjectDetail strong { color: var(--lt-text) !important; }
+html body #projects-view #pmProjectDetail [style*="var(--accent2)"] { color: var(--lt-text-2) !important; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-project-card { display: grid; grid-template-columns: minmax(0,1fr) minmax(220px,1fr) auto; align-items: center; gap: 18px; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-project-copy { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 12px; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-project-copy > .lg-field:nth-child(3) { grid-column: 1 / -1; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-inline-results { grid-template-columns: repeat(3,minmax(0,1fr)); }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-inline-results .lg-result { flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 9px; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-inline-results .lg-result strong { font-size: 18px; }
+
+/* Settings */
+html body #setupOverlay.lt-theme { padding: 12px !important; background: var(--lt-bg) !important; align-items: stretch !important; }
+html body #setupOverlay .setup-card.lg-settings-shell {
+ display: grid !important; grid-template-columns: 280px minmax(0,1fr);
+ gap: 12px; width: 100% !important; max-width: none !important;
+ margin: 0 !important; padding: 0 !important; border: 0 !important;
+ background: transparent !important; box-shadow: none !important;
+ align-items: start; overflow: visible !important; text-align: left !important;
+}
+html body #setupOverlay .setup-card::before { display: none !important; }
+html body #setupOverlay #settingsGroupList { display: flex !important; flex-direction: column; gap: 6px; width: 100%; margin: 0 !important; }
+html body #setupOverlay .glossary-open-btn {
+ width: 100%; padding: 10px 12px !important; text-align: left;
+ background: var(--lt-panel) !important; color: var(--lt-text) !important;
+ border: 1px solid var(--lt-border) !important; border-radius: 9px !important;
+}
+html body #setupOverlay .glossary-open-title { color: var(--lt-text) !important; font-family: Inter,Arial,sans-serif !important; }
+html body #setupOverlay .glossary-open-sub, html body #setupOverlay .glossary-open-go { color: var(--lt-muted) !important; font-family: Inter,Arial,sans-serif !important; }
+html body #setupOverlay #settingsGroupList .glossary-open-go { display: none !important; }
+html body #settingsGroupOverlay.lt-theme .glossary-screen.lg-settings-screen {
+ display: grid !important; grid-template-columns: 280px minmax(0,1fr);
+ grid-template-rows: auto minmax(0,1fr); gap: 12px;
+ padding: 12px; box-sizing: border-box;
+ background: var(--lt-bg) !important;
+}
+html body #settingsGroupOverlay .lg-settings-screen > .lg-side { grid-column: 1; grid-row: 1 / 3; align-self: start; }
+html body #settingsGroupOverlay .lg-settings-screen > .glossary-screen-head {
+ grid-column: 2; grid-row: 1; margin: 0 !important; padding: 8px 14px !important;
+ background: var(--lt-panel) !important; border: 1px solid var(--lt-border) !important;
+ border-radius: 12px !important; position: sticky; top: 0;
+}
+html body #settingsGroupOverlay .glossary-screen-brand { display: none !important; }
+html body #settingsGroupOverlay .glossary-screen-back { color: var(--lt-text) !important; }
+html body #settingsGroupOverlay .glossary-screen-titles { flex: 1; }
+html body #settingsGroupOverlay .glossary-screen-titles h2 { color: var(--lt-text) !important; }
+html body #settingsGroupOverlay .glossary-screen-titles p { color: var(--lt-muted) !important; }
+html body #settingsGroupOverlay #settingsGroupBody {
+ grid-column: 2; grid-row: 2; width: 100% !important; max-width: none !important;
+ margin: 0 !important; padding: 0 0 16px !important;
+}
+html body :is(#settingsGroupOverlay,#setupOverlay) :is(.settings-group-panel,.setup-collapse-body) { max-width: none !important; }
+html body #settingsGroupOverlay .setup-collapse { margin-bottom: 12px !important; }
+html body #settingsGroupOverlay .setup-collapse-hdr {
+ color: var(--lt-text) !important; background: transparent !important;
+ font-family: Inter,Arial,sans-serif !important;
+}
+html body #settingsGroupOverlay .setup-collapse-title { color: var(--lt-text) !important; font: 650 16px Inter,Arial,sans-serif !important; letter-spacing: 0 !important; text-transform: none !important; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-setting-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--lt-border); }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-setting-row:last-child { border-bottom: 0; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-setting-row .lg-label { color: var(--lt-text); font-weight: 600; font-size: 14px; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-setting-row .lg-value { color: var(--lt-muted); font-weight: 400; font-size: 13px; }
+html body #setupOverlay #appBuildStamp { text-align: left !important; font-size: 12px !important; color: var(--lt-muted) !important; }
+
+/* Hubs, scan, calendar and other LabTrak screens */
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-redundant { display: none !important; }
+html body :is(#fieldhub-view,#labhub-view,#conchub-view) .hub-header { margin: 0 0 12px !important; }
+html body :is(#fieldhub-view,#labhub-view,#conchub-view) .hub-greet { color: var(--lt-text) !important; font-family: Inter,Arial,sans-serif !important; font-size: 18px !important; }
+html body :is(#fieldhub-view,#labhub-view,#conchub-view) .hub-action-btn {
+ background: var(--lt-panel) !important; border: 1px solid var(--lt-border) !important;
+ border-radius: 10px !important; color: var(--lt-text) !important; box-shadow: none !important;
+}
+html body :is(#fieldhub-view,#labhub-view,#conchub-view) .hub-action-btn.primary {
+ background: var(--lt-accent) !important; border-color: var(--lt-accent) !important;
+ color: var(--lt-on-accent) !important;
+}
+html body #conchub-view :is(.hub-kpi,.conchub-kpi,[class*="kpi-card"]) { background: var(--lt-result-bg) !important; border-color: var(--lt-result-border) !important; }
+html body #conchub-view .hub-kpi-val { color: var(--lt-result) !important; }
+html body #conchub-view .hub-kpi-lbl { color: var(--lt-result) !important; }
+html body #labarrival-view .lg-arrival { display: grid !important; grid-template-columns: minmax(0,1fr) 280px; gap: 12px; align-items: start; }
+html body #labarrival-view .lg-arrival > * { margin-bottom: 0; }
+html body #labarrival-view .lg-arrival > .lg-header,
+html body #labarrival-view .lg-arrival > .lg-summary { grid-column: 1 / -1; margin-bottom: 0 !important; }
+html body #labarrival-view .lg-arrival > .card:not(.lg-side) { grid-column: 1; }
+html body #labarrival-view .lg-arrival > .lg-side { grid-column: 2; }
+html body #labarrival-view #la_session_log { color: var(--lt-text) !important; font-size: 13px !important; }
+html body #r18-view .r18-banner {
+ background: var(--lt-panel) !important; border-bottom: 1px solid var(--lt-border) !important;
+ position: sticky; top: 0; min-height: 0 !important;
+}
+html body #r18-view .r18-side { background: var(--lt-side) !important; border-color: var(--lt-border) !important; }
+html body #r18-view #r18-view-root { max-width: none !important; width: 100%; box-sizing: border-box; }
+html body #dashboard-view .stats-grid .stat-card { display: flex; }
+
+/* Edit dialogs */
+html body :is(#editSampleOverlay,#projectOverlay,#editOverlay) .edit-panel {
+ box-sizing: border-box;
+ background: var(--lt-bg) !important;
+ border: 1px solid var(--lt-border) !important;
+}
+@media (min-width: 769px) {
+ html body :is(#editSampleOverlay,#projectOverlay,#editOverlay) .edit-panel { width: calc(100% - 24px) !important; max-width: none !important; }
+ html body :is(#editSampleOverlay,#projectOverlay,#editOverlay) .edit-panel > div[style*="grid-template-columns"] {
+   grid-template-columns: repeat(3,minmax(0,1fr)) !important;
+   background: var(--lt-panel); border: 1px solid var(--lt-border); border-radius: 12px; padding: 16px;
+ }
+ html body #sampleHub .sample-hub-panel { border-radius: 12px; }
+}
+html body #sampleHub .sample-hub-panel { background: var(--lt-panel) !important; color: var(--lt-text) !important; border: 1px solid var(--lt-border) !important; }
+html body #sampleHub .sample-hub-head { position: sticky; top: 0; background: var(--lt-panel) !important; z-index: 2; }
+html body #sampleHub :is(.sample-hub-title) { color: var(--lt-text) !important; }
+html body #sampleHub :is(.sample-hub-kicker,.sample-hub-meta) { color: var(--lt-muted) !important; }
+html body #sampleHub .sample-hub-rows button { color: var(--lt-text) !important; border-color: var(--lt-border) !important; font-family: Inter,Arial,sans-serif; }
+html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-savebar { display: none; }
+
+/* Bring Soil & Agg onto the same full-width, compact layout. */
+html body #soillab-view { background: var(--lt-bg) !important; }
+html body #soillab-view .soillab-layout { background: var(--lt-bg) !important; }
+@media (min-width: 769px) {
+ html body #app #soillab-view .soillab-layout,
+ html body #soillab-view .soillab-layout {
+   width: 100% !important; max-width: none !important;
+   margin: 0 !important; padding: 12px !important; box-sizing: border-box;
+   grid-template-columns: 280px minmax(0,1fr) !important; gap: 12px !important;
+ }
+}
+html body #soillab-view .sl-queue-panel {
+ background: var(--lt-side) !important;
+ border: 1px solid var(--lt-border) !important;
+ border-radius: 12px !important;
+}
+html body #app #soillab-view .sl-queue-title { font-size: 17px !important; font-weight: 700 !important; color: var(--lt-text) !important; }
+html body #app #soillab-view .sl-queue-sub { font-size: 12px !important; color: var(--lt-muted) !important; }
+html body #soillab-view .sl-queue-header { padding: 12px 12px 8px !important; }
+html body #soillab-view .sl-filters { gap: 5px !important; padding: 6px 12px 10px !important; }
+html body #soillab-view .sl-filter-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+html body #soillab-view .sl-filter-label { width: 100%; margin: 0 !important; }
+html body #soillab-view .sl-filter-btn { padding: 5px 8px !important; font-size: 12px !important; }
+html body #soillab-view .sl-sample-banner {
+ position: sticky !important; top: 0 !important; z-index: 20 !important;
+ display: flex !important; flex-wrap: wrap; align-items: center;
+ margin: 0 0 8px !important; padding: 10px 14px !important;
+ gap: 8px 14px !important;
+ background: var(--lt-panel) !important;
+ border: 1px solid var(--lt-border) !important; border-radius: 12px !important;
+}
+html body #soillab-view .sl-banner-info { display: flex !important; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 6px 18px !important; min-width: 0; }
+html body #soillab-view .sl-banner-block { min-width: 0; }
+html body #soillab-view .sl-banner-label { color: var(--lt-muted) !important; font: 400 12px/1.3 Inter,Arial,sans-serif !important; text-transform: none !important; letter-spacing: 0 !important; }
+html body #soillab-view .sl-banner-val { color: var(--lt-text) !important; font: 600 14px/1.35 Inter,Arial,sans-serif !important; max-width: 100% !important; overflow-wrap: anywhere; }
+html body #soillab-view .sl-banner-testno { color: var(--lt-text) !important; font: 700 21px/1.2 Inter,Arial,sans-serif !important; background: none !important; -webkit-text-fill-color: var(--lt-text) !important; }
+html body #soillab-view .sl-banner-actions { display: flex !important; align-items: center; flex-wrap: wrap; gap: 6px !important; margin-left: auto; }
+html body #soillab-view .sl-banner-actions .btn { min-height: 34px !important; padding: 5px 10px !important; font-size: 12px !important; border-radius: 9px !important; }
+html body #soillab-view .sl-testing-by { margin: 0 0 10px !important; padding: 5px 14px !important; background: transparent !important; border: 0 !important; min-height: 0 !important; }
+html body #soillab-view .card { margin-bottom: 12px !important; padding: 14px 18px !important; }
+html body #soillab-view .sl-test-row { align-items: center !important; }
+@media (min-width: 769px) and (max-width: 1050px) {
+ html body #soillab-view .sl-test-row { grid-template-columns: minmax(0,1fr) !important; }
+}
+
+/* Phone */
+@media (max-width: 768px) {
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view) > :is(.page,.page-wide,.hub-wrap),
+ html body #app.on-home #home-view .dash-container.lg-split,
+ html body #home-view .dash-container.lg-split { padding: 8px 8px 20px !important; }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-split { display: block !important; }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-header {
+   gap: 8px !important; padding: 9px 10px !important;
+   border-radius: 10px !important;
+ }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-header :is(.lg-title,h2) { font-size: 18px !important; flex: 1 1 40%; }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) button.lg-drawer-btn {
+   display: inline-flex !important; order: -1;
+   margin-left: auto; min-height: 38px;
+ }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-meta { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px 10px; order: 1; }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-actions { order: 2; width: 100%; justify-content: flex-start; gap: 6px; }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-actions:empty { display: none !important; }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-label { font-size: 11px; }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-value { font-size: 13px; }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-results { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-summary { padding: 10px; }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-summary-title { margin-bottom: 6px; }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-result { padding: 6px 9px; }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-result strong { font-size: 17px; }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) :is(.card,.hub-panel,.lg-card) { padding: 12px !important; }
+
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-side,
+ html body #labarrival-view .lg-arrival > .lg-side { display: none !important; }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-side.lg-drawer-open { display: block !important; }
+
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view,#setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-side {
+   position: fixed !important; inset: 0 auto 0 0 !important;
+   width: min(86vw,340px) !important; max-width: 86vw !important;
+   height: 100dvh !important; max-height: 100dvh !important;
+   z-index: 100200 !important; border-radius: 0 12px 12px 0 !important;
+   padding: 12px !important; margin: 0 !important; overflow-y: auto !important;
+ }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) button.lg-drawer-close { display: inline-flex !important; float: right; margin: 0 0 6px 8px; min-height: 38px; }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-backdrop:not([hidden]) {
+   display: block !important; position: fixed; inset: 0;
+   background: rgba(0,0,0,.55); z-index: 100190;
+ }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]),select,textarea) {
+   font-size: 16px !important; min-height: 44px; max-width: 100%; box-sizing: border-box;
+ }
+ html body #app #home-view .dash-header > div { flex: 1 1 100%; order: -2; display: block; }
+ html body #app #home-view .dash-header .lg-drawer-btn { order: -1; }
+ html body #app #home-view .home-app-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 8px !important; }
+ html body #app #home-view .home-app { padding: 10px !important; gap: 8px !important; min-height: 64px !important; }
+ html body #app #home-view .home-app-name { font-size: 13px !important; }
+ html body #app #home-view .home-app-icon { width: 25px !important; height: 25px !important; flex-basis: 25px; }
+ html body #app #home-view .home-app-icon :is(svg,img) { width: 25px !important; height: 25px !important; }
+ html body #home-view .home-launcher { padding: 10px !important; }
+
+ html body #dashboard-view .stats-grid { grid-template-columns: repeat(4,minmax(0,1fr)) !important; gap: 5px !important; }
+ html body #dashboard-view .stat-card { padding: 6px !important; }
+ html body #dashboard-view .s-num { font-size: 16px !important; }
+ html body #dashboard-view .s-lbl { font-size: 11px !important; }
+ html body #dashboard-view .lg-registry { background: var(--lt-panel) !important; border: 1px solid var(--lt-border) !important; }
+
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-project-card { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+ html body #setupOverlay .setup-card.lg-settings-shell { display: block !important; }
+ html body #settingsGroupOverlay.lt-theme .glossary-screen.lg-settings-screen {
+   display: flex !important; padding: 8px !important; gap: 8px !important;
+ }
+ html body #settingsGroupOverlay .lg-settings-screen > .glossary-screen-head { flex-wrap: wrap; gap: 6px !important; }
+ html body #settingsGroupOverlay .lg-drawer-btn { order: 2; margin-left: auto; }
+ html body #labarrival-view .lg-arrival { display: block !important; }
+ html body #labarrival-view .lg-arrival > .card { margin-bottom: 12px !important; }
+ html body :is(#editSampleOverlay,#projectOverlay,#editOverlay) .edit-panel > div[style*="grid-template-columns"] { grid-template-columns: minmax(0,1fr) !important; }
+ html body :is(#editSampleOverlay,#projectOverlay,#editOverlay) .edit-panel [style*="grid-column"] { grid-column: auto !important; }
+
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-savebar:not([hidden]) {
+   display: flex !important; position: sticky; bottom: 0; z-index: 30;
+   padding: 10px 0 max(10px,env(safe-area-inset-bottom));
+   background: var(--lt-surface) !important;
+   border-top: 1px solid var(--lt-border);
+   margin-top: 12px;
+ }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-savebar > button { width: calc(100% - 16px); margin: 0 8px; min-height: 48px; font-size: 16px; }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-savebar.lg-savebar-fixed:not([hidden]),
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-savebar.lg-savebar-page:not([hidden]) {
+   position: fixed; left: 0; right: 0; bottom: 0;
+   padding: 10px 12px max(10px,env(safe-area-inset-bottom));
+   z-index: 10080;
+ }
+ html body :is(#home-view, #projects-view, #calendar-view, #dashboard-view, #r18-view, #hotmix-view, #precast-view, #chemlab-view, #scan-view, #labarrival-view, #fieldhub-view, #labhub-view, #conchub-view, #setupOverlay, #settingsGroupOverlay, #glossaryOverlay, #editSampleOverlay, #projectOverlay, #editOverlay, #sampleHub, #plannedModuleOverlay) .lg-savebar:is(.lg-savebar-fixed,.lg-savebar-page) > button { width: 100%; margin: 0; }
+ html body #settingsGroupOverlay:has(.lg-savebar:not([hidden])) #settingsGroupBody { padding-bottom: 90px !important; }
+
+ html body #soillab-view .sl-sample-banner { padding: 9px 10px !important; }
+ html body #soillab-view .sl-banner-info {
+   display: grid !important; grid-template-columns: repeat(3,minmax(0,1fr)) !important;
+   flex: 1 1 100%; gap: 5px 8px !important; width: 100%;
+ }
+ html body #soillab-view .sl-banner-actions { width: 100%; margin: 0; }
+ html body #soillab-view .sl-mobile-back { order: -1; flex: 0 0 auto !important; min-height: 34px !important; margin-left: auto; }
+ html body #soillab-view .sl-banner-info { order: 0; }
+ html body #soillab-view .sl-phone-summary { display: block !important; padding: 10px !important; margin: 0 0 10px !important; background: var(--lt-panel) !important; border: 1px solid var(--lt-border) !important; border-radius: 12px !important; }
+ html body #soillab-view .sl-phone-summary-grid { display: grid !important; grid-template-columns: repeat(4,minmax(0,1fr)) !important; }
+ html body #soillab-view .card { padding: 12px !important; }
+}
+
+/* Compact desktop headers and consistent contrast */
+html body #dashboard-view .stat-card .s-lbl {
+ background: transparent !important; border: 0 !important; padding: 0 !important;
+ color: var(--lt-muted) !important;
+}
+html body #dashboard-view .stat-card { flex-direction: row; justify-content: flex-start; }
+html body #dashboard-view .stat-body { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+html body #dashboard-view :is(.queue-phone-count,.queue-chip-label,.queue-sort) { color: var(--lt-muted) !important; }
+html body #projects-view .pc-stat .l { text-transform: lowercase !important; }
+html body #projects-view .pc-stat .l::first-letter { text-transform: uppercase; }
+html body #projects-view #projectsGrid > div:not(.project-card) { color: var(--lt-muted) !important; grid-column: auto !important; }
+
+@media (min-width: 1200px) {
+ html body #soillab-view .sl-banner-info { gap: 4px 12px !important; flex: 1 1 0 !important; }
+ html body #soillab-view .sl-banner-actions { flex: 0 0 auto; flex-wrap: nowrap; }
+ html body #dashboard-view .lg-meta { flex-wrap: nowrap; gap: 4px 12px; flex-basis: 0; }
+ html body #dashboard-view .lg-meta .lg-value { max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 768px) {
+ html body #dashboard-view .lg-actions .lt-qr-reprint { margin-left: auto; }
+ html body #dashboard-view .stats-grid { display: none !important; }
+ html body #projects-view .lg-project-heading { display: none !important; }
+}
+
+html body #setupOverlay .lg-results .lg-result:last-child strong { font-size: 13px; }
+html body #home-view .home-search {
+ background: var(--lt-field) !important; border: 1px solid var(--lt-border-2) !important;
+ color: var(--lt-muted) !important; max-width: none !important;
+}
+html body #home-view .home-search input#homeSearch {
+ border: 0 !important; background: transparent !important; box-shadow: none !important;
+}
+html body #home-view .home-search:focus-within { outline: 2px solid var(--lt-orange-line); }
+html body :is(#fieldhub-view,#labhub-view,#conchub-view) .hub-panel-link,
+html body :is(#fieldhub-view,#labhub-view,#conchub-view) [onclick][style*="accent"] { color: var(--lt-text-2) !important; }
+html body #labarrival-view #la_count_session,
+html body #labarrival-view #la_count_today { color: var(--lt-text) !important; font-size: 20px !important; }
+html body #soillab-view .sl-testing-by {
+ background: transparent !important; border: none !important;
+ box-shadow: none !important; padding: 2px 14px !important;
+}
+html body #soillab-view .sl-testing-by * { color: var(--lt-text-2) !important; }
+
+@media (max-width: 768px) {
+ html body #app #home-view .dash-header.lg-header {
+   display: grid !important; grid-template-columns: minmax(0,1fr) auto !important;
+   gap: 2px 8px !important;
+ }
+ html body #app #home-view .dash-header.lg-header > div { grid-column: 1; grid-row: 1 / 3; }
+ html body #app #home-view .dash-header.lg-header > .lg-drawer-btn { grid-column: 2; grid-row: 1 / 3; padding: 5px 8px; font-size: 12px; }
+ html body #app #home-view .dash-greet-main { font-size: 18px !important; }
+
+ html body #soillab-view.active { padding-top: 48px !important; }
+ html body #soillab-view .soillab-layout { padding-top: 8px !important; }
+ html body #soillab-view .sl-sample-banner {
+   display: grid !important; grid-template-columns: minmax(0,1fr) auto;
+   gap: 6px 8px !important;
+ }
+ html body #soillab-view .sl-banner-info {
+   grid-column: 1 / -1; grid-row: 1;
+   grid-template-columns: repeat(3,minmax(0,1fr)) !important;
+ }
+ html body #soillab-view .sl-banner-info > .sl-banner-block:first-child {
+   display: flex; align-items: baseline; gap: 8px;
+ }
+ 
+ html body #soillab-view .sl-mobile-back {
+   position: static; grid-column: 2; grid-row: 2; justify-self: end;
+ }
+ html body #soillab-view .sl-banner-actions {
+   grid-column: 1 / -1; grid-row: 3;
+   display: flex !important; flex-wrap: wrap;
+ }
+ html body #soillab-view .sl-banner-actions > .sl-mobile-back { display: inline-flex !important; }
+ html body #soillab-view #sl_b_status_badge {
+   background: var(--lt-pending-bg) !important; color: var(--lt-pending) !important;
+   border-color: var(--lt-border) !important;
+ }
+
+ html body :is(#editSampleOverlay,#projectOverlay,#editOverlay) .edit-panel .lg-savebar:not([hidden]) {
+   position: fixed !important; left: 0; right: 0; bottom: 0;
+   padding: 10px 12px max(10px,env(safe-area-inset-bottom)) !important;
+   background: var(--lt-surface) !important; z-index: 1000;
+ }
+ html body :is(#editSampleOverlay,#projectOverlay,#editOverlay) .edit-panel.lg-has-proxy { padding-bottom: 90px !important; }
+ html body :is(#editSampleOverlay,#projectOverlay,#editOverlay) .edit-panel .lg-savebar > button { width: 100%; margin: 0; }
+ html body #settingsGroupOverlay .lg-meta { }
+ html body #setupOverlay .lg-meta { display: flex !important; }
+}
+
+html body #settingsGroupOverlay .glossary-screen-back {
+ background: var(--lt-panel-2) !important;
+ border: 1px solid var(--lt-border-2) !important;
+ border-radius: 9px !important;
+ color: var(--lt-text) !important;
+ display: inline-flex; align-items: center; justify-content: center;
+}
+html body #settingsGroupOverlay .glossary-screen-back:focus { outline: none; }
+html body #settingsGroupOverlay .glossary-screen-back:focus-visible { outline: 2px solid var(--lt-orange-line); }
+@media (max-width: 768px) {
+ html body #settingsGroupOverlay .lg-settings-screen > .glossary-screen-head {
+   display: grid !important;
+   grid-template-columns: 38px minmax(0,1fr) auto;
+   gap: 6px !important;
+ }
+ html body #settingsGroupOverlay .lg-settings-screen .glossary-screen-back { grid-column: 1; grid-row: 1; width: 38px; }
+ html body #settingsGroupOverlay .lg-settings-screen .glossary-screen-titles { grid-column: 2; grid-row: 1; }
+ html body #settingsGroupOverlay .lg-settings-screen .lg-drawer-btn { grid-column: 3; grid-row: 1; margin: 0; padding: 4px 8px; }
+ html body #settingsGroupOverlay .lg-settings-save-status { display: none; }
+
+ html body #soillab-view .sl-sample-banner {
+   display: grid !important;
+   grid-template-columns: minmax(0,1fr) auto !important;
+ }
+ html body #soillab-view .sl-banner-info {
+   display: grid !important;
+   grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+   grid-column: 1 / -1;
+   grid-row: 2;
+   gap: 4px 10px !important;
+ }
+ html body #soillab-view .sl-banner-info > .sl-banner-block {
+   display: flex !important; flex-direction: column;
+   gap: 0 !important; border: 0 !important; padding: 0 !important; margin: 0 !important;
+ }
+ html body #soillab-view .sl-banner-info > .sl-banner-block::after,
+ html body #soillab-view .sl-banner-info > .sl-banner-block::before { display: none !important; }
+ html body #soillab-view .sl-sample-banner > .sl-mobile-back,
+ html body #soillab-view .sl-banner-actions > .sl-mobile-back {
+   grid-column: 2 !important; grid-row: 1 !important;
+ }
+ 
+ html body #soillab-view .sl-sample-banner { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+ html body #soillab-view .sl-banner-info { display: contents !important; }
+ html body #soillab-view .sl-banner-info > .sl-banner-block:first-child {
+   grid-column: 1; grid-row: 1; flex-direction: row !important; align-items: center; gap: 8px !important;
+ }
+ html body #soillab-view .sl-banner-info > .sl-banner-block:first-child .sl-banner-label { white-space: nowrap; }
+ html body #soillab-view .sl-sample-banner > .sl-mobile-back {
+   grid-column: 2 !important; grid-row: 1 !important; justify-self: end; margin: 0 !important;
+ }
+ html body #soillab-view .sl-banner-actions { grid-column: 1 / -1; grid-row: 5 !important; }
+ html body #soillab-view .sl-banner-info > .sl-banner-block:nth-child(2) { grid-column:1; grid-row:2; }
+ html body #soillab-view .sl-banner-info > .sl-banner-block:nth-child(3) { grid-column:2; grid-row:2; }
+ html body #soillab-view .sl-banner-info > .sl-banner-block:nth-child(4) { grid-column:1; grid-row:3; }
+ html body #soillab-view .sl-banner-info > .sl-banner-block:nth-child(5) { grid-column:2; grid-row:3; }
+ html body #soillab-view .sl-banner-info > .sl-banner-block:nth-child(6) { grid-column:1 / -1; grid-row:4; display:none !important; }
+ html body #soillab-view .sl-banner-info > .sl-banner-block:nth-child(6) { display:flex !important; flex-direction:row !important; gap:8px !important; }
+
+ html body #soillab-view .sl-sample-banner { padding-top: 8px !important; }
+}
+}
+
+@media screen {
+
+html body #labhub-view .borelog-launch-card {
+ background:var(--lt-panel)!important; border:1px solid var(--lt-border)!important;
+ color:var(--lt-text)!important; border-radius:12px!important; margin-bottom:12px;
+}
+html body #labhub-view .borelog-launch-name {color:var(--lt-text)!important;}
+html body #labhub-view .borelog-launch-sub {color:var(--lt-muted)!important;}
+@media (min-width:1200px) {
+ html body #dashboard-view .lg-main > .lg-header {gap:8px 12px;}
+ html body #dashboard-view .lg-meta {flex-wrap:nowrap; gap:4px 10px;}
+ html body #dashboard-view .lg-meta .lg-label {white-space:nowrap;}
+ html body #dashboard-view .lg-main > .lg-header .lg-title {white-space:nowrap;}
+ html body #dashboard-view .lg-actions {gap:6px;}
+}
+
+}
+
+@media screen {
+html body #setupOverlay .lg-settings-heading .setup-logo {margin:0!important;display:flex;align-items:center;}
+html body #setupOverlay .lg-settings-heading .setup-logo .labtrak-lockup {height:32px!important;width:auto!important;max-width:120px;margin:0!important;object-fit:contain;}
+@media (max-width:768px) {
+ html body #setupOverlay .lg-settings-heading .setup-logo .labtrak-lockup {height:26px!important;max-width:94px;}
+}
+}
+
+@media screen {
+html body #dashboard-view .action-menu.lg-floating-menu.open {
+ position:fixed!important; right:auto!important; bottom:auto!important;
+ z-index:1000!important; width:max-content; max-width:calc(100vw - 16px);
+ max-height:calc(100vh - 16px); overflow-x:hidden!important; overflow-y:auto!important;
+ white-space:nowrap; box-sizing:border-box;
+}
+}
+
+@media screen {
+@media (max-width:768px) {
+ html body #setupOverlay .lg-header.lg-settings-heading {
+   display:grid!important; grid-template-columns:auto minmax(0,1fr) auto; gap:4px 8px!important;
+ }
+ html body #setupOverlay .lg-settings-heading > .lg-drawer-btn {grid-column:1;grid-row:1;}
+ html body #setupOverlay .lg-settings-heading > .lg-title {grid-column:2;grid-row:1;}
+ html body #setupOverlay .lg-settings-heading > .lg-actions {grid-column:3;grid-row:1;width:auto;margin:0;justify-content:flex-end;}
+ html body #setupOverlay .lg-settings-heading > .lg-meta {grid-column:1 / -1;grid-row:2;display:block;}
+ html body #setupOverlay .lg-settings-heading .setup-sub {font-size:12px;line-height:1.3;margin:0;}
+ html body #setupOverlay .lg-settings-heading .setup-logo .labtrak-lockup {height:24px!important;max-width:86px;}
+}
+}

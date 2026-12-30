@@ -37,11 +37,15 @@ body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14
                    radial-gradient(ellipse at 80% 10%,rgba(74,144,226,0.04) 0%,transparent 50%);}
 nav{background:var(--surface);border-bottom:1px solid var(--border);box-shadow:0 2px 16px rgba(0,0,0,0.4);
   padding:0 20px;display:flex;align-items:center;gap:0;position:sticky;top:0;z-index:100;min-height:56px;}
-.bl-back-labtrak{flex-shrink:0;margin-right:16px;min-height:36px;padding:6px 12px;border:1px solid var(--accent2);
-  border-radius:6px;background:var(--panel);color:var(--text);font-family:var(--sans);font-size:13px;font-weight:700;
+/* BoreLog keeps its own dark page; its return button matches the LabTrak secondary buttons. */
+.bl-back-labtrak{flex-shrink:0;margin-right:16px;min-height:40px;padding:6px 14px;border:1px solid #38516e;
+  border-radius:9px;background:#142942;color:#ffffff;font-family:'Inter',Arial,system-ui,sans-serif;font-size:14px;font-weight:600;
   white-space:nowrap;cursor:pointer;}
-.bl-back-labtrak:hover{border-color:var(--text);}
-.bl-back-labtrak:focus-visible{outline:2px solid var(--accent2);outline-offset:2px;}
+.bl-back-labtrak:hover{background:#13263d;border-color:#d0dbe8;}
+.bl-back-labtrak:focus-visible{outline:3px solid #ffa24d;outline-offset:2px;}
+:root[data-theme="light"] .bl-back-labtrak{background:#f6f8fa;border-color:#68788b;color:#050b14;}
+:root[data-theme="light"] .bl-back-labtrak:hover{background:#f0f3f6;border-color:#152231;}
+:root[data-theme="light"] .bl-back-labtrak:focus-visible{outline-color:#b84d00;}
 .bl-back-labtrak:disabled{opacity:.65;cursor:wait;}
 @media (max-width:1000px){
   #app>nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;padding:6px 10px;gap:4px 0;}
