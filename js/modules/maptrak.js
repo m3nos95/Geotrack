@@ -3405,27 +3405,6 @@ function labMapResizeSoon() {
   });
 }
 
-function initLabMapView() {
-  if (!isLabMapAdmin()) {
-    showToast('LabTrak Map is for administrators only', 'error');
-    switchView('home');
-    return;
-  }
-  if (!labMap) {
-    labMap = createLabTrakMap('labMapContainer');
-    syncMapStyleButtons();
-    setupMapPopupDismiss(labMap, () => labMapMarkers);
-    bindMapPinZoomVisibility(labMap, 'lab');
-    labMap.whenReady(() => {
-      labMapInitDraw();
-      labMapResizeSoon();
-      labMapReload();
-    });
-  } else {
-    labMapResizeSoon();
-    labMapReload();
-  }
-}
 
 window.addEventListener('resize', () => {
   if (currentView === 'labmap') labMapResizeSoon();

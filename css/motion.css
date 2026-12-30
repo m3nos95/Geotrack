@@ -1211,7 +1211,6 @@ html.comfort-mode .rail-label {
 #app.on-home #navRail,
 #app.on-home #mobileNav,
 #app.on-home #btnNavBack,
-#app.on-home #btnTourHelp,
 #app.on-home #syncStatusChip,
 #app.on-home #btnComfortMode,
 #app.on-home #btnSignOutMobile { display: none !important; }
@@ -1367,7 +1366,7 @@ html.comfort-mode .rail-label {
 }
 #app.phone-app #navRail,
 #app.phone-app #mobileNav,
-#app.phone-app #btnTourHelp { display: none !important; }
+#app.phone-app #btnTourHelp { display: inline-flex !important; }
 #app.phone-app #view-container { grid-column: 1; }
 #app.phone-app .btn-cmd-search { display: inline-flex !important; }
 #app.phone-app .user-badge,
@@ -3219,7 +3218,7 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 
-/* ── Soil/Agg UI polish (2026.12.95-dedupe-autofill) ───────────────────── */
+/* ── Soil/Agg UI polish (2026.12.96-dedupe-cleanup) ───────────────────── */
 #soillab-view .sl-queue-actions-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

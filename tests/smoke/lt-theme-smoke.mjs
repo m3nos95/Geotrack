@@ -29,7 +29,7 @@ const CONTRAST_JS = `
 
 // view name for switchView -> container id; each gets contrast checks on its key elements
 const VIEWS = [
-  ['home', 'home-view'], ['dashboard', 'dashboard-view'], ['lab', 'lab-view'], ['soillab', 'soillab-view'],
+  ['home', 'home-view'], ['dashboard', 'dashboard-view'], ['soillab', 'soillab-view'],
   ['concrete', 'concrete-view'], ['r18', 'r18-view'], ['labarrival', 'labarrival-view'], ['projects', 'projects-view'],
   ['calendar', 'calendar-view'], ['fieldhub', 'fieldhub-view'], ['labhub', 'labhub-view'], ['conchub', 'conchub-view'],
   ['hotmix', 'hotmix-view'], ['scan', 'scan-view'], ['maptrak', 'maptrak-view'],

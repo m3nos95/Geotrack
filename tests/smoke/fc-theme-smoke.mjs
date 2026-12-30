@@ -28,7 +28,7 @@ const CONTRAST_JS = `
 const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
   await send('Emulation.setDeviceMetricsOverride', { width: 1180, height: 820, deviceScaleFactor: 1, mobile: false });
   const outsideBefore = await evaluate(`(() => { const s = document.getElementById('fcThemeCss'); if (s && s.sheet) s.sheet.disabled = true;
-    const pick = ['#lab-view .card', '#lab-view .lab-mode-tab', '#home-view', '#concrete-view .btn-primary', '#editOverlay .edit-panel'];
+    const pick = ['#soillab-view .card', '#soillab-view .sl-filter-btn', '#home-view', '#concrete-view .btn-primary', '#editOverlay .edit-panel'];
     const out = pick.map(q => { const e = document.querySelector(q); if (!e) return q + ':none'; const c = getComputedStyle(e); return q + ':' + c.backgroundColor + c.backgroundImage + c.color + c.fontFamily + c.borderRadius; });
     if (s && s.sheet) s.sheet.disabled = false; return out; })()`);
   const screen = await evaluate(`(async () => { ${CONTRAST_JS}
@@ -81,7 +81,7 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
     return { ratios: res, nucTiny, headSticky, themed: view.classList.contains('fc-theme'), visible: cs.display !== 'none',
       bg: cs.backgroundColor, accent: cs.getPropertyValue('--accent2').trim(), minFont: Math.min(...[...view.querySelectorAll('label,.card-title,.lab-mode-tab,.btn')].map(e => parseFloat(getComputedStyle(e).fontSize))) };
   })()`);
-  const outsideAfter = await evaluate(`(() => { const pick = ['#lab-view .card', '#lab-view .lab-mode-tab', '#home-view', '#concrete-view .btn-primary', '#editOverlay .edit-panel'];
+  const outsideAfter = await evaluate(`(() => { const pick = ['#soillab-view .card', '#soillab-view .sl-filter-btn', '#home-view', '#concrete-view .btn-primary', '#editOverlay .edit-panel'];
     return pick.map(q => { const e = document.querySelector(q); if (!e) return q + ':none'; const c = getComputedStyle(e); return q + ':' + c.backgroundColor + c.backgroundImage + c.color + c.fontFamily + c.borderRadius; }); })()`);
   await send('Emulation.setEmulatedMedia', { media: 'print' });
   const print = await evaluate(`(() => { const v = document.getElementById('fieldcontrol-view'); const c = getComputedStyle(v);

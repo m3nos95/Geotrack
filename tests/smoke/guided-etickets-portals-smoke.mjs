@@ -218,9 +218,9 @@ const res = await withLabtrakPage(ROOT, async ({ evaluate, send }) => {
     const concBtns = await evaluate(`(() => {
       const c = document.getElementById('btnConcreteGuidedTabs');
       const s = document.getElementById('btnSupplierGuided');
-      return { concVis: getComputedStyle(c).display !== 'none', supVis: getComputedStyle(s).display !== 'none' };
+      return { concVis: !c.hidden, supVis: !s.hidden, helpMenu: !!document.getElementById('ltHelpMenu') };
     })()`);
-    assert.deepEqual(concBtns, { concVis: true, supVis: false }, tag + ': concrete role sees Concrete button, not Supplier button');
+    assert.deepEqual(concBtns, { concVis: true, supVis: false, helpMenu: true }, tag + ': concrete role keeps the Concrete guide available, not the Supplier guide, and Help menu exists');
     out[tag + '-mix-designs'] = await walkFlow(
       evaluate, send, 'mix-designs', tag + '-mix-designs', 8,
       tag === 'desktop' ? { 'md-review': '03-mix-designs-review-desktop.png' } : {}
@@ -239,9 +239,9 @@ const res = await withLabtrakPage(ROOT, async ({ evaluate, send }) => {
     const supBtns = await evaluate(`(() => {
       const c = document.getElementById('btnConcreteGuidedTabs');
       const s = document.getElementById('btnSupplierGuided');
-      return { concVis: getComputedStyle(c).display !== 'none', supVis: getComputedStyle(s).display !== 'none' };
+      return { concVis: !c.hidden, supVis: !s.hidden, helpMenu: !!document.getElementById('ltHelpMenu') };
     })()`);
-    assert.deepEqual(supBtns, { concVis: false, supVis: true }, tag + ': supplier role sees Supplier button, not Concrete button');
+    assert.deepEqual(supBtns, { concVis: false, supVis: true, helpMenu: true }, tag + ': supplier role keeps the Supplier guide available, not the Concrete guide, and Help menu exists');
     out[tag + '-supplier'] = await walkFlow(
       evaluate, send, 'supplier-portal', tag + '-supplier', 9,
       tag === 'desktop' ? { 'sp-home': '04-supplier-portal-desktop.png' } : { 'sp-tickets-form': '05-supplier-tickets-mobile.png' }
@@ -278,7 +278,9 @@ const res = await withLabtrakPage(ROOT, async ({ evaluate, send }) => {
       return { settingsHidden: !sb || sb.hidden || getComputedStyle(sb).display === 'none', guideBtnVisible: !!gb && !gb.hidden };
     })()`);
     assert.equal(ccrlUi.settingsHidden, true, tag + ': CCRL has no Settings access');
-    assert.equal(ccrlUi.guideBtnVisible, true, tag + ': CCRL has visible Guided Mode button in R-18 header');
+    assert.equal(ccrlUi.guideBtnVisible, true, tag + ': CCRL Guided Mode remains available');
+    const helpShown = await evaluate(`(() => { const b = document.getElementById('btnTourHelp'); return !!b && getComputedStyle(b).display !== 'none' && !!document.getElementById('ltHelpMenu'); })()`);
+    assert.equal(helpShown, true, tag + ': CCRL can open the Help menu');
 
     out[tag + '-ccrl'] = await walkFlow(
       evaluate, send, 'ccrl-assessor', tag + '-ccrl', 7,

@@ -882,7 +882,7 @@ function _externalSampleRowHtml(s) {
       <td>${mapEscHtml(s.material_type || '—')}</td>
       <td>${mapEscHtml(s.sampled_by || '—')}</td>
       <td style="font-family:var(--mono);font-size:11px;">${mapEscHtml(s.date_sampled ? labtrakFormatDate(s.date_sampled) : '—')}</td>
-      <td><span class="badge badge-${mapEscHtml(s.status || 'pending')}">${mapEscHtml((s.status || 'pending').toUpperCase())}</span></td>
+      <td>${labtrakSampleListBadgeHtml(s)}</td>
       <td class="sample-row-actions"><button type="button" class="action-btn-main"${registryOpenAttrs(s)} onclick="openRegistryRow(this)">Open</button><button type="button" class="action-btn-main danger"${registryOpenAttrs(s)} onclick="deleteRegistryRow(this)">Delete</button></td>
     </tr>`;
 }
@@ -898,7 +898,7 @@ function _sampleRowHtml(s) {
       <td>${s.material_type || '—'}</td>
       <td>${s.sampled_by || '—'}</td>
       <td style="font-family:var(--mono);font-size:11px;">${s.date_sampled ? labtrakFormatDate(s.date_sampled) : '—'}</td>
-      <td><span class="badge badge-${s.status || 'pending'}">${(s.status||'pending').toUpperCase()}</span></td>
+      <td>${labtrakSampleListBadgeHtml(s)}</td>
       <td>
         <div class="action-dropdown">
           <button class="action-btn-main" onclick="toggleDropdown(event,'${s.id}')">Actions <i class="lti lti-chevron-down" aria-hidden="true"></i></button>
@@ -1022,9 +1022,9 @@ function renderSampleQueue(samples) {
     syncQueueChips(0);
   } else {
     list.innerHTML = rows.map(s => {
-      const meta = queueStatusMeta(s.status);
+      const meta = labtrakSampleListStatus(s);
       const sub = [s.contract, s.location].filter(Boolean).join(' · ') || '—';
-      const metaLine = [queueTypeLabel(s), s.material_type, queueDateLabel(s.date_sampled)].filter(Boolean).join(' · ');
+      const metaLine = [queueTypeLabel(s), s.material_type, labtrakSampleListDate(s)].filter(Boolean).join(' · ');
       const open = s._registrySource ? 'openRegistryRow(this)' : `openSampleHub('${mapEscHtml(s.id)}')`;
       const attrs = s._registrySource ? registryOpenAttrs(s) : '';
       const remove = s._registrySource
