@@ -141,9 +141,10 @@ const run = await withLabtrakPage(root, async ({ evaluate, send, origin }) => {
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   const phone = await runIn(evaluate, () => {
     const b=document.getElementById('blBackToLabtrak'), r=b.getBoundingClientRect();
-    return {left:r.left,right:r.right,height:r.height,hit:document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===b};
+    const sync=document.getElementById('blSyncWrap').getBoundingClientRect(); return {left:r.left,right:r.right,height:r.height,hit:document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===b,syncLeft:sync.left,syncRight:sync.right};
   });
   assert.ok(phone.left >= 0 && phone.right <= 390 && phone.height >= 32 && phone.hit, 'phone button visible: ' + JSON.stringify(phone));
+  assert.ok(phone.syncLeft >= 0 && phone.syncRight <= 390, 'phone sync controls visible: ' + JSON.stringify(phone));
   if (process.env.BORELOG_BACK_PHONE_SHOT) {
     const shot = await send('Page.captureScreenshot', { format: 'png' });
     fs.writeFileSync(process.env.BORELOG_BACK_PHONE_SHOT, Buffer.from(shot.data, 'base64'));
