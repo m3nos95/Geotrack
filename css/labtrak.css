@@ -5790,3 +5790,102 @@ button.concrete-stat.active {
   padding: 8px 10px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 12px;
 }
 .lt-help-menu button:hover, .lt-help-menu button:focus { background: rgba(255,255,255,.06); }
+
+/* Reprint QR sample slips */
+.sl-banner-actions { flex-wrap: wrap; flex-shrink: 1; max-width: 100%; }
+.lt-qr-reprint { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; padding: 7px 10px; white-space: nowrap; }
+.lt-qr-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.lt-qr-saved-card { margin-top: 14px; }
+.lt-qr-saved-card > summary { cursor: pointer; font: 700 13px var(--sans); color: var(--text); padding: 4px 0; }
+.lt-qr-saved-card > input { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.lt-qr-saved-card { font-family: var(--sans); }
+.lt-qr-saved-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); color: var(--text); font-size: 13px; }
+.lt-qr-saved-meta, .lt-qr-empty { font-size: 12px; color: var(--muted); margin: 4px 0 8px; }
+.lt-draft-row .lt-qr-reprint { align-self: center; }
+#fhub_samples .lt-qr-reprint, #fhub_lab_status .lt-qr-reprint { margin-top: 6px; }
+.lt-qr-overlay { position: fixed; inset: 0; z-index: 2147483000; background: rgba(0, 8, 20, .72); display: flex; align-items: center; justify-content: center; padding: 12px; overflow: auto; box-sizing: border-box; }
+.lt-qr-dialog { box-sizing: border-box; width: 100%; max-width: 420px; max-height: calc(100dvh - 24px); overflow: auto; background: var(--surface, #0b2748); color: var(--text, #eef6ff); border: 1px solid var(--border, #1e4a78); border-radius: 14px; padding: 16px; font-family: var(--sans, sans-serif); }
+.lt-qr-dialog-title { font-size: 17px; font-weight: 700; margin-bottom: 12px; }
+.lt-qr-preview { display: block; width: 100%; height: 330px; border: 0; border-radius: 8px; background: #fff; }
+.lt-qr-dialog-actions { display: flex; gap: 8px; margin-top: 12px; }
+.lt-qr-dialog-actions .btn { flex: 1; min-height: 44px; }
+@media (max-width: 640px) {
+  .lt-qr-reprint { min-height: 44px; }
+  #fc_open_sessions_list > div, .lt-qr-saved-row, .lt-draft-row { flex-wrap: wrap; }
+  #fhub_samples .hub-sample-row, #fhub_lab_status .hub-sample-row { flex-wrap: wrap; gap: 8px; }
+  #fc_session_checklist { flex-wrap: wrap; }
+}
+@media print {
+  .lt-qr-overlay, #rpt-reprint-qr-btn, .lt-qr-reprint { display: none !important; }
+}
+
+/* Reprint QR slip controls in the dark and light palette. Screen only; printed slips are unchanged. */
+@media screen {
+  html body button.lt-qr-reprint,
+  html body button.lt-qr-close,
+  html body #rpt-toolbar button#rpt-reprint-qr-btn,
+  html body #sampleHub button#sampleHubReprintQr {
+    background: var(--panel-2) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border-2) !important;
+    border-radius: 9px !important;
+    font-family: var(--sans) !important;
+    font-weight: 600 !important;
+    text-shadow: none !important;
+    box-shadow: none !important;
+  }
+  html body button.lt-qr-reprint { font-size: 13px !important; }
+  html body button.lt-qr-reprint:hover,
+  html body button.lt-qr-close:hover,
+  html body #rpt-toolbar button#rpt-reprint-qr-btn:hover,
+  html body #sampleHub button#sampleHubReprintQr:hover {
+    background: var(--soft) !important;
+    border-color: var(--secondary) !important;
+    color: var(--text) !important;
+  }
+  html body .action-menu:has([onclick*="reprintSampleQrSlip"]) {
+    background: var(--panel) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 9px;
+    color: var(--text);
+    box-shadow: var(--shadow);
+  }
+  html body .action-menu-item.action-menu-item[onclick*="reprintSampleQrSlip"] {
+    background: transparent !important;
+    color: var(--text) !important;
+    border-bottom-color: var(--border);
+    font-family: var(--sans) !important;
+    font-size: 13px !important;
+  }
+  html body .action-menu-item.action-menu-item[onclick*="reprintSampleQrSlip"]:hover,
+  html body .action-menu-item.action-menu-item[onclick*="reprintSampleQrSlip"]:focus-visible {
+    background: var(--soft) !important;
+    color: var(--text) !important;
+  }
+  html body .lt-qr-saved-card > summary,
+  html body .lt-qr-saved-row { color: var(--text) !important; }
+  html body .lt-qr-saved-row { border-bottom-color: var(--border); }
+  html body .lt-qr-saved-meta, html body .lt-qr-empty { color: var(--muted) !important; }
+
+  html body .lt-qr-overlay .lt-qr-dialog {
+    background: var(--panel);
+    color: var(--text);
+    border-color: var(--border);
+    box-shadow: var(--shadow);
+    font-family: var(--sans);
+  }
+  html body .lt-qr-overlay .lt-qr-dialog-title { color: var(--text); font-family: var(--sans); }
+  html body .lt-qr-overlay button.lt-qr-print {
+    background: var(--orange) !important;
+    border: 1px solid var(--orange) !important;
+    border-radius: 9px !important;
+    color: var(--orange-ink) !important;
+    font-family: var(--sans) !important;
+    font-weight: 700 !important;
+    box-shadow: none !important;
+  }
+  html body :is(.lt-qr-reprint, .lt-qr-close, .lt-qr-print, [onclick*="reprintSampleQrSlip"], #rpt-reprint-qr-btn, #sampleHubReprintQr):focus-visible {
+    outline: 3px solid var(--orange-line) !important;
+    outline-offset: 2px;
+  }
+}

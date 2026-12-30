@@ -101,6 +101,20 @@
     embed.loading = null;
   }
 
+  root.closeLabtrakGuideFrame = function (frame) {
+    if (!frame) return false;
+    if (embed.frame === frame) {
+      if (root.LabTrakGuide && root.LabTrakGuide.isActive()) root.LabTrakGuide.stop();
+      closeGuideEmbed();
+      return true;
+    }
+    const key = Object.keys(preloaded).find(function (k) { return preloaded[k] === frame; });
+    if (key === undefined) return false;
+    delete preloaded[key];
+    frame.remove();
+    return true;
+  };
+
   function rememberSignedInActor() {
     try {
       const u = root.currentUser;

@@ -2225,6 +2225,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         </div>
         <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
           <div id="fc_session_checklist" style="display:flex;gap:6px;margin-right:8px;"></div>
+          <span id="fc_session_reprint_qr"></span>
           <button onclick="clearFC_Session()" style="background:transparent;border:1px solid var(--border);color:var(--muted);padding:8px 12px;border-radius:var(--radius-sm);font-family:var(--sans);font-size:13px;cursor:pointer;" title="End this test"><i class="lti lti-x" aria-hidden="true"></i> END TEST</button>
         </div>
       </div>
@@ -2624,6 +2625,14 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
           <div id="fc_open_sessions_list" style="font-family:var(--sans);font-size:13px;color:var(--muted);">Loading…</div>
         </div>
 
+        <details class="card lt-qr-saved-card" id="fc_saved_qr_card" ontoggle="fcRenderSavedQrSamples()">
+          <summary>Find a sample QR slip</summary>
+          <p class="lt-qr-saved-meta">Reprint a slip for any sample on this device, including completed samples.</p>
+          <input type="search" id="fc_saved_qr_search" class="form-input" aria-label="Search samples to reprint a QR slip"
+            placeholder="Search test no., contract, or location" oninput="fcRenderSavedQrSamples()">
+          <div id="fc_saved_qr_list"></div>
+        </details>
+
         <div id="fc_density_records" style="display:none;">
           <input type="hidden" id="fdr_filter_contract">
           <input type="hidden" id="fdr_filter_date">
@@ -2696,6 +2705,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
           </div>
           <div id="fc_labonly_saved" style="display:none;">
             <div id="fc_labonly_saved_line" class="fc-labonly-saved-line"></div>
+            <div id="fc_labonly_reprint_qr" style="margin-top:12px;"></div>
             <div class="btn-row" style="margin-top:16px;">
               <button type="button" class="btn btn-primary" onclick="fcLabonlyNewSameProject()">New lab sample, same project</button>
               <button type="button" class="btn btn-ghost" onclick="fcCloseLabonlyPanel()">Done</button>
@@ -3458,6 +3468,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         <button id="rpt-approve-btn" onclick="slApproveForDistribution()" style="display:none;">Approve</button>
         <button id="rpt-reject-btn"  onclick="slOpenRejectModal()"          style="display:none;">Reject</button>
         <button type="button" id="rpt-history-btn" onclick="showActiveSampleHistory()"><i class="lti lti-history" aria-hidden="true"></i> HISTORY</button>
+        <button type="button" id="rpt-reprint-qr-btn" style="display:none;" onclick="reportReprintQrSlip()"><i class="lti lti-qr-code" aria-hidden="true"></i> Reprint QR slip</button>
         <button type="button" id="rpt-back-btn" onclick="leaveReport()"><i class="lti lti-arrow-left" aria-hidden="true"></i> BACK TO SOIL LAB</button>
       </div>
       <div id="rpt-pending-notice" style="display:none;background:#1c1300;border:1px solid #f59e0b;border-radius:6px;padding:9px 14px;margin:0 20px 12px;font-family:var(--sans);font-size:13px;line-height:1.45;color:#fde68a;">
@@ -4331,6 +4342,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
             <div class="sl-banner-actions">
               <span class="badge badge-awaiting" id="sl_b_status_badge">AWAITING</span>
               <button class="btn btn-ghost" style="font-size:10px;padding:5px 11px;" onclick="showActiveSampleHistory()" title="View audit trail for this sample"><i class="lti lti-history" aria-hidden="true"></i> HISTORY</button>
+              <button type="button" class="btn btn-ghost lt-qr-reprint" id="sl_reprint_qr_btn" style="display:none;" onclick="slReprintQrSlip()" title="Reprint the QR slip for this sample"><i class="lti lti-qr-code" aria-hidden="true"></i> Reprint QR slip</button>
               <button class="btn btn-ghost" style="font-size:10px;padding:5px 11px;" onclick="slViewReport()" id="sl_view_report_btn" title="View existing report"><i class="lti lti-file-text" aria-hidden="true"></i> REPORT</button>
             </div>
           </div>
@@ -5155,6 +5167,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
       <button type="button" onclick="sampleHubAction('documents')">Documents</button>
       <button type="button" onclick="sampleHubAction('notes')">Notes</button>
       <button type="button" onclick="sampleHubAction('history')">History</button>
+      <button type="button" id="sampleHubReprintQr" style="display:none;" onclick="sampleHubAction('reprint-qr')">Reprint QR slip</button>
     </div>
     <button type="button" class="sample-hub-archive" onclick="sampleHubAction('archive')">Archive Sample</button>
   </div>
@@ -9594,15 +9607,30 @@ function captureConcreteGPS() {
 // ══════════════════════════════════════════════
 // QR LABEL PRINT
 // ══════════════════════════════════════════════
-function printQRLabel() {
-  const qrCanvas = document.querySelector('#qrcode-container canvas') ||
-                   document.querySelector('#qrcode-container img');
+function printQRLabel(reprintSample) {
+  const reprint = !!(reprintSample && typeof reprintSample === 'object' && reprintSample.id);
+  let holder = document;
+  if (reprint) {
+    holder = document.createElement('div');
+    labtrakMakeSampleQr(holder, reprintSample);
+  }
+  const qrCanvas = reprint
+    ? (holder.querySelector('canvas') || holder.querySelector('img'))
+    : (document.querySelector('#qrcode-container canvas') ||
+       document.querySelector('#qrcode-container img'));
   if (!qrCanvas) { showToast('No QR code to print', 'error'); return; }
 
-  const testNo  = document.getElementById('qrTestNo').textContent;
+  let testNo, matType, contract;
+  if (reprint) {
+    testNo = labtrakQrEsc(reprintSample.test_no == null ? '' : reprintSample.test_no);
+    matType = labtrakQrEsc(reprintSample.material_type || '');
+    contract = labtrakQrEsc(reprintSample.contract);
+  } else {
+    testNo  = document.getElementById('qrTestNo').textContent;
+    matType = document.getElementById('qrInfo').dataset.material || '';
+    contract = document.getElementById('qrInfo').textContent.split('|')[0].trim();
+  }
   const imgSrc  = qrCanvas.tagName === 'CANVAS' ? qrCanvas.toDataURL('image/png') : qrCanvas.src;
-  const matType = document.getElementById('qrInfo').dataset.material || '';
-  const contract = document.getElementById('qrInfo').textContent.split('|')[0].trim();
 
   const labelHTML = '<!DOCTYPE html><html><head><title>QR Label</title><style>' +
     '@page{margin:0.1in;size:2.5in 3in;}' +
@@ -9622,16 +9650,276 @@ function printQRLabel() {
     '<div class="contract">' + contract + '</div>' +
     '<div class="material">' + matType + '</div>' +
     '</div>' +
-    '<script>window.onload=function(){window.print();window.onafterprint=function(){window.close();};};<\/script>' +
+    (reprint ? '' : '<script>window.onload=function(){window.print();window.onafterprint=function(){window.close();};};<\/script>') +
     '</body></html>';
 
-    const win = window.open('', '_blank', 'width=300,height=400');
+  if (reprint) {
+    labtrakShowQrReprintPreview(reprintSample, labelHTML);
+    return true;
+  }
+  const win = window.open('', '_blank', 'width=300,height=400');
+  if (!win) { showToast('Pop-up blocked — allow pop-ups to print the label', 'error'); return; }
   win.document.write(labelHTML);
   win.document.close();
 }
 
+// Reprint uses the same QR URL and the same label generator as the first print.
+function labtrakQrEsc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
 
+function labtrakMakeSampleQr(holder, sample) {
+  const url = window.location.href.split('?')[0] + '?sample=' + sample.id;
+  new QRCode(holder, {
+    text: url,
+    width: 200, height: 200,
+    colorDark: '#1a2535', colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.M
+  });
+}
 
+function labtrakCanReprintQr() {
+  if (typeof currentUser === 'undefined' || !currentUser) return false;
+  if (typeof samplesReadAllowed === 'function' && !samplesReadAllowed()) return false;
+  const role = String(currentUser.role || '').toLowerCase();
+  if (['supplier', 'pm', 'consultant', 'ccrl', 'core'].includes(role)) return false;
+  if (['admin', 'section_admin', 'field', 'lab', 'concrete'].includes(role)) return true;
+  const def = typeof ROLE_DEFS !== 'undefined' ? ROLE_DEFS[currentUser.role] : null;
+  if (def && def.custom) {
+    const tabs = (currentUser.restricted_hubs && currentUser.restricted_hubs.length)
+      ? currentUser.restricted_hubs : (def.tabs || []);
+    return tabs.some(t => ['dashboard', 'fieldhub', 'fieldcontrol', 'labhub', 'soillab', 'labarrival', 'scan'].includes(t));
+  }
+  return false;
+}
+
+function labtrakQrIsSample(sample) {
+  if (!sample || sample.id == null || sample.id === '' || sample.deleted_at) return false;
+  if (sample._registrySource || sample._approvalKind || sample._fc_table === 'field_tests') return false;
+  if (sample.record_kind === 'density_test' || sample.status === 'density') return false;
+  if (['nuclear_placeholder', 'aggregate_placeholder', 'density_test'].includes(sample.sample_type)) return false;
+  if (['FC lab-only field event — no gauge data.', 'FC linked field event — density + lab bag.'].includes(sample.remarks)) return false;
+  const cat = String(sample.test_category || 'soil').toLowerCase();
+  return cat === 'soil' || cat === 'aggregate';
+}
+
+function labtrakQrStoredSamples() {
+  try {
+    const rows = JSON.parse(localStorage.getItem('labtrak_cached_samples') || '[]');
+    return Array.isArray(rows) ? rows : [];
+  } catch (e) { return []; }
+}
+
+function labtrakQrQueue() {
+  try {
+    const q = typeof offlineQueueGet === 'function' ? offlineQueueGet() : [];
+    return Array.isArray(q) ? q : [];
+  } catch (e) { return []; }
+}
+
+function labtrakQrDeleted(id) {
+  return labtrakQrQueue().some(op => op && op.table === 'samples'
+    && String(op.matchId || op.tempId || '') === String(id)
+    && (op.op === 'delete' || (op.payload && op.payload.deleted_at)));
+}
+
+function labtrakQrApplyQueue(sample) {
+  if (!sample) return null;
+  let next = sample;
+  labtrakQrQueue().forEach(op => {
+    if (!op || op.table !== 'samples' || op.op !== 'update' || !op.payload) return;
+    if (String(op.matchId || op.payload.id || '') === String(sample.id)) next = { ...next, ...op.payload, id: sample.id };
+  });
+  return next;
+}
+
+function labtrakQrDraft(id) {
+  const api = typeof labtrakOfflineApi === 'function' ? labtrakOfflineApi() : null;
+  if (!api) return null;
+  return api.queuedDraftRows(labtrakQrQueue(), 'samples').find(r => String(r.id) === String(id)) || null;
+}
+
+function labtrakQrLocalSample(id, openSampleRecord) {
+  if (id == null || id === '') return null;
+  const match = s => !!s && s.id != null && String(s.id) === String(id);
+  const draft = labtrakQrDraft(id);
+  const live = (typeof allSamples !== 'undefined' && Array.isArray(allSamples)) ? allSamples.find(match) : null;
+  const queued = Array.isArray(window._queueSamples) ? window._queueSamples.find(match) : null;
+  // Prefer the live list, but fill any missing fields from the record that is open.
+  let found = draft || live || queued || (match(openSampleRecord) ? openSampleRecord : null);
+  if (!draft && live && match(openSampleRecord)) found = { ...openSampleRecord, ...live };
+  return found ? labtrakQrApplyQueue(found) : null;
+}
+
+function labtrakQrAvailableSamples(includeStored) {
+  if (!labtrakCanReprintQr()) return [];
+  const map = new Map();
+  if (includeStored || !navigator.onLine || !db) {
+    labtrakQrStoredSamples().forEach(s => { if (s && s.id != null) map.set(String(s.id), s); });
+  }
+  ((typeof allSamples !== 'undefined' && allSamples) || []).forEach(s => { if (s && s.id != null) map.set(String(s.id), s); });
+  const api = typeof labtrakOfflineApi === 'function' ? labtrakOfflineApi() : null;
+  if (api) api.queuedDraftRows(labtrakQrQueue(), 'samples').forEach(s => { if (s && s.id != null) map.set(String(s.id), s); });
+  return Array.from(map.values()).map(labtrakQrApplyQueue)
+    .filter(s => labtrakQrIsSample(s) && !labtrakQrDeleted(s.id));
+}
+
+let _labtrakQrLoading = null;
+function labtrakQrReady() {
+  if (typeof QRCode === 'function') return Promise.resolve(true);
+  if (_labtrakQrLoading) return _labtrakQrLoading;
+  _labtrakQrLoading = new Promise(resolve => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearInterval(timer);
+      _labtrakQrLoading = null;
+      resolve(typeof QRCode === 'function');
+    };
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries++;
+      if (typeof QRCode === 'function' || tries >= 30) finish();
+    }, 100);
+    _loadScript('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js', finish, null);
+  });
+  return _labtrakQrLoading;
+}
+
+let _labtrakQrRequest = 0;
+async function reprintSampleQrSlip(id, openSampleRecord) {
+  if (!labtrakCanReprintQr()) {
+    showToast('You do not have permission to print sample QR slips', 'error');
+    return false;
+  }
+  if (id == null || id === '') { showToast('No sample loaded', 'error'); return false; }
+  const request = ++_labtrakQrRequest;
+  const user = currentUser;
+  try {
+    let sample = labtrakQrLocalSample(id, openSampleRecord);
+    let storedFallback = false;
+    if (!sample && navigator.onLine && db) {
+      let result = null;
+      try {
+        result = await db.from('samples').select('*').eq('id', id).single();
+      } catch (e) {
+        result = { error: e };
+      }
+      if (result && result.data) sample = labtrakQrApplyQueue(result.data);
+      else if (result && result.error && /fetch|network|offline|timeout|unreachable/i.test(result.error.message || String(result.error))) {
+        storedFallback = true;
+      }
+    }
+    if (!sample && (!navigator.onLine || !db || storedFallback)) {
+      sample = labtrakQrApplyQueue(labtrakQrStoredSamples().find(s => s && String(s.id) === String(id)) || null);
+    }
+    if (request !== _labtrakQrRequest || currentUser !== user || !labtrakCanReprintQr()) return false;
+    if (!sample) {
+      showToast(!navigator.onLine || !db ? 'Sample not available offline' : 'Sample not found', 'error');
+      return false;
+    }
+    if (sample.deleted_at || labtrakQrDeleted(id) || !labtrakQrIsSample(sample)) {
+      showToast('This record does not have a sample QR slip', 'error');
+      return false;
+    }
+    if (!(await labtrakQrReady())) {
+      showToast('QR code is not available on this device. Connect to the internet and try again.', 'error');
+      return false;
+    }
+    if (request !== _labtrakQrRequest || currentUser !== user || !labtrakCanReprintQr()) return false;
+    return !!printQRLabel(sample);
+  } catch (e) {
+    console.warn('Reprint QR slip:', e);
+    showToast('Could not open the QR slip', 'error');
+    return false;
+  }
+}
+
+function labtrakReprintQrButton(sample, options) {
+  options = options || {};
+  if (!labtrakCanReprintQr() || !labtrakQrIsSample(sample)) return '';
+  const arg = encodeURIComponent(String(sample.id)).replace(/'/g, '%27');
+  const call = "reprintSampleQrSlip(decodeURIComponent('" + arg + "'))";
+  const icon = '<i class="lti lti-qr-code" aria-hidden="true"></i>';
+  if (options.menu) {
+    return '<div class="action-menu-item accent" role="button" tabindex="0" onclick="closeDropdowns();' + call
+      + '" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.click();}">'
+      + '<span class="ami-icon">' + icon + '</span> Reprint QR slip</div>';
+  }
+  const label = sample.test_no ? 'Reprint QR slip for test ' + sample.test_no : 'Reprint QR slip';
+  return '<button type="button" class="btn btn-ghost lt-qr-reprint" data-qr-reprint="' + labtrakQrEsc(sample.id)
+    + '" aria-label="' + labtrakQrEsc(label) + '" onclick="event.stopPropagation();event.preventDefault();' + call + '">'
+    + icon + ' Reprint QR slip</button>';
+}
+
+function labtrakSyncOpenQrButtons(id, sample) {
+  const btn = document.getElementById(id);
+  if (btn) btn.style.display = labtrakCanReprintQr() && labtrakQrIsSample(sample) ? '' : 'none';
+}
+
+let _labtrakQrPreviousFocus = null;
+function labtrakCloseQrReprintPreview() {
+  const dialog = document.getElementById('labtrak-qr-reprint-dialog');
+  if (dialog) dialog.remove();
+  const previous = _labtrakQrPreviousFocus;
+  _labtrakQrPreviousFocus = null;
+  if (previous && previous.isConnected && typeof previous.focus === 'function') previous.focus();
+}
+
+function labtrakShowQrReprintPreview(sample, labelHTML) {
+  labtrakCloseQrReprintPreview();
+  _labtrakQrPreviousFocus = document.activeElement;
+  const overlay = document.createElement('div');
+  overlay.id = 'labtrak-qr-reprint-dialog';
+  overlay.className = 'lt-qr-overlay';
+  overlay.innerHTML = '<div class="lt-qr-dialog" role="dialog" aria-modal="true" aria-labelledby="labtrak-qr-reprint-title">'
+    + '<div class="lt-qr-dialog-title" id="labtrak-qr-reprint-title">QR slip'
+    + (sample.test_no ? ' — Test No. ' + labtrakQrEsc(sample.test_no) : '') + '</div>'
+    + '<iframe class="lt-qr-preview" title="QR sample slip preview"></iframe>'
+    + '<div class="lt-qr-dialog-actions">'
+    + '<button type="button" class="btn btn-primary lt-qr-print"><i class="lti lti-printer" aria-hidden="true"></i> Print QR slip</button>'
+    + '<button type="button" class="btn btn-ghost lt-qr-close">Close</button>'
+    + '</div></div>';
+  document.body.appendChild(overlay);
+  const frame = overlay.querySelector('iframe');
+  const doc = frame.contentDocument;
+  doc.open();
+  doc.write(labelHTML);
+  doc.close();
+  const printBtn = overlay.querySelector('.lt-qr-print');
+  printBtn.addEventListener('click', () => {
+    if (!labtrakCanReprintQr()) {
+      labtrakCloseQrReprintPreview();
+      showToast('You do not have permission to print sample QR slips', 'error');
+      return;
+    }
+    try {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+    } catch (e) {
+      showToast('Could not open printing. Try again.', 'error');
+    }
+  });
+  const closeBtn = overlay.querySelector('.lt-qr-close');
+  closeBtn.addEventListener('click', labtrakCloseQrReprintPreview);
+  overlay.addEventListener('click', e => { if (e.target === overlay) labtrakCloseQrReprintPreview(); });
+  const onKey = e => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      labtrakCloseQrReprintPreview();
+    } else if (e.key === 'Tab') {
+      if (e.shiftKey && document.activeElement === printBtn) { e.preventDefault(); closeBtn.focus(); }
+      else if (!e.shiftKey && document.activeElement === closeBtn) { e.preventDefault(); printBtn.focus(); }
+    }
+  };
+  overlay.addEventListener('keydown', onKey);
+  doc.addEventListener('keydown', onKey);
+  printBtn.focus();
+}
 
 function updateTestCategoryUI() {
   const cat = document.getElementById('f_test_category')?.value;
@@ -9651,14 +9939,7 @@ function showQR(sample) {
   document.getElementById('qrCard').style.display = 'block';
   document.getElementById('qrcode-container').innerHTML = '';
 
-  const url = `${window.location.href.split('?')[0]}?sample=${sample.id}`;
-  new QRCode(document.getElementById('qrcode-container'), {
-    text: url,
-    width: 200, height: 200,
-    colorDark: '#1a2535', colorLight: '#ffffff',
-    correctLevel: QRCode.CorrectLevel.M
-  });
-
+  labtrakMakeSampleQr(document.getElementById('qrcode-container'), sample);
   document.getElementById('qrTestNo').textContent = sample.test_no;
   document.getElementById('qrTestNoText').textContent = sample.test_no;
   document.getElementById('qrInfo').textContent = `${sample.contract} | ${sample.location || ''}\n${labtrakFormatDate(sample.date_sampled)}`;
@@ -10339,12 +10620,7 @@ async function viewQR(id) {
   switchView('fieldcontrol');
   document.getElementById('qrCard').style.display = 'block';
   document.getElementById('qrcode-container').innerHTML = '';
-  const url = `${window.location.href.split('?')[0]}?sample=${sample.id}`;
-  new QRCode(document.getElementById('qrcode-container'), {
-    text: url, width: 200, height: 200,
-    colorDark: '#1a2535', colorLight: '#ffffff',
-    correctLevel: QRCode.CorrectLevel.M
-  });
+  labtrakMakeSampleQr(document.getElementById('qrcode-container'), sample);
   document.getElementById('qrTestNo').textContent = sample.test_no;
   document.getElementById('qrTestNoText').textContent = sample.test_no;
   document.getElementById('qrInfo').textContent = `${sample.contract} | ${sample.location||''}\n${labtrakFormatDate(sample.date_sampled)}`;
@@ -13048,6 +13324,25 @@ function syncReportChrome() {
   if (editBtn && (compaction || !roleCanUseSoilModule())) editBtn.style.display = 'none';
   const historyBtn = document.getElementById('rpt-history-btn');
   if (historyBtn) historyBtn.style.display = currentUser?.role === 'pm' ? 'none' : '';
+  const reportSample = reportQrSample();
+  labtrakSyncOpenQrButtons('rpt-reprint-qr-btn', reportSample);
+}
+
+function reportQrSample() {
+  const sample = currentSample || slCurrentSample;
+  if (!sample) return null;
+  if (_approvalTarget && isCompactionApprovalRecord(_approvalTarget)) {
+    const linkedId = _approvalTarget.sample_id;
+    if (!linkedId) return null;
+    return labtrakQrLocalSample(linkedId);
+  }
+  return sample;
+}
+
+function reportReprintQrSlip() {
+  const sample = reportQrSample();
+  if (!sample) { showToast('No sample loaded', 'error'); return false; }
+  return reprintSampleQrSlip(sample.id, sample);
 }
 
 function openFoundSample(sample) {
@@ -13689,6 +13984,7 @@ function renderFieldHub() {
           <div class="hub-sr-right">
             ${badgeHtml}
             ${metaRight}
+            ${labtrakReprintQrButton(s)}
           </div>
         </div>`;
       }).join('');
@@ -13756,6 +14052,7 @@ function renderFieldLabResults() {
       <div class="hub-sr-right">
         ${fieldResultBadge(sample)}
         <div class="hub-sr-date">${fieldResultText(when)}</div>
+        ${labtrakReprintQrButton(sample)}
       </div>
     </div>`;
   }).join('');

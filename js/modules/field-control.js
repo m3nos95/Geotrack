@@ -404,13 +404,13 @@ function fcRenderOpenTests() {
     const displayNo = ft.field_workflow === 'core_drill'
       ? ('Core #' + (ft.core_no || ft.test_no || '—'))
       : (ft.test_no || '—');
-    rows.push({ id: ft.id, no: displayNo, kind, kindColor, contract: ft.contract, location: ft.location, sampledBy: ft.sampled_by, src: ft });
+    rows.push({ id: ft.id, no: displayNo, kind, kindColor, contract: ft.contract, location: ft.location, sampledBy: ft.sampled_by, src: ft, qrSample: fcQrSampleForFieldTest(ft) });
   });
   (_fcOpenTestsCache.lab || []).forEach(s => {
-    rows.push({ id: s.id, no: s.test_no || '—', kind: 'Lab bag', kindColor: 'var(--green2)', contract: s.contract, location: s.location, sampledBy: s.sampled_by, src: s });
+    rows.push({ id: s.id, no: s.test_no || '—', kind: 'Lab bag', kindColor: 'var(--green2)', contract: s.contract, location: s.location, sampledBy: s.sampled_by, src: s, qrSample: fcQrResolveSample(s) });
   });
   (_fcOpenTestsCache.closed || []).forEach(r => {
-    rows.push({ id: r.id, no: r.test_no || '—', kind: 'Closed density', kindColor: 'var(--muted)', contract: r.contract, location: r.location, sampledBy: r.sampled_by, src: r });
+    rows.push({ id: r.id, no: r.test_no || '—', kind: 'Closed density', kindColor: 'var(--muted)', contract: r.contract, location: r.location, sampledBy: r.sampled_by, src: r, qrSample: fcQrSampleForFieldTest(r) });
   });
   let shown = rows;
   if (_fcOpenTestsFilter === 'mine') {
@@ -436,9 +436,78 @@ function fcRenderOpenTests() {
         <div style="color:var(--text);font-weight:700;">${r.no} <span style="color:${r.kindColor};font-size:11px;">${r.kind}</span></div>
         <div style="font-size:12px;color:var(--muted);">${r.contract || '—'} · ${r.location || '—'}</div>
       </div>
-      <button class="btn btn-ghost" style="font-size:12px;padding:6px 12px;flex-shrink:0;" onclick="fcResumeSessionById('${r.id}')">OPEN</button>
+      <div class="lt-qr-row-actions">
+        ${labtrakReprintQrButton(r.qrSample)}
+        <button class="btn btn-ghost" style="font-size:12px;padding:6px 12px;flex-shrink:0;" onclick="fcResumeSessionById('${r.id}')">OPEN</button>
+      </div>
     </div>`
   ).join('');
+}
+
+function fcQrResolveSample(sample) {
+  if (!sample || sample.id == null) return null;
+  const local = labtrakQrLocalSample(sample.id);
+  return local ? { ...sample, ...local } : sample;
+}
+
+function fcQrSampleForFieldTest(ft) {
+  if (!ft || ft.field_workflow === 'core_drill') return null;
+  if (ft.sample_id) {
+    const linked = labtrakQrLocalSample(ft.sample_id);
+    // The Field Control list can contain a linked sample that has not been cached.
+    // Keep the action available online; the click loads that specific sample.
+    if (linked) return linked;
+    if (navigator.onLine && db) return { id: ft.sample_id, test_no: ft.test_no };
+    const stored = labtrakQrStoredSamples().find(s => s && String(s.id) === String(ft.sample_id));
+    return stored || null;
+  }
+  if (ft._fc_table === 'samples') return ft;
+  const available = (typeof allSamples !== 'undefined' && allSamples) || [];
+  const reverse = available.find(s => s && String(s.field_test_id || '') === String(ft.id) && labtrakQrIsSample(s));
+  if (reverse) return reverse;
+  const api = labtrakOfflineApi();
+  const drafts = api ? api.queuedDraftRows(labtrakQrQueue(), 'samples') : [];
+  return drafts.find(s => String(s.field_test_id || '') === String(ft.id) && labtrakQrIsSample(s)) || null;
+}
+
+function fcRenderSavedQrSamples() {
+  const card = document.getElementById('fc_saved_qr_card');
+  if (!card) return;
+  const allowed = labtrakCanReprintQr();
+  card.style.display = allowed ? '' : 'none';
+  if (!allowed || !card.open) return;
+  const list = document.getElementById('fc_saved_qr_list');
+  const q = String(document.getElementById('fc_saved_qr_search')?.value || '').trim().toLowerCase();
+  let rows = labtrakQrAvailableSamples(false);
+  if (q) rows = rows.filter(s => [s.test_no, s.contract, s.location, s.material_type, s.sampled_by]
+    .some(v => String(v ?? '').toLowerCase().includes(q)));
+  rows = labtrakSampleListSort(rows, 'newest');
+  const shown = rows.slice(0, 30);
+  if (!shown.length) {
+    list.innerHTML = '<div class="lt-qr-empty">No samples found on this device.</div>';
+    return;
+  }
+  list.innerHTML = shown.map(s => '<div class="lt-qr-saved-row"><div style="min-width:0;overflow-wrap:anywhere;">'
+    + '<strong>' + labtrakQrEsc(s.test_no || 'No number') + '</strong> '
+    + '<span>' + (s.test_category === 'aggregate' ? 'Aggregate' : 'Soil') + '</span>'
+    + '<div class="lt-qr-saved-meta">' + labtrakQrEsc([s.contract, s.location].filter(Boolean).join(' · ') || '—') + '</div>'
+    + '</div>' + labtrakReprintQrButton(s) + '</div>').join('')
+    + (rows.length > shown.length ? '<div class="lt-qr-empty">Showing 30 of ' + rows.length + '. Search to find another sample.</div>' : '');
+}
+
+function fcShowCachedOpenSessions() {
+  const list = document.getElementById('fc_open_sessions_list');
+  if (!list || !labtrakCanReprintQr()) return false;
+  const tests = (window.allFieldTests || []).filter(ft => ft && (ft.status || 'open') === 'open' && ft.field_workflow !== 'core_drill');
+  const ids = new Set(tests.map(ft => String(ft.id)));
+  const lab = labtrakQrAvailableSamples(true).filter(s =>
+    ['lab_sample', 'linked'].includes(s.record_kind) || s.sample_type === 'Field Control')
+    .filter(s => s.status !== 'complete' && (!s.field_test_id || !ids.has(String(s.field_test_id))));
+  const closed = (window.allFieldTests || []).filter(r => r && r.status === 'closed' && r.field_workflow !== 'core_drill');
+  if (!tests.length && !lab.length && !closed.length) return false;
+  _fcOpenTestsCache = { tests, lab, closed };
+  fcRenderOpenTests();
+  return true;
 }
 
 function fcHasLabSampleSubmitted(s) {
@@ -639,6 +708,12 @@ function updateFCSessionBanner() {
     const labels = { density: '<i class="lti lti-nuclear-gauge" aria-hidden="true"></i> DENSITY TEST — bag optional', lab: '<i class="lti lti-flask-conical" aria-hidden="true"></i> LAB SAMPLE ONLY — no gauge', both: '<i class="lti lti-zap" aria-hidden="true"></i> DENSITY + LAB — fill gauge tabs and submit sample below', core: '◇ CORE DRILL — log pavement cores with GPS and thickness' };
     badge.innerHTML = labels[intent] || '';
     badge.style.display = intent ? '' : 'none';
+  }
+  const qrBox = document.getElementById('fc_session_reprint_qr');
+  if (qrBox) {
+    let qrSample = linkedSample ? fcQrResolveSample(linkedSample) : null;
+    if (!labtrakQrIsSample(qrSample) && densityRec) qrSample = fcQrSampleForFieldTest(densityRec);
+    qrBox.innerHTML = labtrakReprintQrButton(qrSample);
   }
   fcUpdateTabStatusIndicators();
   if (typeof fcRefreshResultStrip === 'function') fcRefreshResultStrip();
@@ -1279,6 +1354,8 @@ function fcLabonlyShowSaved(sample, project, isRef) {
   let text = 'Lab sample saved · Test No. ' + (sample && sample.test_no || '') + ' · ' + projLabel;
   if (isRef) text += ' · will update the chart when approved';
   if (line) line.textContent = text;
+  const qrBox = document.getElementById('fc_labonly_reprint_qr');
+  if (qrBox) qrBox.innerHTML = labtrakReprintQrButton(sample);
 }
 
 function fcLabonlyNewSameProject() {
@@ -2425,7 +2502,9 @@ async function loadOpenFieldSessions() {
   const list = document.getElementById('fc_open_sessions_list');
   const card = document.getElementById('fc_open_sessions_card');
   if (!list) return;
-  if (!db) {
+  fcRenderSavedQrSamples();
+  if (!db || !navigator.onLine) {
+    if (fcShowCachedOpenSessions()) return;
     list.textContent = 'Connect to Supabase to see open sessions.';
     return;
   }
@@ -2465,7 +2544,7 @@ async function loadOpenFieldSessions() {
     _fcOpenSessionsAt = Date.now();
     fcRenderOpenTests();
   } catch (e) {
-    list.textContent = 'Could not load open sessions.';
+    if (!fcShowCachedOpenSessions()) list.textContent = 'Could not load open sessions.';
     console.warn('loadOpenFieldSessions:', e);
   }
 }
@@ -2547,6 +2626,7 @@ function renderDensityRecords() {
           lbChip + nukeChip +
         '</div>' +
         '<span style="font-family:var(--mono);font-size:9px;color:var(--muted);">' + dateStr + '</span>' +
+        labtrakReprintQrButton(fcQrSampleForFieldTest(r)) +
       '</div>' +
       '<div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;">' +
         '<div style="font-family:var(--mono);font-size:10px;color:var(--muted);">Contract: <span style="color:var(--text);">' + contract + '</span></div>' +
