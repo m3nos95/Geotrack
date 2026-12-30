@@ -162,7 +162,7 @@
           return $('sl_queue_list');
         },
         title: 'Open a Sample',
-        body: 'Select the oldest pending sample in the queue, or tap **Scan QR code**. Check the sample banner for the **Test No.**, **Contract**, **Location**, **Material**, and **Date Sampled** before entering results.',
+        body: 'Select the oldest pending sample in the queue, or tap **Scan QR code**. Check the sample banner for the **Test No.**, **Contract**, **Location**, **Material**, and **Date Sampled** before entering results. To print another bag label, tap **Reprint QR slip** beside **HISTORY**.',
         reveal: showSoilEntry,
       },
       {

@@ -86,6 +86,11 @@ async function slQueueDeleteSample(id, ev) {
   slDeleteSample();
 }
 
+function slReprintQrSlip() {
+  if (!slCurrentSample) { showToast('No sample loaded', 'error'); return false; }
+  return reprintSampleQrSlip(slCurrentSample.id, slCurrentSample);
+}
+
 function slShowBrokenSamplePanel(sample) {
   document.getElementById('sl_empty_state').style.display = 'none';
   const content = document.getElementById('sl_lab_content');
@@ -101,6 +106,7 @@ function slShowBrokenSamplePanel(sample) {
   document.getElementById('sl_b_sampled_by').textContent = sample.sampled_by || '—';
 
   applyLabWorkflowBadge(document.getElementById('sl_b_status_badge'), sample);
+  labtrakSyncOpenQrButtons('sl_reprint_qr_btn', sample);
 
   document.getElementById('sl_soil_entry').style.display = 'none';
   document.getElementById('sl_agg_entry').style.display  = 'none';
@@ -729,6 +735,7 @@ async function slLoadSample(id, opts) {
   document.getElementById('sl_b_sampled_by').textContent = sample.sampled_by || '—';
 
   applyLabWorkflowBadge(document.getElementById('sl_b_status_badge'), sample);
+  labtrakSyncOpenQrButtons('sl_reprint_qr_btn', sample);
 
   // Show/hide report button
   const rptBtn = document.getElementById('sl_view_report_btn');

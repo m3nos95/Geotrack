@@ -37,6 +37,22 @@ body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14
                    radial-gradient(ellipse at 80% 10%,rgba(74,144,226,0.04) 0%,transparent 50%);}
 nav{background:var(--surface);border-bottom:1px solid var(--border);box-shadow:0 2px 16px rgba(0,0,0,0.4);
   padding:0 20px;display:flex;align-items:center;gap:0;position:sticky;top:0;z-index:100;min-height:56px;}
+.bl-back-labtrak{flex-shrink:0;margin-right:16px;min-height:36px;padding:6px 12px;border:1px solid var(--accent2);
+  border-radius:6px;background:var(--panel);color:var(--text);font-family:var(--sans);font-size:13px;font-weight:700;
+  white-space:nowrap;cursor:pointer;}
+.bl-back-labtrak:hover{border-color:var(--text);}
+.bl-back-labtrak:focus-visible{outline:2px solid var(--accent2);outline-offset:2px;}
+.bl-back-labtrak:disabled{opacity:.65;cursor:wait;}
+@media (max-width:1000px){
+  #app>nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;padding:6px 10px;gap:4px 0;}
+  #app>nav .bl-back-labtrak{grid-column:1;grid-row:1;margin-right:10px;}
+  #app>nav .nav-logo{grid-column:2;grid-row:1;margin-right:8px;}
+  #app>nav #blSyncWrap{grid-column:3;grid-row:1;margin-left:0;flex-wrap:wrap;justify-content:flex-end;gap:4px !important;padding-right:0 !important;}
+  #app>nav .nav-tabs{grid-column:1/-1;grid-row:3;min-width:0;height:40px;}
+}
+@media (max-width:600px){
+  #app>nav #blSyncWrap{grid-column:1/-1;grid-row:2;justify-content:flex-start;}
+}
 .nav-logo{display:flex;flex-direction:column;line-height:1.1;font-family:var(--display);font-size:15px;font-weight:700;
   color:var(--text);letter-spacing:1px;margin-right:24px;white-space:nowrap;text-transform:uppercase;}
 .nav-logo .app-sub{font-size:10px;color:var(--accent2);font-family:var(--mono);letter-spacing:2px;font-weight:400;margin-top:1px;}
@@ -572,11 +588,15 @@ html.comfort-mode .hab-pulse{animation:none !important;box-shadow:none !importan
       <p id="blSplashStatus" style="font-family:var(--sans);font-size:14px;color:var(--muted);margin:0;">Checking LabTrak sign-in…</p>
     </div>
     <div class="splash-tagline">DelDOT lab entry · .GEO import · cloud sync with LabTrak</div>
+    <div style="margin-top:16px;">
+      <button type="button" class="bl-back-labtrak" onclick="returnFromBorelogToLabtrak()">&#8592; LabTrak</button>
+    </div>
   </div>
 </div>
 
 <div id="app" style="display:none;">
   <nav>
+    <button type="button" id="blBackToLabtrak" class="bl-back-labtrak" onclick="returnFromBorelogToLabtrak()" title="Return to LabTrak" aria-label="Return to LabTrak">&#8592; LabTrak</button>
     <div class="nav-logo">
       DELDOT BORELOG
       <span class="app-sub" id="blBuildTag">M&amp;R · v5.0</span>
@@ -9225,6 +9245,214 @@ function closeSite3DRenderer() {
   }
   if (container) container.innerHTML = '';
   _site3dState = null;
+}
+
+/* ---------- RETURN TO LABTRAK ---------- */
+const blBackBaseline = new WeakMap();
+let blBackRenderedBoring = null;
+let blBackBusy = false;
+
+function blBackValue(el) {
+  return (el.type === 'checkbox' || el.type === 'radio') ? el.checked : el.value;
+}
+function blBackSetValue(el, value) {
+  if (el.type === 'checkbox' || el.type === 'radio') el.checked = value;
+  else el.value = value;
+}
+function blBackFields(root) {
+  if (!root) return [];
+  return Array.from(root.querySelectorAll('input,select,textarea')).filter(el =>
+    el.id && !el.readOnly && !el.disabled && !['button','submit','reset','file','hidden'].includes(el.type));
+}
+function blBackSnapshot(fields) {
+  fields.forEach(el => blBackBaseline.set(el, blBackValue(el)));
+}
+function blBackDirty(fields) {
+  return fields.filter(el => blBackBaseline.has(el) && blBackBaseline.get(el) !== blBackValue(el));
+}
+function blBackHeaderFields() {
+  const view = $('view-boring-edit');
+  return blBackFields(view).filter(el => el.id.startsWith('bh_'));
+}
+function blBackSampleCard(id) {
+  return document.getElementById('se-' + id);
+}
+function blBackSharedKey(id, sampleId) {
+  const suffix = '_' + sampleId;
+  if (!id.endsWith(suffix)) return null;
+  const key = id.slice(0, id.length - suffix.length);
+  return (key === 's_hyd_btype' || key === 's_hyd_bLa' || key === 's_hyd_bLb' || key.startsWith('s_hyd_bct')) ? key : null;
+}
+
+(function trackBorelogEdits() {
+  const originalRenderHeader = renderBoringEdit;
+  renderBoringEdit = function() {
+    const hadBoring = !!store.getBoring(currentBoringId);
+    const result = originalRenderHeader.apply(this, arguments);
+    if (hadBoring) {
+      blBackRenderedBoring = currentBoringId;
+      blBackSnapshot(blBackHeaderFields());
+    }
+    return result;
+  };
+  const originalRenderSamples = renderSamples;
+  renderSamples = function() {
+    const result = originalRenderSamples.apply(this, arguments);
+    blBackSnapshot(blBackFields($('sampleList')));
+    return result;
+  };
+  const originalSaveHeader = saveBoringHeader;
+  saveBoringHeader = function() {
+    const result = originalSaveHeader.apply(this, arguments);
+    blBackSnapshot(blBackHeaderFields());
+    return result;
+  };
+  const originalOpenProject = openProjectModal;
+  openProjectModal = function() {
+    const result = originalOpenProject.apply(this, arguments);
+    blBackSnapshot(blBackFields($('projOverlay')));
+    return result;
+  };
+})();
+
+function saveBorelogPendingEdits() {
+  const project = $('projOverlay');
+  if (project && project.classList.contains('open') && blBackDirty(blBackFields(project)).length) {
+    saveProjectModal();
+    if (project.classList.contains('open')) throw new Error('Finish or cancel the project before returning to LabTrak.');
+  }
+
+  const boringId = blBackRenderedBoring;
+  const headerDirty = blBackDirty(blBackHeaderFields());
+  const dirtySamples = blBackFields($('sampleList'));
+  if (!headerDirty.length && !blBackDirty(dirtySamples).length) return;
+  if (!boringId || !store.getBoring(boringId)) throw new Error('The edited boring is no longer available.');
+
+  const previousBoring = currentBoringId;
+  currentBoringId = boringId;
+  try {
+    if (headerDirty.length) {
+      saveBoringHeader();
+      // Header controls that are disabled or not saved by the existing function should stay as-is.
+    }
+
+    const samples = store.getSamples(boringId) || [];
+    const pending = [];
+    const shared = new Map();
+    samples.forEach(s => {
+      const dirty = blBackDirty(blBackFields(blBackSampleCard(s.id)));
+      if (!dirty.length) return;
+      const changes = dirty.map(el => ({ id: el.id, value: blBackValue(el) }));
+      changes.forEach(c => {
+        const key = blBackSharedKey(c.id, s.id);
+        if (key) shared.set(key, c.value);
+      });
+      pending.push({ id: s.id, changes });
+    });
+
+    // saveSample() redraws every sample, so restore the remaining unsaved ones before saving each.
+    const restore = (items) => {
+      items.forEach(item => item.changes.forEach(c => {
+        const el = document.getElementById(c.id);
+        if (el) blBackSetValue(el, c.value);
+      }));
+    };
+    for (let i = 0; i < pending.length; i++) {
+      const item = pending[i];
+      restore(pending.slice(i));
+      shared.forEach((value, key) => {
+        const el = document.getElementById(key + '_' + item.id);
+        if (el) blBackSetValue(el, value);
+      });
+      try {
+        saveSample(item.id);
+      } catch (err) {
+        restore(pending.slice(i));
+        throw err;
+      }
+    }
+  } finally {
+    currentBoringId = previousBoring;
+  }
+}
+
+function leaveBorelogForLabtrak() {
+  const home = new URL('./deldot-sampletrack.html', window.location.href).href;
+  if (window.parent && window.parent !== window) {
+    let parent = null;
+    try {
+      parent = window.parent;
+      void parent.document;
+    } catch (e) {
+      parent = null;
+    }
+    if (parent) {
+      const frame = window.frameElement;
+      if (frame) {
+        if (typeof parent.closeLabtrakGuideFrame === 'function' && parent.closeLabtrakGuideFrame(frame)) return;
+        const parentPath = parent.location.pathname;
+        if (parentPath.endsWith('/deldot-sampletrack.html') || typeof parent.openBoreLog === 'function') {
+          frame.remove();
+          return;
+        }
+      }
+    }
+    try {
+      window.top.location.assign(home);
+      return;
+    } catch (e) {
+      // Fall through to navigating this frame.
+    }
+  }
+  window.location.assign(home);
+}
+
+async function returnFromBorelogToLabtrak() {
+  if (blBackBusy) return false;
+  blBackBusy = true;
+  const buttons = Array.from(document.querySelectorAll('.bl-back-labtrak'));
+  buttons.forEach(b => { b.disabled = true; });
+  try {
+    if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur();
+    if (_batchSaveDepth > 0 || _borelogGeoImporting) {
+      throw new Error('BoreLog is still saving or importing. Try again when it finishes.');
+    }
+    let clean = false;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      saveBorelogPendingEdits();
+      if (_batchSaveDepth > 0 || _borelogGeoImporting) throw new Error('BoreLog is still saving or importing. Try again when it finishes.');
+      if (_memStore) await flushBorelogStoreAsync();
+      const editorDirty = blBackDirty(blBackHeaderFields()).length || blBackDirty(blBackFields($('sampleList'))).length;
+      const project = $('projOverlay');
+      const projectDirty = project && project.classList.contains('open') && blBackDirty(blBackFields(project)).length;
+      if (!editorDirty && !projectDirty) { clean = true; break; }
+    }
+    if (!clean) throw new Error('Some changes are still unsaved. Save them before returning to LabTrak.');
+
+    // Give pending map updates a short chance to finish; the boring itself is already stored locally.
+    if (_borelogDriveTimer && (Object.keys(_borelogDrivePending).length || _borelogDriveRemoves.length)) {
+      clearTimeout(_borelogDriveTimer);
+      _borelogDriveTimer = 0;
+      await Promise.race([
+        flushBorelogDriveOverlay().catch(() => {}),
+        new Promise(resolve => setTimeout(resolve, 1500))
+      ]);
+    }
+    // The user may have edited more while the map update was running.
+    if (blBackDirty(blBackHeaderFields()).length || blBackDirty(blBackFields($('sampleList'))).length) {
+      saveBorelogPendingEdits();
+      await flushBorelogStoreAsync();
+    }
+    leaveBorelogForLabtrak();
+    return true;
+  } catch (err) {
+    console.warn('Return to LabTrak:', err);
+    toast((err && err.message) ? 'Still in BoreLog: ' + err.message : 'Still in BoreLog: could not save changes.', true);
+    return false;
+  } finally {
+    blBackBusy = false;
+    buttons.forEach(b => { b.disabled = false; });
+  }
 }
 
 gateBorelog();

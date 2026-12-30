@@ -903,7 +903,7 @@ function _sampleRowHtml(s) {
         <div class="action-dropdown">
           <button class="action-btn-main" onclick="toggleDropdown(event,'${s.id}')">Actions <i class="lti lti-chevron-down" aria-hidden="true"></i></button>
           <div class="action-menu" id="menu_${s.id}">
-            <div class="action-menu-item accent" onclick="closeDropdowns();viewQR('${s.id}')"><span class="ami-icon"><i class="lti lti-qr-code" aria-hidden="true"></i></span> Print QR Label</div>
+            ${labtrakReprintQrButton(s, { menu: true })}
             <div class="action-menu-item accent" onclick="closeDropdowns();loadIntoLab('${s.id}')"><span class="ami-icon"><i class="lti lti-microscope" aria-hidden="true"></i></span> Lab Entry</div>
             ${s.status === 'complete' ? `<div class="action-menu-item accent" onclick="closeDropdowns();viewReport('${s.id}')"><span class="ami-icon"><i class="lti lti-file-text" aria-hidden="true"></i></span> View Report</div>` : ''}
             ${soilActions ? `
@@ -1161,6 +1161,8 @@ function openSampleHub(id) {
   if (metaEl) {
     metaEl.textContent = [sample.contract, queueTypeLabel(sample), queueDateLabel(sample.date_sampled)].filter(Boolean).join(' · ');
   }
+  const qrHub = document.getElementById('sampleHubReprintQr');
+  if (qrHub) qrHub.style.display = labtrakCanReprintQr() && labtrakQrIsSample(sample) ? '' : 'none';
   document.getElementById('sampleHub')?.classList.add('open');
 }
 
@@ -1175,6 +1177,7 @@ function sampleHubAction(action) {
   if (!sample) { closeSampleHub(); return; }
   const testNo = sample.test_no || '';
   closeSampleHub();
+  if (action === 'reprint-qr') { reprintSampleQrSlip(id, sample); return; }
   if (action === 'archive') { archiveSample(id, testNo); return; }
   if (action === 'history') { showSampleHistory(id, testNo); return; }
   if (action === 'info' || action === 'notes') { openEditSample(id); return; }
