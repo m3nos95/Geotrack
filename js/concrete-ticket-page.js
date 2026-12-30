@@ -13,6 +13,8 @@
   const QUEUE_CAP = 200;
 
   let pendingId = '';
+  let pendingTicketNoVal = '';
+  let packageCache = [];
   let currentTicket = null;
   let reviewState = null;
   let csvState = null;
@@ -55,7 +57,22 @@
     return (typeof currentUser === 'object' && currentUser && currentUser.id) || '';
   }
 
+  function supplierProfileForCurrentUser() {
+    const key = typeof supplierPlantKey === 'function' ? supplierPlantKey() : '';
+    if (!key || typeof readSupplierProfileMap !== 'function') return null;
+    const map = readSupplierProfileMap();
+    return (map && map[key]) || null;
+  }
+
+  function supplierCompanyDisplayName() {
+    const prof = supplierProfileForCurrentUser();
+    if (prof && prof.companyName) return prof.companyName;
+    return (typeof currentUser === 'object' && currentUser && currentUser.name) || '';
+  }
+
   function supplierPlantDisplayName() {
+    const prof = supplierProfileForCurrentUser();
+    if (prof && (prof.plantName || prof.plant)) return prof.plantName || prof.plant;
     const key = typeof supplierPlantKey === 'function' ? supplierPlantKey() : '';
     const name = (typeof currentUser === 'object' && currentUser && currentUser.name) || '';
     if (name && name !== key) return name;
@@ -306,8 +323,19 @@
     }).join('');
   }
 
-  function setPendingTicketId(id) { pendingId = id || ''; }
-  function pendingTicketId() { return pendingId; }
+  function setPendingTicketId(id, ticketNo) {
+    pendingId = id || '';
+    pendingTicketNoVal = id ? String(ticketNo || '').trim() : '';
+  }
+  function pendingTicketId(typedTicketNo) {
+    if (!pendingId) return '';
+    if (typedTicketNo != null && pendingTicketNoVal) {
+      const typed = String(typedTicketNo).trim();
+      if (typed && typed !== pendingTicketNoVal) return '';
+    }
+    return pendingId;
+  }
+  function pendingTicketNo() { return pendingTicketNoVal; }
 
   let modalsBound = false;
 
@@ -565,8 +593,9 @@
       ? '<div class="lt-flag lt-flag-warn">Missing required data: ' + esc(missing.join(', ')) + '</div>'
       : '';
     const kindSelect = '<div class="form-group"><label>Material</label><select data-lt-field="material_kind">' +
-      ['concrete', 'asphalt', 'aggregate'].map(function (k) {
-        return '<option value="' + k + '"' + (kind === k ? ' selected' : '') + '>' + (k === 'concrete' ? 'Concrete' : k === 'asphalt' ? 'Asphalt' : 'Aggregate') + '</option>';
+      (kind !== 'concrete' && kind !== 'asphalt' ? '<option value="unsupported" selected disabled hidden>Choose a material…</option>' : '') +
+      ['concrete', 'asphalt'].map(function (k) {
+        return '<option value="' + k + '"' + (kind === k ? ' selected' : '') + '>' + (k === 'concrete' ? 'Concrete' : 'Hot Mix') + '</option>';
       }).join('') + '</select></div>';
     fields.innerHTML = missHtml + kindSelect + reviewFieldsFor(ticket).filter(function (pair) {
       return pair[0] !== 'material_kind';
@@ -813,6 +842,10 @@
   }
 
   async function issueTicket(ticket, meta) {
+    const ticketKind = String((ticket && ticket.material_kind) || 'concrete').trim().toLowerCase();
+    if (['aggregate', 'agg', 'stone', 'gravel', 'unsupported', 'aggregates', 'sand'].indexOf(ticketKind) >= 0) {
+      throw new Error('E-tickets support only Concrete and Hot Mix.');
+    }
     const client = database();
     if (!client) throw new Error('Connect to the lab database first.');
     const id = (CT.newId && CT.newId()) || (crypto.randomUUID && crypto.randomUUID());
@@ -876,7 +909,7 @@
       read_raw: ticket,
       supplier_verified: meta && meta.supplier_verified === false ? false : true,
       owner_id: isSupplier() ? ownerId() : (meta && meta.owner_id) || '',
-      supplier_name: isSupplier() ? (currentUser && currentUser.name) || '' : '',
+      supplier_name: ticket.supplier_name || (isSupplier() ? supplierCompanyDisplayName() : ''),
       plant: ticket.plant || '',
       device_at: new Date().toISOString()
     };
@@ -924,7 +957,7 @@
       '<div class="lt-ticket-head"><span class="lt-ticket-no">' + esc(row.ticket_no || '') + '</span>' +
       '<span class="lt-ticket-status">' + esc(statusLabel(row.status)) + '</span></div>' +
       '<div class="lt-ticket-meta">' + esc([
-        row.material_kind && row.material_kind !== 'concrete' ? (row.material_kind === 'asphalt' ? 'Asphalt' : 'Aggregate') : '',
+        row.material_kind && row.material_kind !== 'concrete' ? (row.material_kind === 'asphalt' ? 'Hot Mix' : 'Unsupported material') : '',
         row.truck_no && ('Truck ' + row.truck_no),
         (function () {
           const q = CT && CT.qtyValue ? CT.qtyValue(row) : row.quantity_cy;
@@ -970,10 +1003,8 @@
     t.ticket_date = todayIso();
     t.material_kind = 'concrete';
     t.truck_marked = true;
-    if (isSupplier() && typeof currentUser === 'object' && currentUser) {
-      t.supplier_name = currentUser.name || t.supplier_name;
-    }
     if (isSupplier()) {
+      t.supplier_name = supplierCompanyDisplayName() || t.supplier_name;
       t.plant = supplierPlantDisplayName() || t.plant;
     }
     t.source = 'manual';
@@ -988,8 +1019,9 @@
       const kind = ticket.material_kind || 'concrete';
       return '<div class="form-group span2"><label for="' + id + '">' + esc(field.label) + '</label>' +
         '<select id="' + id + '" data-lt-df="' + key + '">' +
-        ['concrete', 'asphalt', 'aggregate'].map(function (k) {
-          const label = k === 'concrete' ? 'Concrete' : k === 'asphalt' ? 'Asphalt' : 'Aggregate';
+        (kind !== 'concrete' && kind !== 'asphalt' ? '<option value="unsupported" selected disabled hidden>Choose a material…</option>' : '') +
+        ['concrete', 'asphalt'].map(function (k) {
+          const label = k === 'concrete' ? 'Concrete' : 'Hot Mix';
           return '<option value="' + k + '"' + (kind === k ? ' selected' : '') + '>' + label + '</option>';
         }).join('') + '</select></div>';
     }
@@ -1139,14 +1171,28 @@
         })
       ]);
       const rows = fetched[0] || [];
-      const mixes = (fetched[1] || []).slice();
+      const myOwner = ownerId();
+      const rawMixes = (fetched[1] || []).slice();
       if (typeof mixDesigns === 'function') {
         mixDesigns().forEach(function (d) {
           if (d && d.status === 'approved' && (typeof mixDesignVisible !== 'function' || mixDesignVisible(d))) {
-            mixes.push({ name: d.name, status: 'approved' });
+            rawMixes.push({ id: d.id, name: d.name, status: 'approved', owner_id: d.ownerId || '' });
           }
         });
       }
+      const otherPlantKeys = {};
+      if (typeof readSupplierProfileMap === 'function') {
+        const pm = readSupplierProfileMap() || {};
+        Object.keys(pm).forEach(function (k) { if (k && k !== myOwner) otherPlantKeys[k] = true; });
+      }
+      const mixes = isSupplier() && myOwner
+        ? rawMixes.filter(function (m) {
+            const oid = String((m && m.owner_id) || '').trim();
+            if (!oid || oid === myOwner) return true;
+            if (otherPlantKeys[oid] || /^sup_/i.test(oid)) return false;
+            return true;
+          })
+        : rawMixes;
       digitalSuggestions = CT.digitalFormSuggestions(CT.collectFormMemory(rows), CT.approvedMixNames(mixes));
       return rows;
     } catch (e) {
@@ -1176,7 +1222,7 @@
     }
     root.innerHTML =
       '<div class="mix-phone-head"><div><div class="mix-phone-title">Tickets</div>' +
-      '<div class="mix-phone-count">Fill this digital ticket and issue it. Photo, PDF, CSV, or JSON upload is a fallback. Asphalt and aggregate use tons. Dropdowns remember this supplier\'s prior tickets. Mix Design ID lists approved mixes; you can still type a new value.</div></div></div>' +
+      '<div class="mix-phone-count">Fill this digital ticket and issue it. Photo, PDF, CSV, or JSON upload is a fallback. Hot Mix uses tons. Dropdowns remember this supplier\'s prior tickets. Mix Design ID lists approved mixes; you can still type a new value.</div></div></div>' +
       '<div id="ltQueueBanner" class="lt-flag lt-flag-warn" hidden></div>' +
       '<div class="lt-digital-form" id="ltDigitalForm"></div>' +
       '<div class="btn-row lt-stack">' +
@@ -1265,6 +1311,22 @@
           batch_at: row.batch_at,
           truck_no: row.truck_no,
           quantity_cy: row.quantity_cy,
+          material_kind: row.material_kind || 'concrete',
+          weight_unit: row.weight_unit || '',
+          net_wt: row.net_wt,
+          gross_wt: row.gross_wt,
+          tare_wt: row.tare_wt,
+          material_type: row.material_type,
+          item_no: row.item_no,
+          contract: row.contract,
+          contract_name: row.contract_name,
+          contractor_name: row.contractor_name,
+          job_location: row.job_location,
+          weighmaster_name: row.weighmaster_name,
+          weighmaster_id: row.weighmaster_id,
+          load_no: row.load_no,
+          supplier_name: row.supplier_name,
+          plant: row.plant,
           mix_design_id: row.mix_design_id,
           mix_name_raw: row.mix_name_raw,
           concrete_class_raw: row.concrete_class_raw,
@@ -1363,7 +1425,7 @@
     const office = isOfficeLoads();
     root.innerHTML =
       '<div class="mix-phone-head"><div><div class="mix-phone-title">E-Ticketing</div>' +
-      '<div class="mix-phone-count">Scan the e-ticket QR. Paper only if you can\'t.</div><div class="mix-phone-count etk-scope">Concrete, asphalt and aggregate loads (SP 763520).</div></div></div>' +
+      '<div class="mix-phone-count">Scan the e-ticket QR. Paper only if you can\'t.</div><div class="mix-phone-count etk-scope">Concrete and Hot Mix loads (SP 763520).</div></div></div>' +
       '<div id="ltQueueBanner" class="lt-flag lt-flag-warn" hidden></div>' +
       '<div class="lt-stack">' +
         '<input type="search" id="ltLoadSearch" class="mix-phone-search" placeholder="Ticket no. or truck no.">' +
@@ -1427,6 +1489,24 @@
     if (!list) return;
     const q = String((document.getElementById('ltLoadSearch') || {}).value || '').trim().toLowerCase();
     const client = database();
+    const queuedIds = {};
+    loadQueue().forEach(function (it) { if (it && it.ticket_id) queuedIds[it.ticket_id] = true; });
+    if (!online()) {
+      const prefetched = loadPrefetch();
+      loadCache = prefetched;
+      const filtered = prefetched.filter(function (r) {
+        if (!q) return true;
+        return String(r.ticket_no || '').toLowerCase().indexOf(q) >= 0 || String(r.truck_no || '').toLowerCase().indexOf(q) >= 0;
+      });
+      if (!filtered.length) {
+        list.innerHTML = '<p class="mix-phone-count">Offline. No saved loads on this device.</p>';
+        return;
+      }
+      list.innerHTML = '<div class="lt-flag lt-flag-info">Offline — showing loads saved on this device.</div>' +
+        filtered.map(function (row) { return ticketCard(row, { staff: true, queued: !!queuedIds[row.id] }); }).join('');
+      bindTicketButtons(list, filtered);
+      return;
+    }
     if (sourceUnreachable()) {
       list.innerHTML = '<p class="mix-phone-count">The lab database is unreachable. Today\'s list is not shown from the device copy.</p>';
       return;
@@ -1454,7 +1534,7 @@
         list.innerHTML = '<p class="mix-phone-count">No matching loads.</p>';
         return;
       }
-      list.innerHTML = filtered.map(function (row) { return ticketCard(row, { staff: true }); }).join('');
+      list.innerHTML = filtered.map(function (row) { return ticketCard(row, { staff: true, queued: !!queuedIds[row.id] }); }).join('');
       bindTicketButtons(list, filtered);
     } catch (e) {
       if (typeof setLabtrakSourceUnreachable === 'function') setLabtrakSourceUnreachable(rpcMessage(e));
@@ -1573,11 +1653,16 @@
         '<option value="source"' + (p.designation === 'source' ? ' selected' : '') + '>Source</option></select></div>' +
         '<div class="form-group"><label>Quantity</label><input type="number" step="0.01" id="lt_pi_qty_' + i + '" value="' + esc(p.quantity || '') + '"></div></div>';
     }).join('');
+    const finalized = row.status === 'accepted' || row.status === 'rejected' || row.status === 'void';
+    const hasQueued = loadQueue().some(function (it) { return it && it.ticket_id === row.id; });
+    const truckMarkedChecked = !!(row.received_at || row.status !== 'issued') && row.truck_marked !== false;
     detail.innerHTML = '<div class="card lt-receive">' +
       '<div class="mix-phone-title">Ticket ' + esc(row.ticket_no || '') + '</div>' +
       '<div class="lt-ticket-meta">' + esc(statusLabel(row.status)) + ' · ' +
-        esc(row.material_kind === 'asphalt' ? 'Asphalt' : row.material_kind === 'aggregate' ? 'Aggregate' : 'Concrete') +
+        esc(row.material_kind === 'asphalt' ? 'Hot Mix' : (row.material_kind && row.material_kind !== 'concrete' ? 'Unsupported material' : 'Concrete')) +
         ' · truck ' + esc(row.truck_no || '') + ' · ' + esc((CT.qtyValue && CT.qtyValue(row)) || row.quantity_cy || '') + ' ' + esc(unit) + '</div>' +
+      (finalized ? '<div class="lt-flag lt-flag-info">This ticket is ' + esc(statusLabel(row.status).toLowerCase()) + ' and locked.</div>' : '') +
+      (hasQueued ? '<div class="lt-flag lt-flag-warn">Offline changes queued on this device — waiting to sync.</div>' : '') +
       '<div id="ltFlagPreview">' + flagsHtml(row.flags && row.flags.length ? row.flags : preview) + '</div>' +
       fieldInput('lt_contract', 'Contract', row.contract) +
       fieldInput('lt_contract_name', 'Contract name', row.contract_name) +
@@ -1587,8 +1672,8 @@
       fieldInput('lt_arrival', 'Arrival', toLocalInput(row.arrival_at), 'datetime-local') +
       fieldInput('lt_disch_start', 'Discharge start', toLocalInput(row.discharge_start_at), 'datetime-local') +
       fieldInput('lt_disch_end', 'Discharge end', toLocalInput(row.discharge_end_at), 'datetime-local') +
-      fieldInput('lt_truck_obs', 'Truck no. at delivery', row.truck_no_observed || row.truck_no) +
-      '<div class="form-group"><label><input type="checkbox" id="lt_truck_marked"' + (row.truck_marked === false ? '' : ' checked') + '> Vehicle number is displayed on the truck</label></div>' +
+      '<div class="form-group"><label>Truck no. at delivery</label><input type="text" id="lt_truck_obs" value="' + esc(row.truck_no_observed || '') + '" placeholder="' + esc(row.truck_no ? ('Ticket: ' + row.truck_no) : 'Enter observed truck no.') + '"></div>' +
+      '<div class="form-group"><label class="lt-check-label"><input type="checkbox" id="lt_truck_marked"' + (truckMarkedChecked ? ' checked' : '') + '><span>Vehicle number is displayed on the truck</span></label></div>' +
       fieldInput('lt_waste', 'Waste (' + unit + ')', row.waste_qty, 'number') +
       fieldInput('lt_delivered', 'Delivered qty (' + unit + ')', row.delivered_qty, 'number') +
       '<div class="manual-section-title">Pay items (up to 3)</div>' + payHtml +
@@ -1600,24 +1685,39 @@
           fieldInput('lt_amb_temp', 'Air temp (°F)', row.amb_temp_f, 'number')
         : fieldInput('lt_amb_temp', 'Air temp (°F)', row.amb_temp_f, 'number')) +
       fieldInput('lt_gps', 'GPS', row.gps_coordinates) +
-      '<div class="btn-row lt-stack">' +
-        '<button type="button" class="btn btn-ghost" id="ltGpsBtn">Capture GPS</button>' +
-        '<button type="button" class="btn btn-primary" id="ltSaveReceipt">Save field data</button>' +
-      '</div>' +
+      (!finalized
+        ? '<div class="btn-row lt-stack">' +
+            '<button type="button" class="btn btn-ghost" id="ltGpsBtn">Capture GPS</button>' +
+            '<button type="button" class="btn btn-primary" id="ltSaveReceipt">Save field data</button>' +
+          '</div>'
+        : '') +
       fieldInput('lt_note', 'Note', row.decision_note) +
       '<div class="form-group"><label>Reject reason</label><select id="lt_reason"></select></div>' +
       '<div class="btn-row lt-stack">' +
-        '<button type="button" class="btn btn-primary" id="ltAccept">Accept</button>' +
-        '<button type="button" class="btn btn-ghost" id="ltReject">Reject</button>' +
-        (concrete ? '<button type="button" class="btn btn-ghost" id="ltCast">Cast cylinders from this load</button>' : '') +
-        ((CT.canReissue && CT.canReissue(row)) ? '<button type="button" class="btn btn-ghost" id="ltReissue">Reissue</button>' : '') +
+        (!finalized
+          ? '<button type="button" class="btn btn-primary" id="ltAccept">Accept</button>' +
+            '<button type="button" class="btn btn-ghost" id="ltReject">Reject</button>'
+          : '') +
+        (concrete && (row.status === 'issued' || row.status === 'received' || row.status === 'accepted')
+          ? '<button type="button" class="btn btn-ghost" id="ltCast">Cast cylinders from this load</button>'
+          : '') +
+        ((CT.canReissue && CT.canReissue(row) && !row.package_id)
+          ? '<button type="button" class="btn btn-ghost" id="ltReissue">Reissue</button>'
+          : '') +
       '</div></div>';
     fillRejectReasons(rules);
     fillPours(row);
-    document.getElementById('ltGpsBtn').onclick = captureGps;
-    document.getElementById('ltSaveReceipt').onclick = function () { saveReceipt(); };
-    document.getElementById('ltAccept').onclick = function () { decide('accepted'); };
-    document.getElementById('ltReject').onclick = function () { decide('rejected'); };
+    if (finalized) {
+      detail.querySelectorAll('input, select, textarea').forEach(function (el) { el.disabled = true; });
+    }
+    const gpsBtn = document.getElementById('ltGpsBtn');
+    if (gpsBtn) gpsBtn.onclick = captureGps;
+    const saveBtn = document.getElementById('ltSaveReceipt');
+    if (saveBtn) saveBtn.onclick = function () { saveReceipt(); };
+    const accBtn = document.getElementById('ltAccept');
+    if (accBtn) accBtn.onclick = function () { decide('accepted'); };
+    const rejBtn = document.getElementById('ltReject');
+    if (rejBtn) rejBtn.onclick = function () { decide('rejected'); };
     const castBtn = document.getElementById('ltCast');
     if (castBtn) castBtn.onclick = function () { castCylinders(); };
     const reissueBtn = document.getElementById('ltReissue');
@@ -1657,8 +1757,20 @@
     if (!Array.isArray(reasons) || !reasons.length) {
       reasons = ['over_time', 'over_water', 'off_mix', 'slump', 'air', 'temperature', 'wrong_project', 'other'];
     }
+    const labels = {
+      over_time: 'Over time limit',
+      over_water: 'Over water limit',
+      off_mix: 'Off mix / unapproved mix',
+      slump: 'Slump out of spec',
+      air: 'Air content out of spec',
+      temperature: 'Temperature out of spec',
+      wrong_project: 'Wrong project / contract',
+      other: 'Other'
+    };
     sel.innerHTML = '<option value="">Reason…</option>' + reasons.map(function (r) {
-      return '<option value="' + esc(r) + '">' + esc(r) + '</option>';
+      const code = String(r || '');
+      const text = labels[code] || code.replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+      return '<option value="' + esc(code) + '">' + esc(text) + '</option>';
     }).join('');
   }
 
@@ -1666,14 +1778,22 @@
     const selWrap = document.getElementById('lt_pour_pick');
     if (!selWrap) return;
     const client = database();
-    selWrap.outerHTML = '<div class="form-group"><label>Pour</label><select id="lt_pour_pick"><option value="">Pick a pour…</option></select></div>';
+    const wasDisabled = !!selWrap.disabled;
+    selWrap.outerHTML = '<select id="lt_pour_pick"' + (wasDisabled ? ' disabled' : '') + '><option value="">Pick a pour…</option></select>';
     const sel = document.getElementById('lt_pour_pick');
     if (!client) return;
     try {
       const rows = await pageRows(function () {
         return client.from('concrete_pours').select('*').eq('status', 'open').order('pour_date', { ascending: false });
       });
-      sel.innerHTML = '<option value="">Pick a pour…</option>' + (rows || []).map(function (p) {
+      const wantContract = String((row && row.contract) || '').trim().toLowerCase();
+      const matching = (rows || []).filter(function (p) {
+        if (!wantContract) return true;
+        if (row && row.pour_id && p.id === row.pour_id) return true;
+        const pc = String((p && p.contract) || '').trim().toLowerCase();
+        return !pc || pc === wantContract;
+      });
+      sel.innerHTML = '<option value="">Pick a pour…</option>' + matching.map(function (p) {
         return '<option value="' + esc(p.id) + '"' + (row.pour_id === p.id ? ' selected' : '') + '>' +
           esc([p.contract, p.pour_location, p.pour_date].filter(Boolean).join(' · ')) + '</option>';
       }).join('');
@@ -1709,10 +1829,14 @@
   function receiptFields() {
     const marked = document.getElementById('lt_truck_marked');
     return {
+      material_kind: (currentTicket && currentTicket.material_kind) || 'concrete',
+      weight_unit: (currentTicket && currentTicket.weight_unit) || '',
       contract: val('lt_contract'),
       contract_name: val('lt_contract_name'),
       fa_project: val('lt_fa_project'),
       pour_id: val('lt_pour_pick'),
+      pour_location: val('lt_pour_location'),
+      pour_date: (currentTicket && currentTicket.ticket_date) || todayIso(),
       arrival_at: fromLocalInput(val('lt_arrival')),
       discharge_start_at: fromLocalInput(val('lt_disch_start')),
       discharge_end_at: fromLocalInput(val('lt_disch_end')),
@@ -1751,6 +1875,7 @@
     const item = CT.queueItem('receive', currentTicket.id, fields, currentTicket.version);
     if (!online() || !client) {
       enqueue(item);
+      openTicket(Object.assign({}, currentTicket, fields));
       return;
     }
     try {
@@ -1787,6 +1912,7 @@
     const client = database();
     if (!online() || !client) {
       enqueue(item);
+      openTicket(Object.assign({}, currentTicket, fields, { decision_note: note, decision_reason_code: reason }));
       return;
     }
     try {
@@ -1812,7 +1938,7 @@
 
   function castCylinders() {
     if (!currentTicket) return;
-    setPendingTicketId(currentTicket.id);
+    setPendingTicketId(currentTicket.id, currentTicket.ticket_no);
     const t = currentTicket;
     const setVal = function (id, value) {
       const el = document.getElementById(id);
@@ -1875,6 +2001,8 @@
     const q = loadQueue();
     if (!q.length) return;
     queueFlushBusy = true;
+    const processedIds = {};
+    q.forEach(function (it) { if (it && it.client_op_id) processedIds[it.client_op_id] = true; });
     const remaining = [];
     try {
       for (let i = 0; i < q.length; i++) {
@@ -1941,7 +2069,11 @@
           toast(rpcMessage(e), 'error');
         }
       }
-      saveQueue(remaining);
+      const latest = loadQueue();
+      const addedDuringSync = latest.filter(function (it) {
+        return it && it.client_op_id && !processedIds[it.client_op_id];
+      });
+      saveQueue(remaining.concat(addedDuringSync));
     } finally {
       queueFlushBusy = false;
     }
@@ -2188,23 +2320,41 @@
     if (!panel) return;
     panel.hidden = false;
     const today = todayIso();
-    const candidates = (loadCache || []).filter(function (t) {
-      return CT.canAddToPackage ? CT.canAddToPackage(t) : !t.package_id && t.status !== 'void';
+    const client = database();
+    let acceptedRows = [];
+    if (client && !sourceUnreachable()) {
+      try {
+        acceptedRows = await pageRows(function () {
+          return client.from('concrete_tickets').select('*').eq('status', 'accepted').is('package_id', null).order('ticket_date', { ascending: false });
+        });
+      } catch (e) {
+        acceptedRows = [];
+      }
+    }
+    const sourceRows = acceptedRows.length ? acceptedRows : (loadCache || []);
+    const candidates = sourceRows.filter(function (t) {
+      return CT.canAddToPackage ? CT.canAddToPackage(t) : (!t.package_id && t.status === 'accepted');
     });
+    for (let i = candidates.length - 1; i >= 0; i--) {
+      if (candidates[i].material_kind && candidates[i].material_kind !== 'concrete' && candidates[i].material_kind !== 'asphalt') candidates.splice(i, 1);
+    }
+    packageCache = candidates.slice();
     panel.innerHTML = '<div class="card" style="margin-top:12px;"><div class="mix-phone-title">Ticket package</div>' +
-      '<p class="mix-phone-count">Mirrors Unifier packages. One ticket cannot land in two packages. Does not replace Unifier.</p>' +
+      '<p class="mix-phone-count">Only accepted, unpackaged tickets can be packaged. One ticket cannot land in two packages. Does not replace Unifier.</p>' +
       fieldInput('lt_pkg_contract', 'Contract', (candidates[0] && candidates[0].contract) || '') +
       fieldInput('lt_pkg_date', 'Day', today, 'date') +
       '<div class="form-group"><label>Material</label><select id="lt_pkg_kind">' +
         '<option value="">All</option><option value="concrete">Concrete</option>' +
-        '<option value="asphalt">Asphalt</option><option value="aggregate">Aggregate</option></select></div>' +
+        '<option value="asphalt">Hot Mix</option></select></div>' +
       '<div id="ltPkgList">' +
-        candidates.map(function (t) {
-          return '<label class="lt-ticket-card" style="display:block;"><input type="checkbox" data-pkg-id="' + esc(t.id) + '" checked> ' +
-            esc(t.ticket_no) + ' · ' + esc((CT.qtyValue && CT.qtyValue(t)) || t.quantity_cy || '') + ' ' +
-            esc((CT.qtyLabel && CT.qtyLabel(t)) || 'cy') +
-            (t.package_id ? ' (already packaged)' : '') + '</label>';
-        }).join('') +
+        (candidates.length
+          ? candidates.map(function (t) {
+              return '<label class="lt-ticket-card" style="display:block;"><input type="checkbox" data-pkg-id="' + esc(t.id) + '" checked> ' +
+                esc(t.ticket_no) + ' · ' + esc((CT.qtyValue && CT.qtyValue(t)) || t.quantity_cy || '') + ' ' +
+                esc((CT.qtyLabel && CT.qtyLabel(t)) || 'cy') +
+                (t.contract ? (' · ' + esc(t.contract)) : '') + '</label>';
+            }).join('')
+          : '<p class="mix-phone-count">No accepted, unpackaged tickets are ready for a package.</p>') +
       '</div>' +
       '<div class="btn-row lt-stack">' +
         '<button type="button" class="btn btn-primary" id="ltPkgBuild">Build package</button>' +
@@ -2219,28 +2369,38 @@
       downloadText('ticket-package.json', JSON.stringify(CT.exportTicketsJson(picked), null, 2), 'application/json');
     };
     document.getElementById('ltPkgBuild').onclick = buildPackage;
-    document.getElementById('lt_pkg_kind').onchange = function () {
+    const applyPkgFilter = function () {
       const kind = val('lt_pkg_kind');
+      const contract = val('lt_pkg_contract').toLowerCase();
       panel.querySelectorAll('[data-pkg-id]').forEach(function (box) {
-        const row = loadCache.find(function (t) { return t.id === box.getAttribute('data-pkg-id'); });
-        const show = !kind || (row && row.material_kind === kind);
+        const row = packageCache.find(function (t) { return t.id === box.getAttribute('data-pkg-id'); });
+        const kindOk = !kind || (row && row.material_kind === kind);
+        const contractOk = !contract || !row || !row.contract || String(row.contract).toLowerCase() === contract;
+        const show = kindOk && contractOk;
         box.closest('label').style.display = show ? '' : 'none';
         if (!show) box.checked = false;
       });
     };
+    document.getElementById('lt_pkg_kind').onchange = applyPkgFilter;
+    document.getElementById('lt_pkg_contract').oninput = applyPkgFilter;
   }
 
   function selectedPackageTickets() {
     return Array.from(document.querySelectorAll('[data-pkg-id]:checked')).map(function (box) {
-      return loadCache.find(function (t) { return t.id === box.getAttribute('data-pkg-id'); });
-    }).filter(Boolean);
+      return packageCache.find(function (t) { return t.id === box.getAttribute('data-pkg-id'); }) ||
+        loadCache.find(function (t) { return t.id === box.getAttribute('data-pkg-id'); });
+    }).filter(function (t) {
+      return t && !t.package_id && t.status === 'accepted';
+    });
   }
 
   async function buildPackage() {
     const picked = selectedPackageTickets();
-    if (!picked.length) { toast('Pick tickets first.', 'error'); return; }
+    if (!picked.length) { toast('Pick at least one accepted ticket first.', 'error'); return; }
     const already = picked.filter(function (t) { return t.package_id; });
     if (already.length) { toast('A selected ticket is already in a package.', 'error'); return; }
+    const unaccepted = picked.filter(function (t) { return t.status !== 'accepted'; });
+    if (unaccepted.length) { toast('Only accepted tickets can be added to a payment package.', 'error'); return; }
     const client = database();
     if (!client) { toast('Connect to the lab database first.', 'error'); return; }
     try {
@@ -2278,7 +2438,12 @@
         p_client_op_id: CT.newId()
       });
       if (error) throw error;
-      toast('Reissue recorded. The original stays on file for payment if this copy is rejected.', 'success');
+      if (data && data.status === 'blocked') {
+        const why = ((data.flags || []).map(function (f) { return f.message; }).filter(Boolean).join(' ')) || 'Mix is not approved.';
+        toast('Reissued as blocked (' + why + '). The previous active ticket was voided.', 'error');
+      } else {
+        toast('Reissue recorded. The previous active ticket was voided.', 'success');
+      }
       if (data) openTicket(data);
     } catch (e) {
       toast(rpcMessage(e), 'error');
@@ -2300,6 +2465,8 @@
     flushQueue: flushQueue,
     rulesForm: rulesForm,
     pendingTicketId: pendingTicketId,
+    pendingTicketNo: pendingTicketNo,
+    setPendingTicketId: setPendingTicketId,
     photographPaper: photographPaper,
     issueFromDigitalForm: issueFromDigitalForm,
     readDigitalForm: readDigitalForm,

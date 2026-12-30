@@ -19,9 +19,9 @@
 <title>LabTrak</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="config/tenant.js?v=2026.12.92-consultant"></script>
-<script src="js/lt-icons.js?v=2026.12.92-consultant"></script>
-<script src="js/core/lazy.js?v=2026.12.92-consultant"></script>
+<script src="config/tenant.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/lt-icons.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/core/lazy.js?v=2026.12.93-eticket-fixes"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -95,7 +95,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.92-consultant">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.93-eticket-fixes">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -412,7 +412,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
       <div id="siTicketMsg" class="si-action-msg" role="status" aria-live="polite"></div>
       <template id="siTicketSql"></template>
       <p style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:12px 0 0;line-height:1.6;">
-        After the ticket tables exist, copy the e-ticket upgrade SQL and run it once. Adds SP 763520 fields, asphalt and aggregate, ticket packages, and paper-fallback. Safe to run again.
+        After the ticket tables exist, copy the e-ticket upgrade SQL and run it once. Adds SP 763520 fields, Hot Mix tickets, ticket packages, and paper-fallback. Safe to run again.
       </p>
       <button type="button" class="btn-um-add" id="siCopyEticketUpgradeBtn" onclick="copyEticketUpgradeSql()" style="margin-top:8px;background:transparent;border:1px solid var(--border);color:var(--muted);">Copy e-ticket upgrade SQL</button>
       <div id="siEticketUpgradeMsg" class="si-action-msg" role="status" aria-live="polite"></div>
@@ -1568,7 +1568,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         <div class="rail-label">Concrete</div>
       </div>
 
-      <!-- E-Ticketing — SP 763520 load tickets (concrete, asphalt, aggregate) -->
+      <!-- E-Ticketing — SP 763520 load tickets (concrete, hot mix) -->
       <div class="rail-item" data-view="etickets" id="ri-etickets" style="display:none;" onclick="switchView('etickets')">
         <div class="rail-icon-wrap">
           <svg data-lti="clipboard-list" data-lti-stroke="1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:#f59e0b;"></svg>
@@ -3643,7 +3643,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 
 
 <!-- ══════════════════════════════════════════════════════════════
-     E-TICKETING MODULE — SP 763520 load tickets (concrete, asphalt, aggregate).
+     E-TICKETING MODULE — SP 763520 load tickets (concrete, hot mix).
      Was the Concrete "Loads" tab; switchConcreteTab('loads') still lands here.
      ══════════════════════════════════════════════════════════════ -->
 <div class="view lt-theme" id="etickets-view">
@@ -5494,10 +5494,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.92-consultant';
+const APP_BUILD = '2026.12.93-eticket-fixes';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.93-eticket-fixes"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -5575,22 +5575,22 @@ initPr4GuidedMode();
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.92-consultant"></script>
-<script src="js/core/helpers.js?v=2026.12.92-consultant"></script>
-<script src="js/core/data.js?v=2026.12.92-consultant"></script>
-<script src="js/core/supabase.js?v=2026.12.92-consultant"></script>
-<script src="js/core/sync.js?v=2026.12.92-consultant"></script>
-<script src="js/core/theme.js?v=2026.12.92-consultant"></script>
-<script src="js/core/auth.js?v=2026.12.92-consultant"></script>
-<script src="js/core/approvals.js?v=2026.12.92-consultant"></script>
-<script src="js/core/guided-engine.js?v=2026.12.92-consultant"></script>
-<script src="js/modules/guided-flows-fc.js?v=2026.12.92-consultant"></script>
-<script src="js/modules/guided-flows-concrete.js?v=2026.12.92-consultant"></script>
-<script src="js/modules/guided-flows-soil.js?v=2026.12.92-consultant"></script>
-<script src="js/modules/guided-flows-etickets.js?v=2026.12.92-consultant"></script>
-<script src="js/modules/guided-flows-portals.js?v=2026.12.92-consultant"></script>
-<script src="js/modules/guided-flows-ops.js?v=2026.12.92-consultant"></script>
-<script src="js/modules/guided-flows-admin.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/maptrak.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/core/helpers.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/core/data.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/core/supabase.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/core/sync.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/core/theme.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/core/auth.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/core/approvals.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/core/guided-engine.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/guided-flows-fc.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/guided-flows-concrete.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/guided-flows-soil.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/guided-flows-etickets.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/guided-flows-portals.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/guided-flows-ops.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/guided-flows-admin.js?v=2026.12.93-eticket-fixes"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -5943,7 +5943,7 @@ function showPmLetterPanel(data) {
     : '<pre style="white-space:pre-wrap;font-family:Georgia,serif;padding:24px;">' + pmHtml(data.letter_text || 'This letter has no saved text.') + '</pre>';
   if (frame) {
     frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Source letter</title>' +
-      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.92-consultant"></head><body style="background:#fff;margin:0;">' +
+      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.93-eticket-fixes"></head><body style="background:#fff;margin:0;">' +
       body + '</body></html>';
   }
   overlay.classList.add('open');
@@ -6292,7 +6292,7 @@ function atterbergMoistureParts(block) {
   return { raw: (water / dry) * 100, dry, water };
 }
 
-// ── Multipoint Atterberg limits (2026.12.92-consultant) ─────────
+// ── Multipoint Atterberg limits (2026.12.93-eticket-fixes) ─────────
 // T 89 Method A (multipoint): three or more trials, flow curve = straight line of
 // moisture content vs. log10(blows), LL = moisture at 25 blows, nearest 1%.
 // T 89 Method B (one-point) stays exactly as before when no method / method B is saved.
@@ -9446,10 +9446,10 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.92-consultant"></script>
-<script src="js/modules/admin.js?v=2026.12.92-consultant"></script>
-<script src="js/modules/samples.js?v=2026.12.92-consultant"></script>
-<script src="js/modules/soil-lab.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/contrak.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/admin.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/samples.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/soil-lab.js?v=2026.12.93-eticket-fixes"></script>
 <script>
 
 
@@ -14587,9 +14587,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.92-consultant"></script>
-<script src="js/modules/field-control.js?v=2026.12.92-consultant"></script>
-<script src="js/modules/home-hub.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/proctor.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/field-control.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/home-hub.js?v=2026.12.93-eticket-fixes"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -14769,8 +14769,8 @@ async function fcOpenNuke() {
 // ── Toggle lab sample form visibility ─────────────────────────
 
 </script>
-<script src="js/modules/sources.js?v=2026.12.92-consultant"></script>
-<script src="js/core/offline.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/sources.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/core/offline.js?v=2026.12.93-eticket-fixes"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -15463,8 +15463,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.92-consultant"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.92-consultant"></script>
+<script src="js/modules/concrete.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.93-eticket-fixes"></script>
 <script>
 
 
@@ -16331,11 +16331,11 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.92-consultant">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.92-consultant">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.92-consultant">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.92-consultant">
-<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.92-consultant">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.93-eticket-fixes">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.93-eticket-fixes">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.93-eticket-fixes">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.93-eticket-fixes">
+<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.93-eticket-fixes">
 
 <script id="motion-js">
 (function () {
@@ -16517,12 +16517,12 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
-<script src="js/labtrak-delta.js?v=2026.12.92-consultant"></script>
+<script src="js/labtrak-delta.js?v=2026.12.93-eticket-fixes"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.92-consultant"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.92-consultant"></script>
+<script src="js/concrete-ticket.js?v=2026.12.93-eticket-fixes"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.93-eticket-fixes"></script>
 <!-- lt-lazy:supplier js/supplier-portal.js -->
 <!-- lt-lazy:people js/people-directory.js -->
 <script>

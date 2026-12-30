@@ -390,21 +390,12 @@ async function pushLeftoverProjects() {
 
 async function pushLeftoverMixDesigns() {
   if (!db || window._mixTableReady === false) return;
+  const unsynced = typeof readUnsyncedMixDesignIds === 'function' ? readUnsyncedMixDesignIds() : new Set();
+  if (!unsynced.size) return;
   const local = typeof readMixDesignDoc === 'function' ? readMixDesignDoc().designs : [];
-  if (!local.length) return;
-  let remote = [];
-  try {
-    remote = await fetchAllLabtrakRows(() => db.from('mix_designs').select('id'));
-  } catch (e) {
-    if (typeof mixTableMissing === 'function' && mixTableMissing(e)) {
-      window._mixTableReady = false;
-      return;
-    }
-    throw e;
-  }
-  const known = new Set((remote || []).map(r => r && r.id).filter(Boolean));
-  for (const d of local) {
-    if (!d || !d.id || known.has(d.id)) continue;
+  const pending = local.filter(d => d && d.id && unsynced.has(d.id));
+  if (!pending.length) return;
+  for (const d of pending) {
     try {
       const row = typeof mixDesignToRow === 'function' ? mixDesignToRow(d) : d;
       const { error } = await labtrakUpsertRow('mix_designs', row, 'id');
@@ -412,7 +403,11 @@ async function pushLeftoverMixDesigns() {
         window._mixTableReady = false;
         return;
       }
-      if (error) console.warn('leftover mix', d.id, error);
+      if (error) {
+        console.warn('leftover mix', d.id, error);
+      } else if (typeof clearUnsyncedMixDesignIds === 'function') {
+        clearUnsyncedMixDesignIds([d.id]);
+      }
     } catch (e) { console.warn('leftover mix', d.id, e); }
   }
 }

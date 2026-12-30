@@ -110,7 +110,8 @@
   function normalizeMaterialKind(raw) {
     const s = blankToEmpty(raw).toLowerCase();
     if (s === 'asphalt' || s === 'hma' || s === 'hot mix' || s === 'hot-mix' || s === 'hotmix') return 'asphalt';
-    if (s === 'aggregate' || s === 'agg' || s === 'stone' || s === 'gravel') return 'aggregate';
+    if (s === 'aggregate' || s === 'aggregates' || s === 'agg' || s === 'stone' || s === 'gravel' || s === 'sand') return 'unsupported';
+    if (s === 'unsupported') return 'unsupported';
     return 'concrete';
   }
 
@@ -151,7 +152,7 @@
   }
 
   // SP 763520 field 10 is blank in the spec; field 22 (Void) is optional.
-  // Weights are required for asphalt and aggregate (paid by ton). Concrete is paid by cy.
+  // Weights are required for Hot Mix (paid by ton). Concrete is paid by cy.
   const SPEC_REQUIRED_FIELDS = [
     { key: 'ticket_no', label: 'Ticket Number' },
     { key: 'contract', label: 'Contract Number' },
@@ -171,9 +172,9 @@
     { key: 'legal_gvw', label: 'Legal Gross Vehicle Weight' },
     { key: 'ticket_date', label: 'Loading Date', alt: ['batch_at'] },
     { key: 'quantity_cy', label: 'Quantity (cy)', kinds: ['concrete'] },
-    { key: 'gross_wt', label: 'Gross Weight', kinds: ['asphalt', 'aggregate'] },
-    { key: 'net_wt', label: 'Net Weight', kinds: ['asphalt', 'aggregate'] },
-    { key: 'tare_wt', label: 'Truck Tare Weight', kinds: ['asphalt', 'aggregate'] },
+    { key: 'gross_wt', label: 'Gross Weight', kinds: ['asphalt'] },
+    { key: 'net_wt', label: 'Net Weight', kinds: ['asphalt'] },
+    { key: 'tare_wt', label: 'Truck Tare Weight', kinds: ['asphalt'] },
     { key: 'daily_running_total', label: 'Daily Running Total' }
   ];
 
@@ -317,7 +318,7 @@
     {
       id: 'qty_ton',
       title: 'Weights (ton)',
-      kinds: ['asphalt', 'aggregate'],
+      kinds: ['asphalt'],
       fields: [
         { key: 'gross_wt', label: 'Gross weight (ton)', specNo: 19 },
         { key: 'tare_wt', label: 'Truck tare (ton)', specNo: 21 },
@@ -633,6 +634,7 @@
           coarse_agg_lb: cell('coarse_agg_lb')
         }
       });
+      if (ticket.material_kind === 'unsupported') problems.push('unsupported material: E-tickets support only Concrete and Hot Mix');
       ticket._row = i + 1;
       return { ticket: ticket, problems: problems };
     });
@@ -787,10 +789,20 @@
       const basis = rulesObj.time_basis === 'discharge_start' ? 'discharge_start_at' : 'discharge_end_at';
       const endIso = r[basis] || r.discharge_end_at || r.discharge_start_at;
       const maxMin = num(rulesObj.max_batch_to_discharge_min);
-      if (batchIso && endIso && maxMin != null) {
-        const mins = (Date.parse(endIso) - Date.parse(batchIso)) / 60000;
-        if (Number.isFinite(mins) && mins > maxMin) {
-          flags.push(flag('OVER_TIME', 'fail', 'receive', 'Time from batch to discharge is over the limit.', Math.round(mins) + ' min', maxMin + ' min'));
+      if (batchIso && maxMin != null) {
+        if (endIso) {
+          const mins = (Date.parse(endIso) - Date.parse(batchIso)) / 60000;
+          if (Number.isFinite(mins) && mins > maxMin) {
+            flags.push(flag('OVER_TIME', 'fail', 'receive', 'Time from batch to discharge is over the limit.', Math.round(mins) + ' min', maxMin + ' min'));
+          }
+        } else {
+          const refIso = r.arrival_at || r.device_at || new Date().toISOString();
+          const mins = (Date.parse(refIso) - Date.parse(batchIso)) / 60000;
+          if (Number.isFinite(mins) && mins > maxMin) {
+            flags.push(flag('OVER_TIME', 'fail', 'receive', 'Elapsed time since batching is over the limit (discharge time blank).', Math.round(mins) + ' min', maxMin + ' min'));
+          } else {
+            flags.push(flag('TIME_UNCHECKED', 'warn', 'receive', 'Discharge time is blank — time limit has not been verified.', '', maxMin + ' min'));
+          }
         }
       }
 
@@ -1024,6 +1036,7 @@
       const ticket = objectToTicket(row);
       const problems = [];
       if (!ticket.ticket_no) problems.push('missing ticket number');
+      if (ticket.material_kind === 'unsupported') problems.push('unsupported material: E-tickets support only Concrete and Hot Mix');
       const qtyOk = ticket.quantity_cy || ticket.net_wt;
       if (!qtyOk) problems.push('missing quantity');
       return { ticket: ticket, problems: problems, _row: i + 1 };
@@ -1077,8 +1090,7 @@
 
   function canAddToPackage(ticket) {
     if (!ticket || ticket.package_id) return false;
-    if (ticket.status === 'void') return false;
-    return true;
+    return ticket.status === 'accepted';
   }
 
   function packageSummary(tickets) {

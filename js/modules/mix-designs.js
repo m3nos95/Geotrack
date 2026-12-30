@@ -603,6 +603,29 @@ function readMixDesignDoc() {
   return { designs: [] };
 }
 
+const MIX_DESIGN_UNSYNCED_KEY = 'labtrak_unsynced_mix_ids';
+
+function readUnsyncedMixDesignIds() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MIX_DESIGN_UNSYNCED_KEY) || '[]');
+    return new Set(Array.isArray(raw) ? raw.filter(Boolean) : []);
+  } catch (e) {
+    return new Set();
+  }
+}
+
+function markUnsyncedMixDesignIds(ids) {
+  const set = readUnsyncedMixDesignIds();
+  (ids || []).forEach(id => { if (id) set.add(id); });
+  try { localStorage.setItem(MIX_DESIGN_UNSYNCED_KEY, JSON.stringify([...set])); } catch (e) {}
+}
+
+function clearUnsyncedMixDesignIds(ids) {
+  const set = readUnsyncedMixDesignIds();
+  (ids || []).forEach(id => { if (id) set.delete(id); });
+  try { localStorage.setItem(MIX_DESIGN_UNSYNCED_KEY, JSON.stringify([...set])); } catch (e) {}
+}
+
 function writeMixDesignDoc(designs) {
   localStorage.setItem(MIX_DESIGN_KEY, JSON.stringify({
     designs: designs.map(normalizeMixDesign).filter(Boolean),
@@ -646,6 +669,8 @@ function mixDesignCanSubmit() {
 function mixDesignVisible(design) {
   if (!design) return false;
   if (mixDesignCanReview()) return true;
+  // Field, lab, and other staff roles can view approved mixes (matches mix_designs_approved_read RLS).
+  if (currentUser?.role && currentUser.role !== 'supplier' && design.status === 'approved') return true;
   // Suppliers already receive company-scoped rows from mix_designs RLS.
   return currentUser?.role === 'supplier';
 }
@@ -956,34 +981,73 @@ function showMixDesignDbNote() {
   note.style.display = show ? '' : 'none';
 }
 
-async function persistMixDesigns(designs) {
+function mixDesignsChangedIds(previous, next) {
+  const prevById = new Map((previous || []).map(d => [d.id, d]));
+  const changed = [];
+  (next || []).forEach(d => {
+    const old = prevById.get(d.id);
+    if (!old || JSON.stringify(old) !== JSON.stringify(d)) changed.push(d.id);
+  });
+  return changed;
+}
+
+async function persistMixDesigns(designs, opts) {
   const previous = mixDesigns();
+  const options = opts && typeof opts === 'object' ? opts : {};
   let next = (designs || []).map(normalizeMixDesign).filter(Boolean);
-  writeMixDesignDoc(next);
-  renderMixDesignLibrary();
-  refreshApprovedMixDropdown();
-  if (typeof db === 'undefined' || !db) return false;
+  const upsertIds = Array.isArray(options.upsertIds) ? options.upsertIds : mixDesignsChangedIds(previous, next);
+  const deleteIds = Array.isArray(options.deleteIds)
+    ? options.deleteIds
+    : (previous || []).filter(p => !next.some(n => n.id === p.id) && mixDesignCanEdit(p)).map(d => d.id);
+  const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (typeof db === 'undefined' || !db || isOffline) {
+    writeMixDesignDoc(next);
+    if (upsertIds.length) markUnsyncedMixDesignIds(upsertIds);
+    if (deleteIds.length) clearUnsyncedMixDesignIds(deleteIds);
+    renderMixDesignLibrary();
+    refreshApprovedMixDropdown();
+    return false;
+  }
   try {
     if (window._mixTableReady !== false) {
-      const saved = await saveMixDesignRows(previous, next);
+      const saved = await saveMixDesignRows(previous, next, { upsertIds, deleteIds });
       if (saved === 'missing') {
         window._mixTableReady = false;
       } else {
         window._mixTableReady = true;
+        writeMixDesignDoc(next);
+        clearUnsyncedMixDesignIds(upsertIds.concat(deleteIds));
         renderMixDesignLibrary();
         refreshApprovedMixDropdown();
         return saved;
       }
     }
-    return await persistMixDesignBlob(next);
+    const blobOk = await persistMixDesignBlob(next);
+    if (blobOk) {
+      writeMixDesignDoc(next);
+      clearUnsyncedMixDesignIds(upsertIds.concat(deleteIds));
+      renderMixDesignLibrary();
+      refreshApprovedMixDropdown();
+    }
+    return blobOk;
   } catch (e) {
     console.warn('persistMixDesigns:', e);
+    if (options.revertOnError) {
+      writeMixDesignDoc(previous);
+      renderMixDesignLibrary();
+      refreshApprovedMixDropdown();
+    }
     return false;
   }
 }
 
-async function saveMixDesignRows(previous, next) {
-  const rows = mixDesignRowsToWrite(next).map(mixDesignToRow);
+async function saveMixDesignRows(previous, next, opts) {
+  const options = opts && typeof opts === 'object' ? opts : {};
+  const upsertIdSet = Array.isArray(options.upsertIds)
+    ? new Set(options.upsertIds)
+    : new Set(mixDesignsChangedIds(previous, next));
+  const candidates = (next || []).filter(d => d && upsertIdSet.has(d.id));
+  const rows = mixDesignRowsToWrite(candidates).map(mixDesignToRow);
   if (rows.length) {
     let saved = await db.from('mix_designs').upsert(rows, { onConflict: 'id' });
     if (saved.error && labtrakActorColumnMissing(saved.error)) {
@@ -994,9 +1058,11 @@ async function saveMixDesignRows(previous, next) {
       throw saved.error;
     }
   }
-  const removed = (previous || []).filter(p => !next.some(n => n.id === p.id) && mixDesignCanEdit(p));
-  if (removed.length) {
-    const deleted = await db.from('mix_designs').delete().in('id', removed.map(d => d.id));
+  const deleteIds = Array.isArray(options.deleteIds)
+    ? options.deleteIds
+    : (previous || []).filter(p => !next.some(n => n.id === p.id) && mixDesignCanEdit(p)).map(d => d.id);
+  if (deleteIds.length) {
+    const deleted = await db.from('mix_designs').delete().in('id', deleteIds);
     if (deleted.error) {
       if (mixTableMissing(deleted.error)) return 'missing';
       throw deleted.error;
@@ -1126,11 +1192,17 @@ async function saveMixDesign(approveNow) {
     reviewedBy: approve ? (currentUser?.name || '') : (existing?.reviewedBy || ''),
     reviewedAt: approve ? now : (existing?.reviewedAt || ''),
     createdAt: existing?.createdAt || now,
-    updatedAt: now
+    updatedAt: now,
+    batchTargets: existing?.batchTargets ?? null
   };
   const designs = mixDesigns();
   const next = existing ? designs.map(d => d.id === record.id ? record : d) : [record, ...designs];
-  const shared = await persistMixDesigns(next);
+  const hasOnlineDb = typeof db !== 'undefined' && !!db && (typeof navigator === 'undefined' || navigator.onLine !== false);
+  const shared = await persistMixDesigns(next, { upsertIds: [record.id], revertOnError: hasOnlineDb });
+  if (!shared && hasOnlineDb) {
+    showToast('Could not save mix design to the database. Your entries are still in the form.', 'error');
+    return;
+  }
   clearMixDesignForm();
   closeMixDesignForm();
   showToast(approve ? (shared ? 'Mix design approved' : 'Approved on this browser') : (shared ? 'Mix design submitted' : 'Saved on this browser'), shared ? 'success' : 'info');
@@ -1156,7 +1228,7 @@ async function reviewMixDesign(id, status) {
     reviewedAt: now,
     updatedAt: now
   };
-  const shared = await persistMixDesigns(mixDesigns().map(d => d.id === id ? record : d));
+  const shared = await persistMixDesigns(mixDesigns().map(d => d.id === id ? record : d), { upsertIds: [id], revertOnError: true });
   if (_mixEditingId === id) clearMixDesignForm();
   closeMixDetail();
   showToast(status === 'approved' ? 'Mix design approved' : 'Sent back', shared ? 'success' : 'info');
@@ -1166,7 +1238,7 @@ async function deleteMixDesign(id) {
   const design = mixDesigns().find(d => d.id === id);
   if (!design || !mixDesignCanEdit(design)) return;
   if (!confirm('Remove ' + design.name + '?')) return;
-  const shared = await persistMixDesigns(mixDesigns().filter(d => d.id !== id));
+  const shared = await persistMixDesigns(mixDesigns().filter(d => d.id !== id), { deleteIds: [id], revertOnError: true });
   if (_mixEditingId === id) {
     clearMixDesignForm();
     closeMixDesignForm();
@@ -1242,7 +1314,9 @@ function renderMixDesignLibrary() {
     else count.textContent = designs.length + ' of ' + library.length;
   }
   if (!library.length) {
-    list.innerHTML = '<div class="mix-empty">No mix designs yet. Tap + to add one.</div>';
+    list.innerHTML = mixDesignCanSubmit()
+      ? '<div class="mix-empty">No mix designs yet. Tap + to add one.</div>'
+      : '<div class="mix-empty">No approved mix designs yet.</div>';
     return;
   }
   if (!designs.length) {
