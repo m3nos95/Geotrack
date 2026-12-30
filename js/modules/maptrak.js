@@ -1125,7 +1125,7 @@ async function openProjectMap(contract, projectName, opts) {
       <div class="map-popup-row"><span class="map-popup-label">Type:</span><span class="map-popup-val">${(s.test_category||'soil').toUpperCase()}</span></div>
       <div class="map-popup-row"><span class="map-popup-label">Material:</span><span class="map-popup-val">${s.material_type||'—'}</span></div>
       <div class="map-popup-row"><span class="map-popup-label">Location:</span><span class="map-popup-val">${s.location||'—'}</span></div>
-      <div class="map-popup-row"><span class="map-popup-label">Date:</span><span class="map-popup-val">${s.date_sampled||'—'}</span></div>
+      <div class="map-popup-row"><span class="map-popup-label">Date:</span><span class="map-popup-val">${s.date_sampled ? mapEscHtml(labtrakFormatDate(s.date_sampled)) : '—'}</span></div>
       <div class="map-popup-row"><span class="map-popup-label">Status:</span><span class="${color==='#34d399'?'map-popup-pass':color==='#f87171'?'map-popup-fail':'map-popup-pend'}">${statusLabel}</span></div>
       ${nucHtml}${borrowHtml}
       ${mapSampleOpenButton(s)}
@@ -1159,7 +1159,7 @@ async function openProjectMap(contract, projectName, opts) {
       <div class="map-popup-title">${set.id}</div>
       <div class="map-popup-row"><span class="map-popup-label">Mix Design:</span><span class="map-popup-val">${set.mixDesign||'—'}</span></div>
       <div class="map-popup-row"><span class="map-popup-label">Location:</span><span class="map-popup-val">${set.pourLocation||'—'}</span></div>
-      <div class="map-popup-row"><span class="map-popup-label">Cast:</span><span class="map-popup-val">${set.castDate||'—'}</span></div>
+      <div class="map-popup-row"><span class="map-popup-label">Cast:</span><span class="map-popup-val">${set.castDate ? mapEscHtml(labtrakFormatDate(set.castDate)) : '—'}</span></div>
       <div class="map-popup-row"><span class="map-popup-label">Req. f'c:</span><span class="map-popup-val">${set.requiredFc||'—'} PSI</span></div>
       ${concreteResult ? `<div class="map-popup-row"><span class="map-popup-label">Result:</span><span class="map-popup-val">${mapEscHtml(concreteResult)}</span></div>` : ''}
     `,
@@ -2582,7 +2582,7 @@ function labMapBuildSamplePopup(s, layer) {
     <div class="map-popup-row"><span class="map-popup-label">Contract:</span><span class="map-popup-val">${s.contract || '—'}</span></div>
     <div class="map-popup-row"><span class="map-popup-label">Material:</span><span class="map-popup-val">${s.material_type || '—'}</span></div>
     <div class="map-popup-row"><span class="map-popup-label">Location:</span><span class="map-popup-val">${s.location || '—'}</span></div>
-    <div class="map-popup-row"><span class="map-popup-label">Date:</span><span class="map-popup-val">${s.date_sampled || '—'}</span></div>
+    <div class="map-popup-row"><span class="map-popup-label">Date:</span><span class="map-popup-val">${s.date_sampled ? mapEscHtml(labtrakFormatDate(s.date_sampled)) : '—'}</span></div>
     <div class="map-popup-row"><span class="map-popup-label">Status:</span><span class="${color === '#34d399' ? 'map-popup-pass' : color === '#f87171' ? 'map-popup-fail' : 'map-popup-pend'}">${statusLabel}</span></div>
     ${nucHtml}
     ${mapSampleOpenButton(s)}
@@ -2617,7 +2617,7 @@ function labMapBuildConcretePopup(set) {
     <div class="map-popup-row"><span class="map-popup-label">Contract:</span><span class="map-popup-val">${set.contract || '—'}</span></div>
     <div class="map-popup-row"><span class="map-popup-label">Mix Design:</span><span class="map-popup-val">${set.mixDesign || '—'}</span></div>
     <div class="map-popup-row"><span class="map-popup-label">Location:</span><span class="map-popup-val">${set.pourLocation || '—'}</span></div>
-    <div class="map-popup-row"><span class="map-popup-label">Cast:</span><span class="map-popup-val">${set.castDate || '—'}</span></div>
+    <div class="map-popup-row"><span class="map-popup-label">Cast:</span><span class="map-popup-val">${set.castDate ? mapEscHtml(labtrakFormatDate(set.castDate)) : '—'}</span></div>
     <div class="map-popup-row"><span class="map-popup-label">Req. f'c:</span><span class="map-popup-val">${set.requiredFc || '—'} PSI</span></div>
     ${result ? `<div class="map-popup-row"><span class="map-popup-label">Result:</span><span class="${resultCls}">${mapEscHtml(result)}</span></div>` : ''}
   `;
@@ -3156,7 +3156,7 @@ function labMapExportAreaCSV() {
   const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'labtrak-map-area-' + new Date().toISOString().slice(0, 10) + '.csv';
+  a.download = 'labtrak-map-area-' + labtrakTodayISO() + '.csv';
   a.click();
   URL.revokeObjectURL(a.href);
   showToast('Exported ' + rows.length + ' records to CSV', 'success');
@@ -3183,7 +3183,7 @@ function labMapExportAreaJSON() {
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'labtrak-map-area-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.download = 'labtrak-map-area-' + labtrakTodayISO() + '.json';
   a.click();
   URL.revokeObjectURL(a.href);
   showToast('Exported ' + labMapAreaMatches.length + ' records to JSON', 'success');

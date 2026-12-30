@@ -635,14 +635,10 @@ function addDays(dateStr, days) {
   return d.toISOString().slice(0,10);
 }
 function formatDate(dateStr) {
-  if (!dateStr) return '—';
-  const d = new Date(dateStr + 'T12:00:00');
-  return d.toLocaleDateString('en-US', { month:'numeric', day:'numeric', year:'numeric' });
+  return labtrakFormatDate(dateStr, '—');
 }
 function formatDateShort(dateStr) {
-  if (!dateStr) return '';
-  const d = new Date(dateStr + 'T12:00:00');
-  return (d.getMonth()+1) + '/' + d.getDate() + '/' + d.getFullYear();
+  return labtrakFormatDate(dateStr, '');
 }
 function cylDueStatus(dueDate) {
   const today = new Date(); today.setHours(0,0,0,0);
@@ -759,7 +755,7 @@ function initConcreteIntakeForm() {
       this.style.opacity = this.value.trim() ? '1' : '0.7';
     }, { once: true });
   }
-  const today = new Date().toISOString().slice(0,10);
+  const today = labtrakTodayISO();
   const now   = new Date().toTimeString().slice(0,5);
   const castDate = document.getElementById('ci_cast_date');
   const castTime = document.getElementById('ci_cast_time');
@@ -1314,7 +1310,7 @@ function populateBreakCylSelect() {
   document.getElementById('cb-info-banner').style.display = 'none';
   document.getElementById('cb-result-preview').style.display = 'none';
   document.getElementById('cb_actual_diam').value = set.cylDiam;
-  document.getElementById('cb_break_date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('cb_break_date').value = labtrakTodayISO();
 }
 
 function populateBreakCylInfo() {
@@ -1416,7 +1412,7 @@ function clearBreakForm() {
   ['cb_load','cb_strength','cb_tech'].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = '';
   });
-  document.getElementById('cb_break_date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('cb_break_date').value = labtrakTodayISO();
   document.getElementById('cb-info-banner').style.display = 'none';
   document.getElementById('cb-result-preview').style.display = 'none';
   concreteSelectedFracture = null;
@@ -1995,8 +1991,8 @@ function renderConcreteHub() {
   const dateEl = document.getElementById('chub_date');
   if (dateEl) dateEl.textContent = LT_TENANT.labName;
   const sets  = loadConcreteSets().filter(s => !s.archived);
-  const today = new Date().toISOString().split('T')[0];
-  const weekEnd = new Date(Date.now() + 7*86400000).toISOString().split('T')[0];
+  const today = labtrakTodayISO();
+  const weekEnd = labtrakLocalISODateOffset(7);
 
   // Gather all pending cylinders
   const allPend = [];

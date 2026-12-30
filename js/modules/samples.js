@@ -881,7 +881,7 @@ function _externalSampleRowHtml(s) {
       <td class="location-cell">${mapEscHtml(s.location || '—')}</td>
       <td>${mapEscHtml(s.material_type || '—')}</td>
       <td>${mapEscHtml(s.sampled_by || '—')}</td>
-      <td style="font-family:var(--mono);font-size:11px;">${mapEscHtml(s.date_sampled || '—')}</td>
+      <td style="font-family:var(--mono);font-size:11px;">${mapEscHtml(s.date_sampled ? labtrakFormatDate(s.date_sampled) : '—')}</td>
       <td><span class="badge badge-${mapEscHtml(s.status || 'pending')}">${mapEscHtml((s.status || 'pending').toUpperCase())}</span></td>
       <td class="sample-row-actions"><button type="button" class="action-btn-main"${registryOpenAttrs(s)} onclick="openRegistryRow(this)">Open</button><button type="button" class="action-btn-main danger"${registryOpenAttrs(s)} onclick="deleteRegistryRow(this)">Delete</button></td>
     </tr>`;
@@ -897,7 +897,7 @@ function _sampleRowHtml(s) {
       <td class="location-cell">${s.location || '—'}</td>
       <td>${s.material_type || '—'}</td>
       <td>${s.sampled_by || '—'}</td>
-      <td style="font-family:var(--mono);font-size:11px;">${s.date_sampled || '—'}</td>
+      <td style="font-family:var(--mono);font-size:11px;">${s.date_sampled ? labtrakFormatDate(s.date_sampled) : '—'}</td>
       <td><span class="badge badge-${s.status || 'pending'}">${(s.status||'pending').toUpperCase()}</span></td>
       <td>
         <div class="action-dropdown">
@@ -943,8 +943,7 @@ function queueTypeLabel(sample) {
 }
 
 function queueDateLabel(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
-  return m ? (m[2] + '/' + m[3] + '/' + m[1]) : (iso || '');
+  return labtrakFormatDate(iso, '');
 }
 
 let _queueSort = 'newest';

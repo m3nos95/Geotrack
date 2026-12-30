@@ -277,7 +277,7 @@
         .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
       return p.year + '-' + p.month + '-' + p.day;
     } catch (e) {
-      return new Date().toISOString().slice(0, 10);
+      return labtrakTodayISO();
     }
   }
 

@@ -157,10 +157,7 @@ function slHideBrokenNotice() {
 
 // Display only: stored ISO dates (YYYY-MM-DD) shown as MM/DD/YYYY.
 function fmtSoilDate(dateStr) {
-  if (!dateStr) return '—';
-  if (typeof queueDateLabel === 'function') return queueDateLabel(dateStr) || '—';
-  const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return m ? m[2] + '/' + m[3] + '/' + m[1] : String(dateStr);
+  return labtrakFormatDate(dateStr, '—');
 }
 
 function slUpdateDeleteButton() {
@@ -796,9 +793,12 @@ async function slLoadSample(id, opts) {
   }
 
   // Default date reported to today if blank; received/tested come from sample record
-  const today = new Date().toISOString().split('T')[0];
+  const today = labtrakTodayISO();
   const reportedEl = document.getElementById('sl_date_reported');
   if (reportedEl && !reportedEl.value) reportedEl.value = today;
+
+  // Report sign-offs: blank fields start from the sample's project (matched by contract).
+  slPrefillProjectSignoffs(sample, { fresh: !opts.keepEditFlag });
   if (sample.date_received) {
     const recvEl = document.getElementById('sl_date_received');
     if (recvEl) recvEl.value = sample.date_received;
@@ -816,6 +816,63 @@ async function slLoadSample(id, opts) {
   // Scroll entry panel to top
   const panel = document.getElementById('sl_entry_panel');
   if (panel) panel.scrollTop = 0;
+}
+
+// ── Report sign-offs from the project ──────────────────────────
+// Projects store Reported By, Reviewed By, QA Supervisor and Geotechnical Engineer.
+// A blank report field starts with the project's name; anything already on the
+// sample or typed in the form is left alone.
+const SL_PROJECT_SIGNOFFS = [
+  ['sl_reported_by', 'reported_by'],
+  ['sl_reviewed_by', 'reviewed_by'],
+  ['sl_qa_sup', 'qa_supervisor'],
+  ['sl_geo_eng', 'geo_engineer'],
+];
+let _slSignoffSampleId = null;
+
+function slProjectForSample(sample) {
+  const contract = String((sample && sample.contract) || '').trim().toLowerCase();
+  if (!contract || typeof allProjects === 'undefined' || !Array.isArray(allProjects)) return null;
+  return allProjects.find(p => p && !p.deleted_at && String(p.contract || '').trim().toLowerCase() === contract) || null;
+}
+
+function slApplyProjectSignoffs(sample, proj, fresh) {
+  if (!proj) return;
+  const ld = (sample && sample.lab_data) || {};
+  SL_PROJECT_SIGNOFFS.forEach(([id, col]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const own = String((sample && sample[col]) || ld[col] || '').trim();
+    if (own) { el.value = own; return; }
+    // Not saved on the sample: start blank on a fresh open, keep anything typed since.
+    if (fresh) el.value = '';
+    if (String(el.value || '').trim()) return;
+    const fromProject = String(proj[col] || '').trim();
+    if (fromProject) el.value = fromProject;
+  });
+}
+
+function slPrefillProjectSignoffs(sample, opts) {
+  opts = opts || {};
+  if (!sample) return;
+  const fresh = !!opts.fresh && _slSignoffSampleId !== sample.id;
+  _slSignoffSampleId = sample.id;
+  if (fresh) {
+    // A fresh open starts from this sample's own saved names, not the last sample's.
+    const ld = sample.lab_data || {};
+    SL_PROJECT_SIGNOFFS.forEach(([id, col]) => {
+      const el = document.getElementById(id);
+      if (el) el.value = String(sample[col] || ld[col] || '').trim();
+    });
+  }
+  const proj = slProjectForSample(sample);
+  if (proj) { slApplyProjectSignoffs(sample, proj, fresh); return; }
+  if (typeof allProjects !== 'undefined' && Array.isArray(allProjects) && allProjects.length) return;
+  if (typeof loadProjects !== 'function') return;
+  Promise.resolve().then(() => loadProjects()).then(() => {
+    if (!slCurrentSample || slCurrentSample.id !== sample.id) return;
+    slApplyProjectSignoffs(slCurrentSample, slProjectForSample(slCurrentSample), false);
+  }).catch(() => {});
 }
 
 // ── Pre-fill form with existing lab data ───────────────────────
@@ -1222,7 +1279,7 @@ let _slNsCat = 'soil'; // current category in the new-sample overlay
 
 function slOpenNewSample() {
   _slNsCat = 'soil';
-  const today = new Date().toISOString().slice(0, 10);
+  const today = labtrakTodayISO();
 
   // Reset category tabs
   slNsSwitchCat('soil');
@@ -1317,7 +1374,7 @@ async function slCreateNewSample() {
   if (errEl) errEl.textContent = '';
 
   const isAgg  = _slNsCat === 'aggregate';
-  const today  = new Date().toISOString().slice(0, 10);
+  const today  = labtrakTodayISO();
   const gv     = id => (document.getElementById(id)?.value?.trim() || null);
   const offlineCreate = typeof labtrakSampleCreateIsOffline === 'function' && labtrakSampleCreateIsOffline();
   const reqNo  = gv('sl_ns_testno');
@@ -1502,7 +1559,7 @@ function slCollectAggLab() {
 function slSectionSaveUpdates(lab) {
   const updates = { lab_data: lab };
   if (slCurrentSample && !slCurrentSample.date_tested) {
-    updates.date_tested = new Date().toISOString().slice(0, 10);
+    updates.date_tested = labtrakTodayISO();
   }
   return updates;
 }
