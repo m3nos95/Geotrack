@@ -39,10 +39,21 @@ const aKeys = CT.digitalFormKeys(asphalt);
 });
 assert.ok(!CT.isConcreteKind(asphalt));
 
-const agg = CT.digitalFormKeys({ material_kind: 'aggregate' });
-assert.ok(agg.indexOf('net_wt') >= 0);
-assert.ok(agg.indexOf('slump_ordered_in') < 0);
-assert.ok(agg.indexOf('air_pct') < 0);
+// Aggregate is no longer an e-ticket material; imports flag it instead of converting it to concrete.
+['aggregate', 'Aggregate', 'agg', 'stone', 'gravel'].forEach(function (kind) {
+  const keys = CT.digitalFormKeys({ material_kind: kind });
+  assert.ok(keys.indexOf('slump_ordered_in') < 0);
+  assert.strictEqual(CT.normalizeRead({ material_kind: kind }).material_kind, 'unsupported');
+  const jsonRow = CT.importJsonTickets([{ ticket_no: 'X1', material_kind: kind, net_wt: 20 }])[0];
+  assert.ok(jsonRow.problems.some(function (p) { return /only Concrete and Hot Mix/.test(p); }));
+  const csvRow = CT.importCsvTickets(['ticket_no,net_wt,material_kind', 'X1,20,' + kind].join('\n'))[0];
+  assert.ok(csvRow.problems.some(function (p) { return /only Concrete and Hot Mix/.test(p); }));
+});
+['Concrete', 'Hot Mix', 'asphalt'].forEach(function (kind) {
+  const row = CT.importCsvTickets(['ticket_no,net_wt,material_kind', 'X2,20,' + kind].join('\n'))[0];
+  assert.deepStrictEqual(row.problems, []);
+  assert.strictEqual(row.ticket.material_kind, kind === 'Concrete' ? 'concrete' : 'asphalt');
+});
 
 const typed = CT.normalizeRead({
   ticket_no: 'DT-1',

@@ -114,7 +114,7 @@ async function test(name, fn) {
   console.log('ok  ', name);
 }
 
-// Test 1: Asphalt & aggregate tickets stay asphalt/aggregate with 'ton' on receive, decide, and re-check
+// Test 1: Hot Mix tickets stay asphalt with 'ton' on receive, decide, and re-check
 await test('asphalt ticket preserves material_kind and weight_unit across receive and accept', async () => {
   const issued = await asUser(SUP_UID, async () => {
     const r = await db.query(`SELECT public.ticket_issue($1::jsonb, 'op-asp-1') AS t`, [JSON.stringify({
@@ -340,6 +340,79 @@ await test('ticket_reissue refuses already-packaged ticket', async () => {
     asUser(ADMIN_UID, () => db.query(`SELECT public.ticket_reissue($1::uuid, 'engineer notice', 'op-rei-pkg')`, [pkgTicket.id])),
     /already in a payment package/
   );
+});
+
+// Test 9: Aggregate is rejected for new and updated tickets; legacy rows remain readable
+await test('server rejects aggregate for new and updated tickets and keeps legacy rows', async () => {
+  const rejected = /E-tickets support only Concrete and Hot Mix/;
+  const row = async (id) => (await db.query('SELECT * FROM public.concrete_tickets WHERE id = $1::uuid', [id])).rows[0];
+  const issue = (payload, op) => asUser(SUP_UID, () => db.query('SELECT public.ticket_issue($1::jsonb, $2) AS t', [JSON.stringify(payload), op]));
+  const base = (no, kind) => ({
+    ticket_no: no, ticket_date: '2026-12-29', batch_at: '2026-12-29T12:00:00Z',
+    material_kind: kind, contract: 'T2026-01', contract_name: 'Route 1', contractor_name: 'PaveCo',
+    supplier_name: 'ACME Ready Mix', plant: 'Dover', job_location: 'MP 1',
+    weighmaster_name: 'Pat', weighmaster_id: 'WM1', mix_design_id: 'mix_ok', mix_name_raw: '4500 Class A',
+    concrete_class_raw: 'A', material_type: 'Class A', item_no: '601001', load_no: 1, truck_no: '17',
+    quantity_cy: 8, net_wt: 8
+  });
+
+  for (const kind of ['aggregate', 'Aggregate', ' AGGREGATE ', 'stone', 'unsupported']) {
+    await assert.rejects(issue(base('AGG-NEW', kind), 'agg-new-' + kind), rejected);
+  }
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM public.concrete_tickets WHERE ticket_no = 'AGG-NEW'")).rows[0].n, 0);
+
+  const con = (await issue(base('MAT-CON', 'concrete'), 'mat-con')).rows[0].t;
+  const hot = (await issue(base('MAT-HOT', 'asphalt'), 'mat-hot')).rows[0].t;
+  assert.equal(con.material_kind, 'concrete');
+  assert.equal(hot.material_kind, 'asphalt');
+
+  await assert.rejects(asUser(FIELD_UID, () => db.query("SELECT public.ticket_receive($1::uuid, $2::jsonb, $3::int, 'mat-rec')", [
+    con.id, JSON.stringify({ material_kind: 'aggregate' }), con.version
+  ])), rejected);
+  await assert.rejects(asUser(FIELD_UID, () => db.query("SELECT public.ticket_decide($1::uuid, 'accepted', '', 'ok', $2::jsonb, $3::int, 'mat-dec')", [
+    hot.id, JSON.stringify({ material_kind: 'aggregate', delivered_qty: 8 }), hot.version
+  ])), rejected);
+  assert.equal((await row(con.id)).material_kind, 'concrete');
+  assert.equal((await row(hot.id)).material_kind, 'asphalt');
+
+  await assert.rejects(db.query("UPDATE public.concrete_tickets SET material_kind = 'aggregate' WHERE id = $1::uuid", [con.id]), rejected);
+
+  // Simulate a row saved before this migration by temporarily removing the guard.
+  const legacy = (await issue(base('MAT-LEGACY', 'asphalt'), 'mat-legacy')).rows[0].t;
+  const legacyAccepted = (await issue(base('MAT-LEGACY-ACC', 'asphalt'), 'mat-legacy-acc')).rows[0].t;
+  await db.exec('ALTER TABLE public.concrete_tickets DISABLE TRIGGER concrete_tickets_supported_material');
+  await db.query("UPDATE public.concrete_tickets SET material_kind = 'aggregate' WHERE id = ANY($1::uuid[])", [[legacy.id, legacyAccepted.id]]);
+  await db.query("UPDATE public.concrete_tickets SET status = 'accepted' WHERE id = $1::uuid", [legacyAccepted.id]);
+  await db.exec('ALTER TABLE public.concrete_tickets ENABLE TRIGGER concrete_tickets_supported_material');
+
+  // Rerunning both the migration and schema must succeed with legacy aggregate rows present.
+  await db.exec(readSql('supabase/migrations/20261229_eticket_mix_fixes.sql'));
+  const schema = readSql('supabase/schema.sql');
+  const start = schema.indexOf('DO $material$');
+  const end = schema.indexOf('END $material$;', start);
+  assert.ok(start >= 0 && end > start, 'schema.sql contains the e-ticket material guard');
+  const migration = readSql('supabase/migrations/20261229_eticket_mix_fixes.sql');
+  const schemaBlock = schema.slice(start, end + 'END $material$;'.length);
+  assert.ok(migration.includes(schemaBlock), 'schema.sql and migration use the same material guard');
+  await db.exec(schemaBlock);
+  const leg = await row(legacy.id);
+  assert.equal(leg.material_kind, 'aggregate');
+  assert.equal(leg.weight_unit, 'ton');
+
+  await assert.rejects(asUser(FIELD_UID, () => db.query("SELECT public.ticket_receive($1::uuid, '{}'::jsonb, $2::int, 'leg-rec')", [leg.id, leg.version])), rejected);
+  await assert.rejects(asUser(ADMIN_UID, () => db.query("SELECT public.ticket_reissue($1::uuid, 'notice', 'leg-rei')", [leg.id])), rejected);
+  await assert.rejects(asUser(ADMIN_UID, () => db.query("SELECT public.ticket_link_set($1::uuid, 'set_1', 'leg-link')", [leg.id])), rejected);
+  await assert.rejects(asUser(ADMIN_UID, () => db.query("SELECT public.ticket_package_create('T2026-01', '2026-12-29', 'aggregate', ARRAY[$1::uuid], 'leg-pkg')", [legacyAccepted.id])), rejected);
+  await assert.rejects(asUser(ADMIN_UID, () => db.query("SELECT public.ticket_package_create('T2026-01', '2026-12-29', '', ARRAY[$1::uuid], 'leg-pkg2')", [legacyAccepted.id])), rejected);
+  await db.query("UPDATE public.concrete_tickets SET status = 'blocked' WHERE id = $1::uuid", [leg.id]);
+  await assert.rejects(issue({ ...base('MAT-LEGACY', ''), id: leg.id, recheck: true }, 'leg-recheck'), rejected);
+  assert.equal((await row(leg.id)).material_kind, 'aggregate');
+
+  // Internal helpers remain inaccessible to signed-in users.
+  for (const fn of ['public.ticket_apply_spec_fields(uuid, jsonb)', 'public.ticket_evaluate(jsonb, text)']) {
+    const p = (await db.query("SELECT has_function_privilege('authenticated', $1, 'EXECUTE') AS ok", [fn])).rows[0];
+    assert.equal(p.ok, false, fn + ' is internal only');
+  }
 });
 
 console.log(`PASS: ${passed} PGlite e-ticket/mix SQL tests passed`);

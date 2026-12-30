@@ -14,6 +14,44 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- ── E-ticket materials ─────────────────────────────────────────
+-- E-tickets support only Concrete and Hot Mix. On a fresh install the ticket
+-- migration supabase/migrations/20261229_eticket_mix_fixes.sql installs this.
+DO $material$
+DECLARE
+  k record;
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'concrete_tickets' AND column_name = 'material_kind'
+  ) THEN
+    EXECUTE $sql$
+CREATE OR REPLACE FUNCTION public.ticket_reject_unsupported_material()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $fn$
+BEGIN
+  IF NEW.material_kind = 'aggregate' THEN
+    IF TG_OP = 'INSERT' THEN
+      RAISE EXCEPTION 'E-tickets support only Concrete and Hot Mix' USING ERRCODE = '23514';
+    ELSIF OLD.material_kind IS DISTINCT FROM NEW.material_kind THEN
+      RAISE EXCEPTION 'E-tickets support only Concrete and Hot Mix' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$fn$;
+$sql$;
+    EXECUTE 'REVOKE ALL ON FUNCTION public.ticket_reject_unsupported_material() FROM PUBLIC';
+    FOR k IN SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated') LOOP
+      EXECUTE format('REVOKE ALL ON FUNCTION public.ticket_reject_unsupported_material() FROM %I', k.rolname);
+    END LOOP;
+    EXECUTE 'DROP TRIGGER IF EXISTS concrete_tickets_supported_material ON public.concrete_tickets';
+    EXECUTE 'CREATE TRIGGER concrete_tickets_supported_material BEFORE INSERT OR UPDATE OF material_kind ON public.concrete_tickets FOR EACH ROW EXECUTE PROCEDURE public.ticket_reject_unsupported_material()';
+  END IF;
+END $material$;
+
 -- ── Projects ───────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS projects (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),

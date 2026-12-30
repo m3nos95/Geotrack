@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Regression smoke tests for E-Ticketing & Mix Designs bug fixes (build 2026.12.93-eticket-fixes).
+import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -213,6 +214,103 @@ await withLabtrakPage(root, async ({ evaluate, send }) => {
   assert.equal(supCheck.supplierVal, 'ACME Ready Mix', 'supplier_name defaults to company name');
   assert.equal(supCheck.plantVal, 'Dover Plant', 'plant defaults to plant name');
   assert.ok(!supCheck.mixOpts.includes('Sister Plant Mix'), 'sister plant mix excluded from suggestions');
+  // 8. Only Concrete and Hot Mix are offered or accepted
+  await evaluate('(' + setup.toString() + ')(' + JSON.stringify({ role: 'admin' }) + ',' + JSON.stringify(MOCK) + ')');
+  await evaluate("switchView('etickets'); true");
+  await new Promise(r => setTimeout(r, 300));
+  const hotDetail = await evaluate("(async () => { await window.LabTrakTickets.openTicket(" + JSON.stringify(MOCK.concrete_tickets[0]) + "); return document.getElementById('ltLoadDetail').textContent; })()");
+  assert.ok(hotDetail.includes('Hot Mix'), 'asphalt ticket detail is labelled Hot Mix');
+  assert.ok(!/Asphalt/.test(hotDetail.replace(/ACME Asphalt/g, '')), 'detail does not label the material Asphalt');
+
+  await evaluate("document.getElementById('ltPackageBtn').click(); true");
+  await new Promise(r => setTimeout(r, 300));
+  const filterOpts = JSON.parse(await evaluate("JSON.stringify(Array.from(document.querySelectorAll('#lt_pkg_kind option')).map(o => [o.value, o.textContent]))"));
+  assert.deepEqual(filterOpts, [['', 'All'], ['concrete', 'Concrete'], ['asphalt', 'Hot Mix']], 'package filter offers only Concrete and Hot Mix');
+
+  await evaluate('(' + setup.toString() + ')(' + JSON.stringify({ role: 'supplier', id: 'sup_a1', name: 'Jane Doe' }) + ',' + JSON.stringify(MOCK) + ')');
+  await evaluate("window.LabTrakTickets.clearLocal(); switchView('etickets'); window.LabTrakTickets.renderSupplierTickets(); true");
+  await new Promise(r => setTimeout(r, 350));
+  const materialCheck = JSON.parse(await evaluate('(' + `async () => {
+    const opts = sel => Array.from(document.querySelectorAll(sel + ' option')).map(o => [o.value, o.textContent]);
+    const digital = opts('#lt_df_material_kind');
+    const supplierText = document.getElementById('ltTicketsRoot')?.textContent || '';
+    const sel = document.getElementById('lt_df_material_kind');
+    sel.value = 'asphalt';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    const hotKind = window.LabTrakTickets.readDigitalForm().material_kind;
+
+    // A tampered client selection must not send an aggregate ticket to the server.
+    const aggOpt = document.createElement('option');
+    aggOpt.value = 'aggregate';
+    const current = document.getElementById('lt_df_material_kind');
+    current.appendChild(aggOpt);
+    current.value = 'aggregate';
+    document.getElementById('lt_df_ticket_no').value = 'AGG-FORM';
+    const net = document.getElementById('lt_df_net_wt');
+    if (net) net.value = '20';
+    window._rpcCalls.length = 0;
+    await window.LabTrakTickets.issueFromDigitalForm();
+    const rejectedCalls = window._rpcCalls.filter(c => c.name === 'ticket_issue').length;
+
+    window._mockRead = { ticket_no: 'UP-1', ticket_date: '2026-12-29', material_kind: 'asphalt', net_wt: 20 };
+    db.functions = { invoke: async () => ({ data: { text: JSON.stringify(window._mockRead) }, error: null }) };
+    const upload = async (file) => {
+      const original = HTMLInputElement.prototype.click;
+      HTMLInputElement.prototype.click = function () {
+        if (this.type === 'file') {
+          Object.defineProperty(this, 'files', { value: [file] });
+          this.onchange({ target: this });
+          return;
+        }
+        return original.call(this);
+      };
+      try { await window.LabTrakTickets.openUpload(); }
+      finally { HTMLInputElement.prototype.click = original; }
+    };
+    await upload(new File(['%PDF-1.4'], 'ticket.pdf', { type: 'application/pdf' }));
+    const review = opts('#ltReviewFields [data-lt-field="material_kind"]');
+    const reviewValue = document.querySelector('#ltReviewFields [data-lt-field="material_kind"]')?.value;
+
+    window._mockRead = { ticket_no: 'UP-2', ticket_date: '2026-12-29', material_kind: 'aggregate', net_wt: 20 };
+    await upload(new File(['%PDF-1.4'], 'old.pdf', { type: 'application/pdf' }));
+    const oldSelect = document.querySelector('#ltReviewFields [data-lt-field="material_kind"]');
+    const oldValue = oldSelect?.value;
+    const oldChoices = oldSelect ? Array.from(oldSelect.options).filter(o => !o.disabled).map(o => o.value) : [];
+    window._rpcCalls.length = 0;
+    await window.LabTrakTickets.confirmRead();
+    const reviewRejected = window._rpcCalls.filter(c => c.name === 'ticket_issue').length;
+    document.getElementById('ltReview').hidden = true;
+
+    const importedFile = new File([JSON.stringify([
+      { ticket_no: 'IMP-1', material_kind: 'aggregate', net_wt: 20 },
+      { ticket_no: 'IMP-2', material_kind: 'Hot Mix', net_wt: 18 }
+    ])], 'tickets.json', { type: 'application/json' });
+    await upload(importedFile);
+    window._rpcCalls.length = 0;
+    document.getElementById('ltCsvConfirm').click();
+    await new Promise(r => setTimeout(r, 300));
+    const imported = window._rpcCalls.filter(c => c.name === 'ticket_issue').map(c => [c.args.p_payload.ticket_no, c.args.p_payload.material_kind]);
+    return JSON.stringify({ digital, supplierText, hotKind, rejectedCalls, review, reviewValue, oldValue, oldChoices, reviewRejected, imported });
+}` + ')()'));
+
+  const onlyTwo = [['concrete', 'Concrete'], ['asphalt', 'Hot Mix']];
+  assert.deepEqual(materialCheck.digital, onlyTwo, 'supplier digital form offers only Concrete and Hot Mix');
+  assert.deepEqual(materialCheck.review, onlyTwo, 'uploaded ticket review offers only Concrete and Hot Mix');
+  assert.equal(materialCheck.reviewValue, 'asphalt');
+  assert.equal(materialCheck.hotKind, 'asphalt', 'Hot Mix is still stored as asphalt');
+  assert.ok(/hot mix/i.test(materialCheck.supplierText), 'supplier help refers to Hot Mix');
+  assert.ok(!/\baggregate\b/i.test(materialCheck.supplierText.replace(/(fine|coarse) aggregate/ig, '')), 'supplier page does not mention aggregate tickets');
+  assert.equal(materialCheck.rejectedCalls, 0, 'digital form does not submit aggregate');
+  assert.equal(materialCheck.oldValue, 'unsupported', 'unsupported upload does not silently become concrete');
+  assert.deepEqual(materialCheck.oldChoices, ['concrete', 'asphalt']);
+  assert.equal(materialCheck.reviewRejected, 0, 'unsupported upload cannot be issued');
+  assert.deepEqual(materialCheck.imported, [['IMP-2', 'asphalt']], 'bulk import skips unsupported material and issues Hot Mix');
+
+  for (const file of ['js/modules/guided-flows-etickets.js', 'js/modules/guided-flows-portals.js']) {
+    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    assert.ok(!/asphalt, or aggregate|asphalt and aggregate|\*\*Aggregate\*\*|\*\*Asphalt\*\*/i.test(text), file + ' has no old ticket material wording');
+    assert.ok(/Hot Mix/.test(text), file + ' uses Hot Mix');
+  }
 });
 
 console.log('PASS: eticket-mix-fixes-smoke');

@@ -412,7 +412,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
       <div id="siTicketMsg" class="si-action-msg" role="status" aria-live="polite"></div>
       <template id="siTicketSql"></template>
       <p style="font-family:var(--mono);font-size:10px;color:var(--muted);margin:12px 0 0;line-height:1.6;">
-        After the ticket tables exist, copy the e-ticket upgrade SQL and run it once. Adds SP 763520 fields, asphalt and aggregate, ticket packages, and paper-fallback. Safe to run again.
+        After the ticket tables exist, copy the e-ticket upgrade SQL and run it once. Adds SP 763520 fields, Hot Mix tickets, ticket packages, and paper-fallback. Safe to run again.
       </p>
       <button type="button" class="btn-um-add" id="siCopyEticketUpgradeBtn" onclick="copyEticketUpgradeSql()" style="margin-top:8px;background:transparent;border:1px solid var(--border);color:var(--muted);">Copy e-ticket upgrade SQL</button>
       <div id="siEticketUpgradeMsg" class="si-action-msg" role="status" aria-live="polite"></div>
@@ -1568,7 +1568,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         <div class="rail-label">Concrete</div>
       </div>
 
-      <!-- E-Ticketing — SP 763520 load tickets (concrete, asphalt, aggregate) -->
+      <!-- E-Ticketing — SP 763520 load tickets (concrete, hot mix) -->
       <div class="rail-item" data-view="etickets" id="ri-etickets" style="display:none;" onclick="switchView('etickets')">
         <div class="rail-icon-wrap">
           <svg data-lti="clipboard-list" data-lti-stroke="1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:#f59e0b;"></svg>
@@ -3643,7 +3643,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 
 
 <!-- ══════════════════════════════════════════════════════════════
-     E-TICKETING MODULE — SP 763520 load tickets (concrete, asphalt, aggregate).
+     E-TICKETING MODULE — SP 763520 load tickets (concrete, hot mix).
      Was the Concrete "Loads" tab; switchConcreteTab('loads') still lands here.
      ══════════════════════════════════════════════════════════════ -->
 <div class="view lt-theme" id="etickets-view">

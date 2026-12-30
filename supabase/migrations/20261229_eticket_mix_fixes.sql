@@ -14,6 +14,9 @@
 --   9. Validate pour contract matches ticket contract on receive and decide.
 --  10. Require received/accepted status and prevent overwriting an existing link in ticket_link_set.
 
+--  11. Accept only Concrete and Hot Mix ('asphalt') for new or updated e-tickets.
+--      The existing CHECK constraint is unchanged so previously stored rows remain readable.
+
 DO $guard$
 BEGIN
   IF to_regclass('public.concrete_tickets') IS NULL THEN
@@ -51,11 +54,15 @@ BEGIN
   IF NOT FOUND THEN RETURN; END IF;
 
   v_req_kind := NULLIF(btrim(COALESCE(v->>'material_kind', '')), '');
-  IF v_req_kind IN ('concrete', 'asphalt', 'aggregate') THEN
+  IF lower(btrim(COALESCE(v_req_kind, ''))) IN ('aggregate', 'aggregates', 'agg', 'stone', 'gravel', 'sand', 'unsupported')
+     OR lower(btrim(COALESCE(v_existing_kind, ''))) IN ('aggregate', 'aggregates', 'agg', 'stone', 'gravel', 'sand', 'unsupported') THEN
+    RAISE EXCEPTION 'E-tickets support only Concrete and Hot Mix' USING ERRCODE = '23514';
+  END IF;
+  IF v_req_kind IN ('concrete', 'asphalt') THEN
     v_kind := v_req_kind;
   ELSE
     v_kind := COALESCE(NULLIF(btrim(COALESCE(v_existing_kind, '')), ''), 'concrete');
-    IF v_kind NOT IN ('concrete', 'asphalt', 'aggregate') THEN v_kind := 'concrete'; END IF;
+    IF v_kind NOT IN ('concrete', 'asphalt') THEN v_kind := 'concrete'; END IF;
   END IF;
 
   IF NULLIF(btrim(COALESCE(v->>'weight_unit', '')), '') IS NOT NULL THEN
@@ -172,7 +179,10 @@ DECLARE
   v_missing text := '';
 BEGIN
   v_kind := COALESCE(NULLIF(p_row->>'material_kind', ''), 'concrete');
-  IF v_kind NOT IN ('concrete', 'asphalt', 'aggregate') THEN v_kind := 'concrete'; END IF;
+  IF lower(btrim(COALESCE(v_kind, ''))) IN ('aggregate', 'aggregates', 'agg', 'stone', 'gravel', 'sand', 'unsupported') THEN
+    RAISE EXCEPTION 'E-tickets support only Concrete and Hot Mix' USING ERRCODE = '23514';
+  END IF;
+  IF v_kind NOT IN ('concrete', 'asphalt') THEN v_kind := 'concrete'; END IF;
   v_mix_id := NULLIF(p_row->>'mix_design_id', '');
   v_owner := COALESCE(p_row->>'owner_id', '');
   v_rules := COALESCE(p_row->'rules_snapshot', public.ticket_effective_rules(v_mix_id, v_owner, p_row->>'contract'));
@@ -485,6 +495,9 @@ BEGIN
   IF p_payload IS NULL THEN
     RAISE EXCEPTION 'ticket payload is required';
   END IF;
+  IF lower(btrim(COALESCE(p_payload->>'material_kind', ''))) IN ('aggregate', 'aggregates', 'agg', 'stone', 'gravel', 'sand', 'unsupported') THEN
+    RAISE EXCEPTION 'E-tickets support only Concrete and Hot Mix' USING ERRCODE = '23514';
+  END IF;
 
   v_id := COALESCE(NULLIF(p_payload->>'id', '')::uuid, gen_random_uuid());
   SELECT * INTO v_row FROM public.concrete_tickets WHERE id = v_id;
@@ -503,8 +516,11 @@ BEGIN
     END IF;
   END IF;
 
+  IF lower(btrim(COALESCE(v_row.material_kind, ''))) IN ('aggregate', 'aggregates', 'agg', 'stone', 'gravel', 'sand', 'unsupported') THEN
+    RAISE EXCEPTION 'E-tickets support only Concrete and Hot Mix' USING ERRCODE = '23514';
+  END IF;
   v_kind := COALESCE(NULLIF(btrim(COALESCE(p_payload->>'material_kind', '')), ''), NULLIF(btrim(COALESCE(v_row.material_kind, '')), ''), 'concrete');
-  IF v_kind NOT IN ('concrete', 'asphalt', 'aggregate') THEN v_kind := 'concrete'; END IF;
+  IF v_kind NOT IN ('concrete', 'asphalt') THEN v_kind := 'concrete'; END IF;
   v_qty := COALESCE(public.ticket_json_num(p_payload, 'quantity_cy'), v_row.quantity_cy);
   v_net := COALESCE(public.ticket_json_num(p_payload, 'net_wt'), v_row.net_wt);
   IF v_kind = 'concrete' THEN
@@ -513,7 +529,7 @@ BEGIN
     END IF;
   ELSE
     IF (v_qty IS NULL OR NOT (v_qty > 0)) AND (v_net IS NULL OR NOT (v_net > 0)) THEN
-      RAISE EXCEPTION 'asphalt and aggregate tickets need net weight or quantity';
+      RAISE EXCEPTION 'Hot Mix tickets need net weight or quantity';
     END IF;
     IF v_qty IS NULL THEN v_qty := COALESCE(v_net, 0); END IF;
   END IF;
@@ -826,8 +842,12 @@ BEGIN
     RAISE EXCEPTION 'Illegal status move: % to received', v_row.status;
   END IF;
 
+  IF lower(btrim(COALESCE(v_fields->>'material_kind', ''))) IN ('aggregate', 'aggregates', 'agg', 'stone', 'gravel', 'sand', 'unsupported')
+     OR lower(btrim(COALESCE(v_row.material_kind, ''))) IN ('aggregate', 'aggregates', 'agg', 'stone', 'gravel', 'sand', 'unsupported') THEN
+    RAISE EXCEPTION 'E-tickets support only Concrete and Hot Mix' USING ERRCODE = '23514';
+  END IF;
   v_eff_kind := COALESCE(NULLIF(btrim(COALESCE(v_fields->>'material_kind', '')), ''), NULLIF(btrim(COALESCE(v_row.material_kind, '')), ''), 'concrete');
-  IF v_eff_kind NOT IN ('concrete', 'asphalt', 'aggregate') THEN v_eff_kind := 'concrete'; END IF;
+  IF v_eff_kind NOT IN ('concrete', 'asphalt') THEN v_eff_kind := 'concrete'; END IF;
   v_eff_contract := CASE WHEN v_fields ? 'contract' THEN COALESCE(btrim(v_fields->>'contract'), '') ELSE COALESCE(btrim(v_row.contract), '') END;
 
   IF v_fields ? 'pour_id' THEN
@@ -989,8 +1009,12 @@ BEGIN
   v_rules := COALESCE(v_row.rules_snapshot, public.ticket_effective_rules(v_row.mix_design_id, v_row.owner_id, v_row.contract));
   v_reasons := COALESCE(v_rules->'reject_reasons', '[]'::jsonb);
 
+  IF lower(btrim(COALESCE(v_fields->>'material_kind', ''))) IN ('aggregate', 'aggregates', 'agg', 'stone', 'gravel', 'sand', 'unsupported')
+     OR lower(btrim(COALESCE(v_row.material_kind, ''))) IN ('aggregate', 'aggregates', 'agg', 'stone', 'gravel', 'sand', 'unsupported') THEN
+    RAISE EXCEPTION 'E-tickets support only Concrete and Hot Mix' USING ERRCODE = '23514';
+  END IF;
   v_eff_kind := COALESCE(NULLIF(btrim(COALESCE(v_fields->>'material_kind', '')), ''), NULLIF(btrim(COALESCE(v_row.material_kind, '')), ''), 'concrete');
-  IF v_eff_kind NOT IN ('concrete', 'asphalt', 'aggregate') THEN v_eff_kind := 'concrete'; END IF;
+  IF v_eff_kind NOT IN ('concrete', 'asphalt') THEN v_eff_kind := 'concrete'; END IF;
   v_eff_contract := CASE WHEN v_fields ? 'contract' THEN COALESCE(btrim(v_fields->>'contract'), '') ELSE COALESCE(btrim(v_row.contract), '') END;
 
   v_merged := to_jsonb(v_row)
@@ -1188,6 +1212,12 @@ BEGIN
   IF v_found = 0 THEN
     RAISE EXCEPTION 'Pick at least one ticket';
   END IF;
+  IF lower(v_kind) IN ('aggregate', 'aggregates', 'agg', 'stone', 'gravel', 'sand', 'unsupported') OR EXISTS (
+    SELECT 1 FROM public.concrete_tickets
+    WHERE id = ANY (p_ticket_ids) AND lower(btrim(COALESCE(material_kind, ''))) IN ('aggregate', 'aggregates', 'agg', 'stone', 'gravel', 'sand', 'unsupported')
+  ) THEN
+    RAISE EXCEPTION 'E-tickets support only Concrete and Hot Mix' USING ERRCODE = '23514';
+  END IF;
 
   SELECT count(*) INTO v_taken
   FROM public.concrete_tickets
@@ -1317,6 +1347,9 @@ BEGIN
   IF v_role = 'supplier' AND v_row.owner_id IS DISTINCT FROM v_uid THEN
     RAISE EXCEPTION 'Ticket not found';
   END IF;
+  IF lower(btrim(COALESCE(v_row.material_kind, ''))) IN ('aggregate', 'aggregates', 'agg', 'stone', 'gravel', 'sand', 'unsupported') THEN
+    RAISE EXCEPTION 'E-tickets support only Concrete and Hot Mix' USING ERRCODE = '23514';
+  END IF;
   IF v_row.status = 'void' THEN
     RAISE EXCEPTION 'Cannot reissue a void ticket';
   END IF;
@@ -1439,6 +1472,9 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Ticket not found';
   END IF;
+  IF lower(btrim(COALESCE(v_row.material_kind, ''))) IN ('aggregate', 'aggregates', 'agg', 'stone', 'gravel', 'sand', 'unsupported') THEN
+    RAISE EXCEPTION 'E-tickets support only Concrete and Hot Mix' USING ERRCODE = '23514';
+  END IF;
   IF v_row.status NOT IN ('issued', 'received', 'accepted') THEN
     RAISE EXCEPTION 'Rejected, void, or blocked tickets cannot be linked to a cylinder set';
   END IF;
@@ -1475,15 +1511,49 @@ $fn$;
   $sql$;
 END $wrap$;
 
+-- Keep old stored rows readable; only reject new aggregate rows or changes into aggregate.
+DO $material$
+DECLARE
+  k record;
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'concrete_tickets' AND column_name = 'material_kind'
+  ) THEN
+    EXECUTE $sql$
+CREATE OR REPLACE FUNCTION public.ticket_reject_unsupported_material()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $fn$
+BEGIN
+  IF NEW.material_kind = 'aggregate' THEN
+    IF TG_OP = 'INSERT' THEN
+      RAISE EXCEPTION 'E-tickets support only Concrete and Hot Mix' USING ERRCODE = '23514';
+    ELSIF OLD.material_kind IS DISTINCT FROM NEW.material_kind THEN
+      RAISE EXCEPTION 'E-tickets support only Concrete and Hot Mix' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$fn$;
+$sql$;
+    EXECUTE 'REVOKE ALL ON FUNCTION public.ticket_reject_unsupported_material() FROM PUBLIC';
+    FOR k IN SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated') LOOP
+      EXECUTE format('REVOKE ALL ON FUNCTION public.ticket_reject_unsupported_material() FROM %I', k.rolname);
+    END LOOP;
+    EXECUTE 'DROP TRIGGER IF EXISTS concrete_tickets_supported_material ON public.concrete_tickets';
+    EXECUTE 'CREATE TRIGGER concrete_tickets_supported_material BEFORE INSERT OR UPDATE OF material_kind ON public.concrete_tickets FOR EACH ROW EXECUTE PROCEDURE public.ticket_reject_unsupported_material()';
+  END IF;
+END $material$;
+
 DO $grants$
 BEGIN
   IF to_regprocedure('public.ticket_apply_spec_fields(uuid, jsonb)') IS NOT NULL THEN
-    EXECUTE 'REVOKE ALL ON FUNCTION public.ticket_apply_spec_fields(uuid, jsonb) FROM anon';
-    EXECUTE 'GRANT EXECUTE ON FUNCTION public.ticket_apply_spec_fields(uuid, jsonb) TO authenticated';
+    EXECUTE 'REVOKE ALL ON FUNCTION public.ticket_apply_spec_fields(uuid, jsonb) FROM PUBLIC, anon, authenticated';
   END IF;
   IF to_regprocedure('public.ticket_evaluate(jsonb, text)') IS NOT NULL THEN
-    EXECUTE 'REVOKE ALL ON FUNCTION public.ticket_evaluate(jsonb, text) FROM anon';
-    EXECUTE 'GRANT EXECUTE ON FUNCTION public.ticket_evaluate(jsonb, text) TO authenticated';
+    EXECUTE 'REVOKE ALL ON FUNCTION public.ticket_evaluate(jsonb, text) FROM PUBLIC, anon, authenticated';
   END IF;
   IF to_regprocedure('public.ticket_issue(jsonb, text)') IS NOT NULL THEN
     EXECUTE 'REVOKE ALL ON FUNCTION public.ticket_issue(jsonb, text) FROM anon';

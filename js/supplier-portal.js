@@ -179,7 +179,7 @@
     }).join('');
 
     var ticketRows = tickets.slice(0, 10).map(function (t) {
-      return '<li><div class="sp-li-main"><b>Ticket ' + esc(t.ticket_no) + '</b><span>' + esc([day(t.ticket_date || t.created_at), t.material_kind && t.material_kind !== 'concrete' ? t.material_kind : '', t.mix_name_raw || t.material_type, t.net_wt ? t.net_wt + ' ton' : (t.quantity_cy ? t.quantity_cy + ' cy' : ''), t.plant].filter(Boolean).join(' · ')) + '</span>' +
+      return '<li><div class="sp-li-main"><b>Ticket ' + esc(t.ticket_no) + '</b><span>' + esc([day(t.ticket_date || t.created_at), t.material_kind && t.material_kind !== 'concrete' ? (t.material_kind === 'asphalt' ? 'Hot Mix' : 'Unsupported material') : '', t.mix_name_raw || t.material_type, t.net_wt ? t.net_wt + ' ton' : (t.quantity_cy ? t.quantity_cy + ' cy' : ''), t.plant].filter(Boolean).join(' · ')) + '</span>' +
         (t.status === 'rejected' && t.decision_note ? '<span class="sp-note">' + esc(t.decision_note) + '</span>' : '') + '</div>' + statusChip('ticket', t.status) + '</li>';
     }).join('');
 

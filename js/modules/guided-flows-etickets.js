@@ -81,7 +81,7 @@
         reveal: function () { closeEtkPanels(); return ensureLoadsRendered(); },
         target: ['#ltScanBtn', '#ltLoadSearch', '#ltLoadsRoot'],
         title: 'Scan Ticket QR or Search by Ticket / Truck',
-        body: 'In **E-Ticketing**, tap **Scan ticket QR** to scan the driver\'s digital ticket for concrete, asphalt, or aggregate loads (SP 763520). If the camera is unavailable, search by **Ticket no. or truck no.** above the button.',
+        body: 'In **E-Ticketing**, tap **Scan ticket QR** to scan the driver\'s digital ticket for Concrete or Hot Mix loads (SP 763520). If the camera is unavailable, search by **Ticket no. or truck no.** above the button.',
       },
       {
         id: 'etk-paper',
@@ -132,7 +132,7 @@
           return null;
         },
         title: 'Record Pour, Discharge Times & Field Tests',
-        body: 'Select the **Pour** or enter a **New pour location**, record **Discharge start** and **Discharge end**, confirm the vehicle number is displayed on the truck, and enter delivered quantity. For concrete, record **Water added (gal)**, **Slump**, air content, and **Concrete / Air temp**; for asphalt and aggregate, verify delivered weight.',
+        body: 'Select the **Pour** or enter a **New pour location**, record **Discharge start** and **Discharge end**, confirm the vehicle number is displayed on the truck, and enter delivered quantity. For concrete, record **Water added (gal)**, **Slump**, air content, and **Concrete / Air temp**; for Hot Mix, verify delivered weight.',
         note: 'Open a load from the list to enter pour location, discharge times, and field test measurements.',
       },
       {

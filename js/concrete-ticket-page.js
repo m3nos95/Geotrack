@@ -593,8 +593,9 @@
       ? '<div class="lt-flag lt-flag-warn">Missing required data: ' + esc(missing.join(', ')) + '</div>'
       : '';
     const kindSelect = '<div class="form-group"><label>Material</label><select data-lt-field="material_kind">' +
-      ['concrete', 'asphalt', 'aggregate'].map(function (k) {
-        return '<option value="' + k + '"' + (kind === k ? ' selected' : '') + '>' + (k === 'concrete' ? 'Concrete' : k === 'asphalt' ? 'Asphalt' : 'Aggregate') + '</option>';
+      (kind !== 'concrete' && kind !== 'asphalt' ? '<option value="unsupported" selected disabled hidden>Choose a material…</option>' : '') +
+      ['concrete', 'asphalt'].map(function (k) {
+        return '<option value="' + k + '"' + (kind === k ? ' selected' : '') + '>' + (k === 'concrete' ? 'Concrete' : 'Hot Mix') + '</option>';
       }).join('') + '</select></div>';
     fields.innerHTML = missHtml + kindSelect + reviewFieldsFor(ticket).filter(function (pair) {
       return pair[0] !== 'material_kind';
@@ -841,6 +842,10 @@
   }
 
   async function issueTicket(ticket, meta) {
+    const ticketKind = String((ticket && ticket.material_kind) || 'concrete').trim().toLowerCase();
+    if (['aggregate', 'agg', 'stone', 'gravel', 'unsupported', 'aggregates', 'sand'].indexOf(ticketKind) >= 0) {
+      throw new Error('E-tickets support only Concrete and Hot Mix.');
+    }
     const client = database();
     if (!client) throw new Error('Connect to the lab database first.');
     const id = (CT.newId && CT.newId()) || (crypto.randomUUID && crypto.randomUUID());
@@ -952,7 +957,7 @@
       '<div class="lt-ticket-head"><span class="lt-ticket-no">' + esc(row.ticket_no || '') + '</span>' +
       '<span class="lt-ticket-status">' + esc(statusLabel(row.status)) + '</span></div>' +
       '<div class="lt-ticket-meta">' + esc([
-        row.material_kind && row.material_kind !== 'concrete' ? (row.material_kind === 'asphalt' ? 'Asphalt' : 'Aggregate') : '',
+        row.material_kind && row.material_kind !== 'concrete' ? (row.material_kind === 'asphalt' ? 'Hot Mix' : 'Unsupported material') : '',
         row.truck_no && ('Truck ' + row.truck_no),
         (function () {
           const q = CT && CT.qtyValue ? CT.qtyValue(row) : row.quantity_cy;
@@ -1014,8 +1019,9 @@
       const kind = ticket.material_kind || 'concrete';
       return '<div class="form-group span2"><label for="' + id + '">' + esc(field.label) + '</label>' +
         '<select id="' + id + '" data-lt-df="' + key + '">' +
-        ['concrete', 'asphalt', 'aggregate'].map(function (k) {
-          const label = k === 'concrete' ? 'Concrete' : k === 'asphalt' ? 'Asphalt' : 'Aggregate';
+        (kind !== 'concrete' && kind !== 'asphalt' ? '<option value="unsupported" selected disabled hidden>Choose a material…</option>' : '') +
+        ['concrete', 'asphalt'].map(function (k) {
+          const label = k === 'concrete' ? 'Concrete' : 'Hot Mix';
           return '<option value="' + k + '"' + (kind === k ? ' selected' : '') + '>' + label + '</option>';
         }).join('') + '</select></div>';
     }
@@ -1216,7 +1222,7 @@
     }
     root.innerHTML =
       '<div class="mix-phone-head"><div><div class="mix-phone-title">Tickets</div>' +
-      '<div class="mix-phone-count">Fill this digital ticket and issue it. Photo, PDF, CSV, or JSON upload is a fallback. Asphalt and aggregate use tons. Dropdowns remember this supplier\'s prior tickets. Mix Design ID lists approved mixes; you can still type a new value.</div></div></div>' +
+      '<div class="mix-phone-count">Fill this digital ticket and issue it. Photo, PDF, CSV, or JSON upload is a fallback. Hot Mix uses tons. Dropdowns remember this supplier\'s prior tickets. Mix Design ID lists approved mixes; you can still type a new value.</div></div></div>' +
       '<div id="ltQueueBanner" class="lt-flag lt-flag-warn" hidden></div>' +
       '<div class="lt-digital-form" id="ltDigitalForm"></div>' +
       '<div class="btn-row lt-stack">' +
@@ -1419,7 +1425,7 @@
     const office = isOfficeLoads();
     root.innerHTML =
       '<div class="mix-phone-head"><div><div class="mix-phone-title">E-Ticketing</div>' +
-      '<div class="mix-phone-count">Scan the e-ticket QR. Paper only if you can\'t.</div><div class="mix-phone-count etk-scope">Concrete, asphalt and aggregate loads (SP 763520).</div></div></div>' +
+      '<div class="mix-phone-count">Scan the e-ticket QR. Paper only if you can\'t.</div><div class="mix-phone-count etk-scope">Concrete and Hot Mix loads (SP 763520).</div></div></div>' +
       '<div id="ltQueueBanner" class="lt-flag lt-flag-warn" hidden></div>' +
       '<div class="lt-stack">' +
         '<input type="search" id="ltLoadSearch" class="mix-phone-search" placeholder="Ticket no. or truck no.">' +
@@ -1653,7 +1659,7 @@
     detail.innerHTML = '<div class="card lt-receive">' +
       '<div class="mix-phone-title">Ticket ' + esc(row.ticket_no || '') + '</div>' +
       '<div class="lt-ticket-meta">' + esc(statusLabel(row.status)) + ' · ' +
-        esc(row.material_kind === 'asphalt' ? 'Asphalt' : row.material_kind === 'aggregate' ? 'Aggregate' : 'Concrete') +
+        esc(row.material_kind === 'asphalt' ? 'Hot Mix' : (row.material_kind && row.material_kind !== 'concrete' ? 'Unsupported material' : 'Concrete')) +
         ' · truck ' + esc(row.truck_no || '') + ' · ' + esc((CT.qtyValue && CT.qtyValue(row)) || row.quantity_cy || '') + ' ' + esc(unit) + '</div>' +
       (finalized ? '<div class="lt-flag lt-flag-info">This ticket is ' + esc(statusLabel(row.status).toLowerCase()) + ' and locked.</div>' : '') +
       (hasQueued ? '<div class="lt-flag lt-flag-warn">Offline changes queued on this device — waiting to sync.</div>' : '') +
@@ -2329,6 +2335,9 @@
     const candidates = sourceRows.filter(function (t) {
       return CT.canAddToPackage ? CT.canAddToPackage(t) : (!t.package_id && t.status === 'accepted');
     });
+    for (let i = candidates.length - 1; i >= 0; i--) {
+      if (candidates[i].material_kind && candidates[i].material_kind !== 'concrete' && candidates[i].material_kind !== 'asphalt') candidates.splice(i, 1);
+    }
     packageCache = candidates.slice();
     panel.innerHTML = '<div class="card" style="margin-top:12px;"><div class="mix-phone-title">Ticket package</div>' +
       '<p class="mix-phone-count">Only accepted, unpackaged tickets can be packaged. One ticket cannot land in two packages. Does not replace Unifier.</p>' +
@@ -2336,7 +2345,7 @@
       fieldInput('lt_pkg_date', 'Day', today, 'date') +
       '<div class="form-group"><label>Material</label><select id="lt_pkg_kind">' +
         '<option value="">All</option><option value="concrete">Concrete</option>' +
-        '<option value="asphalt">Asphalt</option><option value="aggregate">Aggregate</option></select></div>' +
+        '<option value="asphalt">Hot Mix</option></select></div>' +
       '<div id="ltPkgList">' +
         (candidates.length
           ? candidates.map(function (t) {

@@ -110,7 +110,8 @@
   function normalizeMaterialKind(raw) {
     const s = blankToEmpty(raw).toLowerCase();
     if (s === 'asphalt' || s === 'hma' || s === 'hot mix' || s === 'hot-mix' || s === 'hotmix') return 'asphalt';
-    if (s === 'aggregate' || s === 'agg' || s === 'stone' || s === 'gravel') return 'aggregate';
+    if (s === 'aggregate' || s === 'aggregates' || s === 'agg' || s === 'stone' || s === 'gravel' || s === 'sand') return 'unsupported';
+    if (s === 'unsupported') return 'unsupported';
     return 'concrete';
   }
 
@@ -151,7 +152,7 @@
   }
 
   // SP 763520 field 10 is blank in the spec; field 22 (Void) is optional.
-  // Weights are required for asphalt and aggregate (paid by ton). Concrete is paid by cy.
+  // Weights are required for Hot Mix (paid by ton). Concrete is paid by cy.
   const SPEC_REQUIRED_FIELDS = [
     { key: 'ticket_no', label: 'Ticket Number' },
     { key: 'contract', label: 'Contract Number' },
@@ -171,9 +172,9 @@
     { key: 'legal_gvw', label: 'Legal Gross Vehicle Weight' },
     { key: 'ticket_date', label: 'Loading Date', alt: ['batch_at'] },
     { key: 'quantity_cy', label: 'Quantity (cy)', kinds: ['concrete'] },
-    { key: 'gross_wt', label: 'Gross Weight', kinds: ['asphalt', 'aggregate'] },
-    { key: 'net_wt', label: 'Net Weight', kinds: ['asphalt', 'aggregate'] },
-    { key: 'tare_wt', label: 'Truck Tare Weight', kinds: ['asphalt', 'aggregate'] },
+    { key: 'gross_wt', label: 'Gross Weight', kinds: ['asphalt'] },
+    { key: 'net_wt', label: 'Net Weight', kinds: ['asphalt'] },
+    { key: 'tare_wt', label: 'Truck Tare Weight', kinds: ['asphalt'] },
     { key: 'daily_running_total', label: 'Daily Running Total' }
   ];
 
@@ -317,7 +318,7 @@
     {
       id: 'qty_ton',
       title: 'Weights (ton)',
-      kinds: ['asphalt', 'aggregate'],
+      kinds: ['asphalt'],
       fields: [
         { key: 'gross_wt', label: 'Gross weight (ton)', specNo: 19 },
         { key: 'tare_wt', label: 'Truck tare (ton)', specNo: 21 },
@@ -633,6 +634,7 @@
           coarse_agg_lb: cell('coarse_agg_lb')
         }
       });
+      if (ticket.material_kind === 'unsupported') problems.push('unsupported material: E-tickets support only Concrete and Hot Mix');
       ticket._row = i + 1;
       return { ticket: ticket, problems: problems };
     });
@@ -1034,6 +1036,7 @@
       const ticket = objectToTicket(row);
       const problems = [];
       if (!ticket.ticket_no) problems.push('missing ticket number');
+      if (ticket.material_kind === 'unsupported') problems.push('unsupported material: E-tickets support only Concrete and Hot Mix');
       const qtyOk = ticket.quantity_cy || ticket.net_wt;
       if (!qtyOk) problems.push('missing quantity');
       return { ticket: ticket, problems: problems, _row: i + 1 };
