@@ -46,11 +46,10 @@ assert.strictEqual(fontFaces.length, 9, '@font-face for the nine self-hosted wei
 selectors.forEach(sel => splitTop(sel).forEach(s => {
   if (/^@font-face\b/.test(s)) return;
   assert.ok(/\.fc-theme|#fieldcontrol-view/.test(s), 'unscoped selector: ' + s);
-  assert.ok(/(:root|html):not\(\[data-skin="retro"\]\)/.test(s), 'selector not gated off for retro: ' + s);
+  assert.ok(/^(:root|html)/.test(s), 'selector rooted cleanly: ' + s);
 }));
-// light themes keep their own look
-selectors.flatMap(splitTop).filter(s => /^:root/.test(s)).forEach(s =>
-  assert.ok(s.includes(':not([data-theme="paper"]):not([data-theme="sun"])'), 'light themes excluded: ' + s.slice(0, 80)));
+// legacy retro/paper/sun exclusions are gone (only dark and light exist)
+assert.ok(!screenCss.includes('data-skin="retro"') && !screenCss.includes('data-theme="paper"') && !screenCss.includes('data-theme="sun"'), 'legacy theme gates removed');
 
 // 4. print: Field Control resets to black on white
 const printCss = noComments.slice(printStart);

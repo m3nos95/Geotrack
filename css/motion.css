@@ -1274,9 +1274,8 @@ html.comfort-mode .rail-label {
 }
 #app.on-home .dash-container {
   width: 100%;
-  max-width: 1180px;
-  padding-top: 0;
-  padding-bottom: 6vh;
+  max-width: none;
+  padding: 0 24px 6vh;
 }
 #app.on-home .dash-header {
   justify-content: center;
@@ -3218,7 +3217,7 @@ html:not([data-skin="retro"]) #app #soillab-view .card-title {
   html:not([data-skin="retro"]) #app #soillab-view .sl-queue-sub { font-size: 14px !important; }
 }
 
-/* ── Soil/Agg UI polish (2026.12.96-dedupe-cleanup) ───────────────────── */
+/* ── Soil/Agg UI polish (2026.12.98-dark-light) ───────────────────── */
 #soillab-view .sl-queue-actions-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

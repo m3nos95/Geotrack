@@ -103,8 +103,8 @@ source.off.forEach((o, i) => { if (o !== source.on[i]) fails.push('theme leaked 
 source.shellOff.forEach((o, i) => { if (o !== source.shellOn[i]) fails.push('shell themed while Source is open: ' + o.split(':')[0]); });
 for (const [name, r] of Object.entries(views)) {
   if (!r.themed) fails.push(name + ': no .lt-theme');
-  if (r.bg !== 'rgb(4, 20, 40)') fails.push(name + ': background not navy ' + r.bg);
-  if (r.topbarBg !== 'rgb(4, 20, 40)') fails.push(name + ': top bar not themed ' + r.topbarBg);
+  if (r.bg !== 'rgb(7, 19, 33)') fails.push(name + ': background not navy ' + r.bg);
+  if (r.topbarBg !== 'rgb(7, 19, 33)') fails.push(name + ': top bar not themed ' + r.topbarBg);
   if (r.minFont < 12) fails.push(name + ': text under 12px (' + r.minFont + ') ' + r.minEl);
   for (const [k, v] of Object.entries(r.ratios)) if (v < 4.5) fails.push(`${name}: contrast ${k} ${v} < 4.5`);
 }

@@ -1579,7 +1579,10 @@ function slUpdateMoisturePreview() {
     wt_dry: slFormNum('sl_moist_dry'),
     wt_tare: slFormNum('sl_moist_tare'),
   });
-  el.textContent = pct == null ? '—' : pct.toFixed(1) + '%';
+  const txt = pct == null ? '—' : pct.toFixed(1) + '%';
+  el.textContent = txt;
+  const pm = document.getElementById('sl_phone_moist');
+  if (pm) pm.textContent = txt;
 }
 
 function slAcceptSectionSave(saved, dirty) {
@@ -2148,7 +2151,28 @@ function atlRefresh(prefix) {
       '</div>' +
       (pm.warnings.length && !np ? '<ul class="atl-warn">' + pm.warnings.map(w => '<li>' + atlEsc(w) + '</li>').join('') + '</ul>' : '');
   }
+  const setTxt = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = v || '—'; };
+  setTxt(prefix + '_ll_box_val', at.llDisplay);
+  setTxt(prefix + '_pl_box_val', at.plDisplay);
+  setTxt(prefix + '_sum_ll', at.llDisplay);
+  setTxt(prefix + '_sum_pl', at.plDisplay);
+  setTxt(prefix + '_sum_pi', at.piDisplay);
+  setTxt(prefix + '_phone_ll', at.llDisplay);
+  setTxt(prefix + '_phone_pl', at.plDisplay);
+  setTxt(prefix + '_phone_pi', at.piDisplay);
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', atlMountAll);
 else atlMountAll();
+
+async function slPhoneSaveDirty() {
+  if (!slCurrentSample) { showToast('No sample loaded', 'error'); return; }
+  const order = ['moisture', 'limits', 'grain_size', 'organic'];
+  const dirty = order.filter(s => slDirtySections.has(s));
+  if (dirty.length) {
+    for (const sec of dirty) await slSaveLabSection(sec);
+    return;
+  }
+  const isAgg = slCurrentSample.test_category === 'aggregate';
+  await slSaveLabSection(isAgg ? 'grain_size' : 'moisture');
+}

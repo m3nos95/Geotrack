@@ -112,7 +112,7 @@ if (run.skipped) { console.log('SKIP fc-theme-smoke: ' + run.skipped); process.e
 const { screen, print, outsideBefore, outsideAfter, report } = run.value;
 const fails = [...run.errors];
 if (!screen.themed || !screen.visible) fails.push('Field Control not rendered with .fc-theme');
-if (screen.bg !== 'rgb(4, 20, 40)') fails.push('Field Control background not navy: ' + screen.bg);
+if (screen.bg !== 'rgb(7, 19, 33)') fails.push('Field Control background not navy: ' + screen.bg);
 for (const [k, r] of Object.entries(screen.ratios)) {
   if (r == null) fails.push('missing element for contrast check: ' + k);
   else if (r < 4.5) fails.push(`contrast ${k} ${r} < 4.5 (WCAG AA)`);
