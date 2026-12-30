@@ -101,7 +101,7 @@
         reveal: function () { spTab('tickets'); },
         target: ['#ltIssueDigitalBtn', '#ltDigitalForm', '#csub-tickets'],
         title: 'Issue an E-Ticket & Driver QR',
-        body: 'Open **Tickets**, pick **Concrete**, **Asphalt**, or **Aggregate**, enter the ticket, contract, plant, load/truck, and approved **Mix Design ID** (or tons), then tap **Issue e-ticket**. Use **QR / print** for the driver.',
+        body: 'Open **Tickets**, pick **Concrete** or **Hot Mix**, enter the ticket, contract, plant, load/truck, and approved **Mix Design ID** (or tons), then tap **Issue e-ticket**. Use **QR / print** for the driver.',
       },
       {
         id: 'sp-tickets-tools',

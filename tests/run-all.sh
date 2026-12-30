@@ -33,4 +33,6 @@ node tests/smoke/guided-etickets-portals-smoke.mjs || fail=1
 node tests/smoke/guided-ops-admin-smoke.mjs || fail=1
 node tests/smoke/soil-multipoint-limits-smoke.mjs || fail=1
 node tests/smoke/consultant-portal-smoke.mjs || fail=1
+node tests/smoke/eticket-mix-fixes-smoke.mjs || fail=1
+node tests/rls/eticket-mix-fixes.test.mjs || fail=1
 exit $fail

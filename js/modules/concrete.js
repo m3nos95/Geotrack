@@ -781,6 +781,7 @@ function toggleConcreteCustomMix(forceShow) {
 }
 
 function clearConcreteIntakeForm() {
+  if (window.LabTrakTickets && window.LabTrakTickets.setPendingTicketId) window.LabTrakTickets.setPendingTicketId('', '');
   const ids = ['ci_contract','ci_fa_project','ci_contractor','ci_supplier','ci_mix_design','ci_mix_pick','ci_class',
    'ci_pour_location','ci_gps','ci_truck_no','ci_ticket_no','ci_sampled_by','ci_tech_no',
    'ci_slump','ci_air','ci_unit_wt','ci_conc_temp','ci_amb_temp','ci_remarks',
@@ -909,7 +910,7 @@ async function submitConcreteIntake() {
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     cylinders,
-    ticketId: (window.LabTrakTickets && window.LabTrakTickets.pendingTicketId && window.LabTrakTickets.pendingTicketId()) || ''
+    ticketId: (window.LabTrakTickets && window.LabTrakTickets.pendingTicketId && window.LabTrakTickets.pendingTicketId(gv('ci_ticket_no'))) || ''
   };
   if (typeof R18Methods !== 'undefined' && R18Methods.detectTests) {
     newSet.r18_tests = R18Methods.detectTests(newSet);
