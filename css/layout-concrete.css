@@ -1,0 +1,469 @@
+/* Concrete, Mix Designs, E-Ticketing and supplier portal layout. Screen only. */
+@media screen {
+:root :is(#concrete-view, #etickets-view) > .page-wide,
+:root :is(#concrete-view, #etickets-view) > .page-wide > [id^="csub-"],
+:root :is(#concrete-view, #etickets-view) #etk-loads,
+:root :is(#concrete-view, #etickets-view) .concrete-phone-nav { width: 100%; max-width: none !important; margin-left: 0 !important; margin-right: 0 !important; box-sizing: border-box; }
+:root :is(#concrete-view, #etickets-view) > .page-wide { padding: 12px 16px 24px !important; }
+:root :is(#concrete-view, #etickets-view) .concrete-phone-nav { justify-content: flex-start; margin-bottom: 12px !important; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+:root :is(#concrete-view, #etickets-view) .concrete-phone-nav .lab-mode-tabs { margin: 0 !important; display: flex; gap: 4px; align-items: center; max-width: 100%; overflow-x: auto; background: transparent !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
+:root :is(#concrete-view, #etickets-view) .concrete-phone-nav .lab-mode-tab {
+ display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+ min-width: 0; min-height: 36px; padding: 5px 14px; border-radius: 8px !important;
+ background: transparent !important; border: 1px solid transparent !important; color: var(--secondary) !important;
+ font: 600 13px var(--sans) !important; box-shadow: none !important; text-transform: none; letter-spacing: 0;
+}
+:root :is(#concrete-view, #etickets-view) .concrete-phone-nav .lab-mode-tab.active { background: var(--orange-soft) !important; border-color: var(--orange-line) !important; color: var(--text) !important; }
+:root :is(#concrete-view, #etickets-view) .concrete-phone-nav .lab-mode-tab[style*="display:none"],
+:root :is(#concrete-view, #etickets-view) .concrete-phone-nav .lab-mode-tab[style*="display: none"] { display: none !important; }
+
+:root :is(#concrete-view, #etickets-view) .lc-replaced,
+:root :is(#concrete-view, #etickets-view) .lc-hidden,
+:root :is(#concrete-view, #etickets-view) .lc-mirrored-field { display: none !important; }
+:root :is(#concrete-view, #etickets-view) .lc-split { display: grid !important; grid-template-columns: 280px minmax(0, 1fr) !important; gap: 16px; align-items: start; width: 100%; max-width: none; }
+:root :is(#concrete-view, #etickets-view) .lc-main { min-width: 0; width: 100%; position: static !important; }
+:root :is(#concrete-view, #etickets-view) .lc-side { box-sizing: border-box; min-width: 0; background: var(--side) !important; border: 1px solid var(--border); border-radius: 14px; padding: 14px 12px !important; }
+:root :is(#concrete-view, #etickets-view) .lc-split > .lc-side { position: sticky; top: 8px; max-height: calc(100dvh - 90px); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+:root :is(#concrete-view, #etickets-view) .lc-side .mix-phone-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; margin: 0 0 12px !important; }
+:root :is(#concrete-view, #etickets-view) .lc-side .mix-phone-head > div:first-child { flex: 1 1 150px; min-width: 0; }
+:root :is(#concrete-view, #etickets-view) .lc-side .mix-phone-title { font: 700 18px/1.25 var(--sans) !important; color: var(--text) !important; letter-spacing: -.2px; margin: 0 !important; }
+:root :is(#concrete-view, #etickets-view) .lc-side > .mix-phone-title { margin-bottom: 4px !important; }
+:root :is(#concrete-view, #etickets-view) .mix-phone-count, :root :is(#concrete-view, #etickets-view) .lc-sub, :root :is(#concrete-view, #etickets-view) .concrete-section-sub { color: var(--muted) !important; font-family: var(--sans) !important; font-size: 13px !important; line-height: 1.4; }
+:root :is(#concrete-view, #etickets-view) .lc-side .mix-head-actions { flex-wrap: wrap; }
+:root :is(#concrete-view, #etickets-view) .mix-phone-search { display: block; width: 100%; box-sizing: border-box; min-height: 42px; margin: 12px 0 0; padding: 8px 12px; background: var(--input) !important; border: 1px solid var(--border) !important; border-radius: 9px !important; color: var(--text) !important; font: 500 14px var(--sans) !important; }
+:root :is(#concrete-view, #etickets-view) .mix-phone-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; overflow: visible; }
+:root :is(#concrete-view, #etickets-view) .mix-phone-chips button { flex: 0 0 auto; min-height: 32px; padding: 4px 10px; border-radius: 8px !important; background: var(--panel-2) !important; border: 1px solid var(--border) !important; color: var(--secondary) !important; font: 600 12px var(--sans) !important; box-shadow: none !important; }
+:root :is(#concrete-view, #etickets-view) .mix-phone-chips button.on { background: var(--orange-soft) !important; border-color: var(--orange-line) !important; color: var(--text) !important; }
+:root :is(#concrete-view, #etickets-view) .mix-phone-add { width: 40px !important; height: 40px !important; border-radius: 9px !important; background: var(--accent) !important; color: var(--on-accent) !important; border: 1px solid var(--accent) !important; font: 600 24px/1 var(--sans) !important; }
+:root :is(#concrete-view, #etickets-view) .mix-row {
+ display: grid !important; grid-template-columns: minmax(0, 1fr); width: 100%; box-sizing: border-box;
+ gap: 6px; padding: 11px 12px !important; margin: 0 0 8px !important; text-align: left;
+ background: var(--panel) !important; border: 1px solid var(--border) !important; border-radius: 12px !important;
+ color: var(--text) !important; box-shadow: none !important; font-family: var(--sans) !important;
+}
+:root :is(#concrete-view, #etickets-view) .mix-row .mix-row-main { width: 100%; min-width: 0; overflow-wrap: anywhere; }
+:root :is(#concrete-view, #etickets-view) .mix-row .mix-row-name { color: var(--text) !important; font: 700 15px/1.3 var(--sans) !important; }
+:root :is(#concrete-view, #etickets-view) .mix-row .mix-row-sub { color: var(--secondary) !important; font: 500 13px/1.4 var(--sans) !important; }
+:root :is(#concrete-view, #etickets-view) .mix-row .mix-row-products, :root :is(#concrete-view, #etickets-view) .mix-row-badge { color: var(--muted) !important; font-family: var(--sans) !important; font-size: 12px !important; line-height: 1.4; }
+:root :is(#concrete-view, #etickets-view) .mix-row .mix-chevron { display: none !important; }
+:root :is(#concrete-view, #etickets-view) .mix-row > .mix-pill { justify-self: start; }
+:root :is(#concrete-view, #etickets-view) .mix-row.selected, :root :is(#concrete-view, #etickets-view) .lt-ticket-card.selected { background: var(--orange-soft) !important; border: 1px solid var(--orange-line) !important; border-left: 3px solid var(--orange-line) !important; }
+:root :is(#concrete-view, #etickets-view) .mix-pill, :root :is(#concrete-view, #etickets-view) .lc-status, :root :is(#concrete-view, #etickets-view) .lt-ticket-status {
+ display: inline-flex; align-items: center; width: fit-content; box-sizing: border-box; padding: 3px 9px; border-radius: 999px;
+ background: var(--soft) !important; border: 1px solid var(--border); color: var(--secondary) !important;
+ font: 600 12px/1.35 var(--sans) !important; white-space: nowrap;
+}
+:root :is(#concrete-view, #etickets-view) .mix-pill.approved, :root :is(#concrete-view, #etickets-view) .lc-status.lc-pass { background: var(--green-bg) !important; border-color: var(--green-border) !important; color: var(--green2) !important; }
+:root :is(#concrete-view, #etickets-view) .mix-pill.overdue, :root :is(#concrete-view, #etickets-view) .mix-pill.rejected, :root :is(#concrete-view, #etickets-view) .lc-status.lc-fail { background: color-mix(in srgb, var(--red2) 13%, transparent) !important; border-color: color-mix(in srgb, var(--red2) 45%, transparent) !important; color: var(--red2) !important; }
+:root :is(#concrete-view, #etickets-view) .mix-empty { color: var(--muted) !important; background: transparent !important; padding: 18px 8px; font-size: 13px; }
+:root :is(#concrete-view, #etickets-view) .concrete-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+:root :is(#concrete-view, #etickets-view) .concrete-stat { padding: 8px 3px !important; border-radius: 9px !important; background: var(--panel) !important; border: 1px solid var(--border) !important; box-shadow: none !important; }
+:root :is(#concrete-view, #etickets-view) .concrete-stat b { font: 700 19px/1.2 var(--sans) !important; color: var(--text) !important; }
+:root :is(#concrete-view, #etickets-view) .concrete-stat span { font: 500 11px var(--sans) !important; color: var(--muted) !important; }
+:root :is(#concrete-view, #etickets-view) .concrete-stat.overdue b { color: var(--red2) !important; }
+:root :is(#concrete-view, #etickets-view) .concrete-stat.active { background: var(--orange-soft) !important; border-color: var(--orange-line) !important; }
+
+/* Compact sticky record header */
+:root :is(#concrete-view, #etickets-view) .lc-header {
+ position: sticky; top: 0; z-index: 18; display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap;
+ box-sizing: border-box; width: 100%; margin: 0 0 12px; padding: 12px 16px;
+ background: var(--panel) !important; border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow);
+}
+:root :is(#concrete-view, #etickets-view) .lc-header-content { display: flex; align-items: center; flex: 1 1 auto; flex-wrap: wrap; gap: 8px 20px; min-width: 0; }
+:root :is(#concrete-view, #etickets-view) .lc-identity { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 100%; }
+:root :is(#concrete-view, #etickets-view) .lc-identity > span, :root :is(#concrete-view, #etickets-view) .lc-meta > span { color: var(--muted); font: 500 12px/1.3 var(--sans); }
+:root :is(#concrete-view, #etickets-view) .lc-identity > strong { color: var(--text); font: 800 23px/1.15 var(--sans); letter-spacing: -.4px; overflow-wrap: anywhere; }
+:root :is(#concrete-view, #etickets-view) .lc-metas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; min-width: 0; flex: 1 1 auto; }
+:root :is(#concrete-view, #etickets-view) .lc-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; max-width: 280px; }
+:root :is(#concrete-view, #etickets-view) .lc-meta > strong { color: var(--text); font: 600 14px/1.3 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root :is(#concrete-view, #etickets-view) .lc-header-tools { display: flex !important; flex: 0 0 auto; flex-direction: row !important; flex-wrap: wrap; gap: 8px !important; margin: 0 !important; }
+:root :is(#concrete-view, #etickets-view) .lc-header-tools .btn { width: auto !important; min-width: 0 !important; }
+
+/* Stacked cards */
+:root :is(#concrete-view, #etickets-view) .lc-card, :root :is(#concrete-view, #etickets-view) #ltDigitalForm .lt-digital-sec, :root :is(#concrete-view, #etickets-view) #ltPackagePanel > .card, :root :is(#concrete-view, #etickets-view) #ltMissingPanel > .card {
+ box-sizing: border-box; min-width: 0; background: var(--panel) !important; border: 1px solid var(--border) !important;
+ border-radius: 14px !important; padding: 18px 20px !important; margin: 0 0 12px !important; box-shadow: var(--shadow) !important;
+}
+:root :is(#concrete-view, #etickets-view) .lc-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+:root :is(#concrete-view, #etickets-view) .lc-card-title, :root :is(#concrete-view, #etickets-view) .concrete-section-title, :root :is(#concrete-view, #etickets-view) #ltDigitalForm .lt-digital-sec-title {
+ color: var(--text) !important; font: 700 17px/1.3 var(--sans) !important; letter-spacing: -.2px; text-transform: none !important; margin: 0;
+}
+:root :is(#concrete-view, #etickets-view) .lc-card > .lc-card-title { margin-bottom: 14px; }
+:root :is(#concrete-view, #etickets-view) .concrete-section-hdr { align-items: center; border: 0 !important; padding: 0 !important; margin-bottom: 14px !important; }
+:root :is(#concrete-view, #etickets-view) #csub-intake .concrete-form, :root :is(#concrete-view, #etickets-view) .lt-receive.lc-receive { background: transparent !important; border: 0 !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; max-width: none !important; }
+:root :is(#concrete-view, #etickets-view) .concrete-split-detail .mix-sheet { position: static !important; inset: auto !important; z-index: auto !important; overflow: visible !important; background: transparent !important; padding: 0 !important; }
+:root :is(#concrete-view, #etickets-view) .concrete-split-detail .mix-sheet:not(.open) { display: none !important; }
+:root :is(#concrete-view, #etickets-view) .concrete-split-detail .mix-sheet.open { display: block !important; }
+:root :is(#concrete-view, #etickets-view) .mix-sheet-inner { width: 100%; max-width: none !important; margin: 0 !important; padding: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+:root :is(#concrete-view, #etickets-view) .mix-sheet-back { display: none !important; }
+:root :is(#concrete-view, #etickets-view) .concrete-detail-empty, :root :is(#concrete-view, #etickets-view) .lc-standalone-empty { display: block; box-sizing: border-box; padding: 28px 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+:root :is(#concrete-view, #etickets-view) .concrete-split-detail:has(.mix-sheet.open) > .concrete-detail-empty { display: none !important; }
+:root :is(#concrete-view, #etickets-view) .concrete-detail-empty-title { color: var(--text) !important; font: 700 18px/1.3 var(--sans) !important; }
+:root :is(#concrete-view, #etickets-view) .concrete-detail-empty p, :root :is(#concrete-view, #etickets-view) .lc-standalone-empty p, :root :is(#concrete-view, #etickets-view) #mixDesignFormNote { color: var(--muted) !important; }
+:root :is(#concrete-view, #etickets-view) #mixDesignFormNote { margin: 0 0 14px !important; font-size: 13px !important; }
+:root :is(#concrete-view, #etickets-view) #md_review_banner { color: var(--text) !important; background: var(--soft) !important; }
+
+/* Fields and labels */
+:root :is(#concrete-view, #etickets-view) .lc-card .form-grid, :root :is(#concrete-view, #etickets-view) .lc-card .lc-fields, :root :is(#concrete-view, #etickets-view) .lc-card .concrete-pair {
+ display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 12px 14px !important; margin-bottom: 0 !important;
+}
+:root :is(#concrete-view, #etickets-view) .lc-card .concrete-ages { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 12px !important; }
+:root :is(#concrete-view, #etickets-view) .lc-card .form-group { min-width: 0; margin: 0 !important; }
+:root :is(#concrete-view, #etickets-view) .lc-card .form-grid > .form-group.span2 { grid-column: 1 / -1; }
+:root :is(#concrete-view, #etickets-view) .lc-card .manual-section-title { color: var(--secondary) !important; font: 600 14px var(--sans) !important; letter-spacing: 0 !important; text-transform: none !important; margin: 16px 0 10px !important; }
+:root :is(#concrete-view, #etickets-view) .lc-card .form-group > label:not(.lt-check-label) {
+ display: block; color: var(--muted) !important; font: 500 12px/1.4 var(--sans) !important; letter-spacing: 0 !important;
+ text-transform: none !important; margin: 0 0 6px !important;
+}
+:root :is(#concrete-view, #etickets-view) .lc-card .form-group > label[for]:empty { display: block; }
+:root :is(#concrete-view, #etickets-view) .lc-card label span { color: var(--muted) !important; font-size: 12px !important; }
+:root :is(#concrete-view, #etickets-view) .lc-card input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+:root :is(#concrete-view, #etickets-view) .lc-card select, :root :is(#concrete-view, #etickets-view) .lc-card textarea {
+ box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 9px 12px !important;
+ background: var(--input) !important; border: 1px solid var(--border-2) !important; border-radius: 9px !important;
+ color: var(--text) !important; -webkit-text-fill-color: var(--text) !important; opacity: 1 !important;
+ font: 600 15px var(--sans) !important; font-variant-numeric: tabular-nums; box-shadow: none !important;
+}
+:root :is(#concrete-view, #etickets-view) .lc-card input[type="checkbox"] { accent-color: var(--accent); width: 18px; height: 18px; }
+:root :is(#concrete-view, #etickets-view) .lc-card textarea { min-height: 76px; resize: vertical; }
+:root :is(#concrete-view, #etickets-view) .lc-card input::placeholder, :root :is(#concrete-view, #etickets-view) .lc-card textarea::placeholder, :root :is(#concrete-view, #etickets-view) .mix-phone-search::placeholder { color: var(--placeholder) !important; -webkit-text-fill-color: var(--placeholder) !important; opacity: 1 !important; font-weight: 400; }
+:root :is(#concrete-view, #etickets-view) .lc-card :is(input, select, textarea):focus, :root :is(#concrete-view, #etickets-view) .mix-phone-search:focus { outline: 2px solid var(--accent) !important; outline-offset: 1px; border-color: var(--accent) !important; }
+:root :is(#concrete-view, #etickets-view) .lc-card .form-group > div[style*="display:flex"] { min-width: 0; }
+:root :is(#concrete-view, #etickets-view) .lt-check-label, :root :is(#concrete-view, #etickets-view) .lc-card .form-group > label:has(input[type="checkbox"]) { display: flex !important; align-items: center; gap: 8px; color: var(--secondary) !important; font: 500 14px var(--sans) !important; min-height: 32px; }
+:root :is(#concrete-view, #etickets-view) #supplierProfileForm .lc-card > .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+
+/* Results beside inputs */
+:root :is(#concrete-view, #etickets-view) .lc-result-row { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 16px; align-items: stretch; }
+:root :is(#concrete-view, #etickets-view) .lc-result-row > * { min-width: 0; }
+:root :is(#concrete-view, #etickets-view) .lc-result { display: flex; flex-direction: column; justify-content: center; gap: 10px; padding-left: 16px; border-left: 1px solid var(--border); }
+:root :is(#concrete-view, #etickets-view) .lc-result-label { color: var(--secondary); font: 600 13px/1.3 var(--sans); }
+:root :is(#concrete-view, #etickets-view) .lc-result-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
+:root :is(#concrete-view, #etickets-view) .lc-pill { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; box-sizing: border-box; padding: 7px 11px; border-radius: 10px; background: var(--result-bg); border: 1px solid var(--result-border); }
+:root :is(#concrete-view, #etickets-view) .lc-pill > span { color: var(--secondary); font: 500 12px/1.3 var(--sans); overflow-wrap: anywhere; }
+:root :is(#concrete-view, #etickets-view) .lc-pill > strong { color: var(--result); font: 700 17px/1.2 var(--sans); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-align: right; }
+:root :is(#concrete-view, #etickets-view) .lc-pill.lc-pass { background: var(--green-bg); border-color: var(--green-border); }
+:root :is(#concrete-view, #etickets-view) .lc-pill.lc-pass > strong { color: var(--green2); }
+:root :is(#concrete-view, #etickets-view) .lc-pill.lc-fail { background: color-mix(in srgb, var(--red2) 12%, transparent); border-color: color-mix(in srgb, var(--red2) 45%, transparent); }
+:root :is(#concrete-view, #etickets-view) .lc-pill.lc-fail > strong { color: var(--red2); }
+:root :is(#concrete-view, #etickets-view) .lc-summary { display: flex; align-items: center; gap: 10px 16px; box-sizing: border-box; padding: 10px 14px; margin: 0 0 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+:root :is(#concrete-view, #etickets-view) .lc-summary-title { flex: 0 0 auto; color: var(--text); font: 700 14px/1.3 var(--sans); max-width: 150px; }
+:root :is(#concrete-view, #etickets-view) .lc-summary-body { flex: 1; min-width: 0; }
+:root :is(#concrete-view, #etickets-view) .lc-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+:root :is(#concrete-view, #etickets-view) .lc-pills .lc-pill { flex: 1 1 120px; justify-content: flex-start; }
+:root :is(#concrete-view, #etickets-view) .lc-phone-only { display: none !important; }
+:root :is(#concrete-view, #etickets-view) #csub-intake [data-guide="intake-fresh"] { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+:root :is(#concrete-view, #etickets-view) #csub-intake .lc-result-row:has(.concrete-ages) .lc-result,
+:root :is(#concrete-view, #etickets-view) #csub-intake .lc-result-row .lc-result { padding-left: 16px; }
+:root :is(#concrete-view, #etickets-view) #csub-intake .lc-result-row { grid-template-columns: minmax(0, 1fr) 270px; }
+
+/* Detail grids */
+:root :is(#concrete-view, #etickets-view) .lc-detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 18px; }
+:root :is(#concrete-view, #etickets-view) .lc-detail-grid .mix-detail-row { display: flex !important; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; margin: 0; padding: 0 !important; border: 0 !important; min-width: 0; background: transparent !important; }
+:root :is(#concrete-view, #etickets-view) .lc-detail-grid .mix-detail-row > span { color: var(--muted) !important; font: 500 12px/1.4 var(--sans) !important; text-transform: none !important; }
+:root :is(#concrete-view, #etickets-view) .lc-detail-grid .mix-detail-row > strong { color: var(--text) !important; font: 600 15px/1.4 var(--sans) !important; text-align: left !important; overflow-wrap: anywhere; }
+:root :is(#concrete-view, #etickets-view) .lc-detail-grid .lc-wide { grid-column: 1 / -1; }
+:root :is(#concrete-view, #etickets-view) .mix-company-read img.mix-producer-logo { margin-bottom: 12px; }
+:root :is(#concrete-view, #etickets-view) #concreteSetSheet .lc-card > div > .mix-detail-row { display: flex; justify-content: space-between; gap: 12px; padding: 12px; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+:root :is(#concrete-view, #etickets-view) #concreteSetSheet .lc-card > div > .mix-detail-row > span { color: var(--secondary) !important; }
+:root :is(#concrete-view, #etickets-view) #concreteSetSheet .lc-card > div > .mix-detail-row > strong { color: var(--result) !important; }
+:root :is(#concrete-view, #etickets-view) #concreteSetSheet .lc-card:last-of-type > div:not(.lc-detail-grid):not(.lc-card-head) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 !important; }
+:root :is(#concrete-view, #etickets-view) #concreteSetSheet .lc-card:last-of-type > div:not(.lc-detail-grid) > * { margin: 0 !important; }
+
+/* Break test */
+:root :is(#concrete-view, #etickets-view) #breakSheet .lc-result-row { grid-template-columns: minmax(0, 1fr) 260px; }
+:root :is(#concrete-view, #etickets-view) #breakSheet .lc-card .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+:root :is(#concrete-view, #etickets-view) #breakSheet .fracture-picker { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)) !important; gap: 8px !important; }
+:root :is(#concrete-view, #etickets-view) #fracturePicker { margin-top: 0; }
+
+:root :is(#concrete-view, #etickets-view) #breakSheet .fracture-card { width: auto !important; min-width: 0; box-sizing: border-box; padding: 8px 5px !important; background: var(--surface) !important; border: 1px solid var(--border) !important; border-radius: 10px !important; color: var(--secondary) !important; box-shadow: none !important; }
+:root :is(#concrete-view, #etickets-view) #breakSheet .fracture-card :is(svg, .fc-type, .fc-desc) { color: var(--secondary) !important; }
+:root :is(#concrete-view, #etickets-view) #breakSheet .fracture-card.selected { background: var(--orange-soft) !important; border-color: var(--orange-line) !important; box-shadow: none !important; }
+:root :is(#concrete-view, #etickets-view) #breakSheet .fracture-card.selected :is(svg, .fc-type, .fc-desc) { color: var(--text) !important; }
+:root :is(#concrete-view, #etickets-view) #breakSheet .fracture-selected-label { color: var(--secondary) !important; font-family: var(--sans) !important; }
+:root :is(#concrete-view, #etickets-view) #breakSheet .cb-cyl-pills { margin: 12px 0 0; background: var(--surface); border-color: var(--border); }
+:root :is(#concrete-view, #etickets-view) #breakSheet .cb-cyl-pills-lbl { color: var(--muted) !important; }
+:root :is(#concrete-view, #etickets-view) #breakSheet .cb-cyl-pill { background: var(--panel-2) !important; color: var(--text) !important; border-color: var(--border) !important; }
+:root :is(#concrete-view, #etickets-view) #breakSheet .cb-cyl-pill.on { background: var(--orange-soft) !important; border-color: var(--orange-line) !important; }
+:root :is(#concrete-view, #etickets-view) #breakSheet .cb-cyl-pill.done { background: var(--green-bg) !important; color: var(--green2) !important; border-color: var(--green-border) !important; }
+:root :is(#concrete-view, #etickets-view) #cb-result-label { font: 700 20px var(--sans) !important; letter-spacing: 0 !important; }
+:root :is(#concrete-view, #etickets-view) #cb-result-sub { font: 500 13px var(--sans) !important; color: var(--secondary) !important; }
+:root :is(#concrete-view, #etickets-view) #crpt-approval #crpt-pending-notice { background: var(--soft) !important; color: var(--text) !important; border-color: var(--border-2) !important; }
+:root :is(#concrete-view, #etickets-view) #crpt-approval #crpt-approved-notice { background: var(--green-bg) !important; color: var(--green2) !important; border-color: var(--green-border) !important; }
+
+/* Buttons */
+:root :is(#concrete-view, #etickets-view) .btn-row { display: flex; flex-direction: row !important; flex-wrap: wrap; align-items: center; gap: 8px; }
+:root :is(#concrete-view, #etickets-view) .btn-row .btn { width: auto !important; min-width: 0 !important; margin: 0; }
+:root :is(#concrete-view, #etickets-view) :is(.btn, .sp-btn, .lc-btn, .concrete-text-btn, .concrete-inline-toggle, .concrete-back-link, .lt-paper-link, .sp-link):not(.lt-qr-reprint):not([id*="reprint"]) {
+ font-family: var(--sans) !important; text-transform: none; letter-spacing: 0; box-shadow: none !important; text-shadow: none !important;
+}
+:root :is(#concrete-view, #etickets-view) .btn:not(.btn-primary):not(.btn-danger-ghost):not(.lt-qr-reprint):not([id*="reprint"]),
+:root :is(#concrete-view, #etickets-view) .lc-btn, :root :is(#concrete-view, #etickets-view) .sp-btn:not(.sp-primary) {
+ background: var(--panel-2) !important; color: var(--text) !important; border: 1px solid var(--border-2) !important; border-radius: 9px !important;
+}
+:root :is(#concrete-view, #etickets-view) .btn.btn-primary, :root :is(#concrete-view, #etickets-view) .sp-btn.sp-primary {
+ background: var(--accent) !important; color: var(--on-accent) !important; border: 1px solid var(--accent) !important; border-radius: 9px !important; font-weight: 700 !important;
+}
+:root :is(#concrete-view, #etickets-view) .lc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 7px 12px; min-height: 40px; cursor: pointer; font-size: 13px; font-weight: 600; }
+:root :is(#concrete-view, #etickets-view) .lc-btn[hidden] { display: none !important; }
+:root :is(#concrete-view, #etickets-view) :is(.concrete-text-btn, .concrete-inline-toggle, .concrete-back-link, .lt-paper-link, .sp-link) {
+ background: transparent !important; color: var(--text) !important; border: 0 !important; text-decoration: underline; text-underline-offset: 3px; font-size: 13px !important;
+}
+:root :is(#concrete-view, #etickets-view) .btn-danger-ghost { color: var(--red2) !important; border-color: color-mix(in srgb, var(--red2) 45%, transparent) !important; border-radius: 9px !important; }
+:root :is(#concrete-view, #etickets-view) button[onclick="captureConcreteGPS()"] { background: var(--panel-2) !important; color: var(--text) !important; border: 1px solid var(--border-2) !important; border-radius: 9px !important; }
+:root :is(#concrete-view, #etickets-view) .concrete-disclose { background: var(--surface) !important; color: var(--text) !important; border: 1px solid var(--border) !important; border-radius: 10px !important; }
+:root :is(#concrete-view, #etickets-view) .hs-sheet-copy { color: var(--secondary) !important; }
+:root :is(#concrete-view, #etickets-view) .hs-sheet-card .btn-primary { background: var(--panel-2) !important; color: var(--text) !important; border: 1px solid var(--border-2) !important; }
+:root :is(#concrete-view, #etickets-view) .lc-actions { display: flex !important; flex-direction: row !important; flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin-top: 12px; }
+:root :is(#concrete-view, #etickets-view) .lc-actions .btn { flex: 0 0 auto !important; width: auto !important; }
+
+/* Mix materials: each brand and its amount form a pair */
+:root :is(#concrete-view, #etickets-view) .lc-card .lc-material-grid { display: grid !important; grid-template-columns: repeat(3, minmax(0, 3fr) minmax(0, 1.4fr)) !important; gap: 12px 10px !important; }
+:root :is(#concrete-view, #etickets-view) #csub-intake .lc-card .mix-mat-grid { display: grid !important; grid-template-columns: repeat(3, minmax(0, 3fr) minmax(0, 1.4fr)) !important; gap: 12px 10px !important; }
+:root :is(#concrete-view, #etickets-view) .lc-approved-item { padding: 16px 0; border-bottom: 1px solid var(--border); }
+:root :is(#concrete-view, #etickets-view) .lc-approved-item:first-child { padding-top: 0; }
+:root :is(#concrete-view, #etickets-view) .lc-approved-item:last-child { padding-bottom: 0; border-bottom: 0; }
+:root :is(#concrete-view, #etickets-view) .lc-approved-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+:root :is(#concrete-view, #etickets-view) .lc-approved-top .lc-card-title { margin-bottom: 3px; }
+
+/* E-Ticketing */
+:root :is(#concrete-view, #etickets-view) #etk-loads > div:first-child:has(.concrete-guide-toggle) { display: none !important; }
+:root :is(#concrete-view, #etickets-view) #ltLoadsRoot .lt-stack, :root :is(#concrete-view, #etickets-view) #ltTicketsRoot .lt-stack { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: stretch; gap: 8px !important; margin: 0 !important; }
+:root :is(#concrete-view, #etickets-view) #ltLoadsRoot .lc-side > .lt-stack { flex-direction: column !important; margin-bottom: 14px !important; }
+:root :is(#concrete-view, #etickets-view) #ltLoadsRoot .lc-side > .lt-stack > * { width: 100%; box-sizing: border-box; margin: 0 !important; }
+:root :is(#concrete-view, #etickets-view) #ltLoadsRoot .lc-side .lt-stack .btn { width: 100% !important; justify-content: center; }
+:root :is(#concrete-view, #etickets-view) #ltLoadsRoot .lc-side .lt-paper-link { text-align: center; padding: 2px 0 !important; }
+:root :is(#concrete-view, #etickets-view) #ltLoadsMore { position: relative; }
+:root :is(#concrete-view, #etickets-view) #ltMoreMenu[hidden] { display: none !important; }
+:root :is(#concrete-view, #etickets-view) #ltMoreMenu:not([hidden]) { position: static !important; display: flex !important; flex-direction: column; gap: 6px; margin-top: 8px; padding: 8px; width: 100% !important; box-sizing: border-box; background: var(--surface) !important; border: 1px solid var(--border); border-radius: 10px; }
+:root :is(#concrete-view, #etickets-view) .lc-side .lt-ticket-card { display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; width: 100%; margin: 0 0 8px !important; padding: 12px !important; background: var(--panel) !important; border: 1px solid var(--border) !important; border-radius: 12px !important; color: var(--text) !important; overflow-wrap: anywhere; }
+:root :is(#concrete-view, #etickets-view) .lc-side .lt-ticket-card.selected { background: var(--orange-soft) !important; border-color: var(--orange-line) !important; border-left-width: 3px !important; }
+:root :is(#concrete-view, #etickets-view) .lc-side .lt-ticket-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+:root :is(#concrete-view, #etickets-view) .lc-side .lt-ticket-no { color: var(--text) !important; font: 700 16px var(--sans) !important; }
+:root :is(#concrete-view, #etickets-view) .lc-side .lt-ticket-meta { color: var(--secondary) !important; font: 500 13px/1.4 var(--sans) !important; margin: 0 !important; }
+:root :is(#concrete-view, #etickets-view) .lc-side .lt-actions { display: flex !important; flex-direction: row !important; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+:root :is(#concrete-view, #etickets-view) .lc-side .lt-actions .btn { width: auto !important; flex: 1 1 auto; min-height: 34px !important; padding: 5px 9px !important; justify-content: center; font-size: 12px !important; background: var(--panel-2) !important; color: var(--text) !important; border: 1px solid var(--border-2) !important; }
+:root :is(#concrete-view, #etickets-view) .lc-side > #ltTicketList, :root :is(#concrete-view, #etickets-view) #ltLoadList { margin-top: 12px; }
+:root :is(#concrete-view, #etickets-view) .lc-side:has(#ltTicketList) > #ltTicketList { margin-top: 12px; }
+:root :is(#concrete-view, #etickets-view) .lc-receive .lc-gps { margin-top: 12px; }
+:root :is(#concrete-view, #etickets-view) .lt-flag { border-radius: 9px; font-family: var(--sans); }
+:root :is(#concrete-view, #etickets-view) .lt-flag-info { background: var(--soft) !important; color: var(--secondary) !important; border: 1px solid var(--border) !important; }
+:root :is(#concrete-view, #etickets-view) .lt-flag-warn { background: var(--soft) !important; color: var(--text) !important; border: 1px solid var(--border-2) !important; }
+:root :is(#concrete-view, #etickets-view) .lt-flag-fail { background: color-mix(in srgb, var(--red2) 12%, transparent) !important; color: var(--red2) !important; border: 1px solid color-mix(in srgb, var(--red2) 45%, transparent) !important; }
+:root :is(#concrete-view, #etickets-view) #ltDigitalForm .lt-digital-sec > .lt-digital-sec-title { margin-bottom: 14px; }
+:root :is(#concrete-view, #etickets-view) #ltTicketsRoot .lc-intro { display: block; margin: 0 0 12px; padding: 0 2px; }
+:root :is(#concrete-view, #etickets-view) #ltTicketsRoot .lc-intro .mix-phone-title { display: none !important; }
+:root :is(#concrete-view, #etickets-view) #ltTicketsRoot .lc-fallback { margin-top: 12px; }
+:root :is(#concrete-view, #etickets-view) #ltTicketsRoot .lc-fallback p { margin: 0 0 10px; }
+:root :is(#concrete-view, #etickets-view) .lc-card .form-group > .lt-digital-sec-title { margin-bottom: 8px !important; }
+:root :is(#concrete-view, #etickets-view) #ltPackagePanel, :root :is(#concrete-view, #etickets-view) #ltMissingPanel { margin-bottom: 0; }
+
+/* Supplier portal */
+:root :is(#concrete-view, #etickets-view) .sp-portal { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .lc-supplier-grid { display: grid !important; grid-template-columns: 280px minmax(0, 1fr) !important; gap: 16px !important; align-items: start; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-card { box-sizing: border-box; margin: 0 0 12px; padding: 18px 20px !important; background: var(--panel) !important; border: 1px solid var(--border) !important; border-radius: 14px !important; box-shadow: var(--shadow); min-width: 0; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .lc-supplier-side { position: sticky; top: 8px; padding: 14px 12px !important; background: var(--side) !important; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-title { color: var(--text) !important; font: 700 17px/1.3 var(--sans) !important; }
+:root :is(#concrete-view, #etickets-view) .lc-supplier-side .sp-title { font-size: 16px !important; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-sub { color: var(--muted) !important; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-head { flex-wrap: wrap; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-head-ic { background: var(--soft) !important; color: var(--secondary) !important; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-hello.lc-supplier-intro { margin: 0 0 12px 2px; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-hello-t { display: none !important; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .lc-supplier-side .sp-kv { grid-template-columns: 1fr !important; gap: 12px; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-kv { color: var(--text) !important; font-weight: 600; overflow-wrap: anywhere; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-kv span { font-size: 12px !important; font-weight: 500 !important; text-transform: none !important; letter-spacing: 0 !important; color: var(--muted) !important; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-list li { padding: 10px 12px; margin: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); flex-wrap: wrap; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-li-main { flex: 1 1 140px; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-li-main b { color: var(--text) !important; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-li-main span { color: var(--secondary) !important; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-li-main .sp-note { color: var(--red2) !important; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-chip { background: var(--soft); }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-chip.sp-pending, :root :is(#concrete-view, #etickets-view) .sp-portal .sp-chip.sp-info { color: var(--secondary) !important; border-color: var(--border-2) !important; }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-count { background: var(--surface); border-color: var(--border); color: var(--muted); }
+:root :is(#concrete-view, #etickets-view) .sp-portal .sp-table th { color: var(--muted) !important; text-transform: none; }
+:root :is(#concrete-view, #etickets-view) .lc-side-kv { display: flex; flex-direction: column; gap: 3px; padding: 10px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+:root :is(#concrete-view, #etickets-view) .lc-side-kv:last-child { border-bottom: 0; }
+:root :is(#concrete-view, #etickets-view) .lc-side-kv > span { color: var(--muted); font-size: 12px; }
+:root :is(#concrete-view, #etickets-view) .lc-side-kv > strong { color: var(--text); font-size: 14px; font-weight: 600; }
+:root :is(#concrete-view, #etickets-view) .lc-company-side { padding-top: 2px; }
+:root :is(#concrete-view, #etickets-view) .lc-company-note { margin-bottom: 12px !important; }
+:root :is(#concrete-view, #etickets-view) .lc-company-note:empty { display: none !important; }
+:root :is(#concrete-view, #etickets-view) #supplierProfileForm input[type="file"] { color: var(--secondary); max-width: 100%; }
+:root :is(#concrete-view, #etickets-view) #sp_logo_preview { margin-bottom: 10px; }
+
+/* Drawer controls */
+:root :is(#concrete-view, #etickets-view) .lc-drawer-btn, :root :is(#concrete-view, #etickets-view) .lc-drawer-top, .lc-backdrop { display: none !important; }
+:root :is(#concrete-view, #etickets-view) .lc-count { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--soft); border: 1px solid var(--border); color: var(--text); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+@media (min-width: 1500px) {
+ :root :is(#concrete-view, #etickets-view) #csub-intake [data-guide="intake-job"] .form-grid, :root :is(#concrete-view, #etickets-view) #mixDesignFormCard .lc-card > .lc-result-row .form-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+}
+
+@media (max-width: 1240px) {
+ :root :is(#concrete-view, #etickets-view) .lc-card .lc-material-grid, :root :is(#concrete-view, #etickets-view) #csub-intake .lc-card .mix-mat-grid { grid-template-columns: repeat(2, minmax(0, 3fr) minmax(0, 1.4fr)) !important; }
+ :root :is(#concrete-view, #etickets-view) .lc-result-row, :root :is(#concrete-view, #etickets-view) #csub-intake .lc-result-row, :root :is(#concrete-view, #etickets-view) #breakSheet .lc-result-row { grid-template-columns: minmax(0, 1fr) 210px; gap: 12px; }
+}
+
+/* Tablet and phone */
+@media (max-width: 1000px) {
+ :root :is(#concrete-view, #etickets-view) > .page-wide { padding: 8px 10px 16px !important; }
+ :root :is(#concrete-view, #etickets-view) .concrete-phone-nav { flex-wrap: nowrap !important; margin-bottom: 8px !important; padding-bottom: 6px; overflow-x: auto; }
+ :root :is(#concrete-view, #etickets-view) .concrete-phone-nav .lab-mode-tab { padding: 5px 10px; min-height: 40px; }
+ :root :is(#concrete-view, #etickets-view) .lc-split, :root :is(#concrete-view, #etickets-view) .sp-portal .lc-supplier-grid { display: block !important; }
+ :root :is(#concrete-view, #etickets-view) .lc-split > .lc-side { position: fixed !important; inset: 0 auto 0 0 !important; z-index: 1500 !important; display: none; width: min(88vw, 360px) !important; max-width: 360px; max-height: none !important; height: 100dvh; overflow-y: auto !important; border-radius: 0 14px 14px 0 !important; padding: 12px 12px 24px !important; box-shadow: 0 0 30px rgba(0,0,0,.4); }
+ :root :is(#concrete-view, #etickets-view) .lc-split > .lc-side.lc-drawer-open { display: block !important; }
+ :root :is(#concrete-view, #etickets-view) .lc-drawer-top { display: flex !important; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+ :root :is(#concrete-view, #etickets-view) .lc-drawer-close { margin-left: auto; }
+ :root :is(#concrete-view, #etickets-view) .lc-drawer-btn { display: inline-flex !important; flex: 0 0 auto; white-space: nowrap; min-height: 42px; }
+ :root :is(#concrete-view, #etickets-view) .lc-count { margin-left: 1px; }
+ :root .lc-backdrop.lc-visible { display: block !important; position: fixed; inset: 0; z-index: 1499; background: rgba(0,0,0,.55); }
+
+ /* Existing lists remain directly available until a record is opened. */
+ :root :is(#concrete-view, #etickets-view) :is(.lc-existing, .lc-ticket-split):not(.lc-has-record) > .lc-side {
+  position: static !important; display: block !important; width: 100% !important; max-width: none !important; height: auto !important;
+  overflow: visible !important; border-radius: 14px !important; box-shadow: none !important; padding: 14px 12px !important;
+ }
+ :root :is(#concrete-view, #etickets-view) :is(.lc-existing, .lc-ticket-split):not(.lc-has-record) > .lc-side > .lc-drawer-top { display: none !important; }
+ :root :is(#concrete-view, #etickets-view) :is(.lc-existing, .lc-ticket-split):not(.lc-has-record) > .lc-main { display: none !important; }
+ :root :is(#concrete-view, #etickets-view) .lc-empty > .lc-drawer-btn { margin-bottom: 12px; }
+
+ :root :is(#concrete-view, #etickets-view) .concrete-split-detail .mix-sheet {
+  position: static !important; inset: auto !important; z-index: auto !important;
+  overflow: visible !important; background: transparent !important; padding: 0 !important; box-sizing: border-box;
+ }
+ :root :is(#concrete-view, #etickets-view) .concrete-split-detail .mix-sheet.open { display: block !important; }
+
+ :root :is(#concrete-view, #etickets-view) #reportSheet .mix-sheet-inner { max-width: none !important; }
+
+ :root :is(#concrete-view, #etickets-view) .lc-result-row, :root :is(#concrete-view, #etickets-view) #csub-intake .lc-result-row, :root :is(#concrete-view, #etickets-view) #breakSheet .lc-result-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+ :root :is(#concrete-view, #etickets-view) .lc-result, :root :is(#concrete-view, #etickets-view) #csub-intake .lc-result-row .lc-result { padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--border); }
+ :root :is(#concrete-view, #etickets-view) .lc-result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+ :root :is(#concrete-view, #etickets-view) .sp-portal .lc-supplier-side { position: static !important; }
+
+ :root :is(#concrete-view, #etickets-view) .lc-savebar {
+  position: sticky !important; bottom: 0 !important; z-index: 17 !important;
+  display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center;
+  gap: 8px !important; margin: 12px 0 0 !important; padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  background: var(--top) !important; border-top: 1px solid var(--border) !important; border-radius: 10px 10px 0 0;
+  box-shadow: 0 -4px 14px rgba(0,0,0,.15) !important;
+ }
+ :root :is(#concrete-view, #etickets-view) .lc-savebar .btn { flex: 0 1 auto; width: auto !important; min-width: 0 !important; min-height: 48px !important; justify-content: center; }
+ :root :is(#concrete-view, #etickets-view) .lc-savebar .btn-primary { order: -1; flex: 1 1 150px; }
+ :root :is(#concrete-view, #etickets-view) .lc-phone-only { display: flex !important; }
+ :root :is(#concrete-view, #etickets-view) .lc-card { padding: 16px 14px !important; }
+ :root :is(#concrete-view, #etickets-view) .lc-card .form-grid, :root :is(#concrete-view, #etickets-view) .lc-card .lc-fields, :root :is(#concrete-view, #etickets-view) .lc-card .concrete-pair, :root :is(#concrete-view, #etickets-view) #csub-intake [data-guide="intake-fresh"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 12px 10px !important;
+ }
+ :root :is(#concrete-view, #etickets-view) .lc-card .concrete-ages { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+ :root :is(#concrete-view, #etickets-view) .lc-card .lc-material-grid, :root :is(#concrete-view, #etickets-view) #csub-intake .lc-card .mix-mat-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 1.5fr) !important; }
+ :root :is(#concrete-view, #etickets-view) .lc-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 760px) {
+ :root :is(#concrete-view, #etickets-view) .lc-header { padding: 10px 12px; gap: 8px; border-radius: 12px; margin-bottom: 10px; display: grid !important; grid-template-columns: minmax(0, 1fr) auto; top: 0; }
+ :root :is(#concrete-view, #etickets-view) .lc-header-content { display: contents; }
+ :root :is(#concrete-view, #etickets-view) .lc-identity { grid-column: 1; grid-row: 1; }
+ :root :is(#concrete-view, #etickets-view) .lc-identity > strong { font-size: 20px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+ :root :is(#concrete-view, #etickets-view) .lc-header > .lc-drawer-btn { grid-column: 2; grid-row: 1; align-self: start; padding: 5px 9px; font-size: 12px; }
+ :root :is(#concrete-view, #etickets-view) .lc-header-content > .lc-status { grid-column: 1; grid-row: 2; }
+ :root :is(#concrete-view, #etickets-view) .lc-metas { grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+ :root :is(#concrete-view, #etickets-view) .lc-meta { max-width: none; }
+ :root :is(#concrete-view, #etickets-view) .lc-meta > span { font-size: 11px; }
+ :root :is(#concrete-view, #etickets-view) .lc-meta > strong { font-size: 13px; }
+ :root :is(#concrete-view, #etickets-view) .lc-metas:empty { display: none; }
+ :root :is(#concrete-view, #etickets-view) .lc-header-tools { grid-column: 1 / -1; }
+ :root :is(#concrete-view, #etickets-view) .lc-header-tools .btn { flex: 1 1 auto; }
+ :root :is(#concrete-view, #etickets-view) .lc-summary { display: block; padding: 10px 12px; margin-bottom: 10px; }
+ :root :is(#concrete-view, #etickets-view) .lc-summary-title { max-width: none; margin-bottom: 8px; }
+ :root :is(#concrete-view, #etickets-view) .lc-pills { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 6px; }
+ :root :is(#concrete-view, #etickets-view) .lc-pills .lc-pill { flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 3px; padding: 7px 5px; }
+ :root :is(#concrete-view, #etickets-view) .lc-pills .lc-pill > span { font-size: 11px; text-align: center; }
+ :root :is(#concrete-view, #etickets-view) .lc-pills .lc-pill > strong { font-size: 16px; text-align: center; }
+ :root :is(#concrete-view, #etickets-view) .lc-card input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+ :root :is(#concrete-view, #etickets-view) .lc-card select, :root :is(#concrete-view, #etickets-view) .lc-card textarea { min-height: 48px; font-size: 16px !important; }
+ :root :is(#concrete-view, #etickets-view) .lc-card-title, :root :is(#concrete-view, #etickets-view) .concrete-section-title, :root :is(#concrete-view, #etickets-view) #ltDigitalForm .lt-digital-sec-title { font-size: 16px !important; }
+ :root :is(#concrete-view, #etickets-view) #concreteSetSheet .lc-card:last-of-type > div:not(.lc-detail-grid):not(.lc-card-head) { grid-template-columns: 1fr; }
+ :root :is(#concrete-view, #etickets-view) .sp-portal .sp-list { grid-template-columns: 1fr; }
+ :root :is(#concrete-view, #etickets-view) #supplierProfileForm .lc-card > .form-grid { grid-template-columns: 1fr 1fr !important; }
+ :root :is(#concrete-view, #etickets-view) .lc-actions { flex-wrap: wrap; }
+ :root :is(#concrete-view, #etickets-view) .lc-actions .btn { flex: 1 1 auto !important; min-height: 44px; justify-content: center; }
+}
+
+:root :is(#concrete-view, #etickets-view) .lc-header.lc-hidden, :root :is(#concrete-view, #etickets-view) [data-lc].lc-hidden { display: none !important; }
+:root :is(#concrete-view, #etickets-view) .lc-card .lc-fields + .lc-fields { margin-top: 12px !important; }
+:root :is(#concrete-view, #etickets-view) .lc-card .lc-flags { display: flex; flex-direction: column; gap: 6px; }
+:root :is(#concrete-view, #etickets-view) .lc-card .lc-flags .lt-flag { margin: 0 !important; }
+:root :is(#concrete-view, #etickets-view) #breakSheet .fracture-card .fc-desc { font-size: 11px !important; line-height: 1.3 !important; }
+:root :is(#concrete-view, #etickets-view) #concreteSetSheet .lc-pending,
+:root :is(#concrete-view, #etickets-view) #concreteSetSheet button.mix-row {
+ display: flex !important; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+}
+:root :is(#concrete-view, #etickets-view) #concreteSetSheet button.mix-row .mix-row-main { flex: 1 1 120px; width: auto; }
+:root :is(#concrete-view, #etickets-view) .lc-side > #ltTicketList { margin-top: 12px; }
+:root :is(#concrete-view, #etickets-view) #ltTicketsRoot .lc-side > .mix-phone-title { display: block !important; color: var(--text) !important; }
+
+@media (min-width: 1001px) {
+ :root :is(#concrete-view, #etickets-view) .lc-side .mix-phone-head > div:first-child { flex: 1 1 100%; }
+}
+@media (max-width: 760px) {
+ :root :is(#concrete-view, #etickets-view) .lc-header { padding: 8px 10px; }
+ :root :is(#concrete-view, #etickets-view) .lc-identity { grid-row: 1; }
+ :root :is(#concrete-view, #etickets-view) .lc-header-content > .lc-status { grid-column: 2; grid-row: 2; justify-self: end; align-self: end; display: none !important; }
+ :root :is(#concrete-view, #etickets-view) .lc-metas { grid-row: 2; grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+ :root :is(#concrete-view, #etickets-view) .lc-meta { flex: 1 1 40%; max-width: 100%; }
+ :root :is(#concrete-view, #etickets-view) .lc-meta:nth-child(n+3) { display: none; }
+ :root :is(#concrete-view, #etickets-view) .lc-summary .lc-pills:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+ :root :is(#concrete-view, #etickets-view) .sp-portal .lc-supplier-side .sp-kv { grid-template-columns: 1fr 1fr !important; }
+}
+
+:root :is(#concrete-view, #etickets-view) .lc-mobile-status { display: none; font-weight: 600; color: var(--secondary); }
+@media (max-width: 760px) { :root :is(#concrete-view, #etickets-view) .lc-mobile-status { display: inline; } }
+
+:root :is(#concrete-view, #etickets-view) .sp-portal .lc-supplier-mobile-list { display: none !important; }
+:root :is(#concrete-view, #etickets-view) .btn-danger-ghost { color: var(--red2) !important; }
+:root[data-theme="light"] :is(#concrete-view, #etickets-view) .btn-danger-ghost,
+:root[data-theme="light"] :is(#concrete-view, #etickets-view) :is(.mix-pill.overdue, .mix-pill.rejected, .lc-status.lc-fail) { color: #a51d1d !important; }
+:root :is(#concrete-view, #etickets-view) .lc-header .lc-header-tools .btn { min-height: 38px; }
+
+@media (max-width: 1000px) {
+ :root :is(#concrete-view, #etickets-view) .sp-portal .lc-supplier-grid > .lc-supplier-mobile-list {
+  position: fixed !important; inset: 0 auto 0 0 !important; z-index: 1500 !important;
+  width: min(88vw, 360px) !important; height: 100dvh; max-height: none !important;
+  overflow-y: auto !important; border-radius: 0 14px 14px 0 !important; padding: 12px 12px 24px !important;
+ }
+ :root :is(#concrete-view, #etickets-view) .sp-portal .lc-supplier-grid > .lc-supplier-mobile-list.lc-drawer-open { display: block !important; }
+}
+@media (max-width: 760px) {
+ :root :is(#concrete-view, #etickets-view) .lc-savebar { flex-wrap: nowrap; gap: 6px !important; padding-left: 6px !important; padding-right: 6px !important; }
+ :root :is(#concrete-view, #etickets-view) .lc-savebar .btn { flex: 0 1 auto !important; padding: 6px 8px !important; font-size: 13px !important; line-height: 1.2 !important; white-space: normal; }
+ :root :is(#concrete-view, #etickets-view) .lc-savebar .btn-primary { flex: 1 1 auto !important; min-width: 0 !important; }
+ :root :is(#concrete-view, #etickets-view) #supplierProfileForm .lc-card .form-group:has(#sp_email),
+ :root :is(#concrete-view, #etickets-view) #supplierProfileForm .lc-card .form-group:has(#sp_contact) { grid-column: 1 / -1; }
+ :root :is(#concrete-view, #etickets-view) #supplierProfileForm .lc-card .form-group:has(#sp_phone) { grid-column: auto; }
+ :root :is(#concrete-view, #etickets-view) #reportSheet .lc-header-tools { grid-column: 1 / -1; }
+ :root :is(#concrete-view, #etickets-view) .lc-drawer-btn { max-width: 170px; }
+ :root :is(#concrete-view, #etickets-view) .lc-drawer-btn > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 1000px) {
+ :root :is(#concrete-view, #etickets-view) :is(.lc-split > .lc-side, .sp-portal .lc-supplier-grid > .lc-supplier-mobile-list).lc-drawer-open {
+  top: var(--lc-drawer-top, 0px) !important; bottom: var(--lc-drawer-bottom, 0px) !important;
+  left: var(--lc-drawer-left, 0px) !important; height: auto !important;
+ }
+ :root .lc-backdrop.lc-visible {
+  top: var(--lc-drawer-top, 0px); bottom: var(--lc-drawer-bottom, 0px);
+  left: var(--lc-drawer-left, 0px); right: var(--lc-drawer-right, 0px);
+ }
+}
+/* Final visibility rules override layout display rules. */
+:root :is(#concrete-view, #etickets-view) :is(.lc-split, .lc-side, .lc-main, .lc-card, .lc-summary, .lc-header, .lc-result-row, [data-lc]):is(.lc-hidden, .lc-replaced, .lc-mirrored-field),
+:root :is(#concrete-view, #etickets-view) [class].lc-hidden,
+:root :is(#concrete-view, #etickets-view) [class].lc-replaced,
+:root :is(#concrete-view, #etickets-view) [class].lc-mirrored-field { display: none !important; }
+@media (max-width: 760px) {
+ :root :is(#concrete-view, #etickets-view) #supplierProfileForm .lc-card .form-group:has(#sp_phone) { grid-column: 1 / -1; }
+}
+}
+@media print {
+ :root :is(#concrete-view, #etickets-view) [data-lc], :root :is(#concrete-view, #etickets-view) .lc-drawer-top { display: none !important; }
+}
