@@ -19,9 +19,9 @@
 <title>LabTrak</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="config/tenant.js?v=2026.12.101-tile-lock"></script>
-<script src="js/lt-icons.js?v=2026.12.101-tile-lock"></script>
-<script src="js/core/lazy.js?v=2026.12.101-tile-lock"></script>
+<script src="config/tenant.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/lt-icons.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/core/lazy.js?v=2026.12.102-sos-per-source"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -95,7 +95,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.101-tile-lock">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.102-sos-per-source">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -796,6 +796,17 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
         <label>Gmail App Password <span style="font-size:9px;color:var(--muted);font-weight:400;">(16 characters — leave blank if already in Supabase secrets)</span></label>
         <input type="password" id="sl_gmail_app_password" placeholder="xxxx xxxx xxxx xxxx" autocomplete="new-password">
       </div>
+      <div class="setup-field" style="margin-top:10px;">
+        <label>Internal Lab Distribution List <span style="font-size:9px;color:var(--muted);font-weight:400;">(comma-separated staff emails — receives every report along with the project PM)</span></label>
+        <input type="text" id="sl_internal_dist" placeholder="lab-results@agency.gov, qa@agency.gov" autocomplete="off">
+      </div>
+      <div style="margin-top:10px;">
+        <label class="sc-check-row">
+          <input type="checkbox" id="sl_cc_lab_source" checked>
+          <span>CC internal lab distribution on per-source report copies (default on)</span>
+        </label>
+      </div>
+      <div id="sl_external_email_audit" style="display:none;margin-top:12px;"></div>
       <div id="emailSettingsStatus" style="font-family:var(--mono);font-size:10px;color:var(--green2);min-height:14px;margin:6px 0 10px;"></div>
       <button onclick="saveEmailSettings()"
               style="background:var(--blue2);border:1px solid var(--blue);color:#fff;
@@ -2053,6 +2064,7 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
           <option value="untested">⬜ Untested</option>
         </select>
         <button class="btn btn-primary" style="padding:6px 14px;font-size:11px;" onclick="openSourceOfSupply()">OPEN SOURCE OF SUPPLY APP</button>
+        <button class="btn btn-primary" style="padding:6px 14px;font-size:11px;" onclick="srcOpenCompaniesScreen()">Source Companies <span id="src-companies-badge" class="sc-badge-bad" style="display:none;margin-left:4px;"></span></button>
         <button class="btn btn-success" style="padding:6px 14px;font-size:11px;" onclick="srcOpenAddStockpile()">+ Add Source</button>
         <button class="btn" style="padding:6px 14px;font-size:11px;background:rgba(99,102,241,0.15);border-color:rgba(99,102,241,0.4);color:#818cf8;" onclick="srcManageMaterials()"><i class="lti lti-settings" aria-hidden="true"></i> Materials</button>
         <button type="button" class="concrete-guide-toggle" id="btnSourcesGuided" onclick="togglePr4GuidedFlow('sources-sos')" title="Turn Guided Mode on or off" aria-pressed="false"><span class="guide-dot" aria-hidden="true"></span><span class="guide-toggle-label">Guided Mode</span></button>
@@ -3477,6 +3489,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
       <div id="rpt-approved-notice" style="display:none;background:#052e16;border:1px solid #16a34a;border-radius:6px;padding:9px 14px;margin:0 20px 12px;font-family:var(--sans);font-size:13px;line-height:1.45;color:#4ade80;">
         Approved and distributed.
       </div>
+      <details id="rpt-send-log-wrap" class="sc-log-panel" style="display:none;">
+        <summary>Email Send Log (<span id="rpt-send-log-count">0</span>)</summary>
+        <div id="rpt-send-log-body"></div>
+      </details>
       <div id="lb44Output"></div>
     </div>
   </div>
@@ -5314,10 +5330,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.101-tile-lock';
+const APP_BUILD = '2026.12.102-sos-per-source';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.102-sos-per-source"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -5395,22 +5411,22 @@ initPr4GuidedMode();
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.101-tile-lock"></script>
-<script src="js/core/helpers.js?v=2026.12.101-tile-lock"></script>
-<script src="js/core/data.js?v=2026.12.101-tile-lock"></script>
-<script src="js/core/supabase.js?v=2026.12.101-tile-lock"></script>
-<script src="js/core/sync.js?v=2026.12.101-tile-lock"></script>
-<script src="js/core/theme.js?v=2026.12.101-tile-lock"></script>
-<script src="js/core/auth.js?v=2026.12.101-tile-lock"></script>
-<script src="js/core/approvals.js?v=2026.12.101-tile-lock"></script>
-<script src="js/core/guided-engine.js?v=2026.12.101-tile-lock"></script>
-<script src="js/modules/guided-flows-fc.js?v=2026.12.101-tile-lock"></script>
-<script src="js/modules/guided-flows-concrete.js?v=2026.12.101-tile-lock"></script>
-<script src="js/modules/guided-flows-soil.js?v=2026.12.101-tile-lock"></script>
-<script src="js/modules/guided-flows-etickets.js?v=2026.12.101-tile-lock"></script>
-<script src="js/modules/guided-flows-portals.js?v=2026.12.101-tile-lock"></script>
-<script src="js/modules/guided-flows-ops.js?v=2026.12.101-tile-lock"></script>
-<script src="js/modules/guided-flows-admin.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/maptrak.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/core/helpers.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/core/data.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/core/supabase.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/core/sync.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/core/theme.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/core/auth.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/core/approvals.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/core/guided-engine.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/guided-flows-fc.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/guided-flows-concrete.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/guided-flows-soil.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/guided-flows-etickets.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/guided-flows-portals.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/guided-flows-ops.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/guided-flows-admin.js?v=2026.12.102-sos-per-source"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -5763,7 +5779,7 @@ function showPmLetterPanel(data) {
     : '<pre style="white-space:pre-wrap;font-family:Georgia,serif;padding:24px;">' + pmHtml(data.letter_text || 'This letter has no saved text.') + '</pre>';
   if (frame) {
     frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Source letter</title>' +
-      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.101-tile-lock"></head><body style="background:#fff;margin:0;">' +
+      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.102-sos-per-source"></head><body style="background:#fff;margin:0;">' +
       body + '</body></html>';
   }
   overlay.classList.add('open');
@@ -5985,6 +6001,7 @@ async function openEditProject(id) {
   sv('proj_qa_sup', proj.qa_supervisor || '');
   sv('proj_geo_eng', proj.geo_engineer || '');
   sv('proj_email_dist', proj.email_distribution);
+  if (typeof scCheckProjectEmailInput === 'function') scCheckProjectEmailInput();
   const tsEl = document.getElementById('proj_track_sources');
   if (tsEl) tsEl.checked = !!proj.track_sources;
   document.getElementById('projectOverlay').classList.add('open');
@@ -6120,7 +6137,7 @@ function atterbergMoistureParts(block) {
   return { raw: (water / dry) * 100, dry, water };
 }
 
-// ── Multipoint Atterberg limits (2026.12.101-tile-lock) ─────────
+// ── Multipoint Atterberg limits (2026.12.102-sos-per-source) ─────────
 // T 89 Method A (multipoint): three or more trials, flow curve = straight line of
 // moisture content vs. log10(blows), LL = moisture at 25 blows, nearest 1%.
 // T 89 Method B (one-point) stays exactly as before when no method / method B is saved.
@@ -9481,10 +9498,10 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.101-tile-lock"></script>
-<script src="js/modules/admin.js?v=2026.12.101-tile-lock"></script>
-<script src="js/modules/samples.js?v=2026.12.101-tile-lock"></script>
-<script src="js/modules/soil-lab.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/contrak.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/admin.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/samples.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/soil-lab.js?v=2026.12.102-sos-per-source"></script>
 <script>
 
 
@@ -14542,7 +14559,9 @@ function toggleDashWeather() {
         <div class="mf" style="grid-column:span 2;font-size:10px;color:var(--muted);line-height:1.4;">Report sign-offs. Blank Soil Lab report fields start with these names for samples on this contract.</div>
         <div class="mf" style="grid-column:span 2;">
           <label>Email Distribution <span style="font-size:9px;color:var(--muted);font-weight:400;">(comma-separated — auto-emailed when reports complete)</span></label>
-          <input type="text" id="proj_email_dist" placeholder="" data-lt-placeholder="{projectEmailPlaceholder}">
+          <input type="text" id="proj_email_dist" placeholder="" data-lt-placeholder="{projectEmailPlaceholder}" oninput="scCheckProjectEmailInput()">
+          <div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.4;">Internal staff only — do not put contractor or source emails here. Source copies are sent separately from Approved Sources → Source Companies.</div>
+          <div id="proj_email_external_warn" style="display:none;font-size:11px;color:#f59e0b;margin-top:4px;line-height:1.4;"></div>
         </div>
         <div class="mf" style="grid-column:span 2;">
           <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
@@ -14674,9 +14693,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.101-tile-lock"></script>
-<script src="js/modules/field-control.js?v=2026.12.101-tile-lock"></script>
-<script src="js/modules/home-hub.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/proctor.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/field-control.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/home-hub.js?v=2026.12.102-sos-per-source"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -14856,8 +14875,55 @@ async function fcOpenNuke() {
 // ── Toggle lab sample form visibility ─────────────────────────
 
 </script>
-<script src="js/modules/sources.js?v=2026.12.101-tile-lock"></script>
-<script src="js/core/offline.js?v=2026.12.101-tile-lock"></script>
+<!-- ── Report Send Preview Modal ── -->
+<div id="rpt-send-preview-modal" class="sc-overlay" role="dialog" aria-modal="true" aria-labelledby="rpt-send-preview-title">
+  <div class="sc-modal">
+    <div class="sc-modal-hdr">
+      <div>
+        <div class="sc-kicker">Report Distribution</div>
+        <h2 class="sc-modal-title" id="rpt-send-preview-title">Preview Before Sending</h2>
+      </div>
+      <button type="button" class="sc-btn sc-btn-sm" onclick="closeReportSendPreview()">✕</button>
+    </div>
+    <div class="sc-modal-body" id="rpt-send-preview-body"></div>
+    <div class="sc-modal-foot">
+      <button type="button" class="sc-btn" onclick="closeReportSendPreview()">Cancel</button>
+      <button type="button" class="sc-btn sc-btn-primary" id="rpt-send-confirm-btn" onclick="confirmReportSendPreview()">Confirm &amp; Send</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Source Companies & Contacts Screen ── -->
+<div id="src-companies-modal" class="sc-overlay" role="dialog" aria-modal="true" aria-labelledby="src-companies-title">
+  <div class="sc-modal sc-modal-wide">
+    <div class="sc-modal-hdr">
+      <div>
+        <div class="sc-kicker">Approved Sources</div>
+        <h2 class="sc-modal-title" id="src-companies-title">Source Companies &amp; Contacts</h2>
+        <div class="sc-muted" id="sc-companies-summary"></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" class="sc-btn sc-btn-primary" onclick="scPromptAddCompany()">+ Add Company</button>
+        <button type="button" class="sc-btn" onclick="srcCloseCompaniesScreen()">Close</button>
+      </div>
+    </div>
+    <div class="sc-companies-tools">
+      <input type="text" class="sc-input" style="max-width:260px;" placeholder="Search company, pit, or email…" oninput="scSetCompanySearch(this.value)">
+      <button type="button" class="sc-pill sc-pill-on" data-sc-filter="all" onclick="scSetCompanyFilter('all')">All</button>
+      <button type="button" class="sc-pill" data-sc-filter="unconfirmed" onclick="scSetCompanyFilter('unconfirmed')">Needs confirmation</button>
+      <button type="button" class="sc-pill" data-sc-filter="no_contact" onclick="scSetCompanyFilter('no_contact')">No contact</button>
+    </div>
+    <div id="sc-companies-audit" style="display:none;padding:12px 20px 0;"></div>
+    <div class="sc-companies-split">
+      <div class="sc-comp-list" id="sc-company-list"></div>
+      <div class="sc-comp-detail" id="sc-company-detail"></div>
+    </div>
+  </div>
+</div>
+
+<script src="js/modules/sources.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/source-contacts.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/core/offline.js?v=2026.12.102-sos-per-source"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -15550,8 +15616,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.101-tile-lock"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/concrete.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.102-sos-per-source"></script>
 <script>
 
 
@@ -16415,14 +16481,14 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.101-tile-lock">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.101-tile-lock">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.101-tile-lock">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.101-tile-lock">
-<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.101-tile-lock">
-<link rel="stylesheet" media="screen" id="layoutGeneralCss" href="css/layout-general.css?v=2026.12.101-tile-lock">
-<link rel="stylesheet" id="layoutFieldCss" media="screen" href="css/layout-field.css?v=2026.12.101-tile-lock">
-<link rel="stylesheet" id="layoutConcreteCss" media="screen" href="css/layout-concrete.css?v=2026.12.101-tile-lock">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.102-sos-per-source">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.102-sos-per-source">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.102-sos-per-source">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.102-sos-per-source">
+<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.102-sos-per-source">
+<link rel="stylesheet" media="screen" id="layoutGeneralCss" href="css/layout-general.css?v=2026.12.102-sos-per-source">
+<link rel="stylesheet" id="layoutFieldCss" media="screen" href="css/layout-field.css?v=2026.12.102-sos-per-source">
+<link rel="stylesheet" id="layoutConcreteCss" media="screen" href="css/layout-concrete.css?v=2026.12.102-sos-per-source">
 
 <script id="motion-js">
 (function () {
@@ -16604,12 +16670,12 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
-<script src="js/labtrak-delta.js?v=2026.12.101-tile-lock"></script>
+<script src="js/labtrak-delta.js?v=2026.12.102-sos-per-source"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.101-tile-lock"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.101-tile-lock"></script>
+<script src="js/concrete-ticket.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.102-sos-per-source"></script>
 <!-- lt-lazy:supplier js/supplier-portal.js -->
 <!-- lt-lazy:people js/people-directory.js -->
 <script>
@@ -16716,8 +16782,8 @@ document.addEventListener('keydown', function(e) {
 })();
 </script>
 
-<script src="js/layout-general.js?v=2026.12.101-tile-lock"></script>
-<script src="js/layout-field.js?v=2026.12.101-tile-lock"></script>
-<script src="js/layout-concrete.js?v=2026.12.101-tile-lock"></script>
+<script src="js/layout-general.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/layout-field.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/layout-concrete.js?v=2026.12.102-sos-per-source"></script>
 </body>
 </html>
