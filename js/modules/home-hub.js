@@ -14,6 +14,18 @@ var HOME_TILE_DRAG_PX = 8;
 var _homeTileOrderByUser = {};
 var _homeHubDragBound = false;
 var _homeHubSuppressClick = false;
+// Phones and touch-first devices scroll with a swipe; only desktop may rearrange tiles.
+// Primary coarse pointer keeps touch-screen laptops movable with their mouse.
+var HOME_TILE_LOCK_QUERY = '(pointer: coarse), (max-width: 768px)';
+
+function homeHubTilesLocked() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      return !!window.matchMedia(HOME_TILE_LOCK_QUERY).matches;
+    }
+  } catch (e) {}
+  return false;
+}
 
 function homeHubUserId() {
   try {
@@ -182,11 +194,16 @@ function homeHubDragOver(grid, dragEl, overEl, lastOverEl) {
   return overEl;
 }
 
+var _homeHubSyncDragMode = null;
+
 function initHomeHubTiles() {
   var grid = homeHubGrid();
   if (!grid) return;
   restoreHomeTileOrder();
-  if (_homeHubDragBound) return;
+  if (_homeHubDragBound) {
+    if (_homeHubSyncDragMode) _homeHubSyncDragMode();
+    return;
+  }
   _homeHubDragBound = true;
 
   var dragEl = null;
@@ -227,6 +244,7 @@ function initHomeHubTiles() {
   function flushDrag() {
     raf = 0;
     if (!dragEl || !dragging) return;
+    if (homeHubTilesLocked()) { cancelDrag(); return; }
     var over = homeHubTileAtPoint(grid, pendingX, pendingY, dragEl);
     var next = homeHubDragOver(grid, dragEl, over, overEl);
     if (next) setOver(next);
@@ -255,7 +273,34 @@ function initHomeHubTiles() {
     startIds = null;
   }
 
+  // Drop an unfinished drag when the screen changes to a locked size; keep the saved order.
+  function cancelDrag() {
+    if (!dragEl) return;
+    cancelPending();
+    var wasDragging = dragging;
+    if (dragging && startIds) applyHomeTileOrderTo(grid, startIds);
+    dragEl.classList.remove('is-dragging');
+    grid.classList.remove('is-reordering');
+    clearOver();
+    try { if (dragEl.releasePointerCapture) dragEl.releasePointerCapture(dragEl._homePtr); } catch (e) {}
+    dragEl = null;
+    dragging = false;
+    moved = false;
+    startIds = null;
+    _homeHubSuppressClick = false;
+    window._homeHubDragging = false;
+    if (wasDragging && window._sampleLiveDeferred) {
+      window._sampleLiveDeferred = false;
+      if (typeof scheduleLabtrakSampleLive === 'function') scheduleLabtrakSampleLive('drag-end');
+    }
+  }
+
   grid.addEventListener('pointerdown', function (e) {
+    if (homeHubTilesLocked() || e.pointerType === 'touch') {
+      if (!dragEl) _homeHubSuppressClick = false;
+      else if (homeHubTilesLocked()) cancelDrag();
+      return;
+    }
     if (e.button != null && e.button !== 0) return;
     var tile = tileFromEvent(e);
     if (!tile) return;
@@ -268,8 +313,10 @@ function initHomeHubTiles() {
     dragEl._homePtr = e.pointerId;
   });
 
-  grid.addEventListener('pointermove', function (e) {
+  function onPointerMove(e) {
     if (!dragEl) return;
+    if (homeHubTilesLocked()) { cancelDrag(); return; }
+    if (e.pointerType === 'touch') return;
     var dx = e.clientX - startX;
     var dy = e.clientY - startY;
     if (!dragging && (Math.abs(dx) > HOME_TILE_DRAG_PX || Math.abs(dy) > HOME_TILE_DRAG_PX)) {
@@ -291,7 +338,37 @@ function initHomeHubTiles() {
     } else {
       flushDrag();
     }
-  }, { passive: false });
+  }
+
+  var moveBound = false;
+  function syncDragMode() {
+    var locked = homeHubTilesLocked();
+    if (locked) cancelDrag();
+    grid.classList.toggle('is-tile-locked', locked);
+    Array.from(grid.children).forEach(function (el) {
+      if (!el || !el.classList || !el.classList.contains('home-app')) return;
+      if (locked) el.setAttribute('draggable', 'false');
+      else el.removeAttribute('draggable');
+    });
+    if (locked && moveBound) {
+      grid.removeEventListener('pointermove', onPointerMove);
+      moveBound = false;
+    } else if (!locked && !moveBound) {
+      grid.addEventListener('pointermove', onPointerMove, { passive: false });
+      moveBound = true;
+    }
+  }
+  _homeHubSyncDragMode = syncDragMode;
+  syncDragMode();
+  try {
+    if (typeof window.matchMedia === 'function') {
+      var lockMq = window.matchMedia(HOME_TILE_LOCK_QUERY);
+      if (lockMq.addEventListener) lockMq.addEventListener('change', syncDragMode);
+      else if (lockMq.addListener) lockMq.addListener(syncDragMode);
+    }
+  } catch (e) {}
+  window.addEventListener('resize', syncDragMode);
+  window.addEventListener('orientationchange', syncDragMode);
 
   grid.addEventListener('pointerup', endDrag);
   grid.addEventListener('pointercancel', endDrag);
