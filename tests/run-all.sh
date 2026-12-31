@@ -37,6 +37,7 @@ node tests/smoke/eticket-mix-fixes-smoke.mjs || fail=1
 node tests/smoke/qr-slip-reprint-smoke.mjs || fail=1
 node tests/smoke/borelog-back-smoke.mjs || fail=1
 node tests/smoke/sos-per-source-smoke.mjs || fail=1
+node tests/smoke/sos-chart-smoke.mjs || fail=1
 node tests/rls/eticket-mix-fixes.test.mjs || fail=1
 node tests/rls/rls-lockdown.test.mjs || fail=1
 node tests/rls/rls-lockdown-sos.test.mjs || fail=1

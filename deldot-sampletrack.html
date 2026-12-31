@@ -19,9 +19,9 @@
 <title>LabTrak</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="config/tenant.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/lt-icons.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/core/lazy.js?v=2026.12.102-sos-per-source"></script>
+<script src="config/tenant.js?v=2026.12.103-sos-chart"></script>
+<script src="js/lt-icons.js?v=2026.12.103-sos-chart"></script>
+<script src="js/core/lazy.js?v=2026.12.103-sos-chart"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -95,7 +95,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.102-sos-per-source">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.103-sos-chart">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -2043,73 +2043,104 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
   <!-- ══════════════════════════════════════════════════════════════ -->
   <!-- APPROVED SOURCES MODULE                                        -->
   <!-- ══════════════════════════════════════════════════════════════ -->
-  <div class="view" id="appsources-view">
-    <div data-tour="sources-header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;gap:12px;flex-wrap:wrap;">
-      <div>
-        <div style="font-family:var(--mono);font-size:11px;letter-spacing:2px;color:var(--accent2);margin-bottom:4px;">APPROVED SOURCES</div>
-        <div style="font-size:20px;font-weight:700;color:var(--text);">Aggregate &amp; Borrow Approval Chart</div>
+  <div class="view lt-theme" id="appsources-view">
+    <div class="srcx-head" data-tour="sources-header">
+      <div class="srcx-title-wrap">
+        <div class="srcx-kicker">APPROVED SOURCES</div>
+        <h1 class="srcx-title">Aggregate &amp; Borrow Approval Chart</h1>
+        <div class="srcx-sub" id="src-chart-sub"></div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <input id="src-search" type="text" class="form-input" placeholder="Search source…" style="width:200px;padding:6px 10px;font-size:12px;" oninput="srcRender()">
-        <select id="src-filter-mat" class="form-input" style="width:150px;padding:6px 8px;font-size:12px;" onchange="srcRender()">
-          <option value="">All Materials</option>
-        </select>
-        <select id="src-filter-status" class="form-input" style="width:130px;padding:6px 8px;font-size:12px;" onchange="srcRender()">
-          <option value="">All Status</option>
-          <option value="approved">✅ Approved</option>
-          <option value="expiring">⚠️ Expiring Soon</option>
-          <option value="expired">🔴 Expired</option>
-          <option value="failed">❌ Failed</option>
-          <option value="none_on_site">⚫ None on Site</option>
-          <option value="untested">⬜ Untested</option>
-        </select>
-        <button class="btn btn-primary" style="padding:6px 14px;font-size:11px;" onclick="openSourceOfSupply()">OPEN SOURCE OF SUPPLY APP</button>
-        <button class="btn btn-primary" style="padding:6px 14px;font-size:11px;" onclick="srcOpenCompaniesScreen()">Source Companies <span id="src-companies-badge" class="sc-badge-bad" style="display:none;margin-left:4px;"></span></button>
-        <button class="btn btn-success" style="padding:6px 14px;font-size:11px;" onclick="srcOpenAddStockpile()">+ Add Source</button>
-        <button class="btn" style="padding:6px 14px;font-size:11px;background:rgba(99,102,241,0.15);border-color:rgba(99,102,241,0.4);color:#818cf8;" onclick="srcManageMaterials()"><i class="lti lti-settings" aria-hidden="true"></i> Materials</button>
+      <div class="srcx-actions">
+        <button type="button" class="btn srcx-btn" onclick="srcExportCsv()">Export CSV</button>
+        <button type="button" class="btn srcx-btn" id="src-print-btn" onclick="srcOpenPrintDialog()"><i class="lti lti-printer" aria-hidden="true"></i> Print / PDF</button>
+        <button type="button" class="btn srcx-btn" onclick="srcOpenCompaniesScreen()">Source Companies <span id="src-companies-badge" class="sc-badge-bad" style="display:none;margin-left:4px;"></span></button>
+        <button type="button" class="btn srcx-btn" onclick="srcManageMaterials()"><i class="lti lti-settings" aria-hidden="true"></i> Materials</button>
+        <button type="button" class="btn srcx-btn" onclick="openSourceOfSupply()">Open Source of Supply app <span aria-hidden="true">&#8599;</span></button>
+        <button type="button" class="btn btn-primary srcx-btn srcx-btn-primary" onclick="srcOpenAddStockpile()">+ Add Source</button>
         <button type="button" class="concrete-guide-toggle" id="btnSourcesGuided" onclick="togglePr4GuidedFlow('sources-sos')" title="Turn Guided Mode on or off" aria-pressed="false"><span class="guide-dot" aria-hidden="true"></span><span class="guide-toggle-label">Guided Mode</span></button>
       </div>
     </div>
 
-    <div onclick="openSourceOfSupply()"
-         style="cursor:pointer;background:linear-gradient(135deg,rgba(15,29,48,0.95),rgba(10,20,36,0.98));border:1px solid rgba(240,168,78,0.28);border-radius:14px;padding:16px 20px;margin-bottom:18px;display:flex;align-items:center;gap:18px;transition:border-color 0.2s,box-shadow 0.2s;"
-         onmouseover="this.style.borderColor='rgba(240,168,78,0.65)';this.style.boxShadow='0 4px 24px rgba(240,168,78,0.15)'"
-         onmouseout="this.style.borderColor='rgba(240,168,78,0.28)';this.style.boxShadow=''">
-      <div style="width:54px;height:54px;border-radius:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:linear-gradient(135deg,rgba(240,168,78,0.22),rgba(74,144,226,0.14));border:1px solid rgba(240,168,78,0.45);color:#fed7aa;font-family:var(--mono);font-size:15px;font-weight:800;letter-spacing:1px;">SOS</div>
-      <div>
-        <div style="font-family:var(--display);font-size:16px;font-weight:700;color:var(--text);letter-spacing:0.5px;">Source of Supply Letter App</div>
-        <div style="font-family:var(--mono);font-size:9px;color:var(--accent2);letter-spacing:2px;margin-top:3px;">IMPORT · REVIEW · LETTER</div>
-        <div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:6px;">Open the full contractor Source of Supply letter automation tool</div>
+    <div class="srcx-summary" id="src-summary-strip" role="group" aria-label="Chart summary">
+      <button type="button" class="srcx-stat srcx-stat-expired" id="src-sum-expired" onclick="srcSetFilterMode(srcFilterMode === 'expired' ? '' : 'expired')">
+        <span class="srcx-stat-lbl">Expired</span><span class="srcx-stat-val"><strong id="src-count-expired">0</strong> <span class="srcx-stat-unit">sources</span></span>
+      </button>
+      <button type="button" class="srcx-stat srcx-stat-expiring" id="src-sum-expiring" onclick="srcSetFilterMode(srcFilterMode === 'expiring' ? '' : 'expiring')">
+        <span class="srcx-stat-lbl">Expiring &le; 30 days</span><span class="srcx-stat-val"><strong id="src-count-expiring">0</strong> <span class="srcx-stat-unit">sources</span></span>
+      </button>
+      <button type="button" class="srcx-stat srcx-stat-failed" id="src-sum-failed" onclick="srcSetFilterMode(srcFilterMode === 'failed' ? '' : 'failed')">
+        <span class="srcx-stat-lbl">Failed</span><span class="srcx-stat-val"><strong id="src-count-failed">0</strong> <span class="srcx-stat-unit">sources</span></span>
+      </button>
+      <button type="button" class="srcx-stat srcx-stat-nocontact" id="src-sum-nocontact" onclick="srcOpenCompaniesScreen()" title="Companies with no active contact on file. Opens Source Companies.">
+        <span class="srcx-stat-lbl">No contact on file</span><span class="srcx-stat-val"><strong id="src-count-nocontact">&mdash;</strong> <span class="srcx-stat-unit">companies</span></span>
+      </button>
+    </div>
+
+    <div class="srcx-toolbar">
+      <input id="src-search" type="text" class="form-input srcx-search" placeholder="Search source, company, or pit&hellip;" aria-label="Search source, company, or pit" oninput="srcRender()">
+      <select id="src-filter-mat" class="form-input" aria-label="Filter by material" onchange="srcRender()">
+        <option value="">All Materials</option>
+      </select>
+      <select id="src-filter-status" class="form-input" aria-label="Filter by status" onchange="srcRender()">
+        <option value="">All Statuses</option>
+        <option value="approved">Approved</option>
+        <option value="expiring">Expiring Soon</option>
+        <option value="expired">Expired</option>
+        <option value="failed">Failed</option>
+        <option value="none_on_site">None on Site</option>
+        <option value="untested">Untested</option>
+      </select>
+      <div class="srcx-views" role="group" aria-label="Chart view">
+        <button type="button" class="srcx-view-btn" data-src-view="company" aria-pressed="true" onclick="srcSetChartView('company')">Group by company</button>
+        <button type="button" class="srcx-view-btn" data-src-view="material" aria-pressed="false" onclick="srcSetChartView('material')">By material</button>
+        <button type="button" class="srcx-view-btn" data-src-view="flat" aria-pressed="false" onclick="srcSetChartView('flat')">Flat list</button>
       </div>
-      <div style="margin-left:auto;font-size:18px;color:var(--muted);opacity:0.5;">&#8599;</div>
+      <a href="#" id="src-clear-filter" onclick="srcSetFilterMode('');return false;" style="display:none;">Clear filter</a>
     </div>
 
     <!-- Legend -->
-    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:14px;font-family:var(--mono);font-size:10px;color:var(--muted);">
-      <span><span style="color:#22c55e;">■</span> Approved</span>
-      <span><span style="color:#f59e0b;">■</span> Expiring ≤30 days</span>
-      <span><span style="color:#ef4444;">■</span> Expired</span>
-      <span><span style="color:#6366f1;">■</span> Failed</span>
-      <span><span style="color:#475569;">■</span> None on Site</span>
-      <span><span style="color:#1e293b;">■</span> Untested</span>
+    <div class="srcx-legend" id="src-legend">
+      <span><i class="srcx-dot src-st-approved"></i> Approved</span>
+      <span><i class="srcx-dot src-st-expiring"></i> Expiring</span>
+      <span><i class="srcx-dot src-st-expired"></i> Expired</span>
+      <span><i class="srcx-dot src-st-failed"></i> Failed</span>
+      <span><i class="srcx-dot src-st-none_on_site"></i> None on site</span>
+      <span><i class="srcx-dot src-st-untested"></i> Untested</span>
     </div>
 
-    <div id="src-summary-strip" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-family:var(--mono);font-size:11px;">
-      <button type="button" class="btn" id="src-sum-expired" onclick="srcSetFilterMode('expired')" style="padding:6px 12px;font-size:11px;">Expired <strong id="src-count-expired">0</strong></button>
-      <button type="button" class="btn" id="src-sum-expiring" onclick="srcSetFilterMode('expiring')" style="padding:6px 12px;font-size:11px;">Expiring in 30 days <strong id="src-count-expiring">0</strong></button>
-      <button type="button" class="btn" id="src-sum-failed" onclick="srcSetFilterMode('failed')" style="padding:6px 12px;font-size:11px;">Failed <strong id="src-count-failed">0</strong></button>
-      <a href="#" id="src-clear-filter" onclick="srcSetFilterMode('');return false;" style="display:none;font-size:11px;color:var(--accent2);">Clear filter</a>
-      <button type="button" class="btn" style="margin-left:auto;padding:6px 12px;font-size:11px;" onclick="srcExportCsv()">Export CSV</button>
-    </div>
-
-    <!-- Grid table -->
-    <div style="overflow-x:auto;border-radius:10px;border:1px solid var(--border);">
-      <table id="src-grid" style="width:100%;border-collapse:collapse;font-size:12px;min-width:900px;">
+    <!-- Grid table (desktop / tablet) -->
+    <div class="srcx-grid-wrap" id="src-grid-wrap">
+      <table id="src-grid" class="srcx-grid">
         <thead id="src-thead"></thead>
         <tbody id="src-tbody"></tbody>
       </table>
     </div>
+
+    <!-- Company / material cards (phones) -->
+    <div class="srcx-cards" id="src-cards" aria-live="polite"></div>
   </div>
+
+  <!-- Print / PDF dialog (print or save as PDF only; the chart is never emailed) -->
+  <div id="src-print-modal" class="srcx-print-modal" role="dialog" aria-modal="true" aria-labelledby="src-print-title" style="display:none;" onclick="if(event.target===this)srcClosePrintDialog()">
+    <div class="srcx-print-box">
+      <div class="srcx-print-hdr">
+        <div>
+          <div class="srcx-kicker">PRINT / PDF</div>
+          <div class="srcx-print-title" id="src-print-title">Print the approval chart</div>
+        </div>
+        <button type="button" class="srcx-print-close" onclick="srcClosePrintDialog()" aria-label="Close">&times;</button>
+      </div>
+      <p class="srcx-print-note">Prints on landscape letter with the header, date and legend. Use your browser's print dialog to print or save as PDF. Nothing is emailed.</p>
+      <label class="srcx-print-opt"><input type="radio" name="src-print-scope" value="full" checked onchange="srcPrintScopeChanged()"> <span>Full chart <small id="src-print-full-count"></small></span></label>
+      <label class="srcx-print-opt"><input type="radio" name="src-print-scope" value="company" onchange="srcPrintScopeChanged()"> <span>One company only</span></label>
+      <select id="src-print-company" class="form-input" aria-label="Company to print" disabled></select>
+      <div class="srcx-print-actions">
+        <button type="button" class="btn srcx-btn" onclick="srcClosePrintDialog()">Cancel</button>
+        <button type="button" class="btn btn-primary srcx-btn srcx-btn-primary" onclick="srcPrintChart()">Print / Save PDF</button>
+      </div>
+    </div>
+  </div>
+  <div id="src-print-root" aria-hidden="true"></div>
 
   <!-- ── Edit Cell Modal ── -->
   <div id="src-cell-modal" style="display:none;position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,0.7);display:none;align-items:center;justify-content:center;">
@@ -5330,10 +5361,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.102-sos-per-source';
+const APP_BUILD = '2026.12.103-sos-chart';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.103-sos-chart"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -5411,22 +5442,22 @@ initPr4GuidedMode();
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/core/helpers.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/core/data.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/core/supabase.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/core/sync.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/core/theme.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/core/auth.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/core/approvals.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/core/guided-engine.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/modules/guided-flows-fc.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/modules/guided-flows-concrete.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/modules/guided-flows-soil.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/modules/guided-flows-etickets.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/modules/guided-flows-portals.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/modules/guided-flows-ops.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/modules/guided-flows-admin.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/maptrak.js?v=2026.12.103-sos-chart"></script>
+<script src="js/core/helpers.js?v=2026.12.103-sos-chart"></script>
+<script src="js/core/data.js?v=2026.12.103-sos-chart"></script>
+<script src="js/core/supabase.js?v=2026.12.103-sos-chart"></script>
+<script src="js/core/sync.js?v=2026.12.103-sos-chart"></script>
+<script src="js/core/theme.js?v=2026.12.103-sos-chart"></script>
+<script src="js/core/auth.js?v=2026.12.103-sos-chart"></script>
+<script src="js/core/approvals.js?v=2026.12.103-sos-chart"></script>
+<script src="js/core/guided-engine.js?v=2026.12.103-sos-chart"></script>
+<script src="js/modules/guided-flows-fc.js?v=2026.12.103-sos-chart"></script>
+<script src="js/modules/guided-flows-concrete.js?v=2026.12.103-sos-chart"></script>
+<script src="js/modules/guided-flows-soil.js?v=2026.12.103-sos-chart"></script>
+<script src="js/modules/guided-flows-etickets.js?v=2026.12.103-sos-chart"></script>
+<script src="js/modules/guided-flows-portals.js?v=2026.12.103-sos-chart"></script>
+<script src="js/modules/guided-flows-ops.js?v=2026.12.103-sos-chart"></script>
+<script src="js/modules/guided-flows-admin.js?v=2026.12.103-sos-chart"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -5779,7 +5810,7 @@ function showPmLetterPanel(data) {
     : '<pre style="white-space:pre-wrap;font-family:Georgia,serif;padding:24px;">' + pmHtml(data.letter_text || 'This letter has no saved text.') + '</pre>';
   if (frame) {
     frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Source letter</title>' +
-      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.102-sos-per-source"></head><body style="background:#fff;margin:0;">' +
+      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.103-sos-chart"></head><body style="background:#fff;margin:0;">' +
       body + '</body></html>';
   }
   overlay.classList.add('open');
@@ -6137,7 +6168,7 @@ function atterbergMoistureParts(block) {
   return { raw: (water / dry) * 100, dry, water };
 }
 
-// ── Multipoint Atterberg limits (2026.12.102-sos-per-source) ─────────
+// ── Multipoint Atterberg limits (2026.12.103-sos-chart) ─────────
 // T 89 Method A (multipoint): three or more trials, flow curve = straight line of
 // moisture content vs. log10(blows), LL = moisture at 25 blows, nearest 1%.
 // T 89 Method B (one-point) stays exactly as before when no method / method B is saved.
@@ -9498,10 +9529,10 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/modules/admin.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/modules/samples.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/modules/soil-lab.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/contrak.js?v=2026.12.103-sos-chart"></script>
+<script src="js/modules/admin.js?v=2026.12.103-sos-chart"></script>
+<script src="js/modules/samples.js?v=2026.12.103-sos-chart"></script>
+<script src="js/modules/soil-lab.js?v=2026.12.103-sos-chart"></script>
 <script>
 
 
@@ -14693,9 +14724,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/modules/field-control.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/modules/home-hub.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/proctor.js?v=2026.12.103-sos-chart"></script>
+<script src="js/modules/field-control.js?v=2026.12.103-sos-chart"></script>
+<script src="js/modules/home-hub.js?v=2026.12.103-sos-chart"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -14921,9 +14952,9 @@ async function fcOpenNuke() {
   </div>
 </div>
 
-<script src="js/modules/sources.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/source-contacts.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/core/offline.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/sources.js?v=2026.12.103-sos-chart"></script>
+<script src="js/source-contacts.js?v=2026.12.103-sos-chart"></script>
+<script src="js/core/offline.js?v=2026.12.103-sos-chart"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -15616,8 +15647,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/modules/concrete.js?v=2026.12.103-sos-chart"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.103-sos-chart"></script>
 <script>
 
 
@@ -16481,14 +16512,14 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.102-sos-per-source">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.102-sos-per-source">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.102-sos-per-source">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.102-sos-per-source">
-<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.102-sos-per-source">
-<link rel="stylesheet" media="screen" id="layoutGeneralCss" href="css/layout-general.css?v=2026.12.102-sos-per-source">
-<link rel="stylesheet" id="layoutFieldCss" media="screen" href="css/layout-field.css?v=2026.12.102-sos-per-source">
-<link rel="stylesheet" id="layoutConcreteCss" media="screen" href="css/layout-concrete.css?v=2026.12.102-sos-per-source">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.103-sos-chart">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.103-sos-chart">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.103-sos-chart">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.103-sos-chart">
+<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.103-sos-chart">
+<link rel="stylesheet" media="screen" id="layoutGeneralCss" href="css/layout-general.css?v=2026.12.103-sos-chart">
+<link rel="stylesheet" id="layoutFieldCss" media="screen" href="css/layout-field.css?v=2026.12.103-sos-chart">
+<link rel="stylesheet" id="layoutConcreteCss" media="screen" href="css/layout-concrete.css?v=2026.12.103-sos-chart">
 
 <script id="motion-js">
 (function () {
@@ -16670,12 +16701,12 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
-<script src="js/labtrak-delta.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/labtrak-delta.js?v=2026.12.103-sos-chart"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/concrete-ticket.js?v=2026.12.103-sos-chart"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.103-sos-chart"></script>
 <!-- lt-lazy:supplier js/supplier-portal.js -->
 <!-- lt-lazy:people js/people-directory.js -->
 <script>
@@ -16782,8 +16813,8 @@ document.addEventListener('keydown', function(e) {
 })();
 </script>
 
-<script src="js/layout-general.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/layout-field.js?v=2026.12.102-sos-per-source"></script>
-<script src="js/layout-concrete.js?v=2026.12.102-sos-per-source"></script>
+<script src="js/layout-general.js?v=2026.12.103-sos-chart"></script>
+<script src="js/layout-field.js?v=2026.12.103-sos-chart"></script>
+<script src="js/layout-concrete.js?v=2026.12.103-sos-chart"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 'use strict';
-// LabTrak report logo + contrast (build 2026.12.102-sos-per-source).
+// LabTrak report logo + contrast (build 2026.12.103-sos-chart).
 // 1. Report banners get the tenant DelDOT lockup from getLogoSrc(), not the nav <img> that is
 //    only painted later.
 // 2. The Borrow Count Report banner carries the DelDOT logo like every other report.

@@ -29,7 +29,7 @@ function makeSandbox(initialStorage) {
     setAttribute(k, v) { this.attrs[k] = v; },
   };
   const sandbox = {
-    APP_BUILD: '2026.12.102-sos-per-source',
+    APP_BUILD: '2026.12.103-sos-chart',
     localStorage: {
       getItem: k => (k in store ? store[k] : null),
       setItem: (k, v) => { store[k] = String(v); },

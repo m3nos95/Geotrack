@@ -360,8 +360,15 @@ async function srcLoad() {
 
   srcBuildStockpiles();
   srcPopulateFilters();
+  srcRestoreChartView();
+  await srcLoadCompanyData();
   srcRender();
-  if (typeof scLoadAll === 'function') scLoadAll();
+  if (typeof scLoadAll === 'function') scLoadAll().then(() => srcRefreshCompanyData());
+}
+
+async function srcRefreshCompanyData() {
+  await srcLoadCompanyData();
+  if (document.getElementById('appsources-view')?.classList.contains('active')) srcRender();
 }
 
 async function srcSeedData() {
@@ -372,6 +379,7 @@ async function srcSeedData() {
     srcCacheWrite(srcData);
     srcBuildStockpiles();
     srcPopulateFilters();
+    await srcLoadCompanyData();
     srcRender();
     return;
   }
@@ -402,6 +410,7 @@ async function srcSeedData() {
   srcCacheWrite(srcData);
   srcBuildStockpiles();
   srcPopulateFilters();
+  await srcLoadCompanyData();
   srcRender();
 }
 
@@ -484,72 +493,385 @@ function srcUpdateSummaryCounts() {
 }
 
 function srcRender() {
-  const search = (document.getElementById('src-search')?.value || '').toLowerCase();
   const filterMat = document.getElementById('src-filter-mat')?.value || '';
-  const filterStatus = srcFilterMode || document.getElementById('src-filter-status')?.value || '';
-
-  const thead = document.getElementById('src-thead');
-  const tbody = document.getElementById('src-tbody');
   srcUpdateSummaryCounts();
-  if (!thead || !tbody) return;
-
+  srcUpdateNoContactCount();
+  srcUpdateChartSub();
+  document.querySelectorAll('#appsources-view .srcx-view-btn').forEach(b => {
+    const on = b.getAttribute('data-src-view') === srcChartView;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  const clear = document.getElementById('src-clear-filter');
+  if (clear) clear.style.display = srcFilterMode ? '' : 'none';
   const visibleMats = filterMat ? srcMaterials.filter(m => m.id === filterMat) : srcMaterials;
+  const rows = srcFilteredStockpiles(visibleMats);
+  srcRenderGrid(rows, visibleMats);
+  srcRenderCards(rows, visibleMats);
+}
 
-  thead.innerHTML = `<tr>
-    <th style="text-align:left;padding:8px 12px;font-family:var(--mono);font-size:9px;letter-spacing:1px;color:var(--muted);white-space:nowrap;position:sticky;left:0;background:var(--card2);z-index:2;border-bottom:1px solid var(--border);">SOURCE / DEPOT</th>
-    ${visibleMats.map(m => `<th style="text-align:center;padding:8px 6px;font-family:var(--mono);font-size:9px;letter-spacing:1px;color:var(--muted);white-space:nowrap;border-bottom:1px solid var(--border);">${srcEsc(m.name)}</th>`).join('')}
-    <th style="padding:8px 6px;border-bottom:1px solid var(--border);"></th>
-  </tr>`;
 
-  let rows = srcStockpiles.filter(sp => {
-    if (search && !sp.name.toLowerCase().includes(search)) return false;
-    if (srcFilterMode) {
-      return visibleMats.some(m => {
-        const rec = srcData.find(r => r.stockpile_location === sp.name && r.material_type === m.id);
-        return srcGetStatus(rec) === srcFilterMode;
-      });
+// ════════════════════════════════════════════════════════════════
+// CHART REDESIGN: company grouping, views, days-left flags, cards, print
+// Reads source_companies / source_company_map / source_contacts directly
+// (never another module's globals) and caches them for offline use.
+// ════════════════════════════════════════════════════════════════
+let srcChartView = 'company'; // 'company' | 'material' | 'flat'
+let srcCoCompanies = [];
+let srcCoMap = [];
+let srcCoContacts = [];
+let srcCoAvailable = false; // company tables loaded (live or from cache)
+const SRC_CO_CACHE_KEY = 'st_src_company_chart_cache';
+const SRC_VIEW_KEY = 'st_src_chart_view';
+const SRC_UNASSIGNED = '__unassigned__';
+
+function srcCoCacheWrite() {
+  try {
+    localStorage.setItem(SRC_CO_CACHE_KEY, JSON.stringify({ companies: srcCoCompanies, map: srcCoMap, contacts: srcCoContacts }));
+  } catch (e) {}
+}
+
+function srcCoCacheRead() {
+  try {
+    const raw = localStorage.getItem(SRC_CO_CACHE_KEY);
+    if (!raw) return false;
+    const c = JSON.parse(raw);
+    srcCoCompanies = Array.isArray(c.companies) ? c.companies : [];
+    srcCoMap = Array.isArray(c.map) ? c.map : [];
+    srcCoContacts = Array.isArray(c.contacts) ? c.contacts : [];
+    srcCoAvailable = true;
+    return true;
+  } catch (e) { return false; }
+}
+
+async function srcLoadCompanyData() {
+  if (typeof db === 'undefined' || !db || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+    if (!srcCoAvailable) srcCoCacheRead();
+    return;
+  }
+  try {
+    const [cRes, mRes, tRes] = await Promise.all([
+      db.from('source_companies').select('id,name,confirmed,active'),
+      db.from('source_company_map').select('stockpile_key,stockpile_location,company_id,confirmed'),
+      db.from('source_contacts').select('id,company_id,active'),
+    ]);
+    if (cRes.error || mRes.error || tRes.error) {
+      if (!srcCoAvailable) srcCoCacheRead();
+      return;
+    }
+    srcCoCompanies = cRes.data || [];
+    srcCoMap = mRes.data || [];
+    srcCoContacts = tRes.data || [];
+    srcCoAvailable = true;
+    srcCoCacheWrite();
+  } catch (e) {
+    if (!srcCoAvailable) srcCoCacheRead();
+  }
+}
+
+function srcCompanyForPit(name) {
+  if (!srcCoAvailable) return null;
+  const key = srcStockpileKey(name);
+  const hit = srcCoMap.find(m => m && (srcStockpileKey(m.stockpile_key) === key || srcStockpileKey(m.stockpile_location) === key));
+  if (!hit) return null;
+  return srcCoCompanies.find(c => c && String(c.id) === String(hit.company_id) && c.active !== false) || null;
+}
+
+function srcCompanyHasContact(companyId) {
+  return srcCoContacts.some(c => c && String(c.company_id) === String(companyId) && c.active !== false);
+}
+
+function srcPitLabel(sp, company) {
+  const name = String(sp.name || '');
+  if (company) {
+    const prefix = String(company.name || '').trim() + ' - ';
+    if (name.toLowerCase().startsWith(prefix.toLowerCase()) && name.length > prefix.length) return name.slice(prefix.length).trim();
+  }
+  return name;
+}
+
+function srcSetChartView(view) {
+  srcChartView = (view === 'material' || view === 'flat') ? view : 'company';
+  try { localStorage.setItem(SRC_VIEW_KEY, srcChartView); } catch (e) {}
+  srcRender();
+}
+
+function srcRestoreChartView() {
+  try {
+    const v = localStorage.getItem(SRC_VIEW_KEY);
+    if (v === 'material' || v === 'flat' || v === 'company') srcChartView = v;
+  } catch (e) {}
+}
+
+function srcRecFor(spName, matId) {
+  return srcData.find(r => r.stockpile_location === spName && r.material_type === matId) || null;
+}
+
+function srcChipHtml(sp, m, opts) {
+  const rec = srcRecFor(sp.name, m.id);
+  const st = srcGetStatus(rec);
+  const title = rec ? `Sample: ${rec.sample_date || '—'}\nExpires: ${rec.expire_date || '—'}\nSample No: ${rec.sample_no || '—'}${rec.notes ? '\nNotes: ' + rec.notes : ''}` : 'Untested — click to add';
+  let main = '', sub = '';
+  const md = rec && rec.expire_date ? srcMd(rec.expire_date) : '';
+  if (st === 'approved') { main = '✓ ' + (md || '✓'); sub = 'expires'; }
+  else if (st === 'expiring') { const d = srcDaysLeft(rec.expire_date); main = '⚠ ' + md; sub = 'in ' + d + 'd'; }
+  else if (st === 'expired') { main = '✗ ' + (md || ''); main = main.trim(); sub = 'expired'; }
+  else if (st === 'failed') { main = 'FAILED'; }
+  else if (st === 'none_on_site') { main = 'NONE'; }
+  else { main = (rec && rec.status === 'approved' && !rec.expire_date) ? 'needs date' : '—'; }
+  const click = opts && opts.print ? '' : ` data-sp="${srcEsc(sp.name)}" data-mat="${srcEsc(m.id)}" onclick="srcOpenCell(this.getAttribute('data-sp'), this.getAttribute('data-mat'))" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}"`;
+  return `<span class="src-chip src-st-${st}"${click} title="${srcEsc(title)}"><span class="src-chip-main">${srcEsc(main)}</span>${sub ? `<span class="src-chip-sub">${srcEsc(sub)}</span>` : ''}</span>`;
+}
+
+function srcMatRowVisible(sp, m) {
+  const wantsUntested = (document.getElementById('src-filter-status')?.value === 'untested') || srcFilterMode === 'untested';
+  return wantsUntested || srcGetStatus(srcRecFor(sp.name, m.id)) !== 'untested';
+}
+
+function srcFilteredStockpiles(visibleMats) {
+  const search = (document.getElementById('src-search')?.value || '').trim().toLowerCase();
+  const filterStatus = srcFilterMode || document.getElementById('src-filter-status')?.value || '';
+  return srcStockpiles.filter(sp => {
+    if (search) {
+      const co = srcCompanyForPit(sp.name);
+      const hay = (sp.name + ' ' + (sp.source || '') + ' ' + (co ? co.name : '')).toLowerCase();
+      if (!hay.includes(search)) return false;
     }
     if (filterStatus) {
-      return visibleMats.some(m => {
-        const rec = srcData.find(r => r.stockpile_location === sp.name && r.material_type === m.id);
-        const st = srcGetStatus(rec);
-        if (filterStatus === 'expiring') return st === 'expiring';
-        return st === filterStatus;
-      });
+      return visibleMats.some(m => srcGetStatus(srcRecFor(sp.name, m.id)) === filterStatus);
     }
     return true;
   });
+}
 
-  tbody.innerHTML = rows.map(sp => {
-    const cells = visibleMats.map(m => {
-      const rec = srcData.find(r => r.stockpile_location === sp.name && r.material_type === m.id);
-      const st = srcGetStatus(rec);
-      const style = SRC_CELL_STYLE[st] || SRC_CELL_STYLE.untested;
-      const label = (SRC_CELL_LABEL[st] || SRC_CELL_LABEL.untested)(rec || {});
-      const title = rec ? `Sample: ${rec.sample_date || '—'}\nExpires: ${rec.expire_date || '—'}\nSample No: ${rec.sample_no || '—'}${rec.notes ? '\nNotes: ' + rec.notes : ''}` : 'Untested — click to add';
-      return `<td style="text-align:center;padding:4px;" title="${srcEsc(title)}">
-        <div data-sp="${srcEsc(sp.name)}" data-mat="${srcEsc(m.id)}" onclick="srcOpenCell(this.getAttribute('data-sp'), this.getAttribute('data-mat'))"
-          style="cursor:pointer;border-radius:5px;padding:4px 6px;font-family:var(--mono);font-size:10px;font-weight:600;${style}transition:filter 0.15s;white-space:nowrap;"
-          onmouseover="this.style.filter='brightness(1.3)'" onmouseout="this.style.filter=''">${srcEsc(label)}</div>
-      </td>`;
-    }).join('');
-    return `<tr style="border-bottom:1px solid rgba(30,41,59,0.5);">
-      <td style="padding:8px 12px;white-space:nowrap;position:sticky;left:0;background:var(--card);z-index:1;min-width:220px;">
-        <div style="font-weight:600;color:var(--text);font-size:12px;">${srcEsc(sp.name)}</div>
-        ${sp.source ? `<div style="font-size:10px;color:var(--muted);margin-top:1px;"><i class="lti lti-map-pin" aria-hidden="true"></i> ${srcEsc(sp.source)}</div>` : ''}
+function srcCompanyGroups(rows) {
+  const groups = new Map();
+  rows.forEach(sp => {
+    const co = srcCompanyForPit(sp.name);
+    const id = co ? String(co.id) : SRC_UNASSIGNED;
+    if (!groups.has(id)) groups.set(id, { id, name: co ? co.name : 'Unassigned', company: co, pits: [] });
+    groups.get(id).pits.push(sp);
+  });
+  const out = Array.from(groups.values());
+  out.sort((a, b) => {
+    if (a.id === SRC_UNASSIGNED) return 1;
+    if (b.id === SRC_UNASSIGNED) return -1;
+    return a.name.localeCompare(b.name);
+  });
+  return out;
+}
+
+function srcNoContactCount() {
+  if (!srcCoAvailable) return null;
+  const chartKeys = new Set(srcStockpiles.map(sp => srcStockpileKey(sp.name)));
+  const onChart = new Set();
+  srcCoMap.forEach(m => {
+    if (m && (chartKeys.has(srcStockpileKey(m.stockpile_key)) || chartKeys.has(srcStockpileKey(m.stockpile_location)))) onChart.add(String(m.company_id));
+  });
+  return srcCoCompanies.filter(c => c && c.active !== false && onChart.has(String(c.id)) && !srcCompanyHasContact(c.id)).length;
+}
+
+function srcUpdateNoContactCount() {
+  const el = document.getElementById('src-count-nocontact');
+  if (!el) return;
+  const n = srcNoContactCount();
+  el.textContent = n == null ? '—' : String(n);
+  const tile = document.getElementById('src-sum-nocontact');
+  if (tile) tile.title = n == null ? 'Source companies are not set up yet. Opens Source Companies.' : 'Companies on the chart with no active contact on file. Opens Source Companies.';
+}
+
+function srcUpdateChartSub() {
+  const el = document.getElementById('src-chart-sub');
+  if (!el) return;
+  const pits = srcStockpiles.length;
+  const groups = srcCoAvailable ? srcCompanyGroups(srcStockpiles).filter(g => g.id !== SRC_UNASSIGNED).length : 0;
+  el.textContent = pits + (pits === 1 ? ' source' : ' sources') + ' · ' + srcMaterials.length + ' materials' + (srcCoAvailable ? ' · ' + groups + (groups === 1 ? ' company' : ' companies') : '');
+}
+
+function srcGroupContactHtml(g) {
+  if (!g.company || !srcCoAvailable) return '';
+  if (srcCompanyHasContact(g.company.id)) return '';
+  return '<span class="srcx-nocontact">No contact</span>';
+}
+
+function srcRenderGrid(rows, visibleMats) {
+  const thead = document.getElementById('src-thead');
+  const tbody = document.getElementById('src-tbody');
+  if (!thead || !tbody) return;
+  const grouped = srcChartView === 'company';
+  thead.innerHTML = `<tr>
+    <th class="srcx-th-name">${grouped ? 'SOURCE / PIT' : 'SOURCE / DEPOT'}</th>
+    ${visibleMats.map(m => `<th class="srcx-th-mat">${srcEsc(m.name)}</th>`).join('')}
+    <th class="srcx-th-act"><span class="srcx-sr">Actions</span></th>
+  </tr>`;
+  const cols = visibleMats.length + 2;
+  const rowHtml = (sp, label) => {
+    const cells = visibleMats.map(m => `<td class="srcx-td">${srcChipHtml(sp, m)}</td>`).join('');
+    return `<tr class="srcx-row">
+      <td class="srcx-td-name">
+        <div class="srcx-pit">${srcEsc(label)}</div>
+        ${sp.source ? `<div class="srcx-pit-src"><i class="lti lti-map-pin" aria-hidden="true"></i> ${srcEsc(sp.source)}</div>` : ''}
       </td>
       ${cells}
-      <td style="padding:4px 8px;">
-        <button data-sp="${srcEsc(sp.name)}" onclick="srcDeleteStockpile(this.getAttribute('data-sp'))"
-          style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 4px;border-radius:4px;"
-          title="Remove source" onmouseover="this.style.color='var(--red2)'" onmouseout="this.style.color='var(--muted)'"><i class="lti lti-x" aria-hidden="true"></i></button>
+      <td class="srcx-td-act">
+        <button type="button" class="srcx-del" data-sp="${srcEsc(sp.name)}" onclick="srcDeleteStockpile(this.getAttribute('data-sp'))" title="Remove source" aria-label="Remove source"><i class="lti lti-x" aria-hidden="true"></i></button>
       </td>
     </tr>`;
-  }).join('');
+  };
+  let html = '';
+  if (srcChartView === 'company') {
+    srcCompanyGroups(rows).forEach(g => {
+      const n = g.pits.length;
+      html += `<tr class="srcx-group${g.id === SRC_UNASSIGNED ? ' srcx-group-unassigned' : ''}"><th colspan="${cols}" scope="rowgroup"><span class="srcx-group-name">${srcEsc(g.name)}</span> <span class="srcx-group-count">${n} ${n === 1 ? 'pit' : 'pits'}</span> ${srcGroupContactHtml(g)}</th></tr>`;
+      g.pits.forEach(sp => { html += rowHtml(sp, srcPitLabel(sp, g.company)); });
+    });
+  } else if (srcChartView === 'material') {
+    thead.innerHTML = '<tr><th class="srcx-th-name">SOURCE / DEPOT</th><th class="srcx-th-mat srcx-th-left">COMPANY</th><th class="srcx-th-mat srcx-th-left">STATUS</th><th class="srcx-th-mat">SAMPLED</th><th class="srcx-th-mat">EXPIRES</th><th class="srcx-th-mat">SAMPLE NO.</th><th class="srcx-th-act"><span class="srcx-sr">Actions</span></th></tr>';
+    visibleMats.forEach(m => {
+      const pits = rows.filter(sp => srcMatRowVisible(sp, m));
+      if (!pits.length) return;
+      html += '<tr class="srcx-group"><th colspan="7" scope="rowgroup"><span class="srcx-group-name">' + srcEsc(m.name) + '</span> <span class="srcx-group-count">' + pits.length + (pits.length === 1 ? ' source' : ' sources') + '</span></th></tr>';
+      pits.forEach(sp => {
+        const co = srcCompanyForPit(sp.name);
+        const rec = srcRecFor(sp.name, m.id);
+        html += '<tr class="srcx-row">' +
+          '<td class="srcx-td-name"><div class="srcx-pit">' + srcEsc(sp.name) + '</div>' + (sp.source ? '<div class="srcx-pit-src"><i class="lti lti-map-pin" aria-hidden="true"></i> ' + srcEsc(sp.source) + '</div>' : '') + '</td>' +
+          '<td class="srcx-td srcx-td-left">' + (co ? srcEsc(co.name) : '<span class="srcx-muted">Unassigned</span>') + '</td>' +
+          '<td class="srcx-td srcx-td-left">' + srcChipHtml(sp, m) + '</td>' +
+          '<td class="srcx-td">' + srcEsc(rec && rec.sample_date ? srcMdy(rec.sample_date) : '\u2014') + '</td>' +
+          '<td class="srcx-td">' + srcEsc(rec && rec.expire_date ? srcMdy(rec.expire_date) : '\u2014') + '</td>' +
+          '<td class="srcx-td">' + srcEsc(rec && rec.sample_no ? rec.sample_no : '\u2014') + '</td>' +
+          '<td class="srcx-td-act"><button type="button" class="srcx-del" data-sp="' + srcEsc(sp.name) + '" onclick="srcDeleteStockpile(this.getAttribute(\'data-sp\'))" title="Remove source" aria-label="Remove source"><i class="lti lti-x" aria-hidden="true"></i></button></td>' +
+        '</tr>';
+      });
+    });
+    tbody.innerHTML = html || '<tr><td colspan="7" class="srcx-empty">No sources match your filters</td></tr>';
+    return;
 
-  if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="${visibleMats.length + 2}" style="text-align:center;padding:40px;color:var(--muted);font-family:var(--mono);font-size:11px;">No stockpiles match your filters</td></tr>`;
+  } else {
+    rows.forEach(sp => { html += rowHtml(sp, sp.name); });
   }
+  tbody.innerHTML = html || `<tr><td colspan="${cols}" class="srcx-empty">No sources match your filters</td></tr>`;
+}
+
+function srcCardChipHtml(sp, m) {
+  const rec = srcRecFor(sp.name, m.id);
+  const st = srcGetStatus(rec);
+  if (st === 'untested' && !(rec && rec.status === 'approved' && !rec.expire_date)) return '';
+  return `<span class="srcx-card-chipwrap"><span class="srcx-card-mat">${srcEsc(m.name)}</span>${srcChipHtml(sp, m)}</span>`;
+}
+
+function srcRenderCards(rows, visibleMats) {
+  const el = document.getElementById('src-cards');
+  if (!el) return;
+  const pitHtml = (sp, label, mats) => {
+    const chips = mats.map(m => srcCardChipHtml(sp, m)).join('');
+    return `<div class="srcx-card-pit">
+      <div class="srcx-card-pit-name">${srcEsc(label)}${sp.source ? ` <span class="srcx-pit-src">· ${srcEsc(sp.source)}</span>` : ''}</div>
+      <div class="srcx-card-chips">${chips || '<span class="srcx-card-none">No approvals recorded</span>'}</div>
+    </div>`;
+  };
+  let html = '';
+  if (srcChartView === 'material') {
+    visibleMats.forEach(m => {
+      const pits = rows.filter(sp => srcMatRowVisible(sp, m));
+      if (!pits.length) return;
+      html += `<section class="srcx-card"><header class="srcx-card-hdr"><span class="srcx-group-name">${srcEsc(m.name)}</span> <span class="srcx-group-count">${pits.length} ${pits.length === 1 ? 'source' : 'sources'}</span></header>
+        ${pits.map(sp => pitHtml(sp, sp.name, [m])).join('')}</section>`;
+    });
+  } else if (srcChartView === 'flat') {
+    html = rows.map(sp => `<section class="srcx-card">${pitHtml(sp, sp.name, visibleMats)}</section>`).join('');
+  } else {
+    srcCompanyGroups(rows).forEach(g => {
+      const n = g.pits.length;
+      html += `<section class="srcx-card${g.id === SRC_UNASSIGNED ? ' srcx-group-unassigned' : ''}"><header class="srcx-card-hdr"><span class="srcx-group-name">${srcEsc(g.name)}</span> <span class="srcx-group-count">${n} ${n === 1 ? 'pit' : 'pits'}</span> ${srcGroupContactHtml(g)}</header>
+        ${g.pits.map(sp => pitHtml(sp, srcPitLabel(sp, g.company), visibleMats)).join('')}</section>`;
+    });
+  }
+  el.innerHTML = html || '<div class="srcx-empty">No sources match your filters</div>';
+}
+
+// ── Print / PDF (print or save as PDF only; never emailed) ─────────
+function srcOpenPrintDialog() {
+  const modal = document.getElementById('src-print-modal');
+  if (!modal) return;
+  const sel = document.getElementById('src-print-company');
+  const groups = srcCompanyGroups(srcStockpiles);
+  if (sel) {
+    sel.innerHTML = groups.map(g => `<option value="${srcEsc(g.id)}">${srcEsc(g.name)} (${g.pits.length})</option>`).join('');
+  }
+  const cnt = document.getElementById('src-print-full-count');
+  if (cnt) cnt.textContent = '(' + srcStockpiles.length + ' sources)';
+  const full = modal.querySelector('input[name="src-print-scope"][value="full"]');
+  if (full) full.checked = true;
+  srcPrintScopeChanged();
+  modal.style.display = 'flex';
+}
+
+function srcClosePrintDialog() {
+  const modal = document.getElementById('src-print-modal');
+  if (modal) modal.style.display = 'none';
+}
+
+function srcPrintScopeChanged() {
+  const scope = document.querySelector('input[name="src-print-scope"]:checked')?.value || 'full';
+  const sel = document.getElementById('src-print-company');
+  if (sel) sel.disabled = scope !== 'company';
+}
+
+function srcPrintCellText(sp, m) {
+  const rec = srcRecFor(sp.name, m.id);
+  const st = srcGetStatus(rec);
+  const md = rec && rec.expire_date ? srcMd(rec.expire_date) : '';
+  if (st === 'approved') return { st, a: '✓ ' + md, b: '' };
+  if (st === 'expiring') return { st, a: '⚠ ' + md, b: 'in ' + srcDaysLeft(rec.expire_date) + 'd' };
+  if (st === 'expired') return { st, a: '✗ ' + md, b: 'expired' };
+  if (st === 'failed') return { st, a: 'FAILED', b: '' };
+  if (st === 'none_on_site') return { st, a: 'NONE', b: '' };
+  return { st: 'untested', a: (rec && rec.status === 'approved' && !rec.expire_date) ? 'needs date' : '—', b: '' };
+}
+
+function srcBuildPrintHtml(companyId) {
+  const mats = srcMaterials;
+  let rows = srcStockpiles.slice();
+  let subtitle = 'Full chart';
+  let grouped = true;
+  if (companyId) {
+    const g = srcCompanyGroups(rows).find(x => x.id === String(companyId));
+    rows = g ? g.pits : [];
+    subtitle = (g ? g.name : 'Company') + ' only';
+  }
+  const groups = grouped ? srcCompanyGroups(rows) : [];
+  const body = groups.map(g => {
+    const head = `<tr class="srcp-group"><th colspan="${mats.length + 1}">${srcEsc(g.name)} <span>${g.pits.length} ${g.pits.length === 1 ? 'pit' : 'pits'}</span></th></tr>`;
+    const pits = g.pits.map(sp => `<tr><td class="srcp-name">${srcEsc(srcPitLabel(sp, g.company))}${sp.source ? `<small>${srcEsc(sp.source)}</small>` : ''}</td>${mats.map(m => {
+      const c = srcPrintCellText(sp, m);
+      return `<td class="srcp-cell srcp-${c.st}"><b>${srcEsc(c.a)}</b>${c.b ? `<small>${srcEsc(c.b)}</small>` : ''}</td>`;
+    }).join('')}</tr>`).join('');
+    return head + pits;
+  }).join('');
+  const now = new Date();
+  const dateStr = now.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+  return `<div class="srcp-page">
+    <div class="srcp-head"><div><div class="srcp-kicker">Approved Sources</div><h1>Aggregate &amp; Borrow Approval Chart</h1><div class="srcp-sub">${srcEsc(subtitle)} · ${rows.length} ${rows.length === 1 ? 'source' : 'sources'}</div></div><div class="srcp-date">Printed ${srcEsc(dateStr)}</div></div>
+    <table class="srcp-table"><thead><tr><th class="srcp-name">Source / pit</th>${mats.map(m => `<th>${srcEsc(m.name)}</th>`).join('')}</tr></thead><tbody>${body || `<tr><td colspan="${mats.length + 1}">No sources</td></tr>`}</tbody></table>
+    <div class="srcp-legend"><span><i class="srcp-approved">✓</i> Approved (expires)</span><span><i class="srcp-expiring">⚠</i> Expiring within 30 days</span><span><i class="srcp-expired">✗</i> Expired</span><span><i class="srcp-failed">FAILED</i></span><span><i class="srcp-none_on_site">NONE</i> None on site</span><span><i>—</i> Untested</span></div>
+  </div>`;
+}
+
+function srcPrintChart() {
+  const scope = document.querySelector('input[name="src-print-scope"]:checked')?.value || 'full';
+  const sel = document.getElementById('src-print-company');
+  const companyId = scope === 'company' && sel ? sel.value : '';
+  const root = document.getElementById('src-print-root');
+  if (!root) return;
+  if (root.parentElement !== document.body) document.body.appendChild(root);
+  root.innerHTML = srcBuildPrintHtml(companyId);
+  srcClosePrintDialog();
+  document.body.classList.add('src-printing');
+  const cleanup = () => { document.body.classList.remove('src-printing'); window.removeEventListener('afterprint', cleanup); };
+  window.addEventListener('afterprint', cleanup);
+  setTimeout(() => { window.print(); setTimeout(cleanup, 60000); }, 50);
 }
 
 function srcOpenCell(stockpile, matId) {
