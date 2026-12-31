@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // LabTrak theme smoke: every LabTrak screen renders themed, key text meets WCAG AA,
-// Source (#appsources-view + src-* modals) is identical with css/lt-theme.css on and off,
+// The src-* modals of the Approved Sources chart are identical with css/lt-theme.css on and off
+// (the chart view #appsources-view itself is themed since the chart redesign),
 // ConTrak / GeoTrak / Source of Supply pages never load the sheet, report sheets are
 // untouched, and print is black on white. SKIPs with exit 0 when Chrome is missing.
 import path from 'node:path';
@@ -37,8 +38,7 @@ const VIEWS = [
 const KEYS = ['.btn-primary', '.btn-ghost', '.btn', '.card-title', 'label', 'input[type="text"]', 'select', '.lab-mode-tab.active', '.lab-mode-tab:not(.active)',
   '.home-app-name', '.home-app-sub', 'table th', 'h1, h2, h3', 'p', '.text-xs, .text-sm', '.hub-empty, .mix-empty',
   '.lt-title', '.lt-kicker', '.hub-action-btn', '.hub-greet', '.concrete-guide-toggle', '.sl-queue-title', '.sl-filter-btn.active', '.stat-card .s-lbl', '.setup-collapse-title'];
-const SOURCE = ['#appsources-view', '#appsources-view .btn-primary', '#appsources-view .btn', '#appsources-view input', '#appsources-view select',
-  '#appsources-view .card', '#appsources-view div', '#src-cell-modal', '#src-add-stockpile-modal', '#src-mat-modal'];
+const SOURCE = ['#src-cell-modal', '#src-add-stockpile-modal', '#src-mat-modal'];
 const STYLE_OF = `const sig = q => { const e = document.querySelector(q); if (!e) return q + ':none'; const c = getComputedStyle(e);
   return q + ':' + [c.backgroundColor, c.backgroundImage, c.color, c.fontFamily, c.fontSize, c.borderRadius, c.borderTopColor, c.getPropertyValue('--accent2'), c.getPropertyValue('--panel')].join('|'); };`;
 
@@ -100,7 +100,8 @@ if (run.skipped) { console.log('SKIP lt-theme-smoke: ' + run.skipped); process.e
 const fails = [...run.errors];
 const { source, views, modals, report, print } = run.value;
 source.off.forEach((o, i) => { if (o !== source.on[i]) fails.push('theme leaked into Source: ' + o.split(':')[0]); });
-source.shellOff.forEach((o, i) => { if (o !== source.shellOn[i]) fails.push('shell themed while Source is open: ' + o.split(':')[0]); });
+// The chart view is themed now, so the shell around it takes the LabTrak theme too.
+if (!source.shellOff.some((o, i) => o !== source.shellOn[i])) fails.push('shell not themed while the Approved Sources chart is open');
 for (const [name, r] of Object.entries(views)) {
   if (!r.themed) fails.push(name + ': no .lt-theme');
   if (r.bg !== 'rgb(7, 19, 33)') fails.push(name + ': background not navy ' + r.bg);

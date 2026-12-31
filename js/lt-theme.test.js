@@ -34,10 +34,11 @@ assert.deepStrictEqual(marked.slice().sort(), gateIds, 'CSS gate ids match the .
 const allGates = noComments.match(/:is\(#[^)]*\)\.lt-theme/g);
 allGates.forEach(g => assert.strictEqual(g, allGates[0], 'one identical gate everywhere'));
 
-// 3. never theme Source, ConTrak, GeoTrak, Field Control or report sheets
-['appsources-view', 'src-cell-modal', 'src-add-stockpile-modal', 'src-mat-modal', 'report-view', 'lb44Output', 'fieldcontrol-view']
+// 3. never theme the Source of Supply letter app, the src-* modals, ConTrak, GeoTrak, Field Control or report sheets
+// (the Approved Sources chart view #appsources-view is themed since the chart redesign)
+['src-cell-modal', 'src-add-stockpile-modal', 'src-mat-modal', 'report-view', 'lb44Output', 'fieldcontrol-view']
   .forEach(id => assert.ok(!gateIds.includes(id), id + ' must not be in the LabTrak gate'));
-['.dd-rpt', '.lb44', '#report-view', '.con-report', '#appsources-view', '.src-'].forEach(s => assert.ok(!noComments.includes(s), 'theme must not style ' + s));
+['.dd-rpt', '.lb44', '#report-view', '.con-report', '#src-cell-modal', '.src-'].forEach(s => assert.ok(!noComments.includes(s), 'theme must not style ' + s));
 ['deldot-sos.html', 'psa/index.html', 'geotrak/index.html'].forEach(p => {
   const t = fs.readFileSync(path.join(ROOT, p), 'utf8');
   assert.ok(!/lt-theme|fc-theme/.test(t), p + ' does not load the LabTrak theme'); });
