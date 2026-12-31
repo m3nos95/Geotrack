@@ -36,8 +36,10 @@ node tests/smoke/consultant-portal-smoke.mjs || fail=1
 node tests/smoke/eticket-mix-fixes-smoke.mjs || fail=1
 node tests/smoke/qr-slip-reprint-smoke.mjs || fail=1
 node tests/smoke/borelog-back-smoke.mjs || fail=1
+node tests/smoke/sos-per-source-smoke.mjs || fail=1
 node tests/rls/eticket-mix-fixes.test.mjs || fail=1
 node tests/rls/rls-lockdown.test.mjs || fail=1
 node tests/rls/rls-lockdown-sos.test.mjs || fail=1
 node tests/rls/r18-staff-access.test.mjs || fail=1
+node tests/rls/sos-source-contacts.test.mjs || fail=1
 exit $fail

@@ -2,6 +2,15 @@ function saveEmailSettings() {
   const gmail = (document.getElementById('sl_gmail_user')?.value || '').trim();
   const appPass = (document.getElementById('sl_gmail_app_password')?.value || '').replace(/\s+/g, '');
   const statusEl = document.getElementById('emailSettingsStatus');
+  if (typeof scSaveInternalConfig === 'function') {
+    const internalEmails = (document.getElementById('sl_internal_dist')?.value || '').trim();
+    const ccEl = document.getElementById('sl_cc_lab_source');
+    scSaveInternalConfig({
+      emails: internalEmails,
+      ccLabOnSourceCopies: ccEl ? !!ccEl.checked : true,
+    });
+    if (typeof scRenderExternalEmailAudit === 'function') scRenderExternalEmailAudit('sl_external_email_audit');
+  }
   if (!gmail) {
     localStorage.removeItem('sl_gmail_from');
     localStorage.removeItem('sl_gmail_app_password');
@@ -799,6 +808,15 @@ function applyPermissionUnlockUI() {
     if (gmailEl) gmailEl.value = localStorage.getItem('sl_gmail_from') || '';
     const gmailPassEl = document.getElementById('sl_gmail_app_password');
     if (gmailPassEl) gmailPassEl.value = localStorage.getItem('sl_gmail_app_password') || '';
+    if (typeof scLoadInternalConfig === 'function') {
+      scLoadInternalConfig().then(cfg => {
+        const distEl = document.getElementById('sl_internal_dist');
+        if (distEl) distEl.value = (cfg.emails || []).join(', ');
+        const ccEl = document.getElementById('sl_cc_lab_source');
+        if (ccEl) ccEl.checked = cfg.ccLabOnSourceCopies !== false;
+        if (typeof scRenderExternalEmailAudit === 'function') scRenderExternalEmailAudit('sl_external_email_audit');
+      });
+    }
     const statusEl = document.getElementById('emailSettingsStatus');
     if (statusEl) {
       const { user, pass } = getGmailCredentials();

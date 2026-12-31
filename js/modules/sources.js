@@ -361,6 +361,7 @@ async function srcLoad() {
   srcBuildStockpiles();
   srcPopulateFilters();
   srcRender();
+  if (typeof scLoadAll === 'function') scLoadAll();
 }
 
 async function srcSeedData() {

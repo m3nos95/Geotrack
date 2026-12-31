@@ -205,7 +205,12 @@ async function autoEmailReport(sample) {
 
 function emailCurrentReport() {
   const sample = slCurrentSample || currentSample;
-  if (sample) autoEmailReport(sample);
+  if (!sample) return;
+  if (typeof openReportSendPreview === 'function') {
+    openReportSendPreview(sample, { mode: 'resend' });
+    return;
+  }
+  autoEmailReport(sample);
 }
 
 // ── Returns true if the current user can approve reports ──────────
@@ -280,7 +285,8 @@ function refreshReportEmailBtn(sample) {
     p.contract && sample?.contract &&
     p.contract.toLowerCase() === sample.contract.toLowerCase()
   );
-  const hasDist    = !!(proj?.email_distribution?.trim());
+  const globalInternal = typeof scGetInternalConfig === 'function' ? (scGetInternalConfig().emails || []) : [];
+  const hasDist    = !!(proj?.email_distribution?.trim() || globalInternal.length || proj?.project_manager || sample?.supplied_by || sample?.source);
   const status     = sample?.dist_status;
   if (!_approvalRoutes) {
     if (appBtn) appBtn.style.display = 'none';
@@ -344,6 +350,7 @@ function refreshReportEmailBtn(sample) {
       appNotice.textContent = `Approved and distributed${who}.`;
     }
   }
+  if (typeof scLoadReportSendLog === 'function') scLoadReportSendLog(sample);
 }
 
 // ── Approve report and fire the email ─────────────────────────────
@@ -399,8 +406,12 @@ async function slApproveForDistribution() {
     await srcSyncFromSample(freshSample || updated);
   }
 
-  showToast(decision.stage === 'final' ? 'Final approval recorded — sending email…' : 'Report approved — sending email…', 'success');
-  await autoEmailReport(updated);
+  showToast(decision.stage === 'final' ? 'Final approval recorded — review recipients before sending' : 'Report approved — review recipients before sending', 'success');
+  if (typeof openReportSendPreview === 'function') {
+    await openReportSendPreview(updated, { mode: 'approve' });
+  } else {
+    await autoEmailReport(updated);
+  }
 }
 
 

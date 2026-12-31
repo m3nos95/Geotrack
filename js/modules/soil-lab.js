@@ -1102,7 +1102,8 @@ async function slHandleDistribution(sample) {
     p.contract && sample?.contract &&
     p.contract.toLowerCase() === sample.contract.toLowerCase()
   );
-  const hasDist        = !!(proj?.email_distribution?.trim());
+  const globalLabDist  = typeof scGetInternalConfig === 'function' ? (scGetInternalConfig().emails || []) : [];
+  const hasDist        = !!(proj?.email_distribution?.trim() || globalLabDist.length || proj?.project_manager || sample?.supplied_by || sample?.source);
   const tracksSource   = !!(proj?.track_sources);
   const pushToSources  = !!(sample?.push_to_sources);
 
