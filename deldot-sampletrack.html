@@ -19,9 +19,9 @@
 <title>LabTrak</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Roboto+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
 
-<script src="config/tenant.js?v=2026.12.100-home-tiles"></script>
-<script src="js/lt-icons.js?v=2026.12.100-home-tiles"></script>
-<script src="js/core/lazy.js?v=2026.12.100-home-tiles"></script>
+<script src="config/tenant.js?v=2026.12.101-tile-lock"></script>
+<script src="js/lt-icons.js?v=2026.12.101-tile-lock"></script>
+<script src="js/core/lazy.js?v=2026.12.101-tile-lock"></script>
 
 <!-- ── Offline-safe script loader ───────────────────────────── -->
 <script>
@@ -95,7 +95,7 @@ _loadScript(
 </script>
 <!-- ── End offline-safe script loader ───────────────────────── -->
 
-<link rel="stylesheet" href="css/labtrak.css?v=2026.12.100-home-tiles">
+<link rel="stylesheet" href="css/labtrak.css?v=2026.12.101-tile-lock">
 <style id="ccrl-assessor-lock">
 #app.ccrl-mode #btnAppSettings,
 #app.ccrl-mode .btn-cmd-search,
@@ -5314,10 +5314,10 @@ body:has(#app.ccrl-mode) #r18-modal-root button[onclick*="r18_import"] {
 // GLOBALS
 // ══════════════════════════════════════════════
 let db = null;
-const APP_BUILD = '2026.12.100-home-tiles';
+const APP_BUILD = '2026.12.101-tile-lock';
 const FC_CORE_ICON_SRC = 'docs/r18-reference/core-drill-icon-128.png';
 </script>
-<script src="js/modules/borelog-store.js?v=2026.12.100-home-tiles"></script>
+<script src="js/modules/borelog-store.js?v=2026.12.101-tile-lock"></script>
 <script>
 window._dbConnected = false;
 window._syncInProgress = false;
@@ -5395,22 +5395,22 @@ initPr4GuidedMode();
 });
 
 </script>
-<script src="js/modules/maptrak.js?v=2026.12.100-home-tiles"></script>
-<script src="js/core/helpers.js?v=2026.12.100-home-tiles"></script>
-<script src="js/core/data.js?v=2026.12.100-home-tiles"></script>
-<script src="js/core/supabase.js?v=2026.12.100-home-tiles"></script>
-<script src="js/core/sync.js?v=2026.12.100-home-tiles"></script>
-<script src="js/core/theme.js?v=2026.12.100-home-tiles"></script>
-<script src="js/core/auth.js?v=2026.12.100-home-tiles"></script>
-<script src="js/core/approvals.js?v=2026.12.100-home-tiles"></script>
-<script src="js/core/guided-engine.js?v=2026.12.100-home-tiles"></script>
-<script src="js/modules/guided-flows-fc.js?v=2026.12.100-home-tiles"></script>
-<script src="js/modules/guided-flows-concrete.js?v=2026.12.100-home-tiles"></script>
-<script src="js/modules/guided-flows-soil.js?v=2026.12.100-home-tiles"></script>
-<script src="js/modules/guided-flows-etickets.js?v=2026.12.100-home-tiles"></script>
-<script src="js/modules/guided-flows-portals.js?v=2026.12.100-home-tiles"></script>
-<script src="js/modules/guided-flows-ops.js?v=2026.12.100-home-tiles"></script>
-<script src="js/modules/guided-flows-admin.js?v=2026.12.100-home-tiles"></script>
+<script src="js/modules/maptrak.js?v=2026.12.101-tile-lock"></script>
+<script src="js/core/helpers.js?v=2026.12.101-tile-lock"></script>
+<script src="js/core/data.js?v=2026.12.101-tile-lock"></script>
+<script src="js/core/supabase.js?v=2026.12.101-tile-lock"></script>
+<script src="js/core/sync.js?v=2026.12.101-tile-lock"></script>
+<script src="js/core/theme.js?v=2026.12.101-tile-lock"></script>
+<script src="js/core/auth.js?v=2026.12.101-tile-lock"></script>
+<script src="js/core/approvals.js?v=2026.12.101-tile-lock"></script>
+<script src="js/core/guided-engine.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/guided-flows-fc.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/guided-flows-concrete.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/guided-flows-soil.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/guided-flows-etickets.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/guided-flows-portals.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/guided-flows-ops.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/guided-flows-admin.js?v=2026.12.101-tile-lock"></script>
 <script>
 
 // ══════════════════════════════════════════════
@@ -5763,7 +5763,7 @@ function showPmLetterPanel(data) {
     : '<pre style="white-space:pre-wrap;font-family:Georgia,serif;padding:24px;">' + pmHtml(data.letter_text || 'This letter has no saved text.') + '</pre>';
   if (frame) {
     frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Source letter</title>' +
-      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.100-home-tiles"></head><body style="background:#fff;margin:0;">' +
+      '<link rel="stylesheet" href="sos/sos.css?v=2026.12.101-tile-lock"></head><body style="background:#fff;margin:0;">' +
       body + '</body></html>';
   }
   overlay.classList.add('open');
@@ -6120,7 +6120,7 @@ function atterbergMoistureParts(block) {
   return { raw: (water / dry) * 100, dry, water };
 }
 
-// ── Multipoint Atterberg limits (2026.12.100-home-tiles) ─────────
+// ── Multipoint Atterberg limits (2026.12.101-tile-lock) ─────────
 // T 89 Method A (multipoint): three or more trials, flow curve = straight line of
 // moisture content vs. log10(blows), LL = moisture at 25 blows, nearest 1%.
 // T 89 Method B (one-point) stays exactly as before when no method / method B is saved.
@@ -9481,10 +9481,10 @@ function phoneNewSample() {
 }
 
 </script>
-<script src="js/modules/contrak.js?v=2026.12.100-home-tiles"></script>
-<script src="js/modules/admin.js?v=2026.12.100-home-tiles"></script>
-<script src="js/modules/samples.js?v=2026.12.100-home-tiles"></script>
-<script src="js/modules/soil-lab.js?v=2026.12.100-home-tiles"></script>
+<script src="js/modules/contrak.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/admin.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/samples.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/soil-lab.js?v=2026.12.101-tile-lock"></script>
 <script>
 
 
@@ -14674,9 +14674,9 @@ function addCustomAgeRow() {
 
 
 </script>
-<script src="js/modules/proctor.js?v=2026.12.100-home-tiles"></script>
-<script src="js/modules/field-control.js?v=2026.12.100-home-tiles"></script>
-<script src="js/modules/home-hub.js?v=2026.12.100-home-tiles"></script>
+<script src="js/modules/proctor.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/field-control.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/home-hub.js?v=2026.12.101-tile-lock"></script>
 <script>
 // ══════════════════════════════════════════════════════════════
 // UNIFIED SAMPLE NAVIGATION
@@ -14856,8 +14856,8 @@ async function fcOpenNuke() {
 // ── Toggle lab sample form visibility ─────────────────────────
 
 </script>
-<script src="js/modules/sources.js?v=2026.12.100-home-tiles"></script>
-<script src="js/core/offline.js?v=2026.12.100-home-tiles"></script>
+<script src="js/modules/sources.js?v=2026.12.101-tile-lock"></script>
+<script src="js/core/offline.js?v=2026.12.101-tile-lock"></script>
 <script>
 
 function fcLabonlyBadgeLabel(status) {
@@ -15550,8 +15550,8 @@ function clearFieldForm()     { fcClearSampleForm(); }
 function fcPopulateSampleDropdowns() { /* no longer needed — session-based */ }
 
 </script>
-<script src="js/modules/concrete.js?v=2026.12.100-home-tiles"></script>
-<script src="js/modules/mix-designs.js?v=2026.12.100-home-tiles"></script>
+<script src="js/modules/concrete.js?v=2026.12.101-tile-lock"></script>
+<script src="js/modules/mix-designs.js?v=2026.12.101-tile-lock"></script>
 <script>
 
 
@@ -16415,14 +16415,14 @@ document.addEventListener('keydown', function(e) {
      Subtle ambient animation layer. All effects respect
      prefers-reduced-motion.
      ══════════════════════════════════════════════════════════════ -->
-<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.100-home-tiles">
-<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.100-home-tiles">
-<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.100-home-tiles">
-<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.100-home-tiles">
-<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.100-home-tiles">
-<link rel="stylesheet" media="screen" id="layoutGeneralCss" href="css/layout-general.css?v=2026.12.100-home-tiles">
-<link rel="stylesheet" id="layoutFieldCss" media="screen" href="css/layout-field.css?v=2026.12.100-home-tiles">
-<link rel="stylesheet" id="layoutConcreteCss" media="screen" href="css/layout-concrete.css?v=2026.12.100-home-tiles">
+<link id="motion-system" rel="stylesheet" href="css/motion.css?v=2026.12.101-tile-lock">
+<link rel="stylesheet" id="ltThemeCss" href="css/lt-theme.css?v=2026.12.101-tile-lock">
+<link rel="stylesheet" id="r18clCss" href="css/r18-checklists.css?v=2026.12.101-tile-lock">
+<link rel="stylesheet" id="fcThemeCss" href="css/fc-theme.css?v=2026.12.101-tile-lock">
+<link rel="stylesheet" id="guidedModeCss" href="css/guided-mode.css?v=2026.12.101-tile-lock">
+<link rel="stylesheet" media="screen" id="layoutGeneralCss" href="css/layout-general.css?v=2026.12.101-tile-lock">
+<link rel="stylesheet" id="layoutFieldCss" media="screen" href="css/layout-field.css?v=2026.12.101-tile-lock">
+<link rel="stylesheet" id="layoutConcreteCss" media="screen" href="css/layout-concrete.css?v=2026.12.101-tile-lock">
 
 <script id="motion-js">
 (function () {
@@ -16604,12 +16604,12 @@ document.addEventListener('keydown', function(e) {
 </div>
 <script src="js/labtrak-glossary.js?v=20261208d"></script>
 <script src="js/labtrak-offline-samples.js?v=20261207c"></script>
-<script src="js/labtrak-delta.js?v=2026.12.100-home-tiles"></script>
+<script src="js/labtrak-delta.js?v=2026.12.101-tile-lock"></script>
 <script src="js/next-sample.js?v=20261207b"></script>
 <script src="js/hand-sheet.js?v=20261204a"></script>
 <script src="js/hand-sheet-page.js?v=20261208c"></script>
-<script src="js/concrete-ticket.js?v=2026.12.100-home-tiles"></script>
-<script src="js/concrete-ticket-page.js?v=2026.12.100-home-tiles"></script>
+<script src="js/concrete-ticket.js?v=2026.12.101-tile-lock"></script>
+<script src="js/concrete-ticket-page.js?v=2026.12.101-tile-lock"></script>
 <!-- lt-lazy:supplier js/supplier-portal.js -->
 <!-- lt-lazy:people js/people-directory.js -->
 <script>
@@ -16716,8 +16716,8 @@ document.addEventListener('keydown', function(e) {
 })();
 </script>
 
-<script src="js/layout-general.js?v=2026.12.100-home-tiles"></script>
-<script src="js/layout-field.js?v=2026.12.100-home-tiles"></script>
-<script src="js/layout-concrete.js?v=2026.12.100-home-tiles"></script>
+<script src="js/layout-general.js?v=2026.12.101-tile-lock"></script>
+<script src="js/layout-field.js?v=2026.12.101-tile-lock"></script>
+<script src="js/layout-concrete.js?v=2026.12.101-tile-lock"></script>
 </body>
 </html>

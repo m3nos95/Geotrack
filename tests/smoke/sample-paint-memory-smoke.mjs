@@ -105,7 +105,12 @@ const run = await withLabtrakPage(root, async ({ evaluate, send }) => {
     fs.writeFileSync(path.join(shotDir, 'home-before-paints.png'), Buffer.from(png.data, 'base64'));
   }
   const painted = await evaluate(paintScript);
+  // Only desktop rearranges tiles; return to the phone viewport afterwards.
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await evaluate('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))');
   const dragged = await evaluate(dragScript);
+  await send('Emulation.setDeviceMetricsOverride', { width: 412, height: 860, deviceScaleFactor: 2, mobile: true });
+  await evaluate('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))');
   const opened = await evaluate(openSamples);
   if (shotDir) {
     const png = await send('Page.captureScreenshot', { format: 'png' });

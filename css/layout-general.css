@@ -938,3 +938,16 @@ html body #app #home-view .dash-header.lg-header.lg-existing-header {
  box-sizing: border-box !important;
 }
 }
+
+/* Home tiles are fixed on phones and touch-first devices; swipes scroll natively. */
+@media screen and (pointer: coarse), screen and (max-width: 768px) {
+ html body #app #home-view .home-app-grid,
+ html body #app #home-view .home-app-grid > .home-app,
+ html body #app #home-view .home-app-grid > .home-app * {
+   touch-action: pan-x pan-y pinch-zoom !important;
+ }
+ html body #app #home-view .home-app-grid > .home-app {
+   cursor: pointer !important;
+   -webkit-touch-callout: none;
+ }
+}

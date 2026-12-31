@@ -37,7 +37,7 @@ assert.ok(hubJs.includes('homeHubTileAtPoint') && hubJs.includes('getBoundingCli
 assert.ok(hubJs.includes('requestAnimationFrame'), 'coalesce pointermove onto one animation frame');
 assert.ok(hubJs.includes('homeHubDragOver'), 'reorder only when the hovered tile changes');
 assert.ok(hubJs.includes('homeHubOrderChanged'), 'persist only if the order actually changed');
-const moveFn = hubJs.slice(hubJs.indexOf("addEventListener('pointermove'"), hubJs.indexOf("addEventListener('pointerup'"));
+const moveFn = hubJs.slice(hubJs.indexOf('function onPointerMove'), hubJs.indexOf("addEventListener('pointerup'"));
 assert.ok(moveFn.length > 80, 'pointermove handler exists');
 assert.ok(!moveFn.includes('saveHomeTileOrder') && !moveFn.includes('sharedOfficeSave'),
   'do not write localStorage or labtrak_shared on every pixel');
